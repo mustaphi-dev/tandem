@@ -3,7 +3,10 @@ import {helpContent,showPanel} from './panels.js';
 import {mountIntegrations} from './integrations.js';
 import {attachMentions} from './mentions.js';
 import {brand} from './marks.js';
-import {memberNames,member,migrate,route,all} from './models.js';
+import {openPicker} from './picker.js';
+import {availableModels,attachNamed,selectModels,prepareWorkspace,manualSession} from './library.js';
+import {panelState,panelShortcut,panelKeys} from './shortcuts.js';
+import {memberNames,member,route} from './models.js';
 import {connected,complete} from './openrouter.js';
 import {startDraft,saveDraft,mountEditor,readPosition,restorePosition} from './editor.js';
 import {openImporter} from './imports/dialog.js';
@@ -11,7 +14,7 @@ import {commitImport,exportTranscript,selectedStats} from './imports/session.js'
 import {splitController} from './split.js';
 import {esc,prose,renderDocument} from './markup.js';
 import {icons} from './icons.js';
-import {initialData,modes,roles,formats,role,compact,add,blank,latest,dirty,snapshot,simulate,manualPrompt,titleFrom,id} from './workspace.js';
+import {initialData,modes,roles,formats,role,compact,add,blank,freshSession,latest,dirty,snapshot,simulate,manualPrompt,titleFrom,id} from './workspace.js';
 const $=q=>document.querySelector(q),el=id=>document.getElementById(id);
 const icon=(name,size=18,cls='')=>`<svg class="icon ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]||''}</svg>`;
 const button=(act,name,label,cls='',size=18,data='')=>`<button type="button" data-act="${act}" data-id="${esc(data)}" class="iconbtn ${cls}" title="${esc(label)}" aria-label="${esc(label)}">${icon(name,size)}</button>`;
@@ -23,8 +26,7 @@ const drafts=new Map();
 let db,editor,saveFailed=false;
 try{db=JSON.parse(localStorage.getItem(storageKey));}catch{}
 if(!db?.sessions?.some(s=>s.id===db.active))db=initialData();
-db.sessions.forEach(migrate);
-db.accounts??=[];
+prepareWorkspace(db);
 let mentionPicker;
 const directory=()=>location.hash==='#integrations';
 let s=db.sessions.find(s=>s.id===db.active),quote=null,running=null,mobileTab='conversation',expanded=false,hideDoc=false;
@@ -40,6 +42,7 @@ const avatar=author=>{
  if(author==='GPT'||author==='Claude')return `<span aria-hidden="true" class="avatar ${author}">${author==='GPT'?gpt:claude}</span>`;
  return brand(author);
 };
+const pool=()=>availableModels(s,db.library);
 const accountName=id=>db.accounts.find(a=>a.id===id)?.name;
 const participant=(key,family)=>avatar(family||member(s,key)?.family||key);
 const stack=keys=>`<span class="duo">${keys.slice(0,3).map(key=>participant(key)).join('')}</span>`;
@@ -63,6 +66,12 @@ function groups(){
  for(const t of [...db.sessions].sort((a,b)=>b.updated-a.updated))out[t.updated>=ago(0)?'Today':t.updated>=ago(1)?'Yesterday':t.updated>=ago(7)?'Previous 7 days':'Older'].push(t);
  return Object.entries(out).filter(([,items])=>items.length);
 }
+function shortcutHint(button,panel){
+ const {digit}=panelKeys.find(item=>item.panel===panel);
+ const title=button.getAttribute('aria-label')||button.textContent;
+ button.title=title+' · '+modifier+' + Shift + '+digit;
+ button.setAttribute('aria-keyshortcuts','Control+Shift+'+digit+' Meta+Shift+'+digit);
+}
 function sidebar(){
  const old=el('history')?.scrollTop||0;
  el('sidebar').innerHTML=`<div class="brand"><button type="button" data-act="home" class="home-brand" aria-label="Tandem home"><img src="./assets/mark.svg" alt="" width="33" height="33">Tandem</button>${button('toggle-side',narrow.matches?'X':'PanelLeft','Close sidebar','muted',19)}</div>
@@ -74,6 +83,7 @@ function sidebar(){
  <div class="bottomnav"><button class="navitem" data-act="integrations" ${directory()?'aria-current="page"':''}>${icon('Plug',19)}Integrations</button><button class="navitem" data-act="help">${icon('CircleHelp',19)}Help & shortcuts</button>
  <button class="me" data-act="settings" title="Workspace settings">${avatar('You')}<span class="truncate">${esc(db.name)}</span>${icon('Settings',18)}</button></div>`;
  el('history').scrollTop=old;
+ shortcutHint(el('sidebar').querySelector('[data-act="toggle-side"]'),'left');
 }
 function topbar(){
  const live=s.team.filter(item=>item.accountId);
@@ -83,10 +93,12 @@ function topbar(){
  <div class="top-actions"><button class="sim ${status==='Live'?'live':''}" data-act="integrations" title="View integrations">${icon(live.length?'Plug':'FlaskConical',15)}<span>${status}</span></button><i class="separator"></i>
  <button class="basic context" data-act="context" aria-label="Edit shared context">${icon('BookOpen',18)}<span>Shared context</span></button>
  ${hideDoc?`<button data-act="toggle-doc" class="paneltoggle off">${icon('PanelRight',17)}Show synthesis</button>`:button('toggle-doc','PanelRight','Hide synthesis','paneltoggle',20)}</div>`;
+ shortcutHint(el('topbar').querySelector('[data-act="toggle-side"]'),'left');
+ shortcutHint(el('topbar').querySelector('[data-act="toggle-doc"]'),'right');
  el('mobile-tabs').innerHTML=`<button data-act="chat-tab" class="${mobileTab==='conversation'?'active':''}">${icon('MessagesSquare',17)}Conversation</button><button data-act="doc-tab" class="${mobileTab==='doc'?'active':''}">${icon('Sparkles',17)}Synthesis${dirty(s)?'<i class="dot"></i>':''}</button>`;
 }
 function toolbar(){
- el('tools').innerHTML=`<button class="mode" data-act="mode" aria-label="Collaboration mode, ${s.mode}">${icon(modes[s.mode][0],18,'accent')}${s.mode} ${icon('ChevronDown',15)}</button><button class="basic" data-act="roles">${icon('SlidersHorizontal',16)}Model roles</button>${button('integrations','CirclePlus','Add models','add-team',18)}`;
+ el('tools').innerHTML=`<button class="mode" data-act="mode" aria-label="Collaboration mode, ${s.mode}">${icon(modes[s.mode][0],18,'accent')}${s.mode} ${icon('ChevronDown',15)}</button><button class="basic" data-act="roles" ${s.team.length?'':'disabled'}>${icon('SlidersHorizontal',16)}Model roles</button>`;
 }
 function messageMarkup(m,mixed){
  const mine=m.author==='You',family=m.family||member(s,m.author)?.family||m.author;
@@ -113,24 +125,24 @@ function feed(scroll='keep'){
  const mixed=s.team.some(x=>x.accountId)||s.messages.some(x=>x.live);
  box.innerHTML=s.messages.length?`<div class="stream">${s.messages.map(m=>messageMarkup(m,mixed)).join('')}
  ${isRunning?`<div class="typing">${participant(running.author)}<span>${esc(running.author)} is working<i></i><i></i><i></i></span></div>`:''}</div>`:
- `<div class="intro">${stack(memberNames(s))}${s.context.brief?`<h1>Your brief is ready</h1><p>${esc(compact(s.context.brief,240))}</p><div><button class="bordered" data-act="context">${icon('BookOpen',16)}Edit brief</button> <button class="primary" data-act="begin">${icon('Workflow',16)}Start round</button></div>`:`<h1>What are we working on?</h1><p>Describe your idea or mention a model with @.</p>
+ `<div class="intro">${s.team.length?stack(memberNames(s)):''}${s.context.brief?`<h1>Your brief is ready</h1><p>${esc(compact(s.context.brief,240))}</p><div><button class="bordered" data-act="context">${icon('BookOpen',16)}Edit brief</button> <button class="primary" data-act="begin">${icon('Workflow',16)}Start round</button></div>`:`<h1>What are we working on?</h1><p>Choose models below or mention them with @.</p>
  <div class="starters">${starters.map(([ic,label],i)=>`<button class="bordered" data-act="starter" data-id="${i}">${icon(ic,16)}${label}</button>`).join('')}</div>`}</div>`;
  box.scrollTop=scroll==='end'?box.scrollHeight:scroll==='top'?0:top;
 }
 function composer(focus=false){
+ if(popAnchor?.matches('[data-act="target"]'))closePop();
  const active=running?.session===s;
  el('composer').innerHTML=`<div id="mentions" role="listbox" aria-label="Mention a model" hidden></div><div class="writebox">
  ${quote?`<div class="quoting">${icon('Reply',16)}<span class="truncate">${esc(quote.author)} · ${esc(compact(quote.text,90))}</span>${button('clear-quote','X','Cancel reply','',16)}</div>`:''}
  <textarea aria-label="Message" id="input" rows="1" role="combobox" aria-autocomplete="list" aria-controls="mentions" aria-expanded="false"
- placeholder="${s.target===all?'Message all models or type @ to mention…':'Message '+esc(s.target)+'…'}" maxlength="25000">${esc(s.input)}</textarea>
+ maxlength="25000">${esc(s.input)}</textarea>
  <div class="writebar">${button('add-menu','Plus','Add context or import a conversation','add',20)}
- ${button('mention','AtSign','Mention a model','mention-btn',18)}
- <button data-act="target" class="target"></button>
+ <button type="button" data-act="target" class="target" aria-haspopup="dialog" aria-expanded="false"></button>
  ${active?button('stop','Square','Stop responses','send stop',15):button('send','ArrowUp','Send message','send',22)}</div></div>
  ${saveFailed?'<div class="disclosure">Storage unavailable. Download your work before leaving.</div>':''}`;
  const input=el('input');
- mentionPicker=attachMentions({input,list:el('mentions'),audience:$('.target'),session:s,avatars:stack,icon,accountName,connected,
-   send,canEnter:()=>db.enter,change:()=>{resize();save();},openModels:integrations});
+ mentionPicker=attachMentions({input,list:el('mentions'),audience:$('.target'),session:s,avatars:stack,icon,accountName,connected,pool,avatar,
+   send,canEnter:()=>db.enter,change:caret=>{attachFromDraft(caret);resize();save();},openModels:integrations});
  resize();if(focus)input.focus();
 }
 function resize(){
@@ -171,6 +183,27 @@ function draw(scroll='keep'){
  layout();sidebar();topbar();toolbar();composer();feed(scroll);synthesis(scroll==='top'?'top':'keep');
  if(!el('workspace').inert&&!directory())document.title=s.title+' · Tandem';
 }
+function togglePanels(panel){
+ closePop();
+ const wasTyping=document.activeElement===el('input');
+ const left=narrow.matches?el('workspace').classList.contains('show-side'):!db.collapsed;
+ const right=mobile.matches?mobileTab==='doc':!hideDoc;
+ const next=panelState(panel,left,right);
+ if(next.left!==left){
+  if(narrow.matches){
+   if(next.left){
+    el('workspace').classList.add('show-side');el('sidebar').inert=false;
+    el('sidebar').querySelector('[data-act="toggle-side"]').focus();
+   }else closeSide();
+  }else{
+   db.collapsed=!next.left;save();layout();
+  }
+ }
+ if(next.right!==right)setPanelVisible(next.right);
+ if(wasTyping&&!(next.left&&narrow.matches)&&!(next.right&&mobile.matches)){
+   el('input').focus({preventScroll:true});
+ }
+}
 function setPanelVisible(visible){
  expanded=false;
  if(mobile.matches)mobileTab=visible?'doc':'conversation';
@@ -187,19 +220,44 @@ function switchTo(item){
  if(!editor&&!s.messages.length&&!mobile.matches)el('input').focus();
 }
 function newSession(){
- const empty=db.sessions.find(t=>!drafts.has(t.id)&&!t.input&&!t.messages.length&&!t.versions.length&&t.title==='New session'&&t.mode==='Co-create'&&!t.context.brief&&!t.context.constraints&&!t.context.audience&&JSON.stringify(t.team)===JSON.stringify(s.team)&&JSON.stringify(t.roles)===JSON.stringify(s.roles)&&t.lead===s.lead);
- const item=empty||blank(s);
+ const empty=db.sessions.find(t=>!drafts.has(t.id)&&!t.input&&!t.messages.length&&!t.versions.length&&t.title==='New session'&&t.mode==='Co-create'&&!t.context.brief&&!t.context.constraints&&!t.context.audience&&!t.team.length);
+ const item=empty||freshSession();
  if(!empty)db.sessions.unshift(item);
  switchTo(item);el('history').scrollTop=0;
 }
 function closeSide(){el('workspace').classList.remove('show-side');el('sidebar').inert=narrow.matches;}
+function refreshTeam(){
+ topbar();toolbar();feed();
+}
+function attachFromDraft(caret){
+ if(s.input.includes('@')&&attachNamed(s,pool(),caret))refreshTeam();
+}
+function pickTeam(){
+ const anchor=$('[data-act="target"]'),options=pool();
+ mentionPicker.hide();
+ openPicker({anchor,menu,pop,session:s,pool:options,icon,avatar,accountName,connected,
+  apply(handles){
+    const previous={...s};
+    selectModels(s,options,handles);
+    save();
+    if(saveFailed)Object.assign(s,previous);
+    refreshTeam();mentionPicker.refresh();resize();
+  },
+  finish(focus=true){
+    closePop();
+    if(focus)el('input').focus({preventScroll:true});
+  }
+ });
+}
 function send(){
  if(running||!s.input.trim())return;
+ attachFromDraft();mentionPicker.refresh();save();
  const selection=route(s,s.input);
  if(selection.unknown.length){
-   notice('Not in this session: @'+selection.unknown.join(', @')+'. Type @ to see models.');
+   notice('Unknown model: @'+selection.unknown.join(', @')+'. Type @ to see models.');
    el('input').focus();return;
  }
+ if(!selection.keys.length){pickTeam();return;}
  if(!selection.prompt){notice('Add a message after the mention.');el('input').focus();return;}
  const paid=selection.keys.map(k=>member(s,k)).filter(item=>item.accountId);
  if(!paid.length)return beginRound(selection);
@@ -266,6 +324,7 @@ function stop(){
 
 function closePop(){
  if(pop.matches(':popover-open'))pop.hidePopover();
+ if(popAnchor?.hasAttribute('aria-expanded'))popAnchor.setAttribute('aria-expanded','false');
  popAnchor?.classList.remove('opened');popAnchor=null;
 }
 const option=(act,ic,label,data='',active=false,desc='',cls='')=>`<button type="button" data-act="${act}" data-id="${esc(data)}" class="option ${cls} ${active?'chosen':''}">${ic.startsWith('<')?ic:icon(ic,17)}<span>${esc(label)}${desc?`<small>${esc(desc)}</small>`:''}</span>${active?icon('Check',16):''}</button>`;
@@ -318,6 +377,7 @@ function contextDialog(){
  $('[name="format"]').onchange=setCustom;setCustom();
 }
 function rolesDialog(active){
+ if(!s.team.length)return pickTeam();
  const names=memberNames(s);
  const tabs=names.map((who,i)=>`<button type="button" data-model="${i}">${participant(who)}<span class="truncate">${esc(who)}</span></button>`).join('');
  const fields=names.map((who,i)=>{
@@ -395,12 +455,14 @@ function toggleFullView(){
 function versionsDialog(){
  modal('Version history',`<p>Restoring a draft creates a new version.</p><div class="versions">${[...s.versions].reverse().map(v=>`<details><summary>${icon('ChevronRight',16)}<b>v${v.number}</b> ${v.tag} <small>${dateTime(v.time)}</small></summary><div class="prose">${prose(v.text)}</div>${v===latest(s)?'':`<button type="button" class="bordered" data-act="restore" data-id="${v.number}">${icon('RotateCcw',15)}Restore v${v.number}</button>`}</details>`).join('')}</div>`,null,null,'wide','History');
 }
-function changeTeam(update){
- const old={team:[...s.team],lead:s.lead,target:s.target,roles:{...s.roles}};
- update(s);
+function changeLibrary(update){
+ const next=structuredClone(db.library);
+ update(next);
+ const previous=db.library;
+ db.library=next;
  save();
- if(saveFailed){Object.assign(s,old);throw new Error('Could not save this change. Check your browser storage.');}
- topbar();toolbar();composer();feed();
+ if(saveFailed){db.library=previous;throw new Error('Could not save this change. Check your browser storage.');}
+ topbar();
 }
 let feedPosition=null;
 function showDirectory(active){
@@ -436,7 +498,8 @@ function returnToSession(){
 function startImport(preferNew){
  closeDialog();closeSide();
  const active=s;
- openImporter({active,preferNew,icon,commit:options=>{
+ const choices=pool();
+ openImporter({active,available:choices.team.filter(m=>!choices.examples.has(m.handle)),preferNew,icon,commit:options=>{
    if(options.target===running?.session)throw new Error('Wait for this round to finish or import into a new session.');
    const next=commitImport(db,options,payload=>localStorage.setItem(storageKey,payload));
    const count=selectedStats(options.rows).count;
@@ -517,12 +580,7 @@ function handle(act,anchor,key){
   const msg=s.messages.find(m=>m.id===key);
   switch(act){
     case 'home':welcome.goHome();break;
-    case 'toggle-side':
-      if(narrow.matches){
-        if(el('workspace').classList.contains('show-side')) closeSide();
-        else{el('workspace').classList.add('show-side');el('sidebar').inert=false;$('#sidebar [data-act="toggle-side"]').focus();}
-      } else {db.collapsed=!db.collapsed;save();layout();}
-      break;
+    case 'toggle-side':togglePanels('left');break;
     case 'toggle-doc':setPanelVisible(hideDoc);break;
     case 'close-doc':setPanelVisible(false);break;
     case 'expand':toggleFullView();break;
@@ -554,7 +612,7 @@ function handle(act,anchor,key){
         if(item===running?.session)stop();
         drafts.delete(item.id);
         db.sessions=db.sessions.filter(t=>t!==item);
-        if(!db.sessions.length)db.sessions.push(blank());
+        if(!db.sessions.length)db.sessions.push(freshSession());
         if(item===s)switchTo(db.sessions[0]);else sidebar();
         notice('Session deleted');
       },'destructive');break;
@@ -563,23 +621,12 @@ function handle(act,anchor,key){
     case 'roles':rolesDialog(key);break;
     case 'context':contextDialog();break;
     case 'add-menu':menu(anchor,option('context','BookOpen','Edit shared context')+option('import','FileInput','Import conversation')+option('integrations','Plug','Integrations'),228,'left',true);break;
-    case 'mention':mentionPicker.insert();break;
-    case 'target':{
-      const state=route(s,s.input);
-      menu(anchor,option('choose-target',stack(memberNames(s)),'All models',all,state.everyone,'@all')+
-       s.team.map(({handle})=>option('choose-target',participant(handle),'@'+handle,handle,!state.everyone&&state.keys.includes(handle),s.roles[handle].name)).join('')+
-       '<hr>'+option('integrations','Plus','Add models'),250,'left',true);break;
-    }
-    case 'choose-target':{
-      const selection=route(s,s.input);
-      if(selection.tags.length)s.input=selection.prompt;
-      s.target=key;save();composer(true);break;
-    }
+    case 'target':pickTeam();break;
     case 'starter':{
       const [,,prompt,format,a,b,mode]=starters[+key];s.input=prompt;s.context.format=format;if(s.team.length===2&&s.team[0].handle==='GPT'&&s.team[1].handle==='Claude'&&s.roles.GPT.name==='Product strategist'&&s.roles.Claude.name==='UX designer')s.roles={GPT:role(a),Claude:role(b)};s.mode=mode;save();toolbar();composer(true);synthesis();break;
     }
     case 'begin':
-      if(!s.input.trim())s.input='Use the shared brief to create a '+s.context.format.toLowerCase()+'.';
+      if(!s.input.trim()){s.input='Use the shared brief to create a '+s.context.format.toLowerCase()+'.';composer();}
       send();break;
     case 'send':send();break;
     case 'stop':stop();break;
@@ -635,7 +682,7 @@ function handle(act,anchor,key){
     case 'import-info':importInfo(msg);break;
     case 'prompt':
       anchor.dataset.label??=anchor.getAttribute('aria-label');
-      copy(manualPrompt(s,key),'Prompt for '+key+' copied',anchor);break;
+      copy(manualPrompt(manualSession(s,db.library,key),key),'Prompt for '+key+' copied',anchor);break;
     case 'settings':settings();break;
   }
 }
@@ -656,6 +703,12 @@ document.addEventListener('keydown',e=>{
   if($('dialog.importer[open]')||el('workspace').inert)return;
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'&&!dialog.open){e.preventDefault();searchDialog();return;}
   if(dialog.open)return;
+  const panel=panelShortcut(e);
+  if(panel&&!directory()){
+    e.preventDefault();
+    if(!e.repeat)togglePanels(panel);
+    return;
+  }
   if(editor&&el('synthesis').contains(document.activeElement)&&!e.isComposing){
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
       e.preventDefault();el('draft-save').click();return;
@@ -691,8 +744,8 @@ draw(s.messages.length>4?'end':'top');closeSide();save();
 
 
 const hub=mountIntegrations({page:el('integrations'),avatar,icon,getSession:()=>s,
- getAccounts:()=>db.accounts,accountInUse:id=>db.sessions.some(item=>item.team.some(m=>m.accountId===id)),
- notice,returnToSession,change:changeTeam});
+ getLibrary:()=>db.library,getAccounts:()=>db.accounts,accountInUse:id=>[db.library,...db.sessions].some(item=>item.team.some(m=>m.accountId===id)),
+ notice,returnToSession,change:changeLibrary});
 const welcome=mountWelcome({
  duo,enter:()=>db.enter,title:()=>s.title+' · Tandem',
  home(){showDirectory(false);closeSide();closePop();closeDialog();$('dialog.importer[open]')?.close();},

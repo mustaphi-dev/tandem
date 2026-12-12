@@ -1,6 +1,5 @@
 #composer .writebar{gap:6px}
-.writebar .mention-btn{color:#676676}
-.writebar .target{min-width:0;max-width:calc(100% - 120px)}
+.writebar .target{min-width:0;max-width:calc(100% - 88px)}
 .target.unresolved{color:#b83346}
 .target .duo .avatar.vendor,.option .duo .avatar.vendor,.intro .duo .avatar.vendor{background:white;border-radius:50%;box-shadow:0 0 0 1.5px white}
 .duo>.avatar:nth-child(n+2){margin-left:-5px}
@@ -34,8 +33,6 @@
 .role-lead .select{max-width:58%;margin:0}
 .role-lead select{text-overflow:ellipsis}
 #tools .basic{margin-left:auto}
-#tools .add-team{margin-left:8px;color:#6d6b79}
-#tools .add-team:hover{color:var(--accent)}
 #pop .option .avatar{flex:none}
 #pop .option span:not(.avatar,.duo){min-width:0}
 #pop .option.danger{color:#b43d4d}
@@ -45,7 +42,6 @@
 .sim.live{background:#eaf8f1;color:#146f5b}
 @media(max-width:600px){
  #tools .basic{padding-inline:7px;margin-right:-5px}
- #tools .add-team{margin-left:2px}
  .by{flex-wrap:wrap;gap:5px 7px}
  .by b{max-width:62%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
  .by:has(.live-badge,.simulated-flag) time{display:none}
@@ -55,4 +51,48 @@
  .writebar .duo .avatar:nth-child(n+3){display:none}
  #tools .basic{font-size:.82rem}
  #tools .mode{font-size:.87rem}
+}
+.writebar .target{font-weight:530;font-size:.875rem;min-height:32px}
+#pop:has(.team-picker){border-radius:16px;padding:0;overflow:hidden}
+.team-picker{display:flex;flex-direction:column;max-height:calc(100dvh - 32px)}
+.pick-head,.pick-foot,.pick-filter,.pick-row>button[role=checkbox]{display:flex;align-items:center;gap:9px}
+.pick-head{padding:12px 14px 9px 16px;font-size:.94rem;letter-spacing:-.02em}
+.pick-head strong{font-weight:615}
+.pick-count{background:var(--lav);color:#5a3dcc;border-radius:7px;font-weight:570;padding:2px 6px;font-size:.8rem}
+.pick-head button,.pick-foot button,.pick-only{color:#646373;border-radius:7px;min-height:30px;padding:3px 7px}
+.pick-head button{margin-left:auto;padding-inline:6px}
+.pick-head button:disabled{visibility:hidden}
+.pick-filter{position:relative;margin:0 13px 7px;flex:none}
+.pick-filter>.icon{position:absolute;color:var(--muted);z-index:1;left:10px;pointer-events:none}
+.pick-filter input{margin:0;height:35px;border-color:#e7e6ed;font-size:.9rem;padding:0 9px 0 33px;background:#f8f8fb}
+.pick-filter input:focus{background:white;border-color:#b9a9f3}
+.pick-list{height:clamp(115px,37dvh,310px);min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 7px}
+.pick-row{position:relative}
+.pick-row>button[role=checkbox]{width:100%;min-height:54px;justify-content:flex-start;text-align:left;padding:7px 11px;gap:12px;border-radius:10px}
+.pick-row button:focus-visible{outline-offset:-2px}
+.pick-row .avatar{width:28px;height:28px}
+.pick-name{display:grid;min-width:0;gap:3px;margin-right:auto}
+.pick-name b{font-weight:560;color:var(--ink);font-size:.94rem}
+.pick-name small{font-size:.8rem;font-weight:430;color:#676674}
+.pick-box{height:18px;width:18px;border:1.5px solid #ceced9;flex:none;display:grid;place-items:center;color:transparent;border-radius:5px}
+.pick-box svg{stroke-width:2.7}
+.pick-row [aria-checked=true] .pick-box{color:white;background:var(--accent);border-color:var(--accent)}
+.pick-row [aria-checked=true]:hover,.pick-row:focus-within [aria-checked=true]{background:#f5f3ff}
+.pick-group{padding:12px 11px 5px;color:var(--muted);border-top:1px solid var(--stroke);margin-top:5px;font-size:.8rem;font-weight:530}
+.pick-empty{padding:22px;text-align:center;color:var(--muted);font-size:.92rem}
+.pick-only{position:absolute;top:50%;right:43px;translate:0 -50%;opacity:0;font-size:.83rem;color:#6440d6}
+.pick-row:hover .pick-only,.pick-row:focus-within .pick-only{opacity:1}
+.pick-row:is(:hover,:focus-within):has(.pick-only:not([hidden])) .pick-name{max-width:calc(100% - 135px)}
+.pick-only:hover:not(:disabled){background:#e9e4ff;color:#5434cc}
+.pick-foot{border-top:1px solid var(--stroke);justify-content:space-between;padding:9px 12px;flex:none}
+.pick-foot [data-pick=done]{background:var(--lav);color:#5b38cb;padding-inline:12px;font-weight:580}
+.pick-foot [data-pick=done]:hover{background:#e7e0ff;color:#532dc6}
+@media(pointer:coarse){
+ .pick-only{display:none}
+ .pick-filter input{font-size:1rem}
+ .pick-row:hover .pick-name{max-width:none}
+}
+@media(max-height:450px){
+ .pick-head{padding-block:2px}
+ .pick-foot{padding-block:3px}
 }

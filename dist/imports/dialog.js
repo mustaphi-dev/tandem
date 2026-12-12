@@ -20,8 +20,8 @@ const sizeLabel=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(
 
 const fileTypes='.md,.markdown,.txt,.json,.zip';
 
-export function openImporter({icon,active,preferNew,commit}){
-  const roles=['You',...active.team.map(m=>m.handle)];
+export function openImporter({icon,active,available=active.team,preferNew,commit}){
+  const roles=['You',...available.map(m=>m.handle)];
   const dialog=document.createElement('dialog');
   dialog.className='wide importer';
   dialog.setAttribute('aria-labelledby','import-title');

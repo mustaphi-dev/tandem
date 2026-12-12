@@ -7,12 +7,12 @@ const matches=(candidate,agent,accountId)=>agent.family===candidate.family&&
   (agent.accountId||'')===accountId&&(!accountId||agent.modelId===candidate.modelId);
 const display=model=>model.name||model.family;
 
-export function mountIntegrations({page,icon,avatar,getSession,getAccounts,change,notice,returnToSession,accountInUse}){
+export function mountIntegrations({page,icon,avatar,getSession,getLibrary,getAccounts,change,notice,returnToSession,accountInUse}){
   let view='explore',search='',source='',detail=null,pending=null,error='',limit=36;
   const $=q=>page.querySelector(q);
   const account=key=>getAccounts().find(a=>a.id===key);
   const choices=()=>source?accountModels(source):catalogue;
-  const selected=option=>getSession().team.filter(item=>matches(option,item,source));
+  const selected=option=>getLibrary().team.filter(item=>matches(option,item,source));
   const sub=(id,label)=>`<button type="button" data-section="${id}" aria-pressed="${view===id}">${label}</button>`;
   const action=(key,title,glyph,cls='bordered',data='')=>`<button type="button" class="${cls}" data-hub="${key}" data-value="${esc(data)}">${glyph?icon(glyph,16):''}${esc(title)}</button>`;
   const empty=(title,line)=>`<div class="catalog-empty">${icon('Search',24)}<strong>${esc(title)}</strong><span>${esc(line)}</span></div>`;
@@ -30,7 +30,7 @@ export function mountIntegrations({page,icon,avatar,getSession,getAccounts,chang
         ${view==='accounts'?'':action('accounts','Connect account','Plug','primary')}
        </div>
        <div class="hub-tabs" role="group" aria-label="Integrations">
-        ${sub('explore','Explore')}${sub('team','In session <span>'+s.team.length+'</span>')}${sub('accounts','Accounts')}
+        ${sub('explore','Explore')}${sub('team','My models <span>'+getLibrary().team.length+'</span>')}${sub('accounts','Accounts')}
        </div>
        ${view==='explore'&&!inDetail?`<div class="hub-tools">
          <label class="model-search">${icon('Search',18)}<input type="search" placeholder="Search models" aria-label="Search models or providers" value="${esc(search)}"></label>
@@ -84,20 +84,20 @@ export function mountIntegrations({page,icon,avatar,getSession,getAccounts,chang
   }
   function teamRow(agent){
     const {handle,family,accountId}=agent;
-    const s=getSession();
+    const s=getLibrary();
     const provider=accountId?esc(account(accountId)?.name||'Disconnected')+(connected(accountId)?' · Live':' · Offline'):'Simulated';
     return `<div class="team-entry">
       ${avatar(family)}
       <div class="team-text"><strong>@${esc(handle)}</strong><small>${esc(agent.name||family)} · ${provider}</small></div>
-      <button type="button" class="team-role" data-act="roles" data-id="${esc(handle)}">${esc(s.roles[handle].name)}</button>
+      <span class="team-role">${esc(s.roles[handle].name)}</span>
       <button class="iconbtn muted" type="button" data-act="prompt" data-id="${esc(handle)}" title="Copy prompt for ${esc(handle)}" aria-label="Copy prompt for ${esc(handle)}">${icon('Copy',17)}</button>
-      <button class="iconbtn muted" type="button" data-hub="remove" data-value="${esc(handle)}" ${s.team.length===1?'disabled title="Keep at least one model"':'title="Remove from session"'} aria-label="Remove ${esc(handle)} from session">${icon('X',17)}</button>
+      <button class="iconbtn muted" type="button" data-hub="remove" data-value="${esc(handle)}" title="Remove from My models" aria-label="Remove ${esc(handle)} from My models">${icon('X',17)}</button>
      </div>`;
   }
   function showTeam(){
     $('.hub-content').innerHTML=`<div class="hub-section">
-      <div class="section-top"><h2>Session models</h2><button type="button" class="bordered" data-act="roles">${icon('SlidersHorizontal',16)}Model roles</button></div>
-      ${getSession().team.map(teamRow).join('')}
+      <div class="section-top"><h2>My models</h2></div>
+      ${getLibrary().team.map(teamRow).join('')||'<p>Choose a model in Explore to add it here.</p>'}
       ${action('browse','Add models','Plus','basic accent add-another')}
     </div>`;
   }
@@ -106,7 +106,7 @@ export function mountIntegrations({page,icon,avatar,getSession,getAccounts,chang
     if(!m)return section('explore');
     const roster=selected(m);
     const suffix=source?account(source)?.name:'';
-    const nickname=nextHandle(getSession(),m.family,suffix);
+    const nickname=nextHandle(getLibrary(),m.family,suffix);
     const price=[m.pricing?.prompt,m.pricing?.completion].map(n=>Number(n)*1e6);
     const free=price.every(n=>n===0);
     const costs=price.every(n=>Number.isFinite(n)&&n>=0)?(free?'Free tokens':'$'+price[0].toFixed(2)+' input · $'+price[1].toFixed(2)+' output per million tokens'):'';
@@ -118,7 +118,7 @@ export function mountIntegrations({page,icon,avatar,getSession,getAccounts,chang
       <form class="profile-form">
         <label>Mention name<div class="handle-field"><span>@</span><input name="handle" required maxlength="24" value="${esc(nickname)}" autocomplete="off" spellcheck="false"></div></label>
         <label>Role<span class="select"><select name="role">${Object.keys(roles).map(r=>`<option ${r===m.role?'selected':''}>${r}</option>`).join('')}</select>${icon('ChevronDown',16)}</span></label>
-        <button type="submit" class="primary">${roster.length?'Add another':'Add to session'}</button>
+        <button type="submit" class="primary">${roster.length?'Add another':'Add to My models'}</button>
       </form>
       <p class="hub-error" role="alert"></p>
       ${!source?'<div class="live-hint">'+icon('Plug',16)+'<span>For live models, </span><button type="button" data-hub="accounts">connect an account</button></div>':''}
@@ -129,29 +129,29 @@ export function mountIntegrations({page,icon,avatar,getSession,getAccounts,chang
       add(m,fields.get('handle').trim(),fields.get('role'));
     };
   }
-  function add(m,handle=nextHandle(getSession(),m.family,source?account(source)?.name:''),job=m.role){
+  function add(m,handle=nextHandle(getLibrary(),m.family,source?account(source)?.name:''),job=m.role){
     const agent={family:m.family,handle};
     if(source)Object.assign(agent,{accountId:source,modelId:m.modelId,name:m.name});
     try{
       change(s=>addMember(s,agent,role(job)));
-      $('[data-section="team"] span').textContent=getSession().team.length;
+      $('[data-section="team"] span').textContent=getLibrary().team.length;
       if(detail!==null)showDetail();
       else{
         showGrid();
         $('[data-hub="detail"].model-add[data-value="'+choices().indexOf(m)+'"]')?.focus({preventScroll:true});
       }
-      notice('@'+handle+' joined the session');
+      notice('@'+handle+' added to My models');
     }catch(err){
       if($('.hub-error'))$('.hub-error').textContent=err.message;else notice(err.message);
     }
   }
   function remove(handle){
-    const agent=member(getSession(),handle);
+    const agent=member(getLibrary(),handle);
     if(!agent)return;
     try{
       change(s=>removeMember(s,handle));
       render(false);
-      notice('@'+handle+' removed from this session');
+      notice('@'+handle+' removed from My models');
     }catch(err){notice(err.message);}
   }
   function showAccounts(){
@@ -230,7 +230,7 @@ export function mountIntegrations({page,icon,avatar,getSession,getAccounts,chang
       case 'disconnect':disconnect(value);change(()=>{});showAccounts();notice('Disconnected in this tab');break;
       case 'reconnect':authorize(account(value));break;
       case 'forget':{
-        if(accountInUse(value))return notice('Remove this account’s models from your sessions first.');
+        if(accountInUse(value))return notice('Remove this account’s models from My models and your sessions first.');
         const list=getAccounts();
         const index=list.findIndex(a=>a.id===value);
         if(index===-1)break;

@@ -1,3 +1,4 @@
+import {panelKeys} from './shortcuts.js';
 import {esc} from './markup.js';
 
 const titleLine=(heading,detail)=>`<span class="panel-text"><strong>${esc(heading)}</strong><span>${esc(detail)}</span></span>`;
@@ -7,11 +8,12 @@ export function helpContent({icon,enter,modifier}){
     ['Send message',...(enter?[]:[modifier]),'Enter'],
     ['New line','Shift','Enter'],
     ['Save synthesis',modifier,'S'],
+    ...panelKeys.map(({digit,label})=>[label,modifier,'Shift',digit]),
     ['Close menu or dialog','Esc']
   ];
   const guide=[
     ['SlidersHorizontal','Model roles','Choose who starts and what each model does.'],
-    ['AtSign','Mentions','Type @name for one model or @all for everyone.'],
+    ['AtSign','Session models','Choose models below your message or type @name. @all reaches this session.'],
     ['MessagesSquare','Feedback','Use a reply’s ••• menu to ask for a critique.'],
     ['FilePenLine','Synthesis','Collect replies, edit the draft and save a version.']
   ];

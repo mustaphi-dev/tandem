@@ -1,19 +1,28 @@
 import {mentionRange,replaceMention,candidates,route,all} from './models.js';
 import {esc} from './markup.js';
 
-export function attachMentions({input,list,audience,session,avatars,icon,accountName,connected,send,canEnter,change,openModels}){
+export function attachMentions({input,list,audience,session,avatars,avatar,pool,icon,accountName,connected,send,canEnter,change,openModels}){
   let position=0,range,items=[];
-  const description=item=>item.accountId?
-    (connected(item.accountId)?'Live':'Offline')+' · '+(accountName(item.accountId)||item.title):item.title;
-  const iconFor=item=>item.handle===all?'<span class="all-mark">'+icon('UsersRound',17)+'</span>':avatars([item.handle]);
+  function description(item,options){
+    if(item.handle===all)return 'Session models';
+    if(item.accountId)return (connected(item.accountId)?'Live':'Offline')+' · '+accountName(item.accountId);
+    return options.examples.has(item.handle)?'Simulated':item.title;
+  }
+  const iconFor=item=>item.handle===all?'<span class="all-mark">'+icon('UsersRound',17)+'</span>':avatar(item.family);
   function target(){
     const {keys,unknown,everyone}=route(session,input.value);
-    const partial=unknown.length===1&&range?.query===unknown[0].toLowerCase()&&items.length&&!list.hidden;
-    const label=partial?'Choose a model':unknown.length?'Unknown mention':everyone?'All models':keys.length===1?keys[0]:keys.length+' models';
-    audience.innerHTML=(partial?icon('AtSign',16):unknown.length?icon('CircleHelp',16):avatars(keys))+'<span class="truncate">'+esc(label)+'</span>'+icon('ChevronDown',14);
-    audience.title=partial?'Choose a model':unknown.length?'Not in this session: @'+unknown.join(' @'):'Send to '+keys.join(', ');
-    audience.setAttribute('aria-label','Send to '+label);
-    audience.classList.toggle('unresolved',!partial&&!!unknown.length);
+    const pending=!list.hidden&&items.length&&unknown.length===1&&range?.query===unknown[0].toLowerCase();
+    const missing=unknown.length&&!pending;
+    const label=missing?'Unknown mention':!session.team.length?'Select models':
+      keys.length===1?keys[0]:keys.length+' models';
+    audience.title=missing?'Unknown model: @'+unknown.join(' @'):
+      !session.team.length?'Select models':(everyone?'Session models: ':'Send to ')+keys.join(', ');
+    audience.innerHTML=(missing?icon('CircleHelp',16):session.team.length?avatars(keys):icon('UsersRound',17))+
+      '<span class="truncate">'+esc(label)+'</span>'+icon('ChevronDown',14);
+    audience.setAttribute('aria-label','Select models for this session'+(session.team.length?', '+session.team.length+' selected':''));
+    audience.classList.toggle('unresolved',!!missing);
+    input.placeholder=session.team.length===1?'Message '+session.team[0].handle+'…':
+      session.team.length?'Message the team or type @ to mention…':'Type @ to add a model or write a message…';
   }
   function hide(){
     list.hidden=true;
@@ -32,14 +41,16 @@ export function attachMentions({input,list,audience,session,avatars,icon,account
   function suggest(){
     range=mentionRange(input.value,input.selectionStart);
     if(!range||input.selectionStart!==input.selectionEnd){hide();return;}
-    items=candidates(session,range.query);
+    const options=pool();
+    items=candidates(options,range.query).filter(item=>
+      item.handle===all?session.team.length:range.query||!options.examples.has(item.handle)||options.team.length===options.examples.size);
     const exact=items.findIndex(item=>item.handle.toLowerCase()===range.query);
-    if(items.length===1&&exact===0){hide();return;}
+    if(items.length===1&&exact===0&&session.team.some(m=>m.handle===items[0].handle)){hide();return;}
     position=Math.max(0,exact);
     list.innerHTML=items.map((item,i)=>`<button type="button" tabindex="-1" id="suggest-${i}" data-index="${i}" role="option">
-      ${iconFor(item)}<strong>@${esc(item.handle)}</strong><span class="truncate">${esc(description(item))}</span>
+      ${iconFor(item)}<strong>@${esc(item.handle)}</strong><span class="truncate">${esc(description(item,options))}</span>
     </button>`).join('')+
-      `<button type="button" tabindex="-1" data-index="${items.length}" id="suggest-${items.length}" role="option" class="add-models">${icon('Plus',17)}Add models</button>`;
+      `<button type="button" tabindex="-1" data-index="${items.length}" id="suggest-${items.length}" role="option" class="add-models">${icon('Plus',17)}Integrations</button>`;
     list.hidden=false;
     input.setAttribute('aria-expanded','true');
     highlight();
@@ -48,7 +59,7 @@ export function attachMentions({input,list,audience,session,avatars,icon,account
     hide();
     if(index===items.length){
       if(!range.query)input.setRangeText('',range.start,range.end,'end');
-      session.input=input.value;change();target();
+      session.input=input.value;change(input.selectionStart);target();
       return openModels();
     }
     const replacement=replaceMention(input.value,range,items[index].handle);
@@ -57,13 +68,11 @@ export function attachMentions({input,list,audience,session,avatars,icon,account
   }
   function update(){
     session.input=input.value;
-    change();suggest();target();
+    change(input.selectionStart);suggest();target();
   }
-  function insert(){
-    const start=input.selectionStart,end=input.selectionEnd;
-    const prefix=start&&!/\s/.test(input.value[start-1])?' @':'@';
-    input.setRangeText(prefix,start,end,'end');
-    input.focus();update();
+  function refresh(){
+    if(input.value!==session.input)input.value=session.input;
+    hide();target();
   }
   input.oninput=update;
   input.onclick=suggest;
@@ -98,5 +107,5 @@ export function attachMentions({input,list,audience,session,avatars,icon,account
     if(option)choose(+option.dataset.index);
   };
   target();
-  return {insert,hide};
+  return {refresh,hide};
 }

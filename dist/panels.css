@@ -1,4 +1,4 @@
-dialog.utility{width:32.5rem;height:min(25rem,92dvh);--gutter:24px}
+dialog.utility{width:32.5rem;height:min(32rem,92dvh);--gutter:24px}
 .utility form{height:100%}
 .utility .modal-head{padding:18px calc(var(--gutter) - 6px) 16px var(--gutter)}
 .utility .modal-body{flex:1;display:flex;flex-direction:column;padding:0;overflow:hidden}
@@ -24,12 +24,12 @@ dialog.utility{width:32.5rem;height:min(25rem,92dvh);--gutter:24px}
 .panel-entry a:hover{text-decoration:underline}
 .api-note{padding:17px 0 0}
 .api-note p{margin-top:4px;font-size:.94rem;line-height:1.48}
-.keybinding{justify-content:space-between;font-size:.965rem;padding:9px 1px;min-height:48px}
+.keybinding{justify-content:space-between;font-size:.965rem;padding:6px 1px;min-height:43px}
 .keybinding span{gap:5px}
 .keybinding kbd{font-size:.84rem;min-width:28px;text-align:center;line-height:1.35;color:#50505e;background:#f8f8fa;padding:4px 7px;box-shadow:0 1px 0 #dddde7}
 .guide-item{min-height:61px;padding:8px 1px}
 @media(max-width:540px){
- dialog.utility{--gutter:17px;height:min(27rem,92dvh)}
+ dialog.utility{--gutter:17px}
  .utility .modal-head{padding-block:15px 13px}
  .panel-entry{gap:10px}
  .panel-entry .bordered{padding:0 9px;gap:5px}

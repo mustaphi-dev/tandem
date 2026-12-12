@@ -53,7 +53,7 @@
 .team-text strong,.team-text small{display:block;overflow-wrap:anywhere;line-height:1.5}
 .team-text strong{font-weight:590;letter-spacing:-.025em}
 .team-text small,.hub-section p{font-size:.9rem;color:#696977;line-height:1.5}
-.team-role{padding:6px 10px;background:#f6f5fb;color:#59566b;border-radius:8px;overflow-wrap:anywhere;white-space:normal;max-width:36%;text-align:left}
+.team-role{font-size:.875rem;font-weight:510;padding:6px 10px;background:#f6f5fb;color:#59566b;border-radius:8px;overflow-wrap:anywhere;white-space:normal;max-width:36%;text-align:left}
 .team-entry button.iconbtn{width:36px;height:36px}
 .hub-section .bordered{height:36px;font-size:.875rem;padding-inline:12px}
 .add-another{margin:17px 0 0 -8px;color:var(--accent)}

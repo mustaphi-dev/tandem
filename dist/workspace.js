@@ -27,10 +27,11 @@ export const roles={
 export const formats=['Product brief','Action plan','Technical spec','Decision memo','Creative brief','Research plan','Outline','Custom'];
 export const role=name=>({name,task:roles[name]});
 export function blank(source){
-  return {id:id(),title:'New session',updated:Date.now(),mode:'Co-create',lead:source?.lead||'GPT',target:all,team:source?structuredClone(source.team):initialTeam(),input:'',
+  return {id:id(),title:'New session',updated:Date.now(),mode:'Co-create',lead:source?.lead??'GPT',target:all,team:source?structuredClone(source.team):initialTeam(),input:'',
     roles:source?structuredClone(source.roles):{GPT:role('Product strategist'),Claude:role('UX designer')},
     context:{brief:'',audience:'',constraints:'',format:'Product brief'},messages:[],versions:[]};
 }
+export const freshSession=()=>blank({lead:'',team:[],roles:{}});
 export function add(s,author,text,extra={}){
   const m={id:id(),author,text,role:s.roles[author]?.name,time:Date.now(),...extra};
   s.messages.push(m);s.updated=Date.now();return m;

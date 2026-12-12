@@ -1,4 +1,4 @@
-import {blank,compact,id,titleFrom,models} from '../workspace.js';
+import {freshSession,compact,id,titleFrom,models} from '../workspace.js';
 import {speaker} from './parse.js';
 
 // Long exports can be filtered in the review. Apply the budgets to what
@@ -42,14 +42,14 @@ export function selectedStats(rows){
   }
   return {count,characters,duplicates};
 }
-export function makeSession({target,title,rows,source,teamSource}){
+export function makeSession({target,title,rows,source}){
   const {count,characters}=selectedStats(rows);
   if(!count)throw new Error('Select at least one message.');
   if(count>maxMessages||characters>maxCharacters)throw new Error('Select up to 1,000 messages and 800,000 characters per import.');
   const selected=rows.filter(m=>m.chosen);
   const time=Date.now();
   const batch=id();
-  const session=target?{...target,context:{...target.context},messages:[...target.messages]}:blank(teamSource);
+  const session=target?{...target,context:{...target.context},messages:[...target.messages]}:freshSession();
   const empty=!session.messages.length;
   if(!target)session.title=compact(title,100)||'Imported conversation';
   else if(empty&&session.title==='New session')session.title=compact(title,100)||'Imported conversation';
@@ -71,7 +71,7 @@ export function makeSession({target,title,rows,source,teamSource}){
 
 // Do not mutate the open session before the browser accepts the full write.
 export function commitImport(db,options,persist){
-  const session=makeSession({...options,teamSource:db.sessions.find(item=>item.id===db.active)});
+  const session=makeSession(options);
   const sessions=options.target?db.sessions.map(t=>t.id===session.id?session:t):[session,...db.sessions];
   const next={...db,sessions,active:session.id};
   try{persist(JSON.stringify(next));}

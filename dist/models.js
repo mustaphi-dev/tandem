@@ -28,8 +28,8 @@ export const member=(s,handle)=>s.team.find(item=>item.handle===handle);
 export const initialTeam=()=>defaults.map(family=>({family,handle:family}));
 
 export function migrate(s){
-  if(!s.team?.length)s.team=initialTeam();
-  if(!member(s,s.lead))s.lead=s.team[0].handle;
+  if(!Array.isArray(s.team))s.team=initialTeam();
+  if(!member(s,s.lead))s.lead=s.team[0]?.handle||'';
   if(!member(s,s.target))s.target=all;
   return s;
 }
@@ -48,10 +48,10 @@ export function addMember(s,item,role){
   if(catalogue.some(m=>m.family!==item.family&&[m.family.toLowerCase(),m.alias].includes(handle.toLowerCase())))throw new Error('That name belongs to another model.');
   s.team.push({...item});
   s.roles[handle]={...role};
+  if(!s.lead)s.lead=handle;
   s.target=all;
 }
 export function removeMember(s,handle){
-  if(s.team.length<=1)throw new Error('Add another model first.');
   s.team=s.team.filter(x=>x.handle!==handle);
   delete s.roles[handle];
   migrate(s);
@@ -82,20 +82,38 @@ function resolve(s,tag){
 }
 // Ignore code samples when resolving recipients. Email addresses are not mentions.
 const codeSample=/^```[^\n]*\n[\s\S]*?^(?:```)[^\n]*|^~~~[^\n]*\n[\s\S]*?^~~~[^\n]*|`[^`\n]*`/gm;
+function scanMentions(s,text,visit){
+  const code=[...text.matchAll(codeSample)];
+  let i=0;
+  return text.replace(tagPattern,(value,space,tag,index)=>{
+    const at=index+space.length;
+    while(i<code.length&&at>=code[i].index+code[i][0].length)i++;
+    if(i<code.length&&at>=code[i].index)return value;
+    return visit(resolve(s,tag),tag,at)?space:value;
+  });
+}
 export function route(s,text){
   const tags=new Set(),unknown=new Set();
-  const code=[...text.matchAll(codeSample)];
-  const prompt=text.replace(tagPattern,(value,space,tag,index)=>{
-    const at=index+space.length;
-    if(code.some(match=>at>=match.index&&at<match.index+match[0].length))return value;
-    const handle=resolve(s,tag);
-    if(!handle){unknown.add(tag);return value;}
+  const prompt=scanMentions(s,text,(handle,tag)=>{
+    if(!handle){unknown.add(tag);return false;}
     tags.add(handle);
-    return space;
+    return true;
   }).replace(/^[\s,:;]+/,'').trim();
   const everyone=tags.has(all)||(!tags.size&&!member(s,s.target));
-  const keys=everyone?[s.lead,...memberNames(s).filter(n=>n!==s.lead)]:tags.size?[...tags]:[s.target];
+  const keys=everyone?[s.lead,...memberNames(s).filter(n=>n!==s.lead)].filter(Boolean):tags.size?[...tags]:[s.target];
   return {keys,unknown:[...unknown],tags:[...tags],prompt:tags.size?prompt:text.trim(),everyone};
+}
+export function namedModels(pool,text,caret){
+  const handles=new Set();
+  const editing=caret==null?null:mentionRange(text,caret);
+  scanMentions(pool,text,(handle,tag,at)=>{
+    if(handle&&handle!==all&&at!==editing?.start)handles.add(handle);
+  });
+  return [...handles];
+}
+export function withoutMentions(s,text,removed){
+  const result=scanMentions(s,text,handle=>removed.has(handle));
+  return result===text?text:result.replace(/^[ ,;:]+/,'');
 }
 export function mentionRange(text,caret){
   const match=/(^|[\s([{,;:])@([\w-]*)$/.exec(text.slice(0,caret));

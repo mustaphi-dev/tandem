@@ -79,10 +79,12 @@ test('removal keeps contributions and resets invalid lead/target, including sing
  assert.equal(s.roles.Gemini,undefined);
  removeMember(s,'GPT');
  assert.deepEqual(authors(simulate(s,'@all try again')),['Claude']);
- assert.throws(()=>removeMember(s,'Claude'));
+ removeMember(s,'Claude');
+ assert.deepEqual(route(s,'@all').keys,[]);
+ assert.deepEqual(simulate(s,'Continue'),[]);
 });
 
-test('new sessions and imports copy the team without sharing mutable roles or session history',()=>{
+test('explicit copies retain roles while imported sessions start without participants',()=>{
  const s=team();
  add(s,'Gemini','Interview ten people.');
  const fresh=blank(s);
@@ -92,7 +94,7 @@ test('new sessions and imports copy the team without sharing mutable roles or se
  assert.notEqual(s.roles.Gemini.task,fresh.roles.Gemini.task);
  const rows=parseTranscript(exportTranscript(s)).chats[0].messages.map(m=>({...m,chosen:true}));
  const imported=commitImport({sessions:[s],active:s.id},{title:'Research',rows,source:{kind:'file'}},()=>{}).sessions[0];
- assert.deepEqual(memberNames(imported),memberNames(s));
+ assert.deepEqual(memberNames(imported),[]);
  assert.equal(imported.messages[0].author,'Gemini');
  assert.equal(imported.messages[0].simulated,true);
  assert.equal(imported.messages[0].manual,true);

@@ -18,6 +18,18 @@ The 18 built-in model families use local simulations. Optional live access uses 
 
 Session data stays in the browser. Live credentials stay in memory until disconnect or reload. Use HTTPS or localhost for live sign-in.
 
+## Sessions
+
+Add profiles under **Integrations → My models**. A new workspace session starts with no models selected. Use the dropdown below your message to choose one or more, or type a name such as `@Gemini`. Each mention adds the model to the session. Named models answer that message, and `@all` reaches the current session. Removing a model leaves its earlier replies in the conversation.
+
+Use Command on macOS or Control elsewhere with Shift and one of these keys.
+
+| Key | Action |
+| --- | --- |
+| 1 | Toggle the session sidebar |
+| 2 | Toggle synthesis |
+| 0 | Hide both panels or reopen both |
+
 ## Tests
 
 Use Node.js 24 to run the test suite. Live requests are mocked.
