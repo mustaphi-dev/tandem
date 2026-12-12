@@ -1,113 +1,140 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
-import {authorization,finishConnection,connected,accountModels,disconnect,complete} from '../dist/openrouter.js';
-import {blank,add,role,simulate} from '../dist/workspace.js';
-import {addMember,liveModels} from '../dist/models.js';
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { authorization, start, finish, loadKey } from '../server/oauth.ts'
+import { sqlite } from '../server/local.ts'
+import { api } from '../server/api.ts'
+import { accounts } from '../server/database.ts'
+import { liveModels } from '../src/models.ts'
 
-test('sign-in carries a unique state and SHA-256 challenge, keeping the verifier local',async()=>{
- const callback='https://example.com/connect.html';
- const verifier='sufficiently-long-test-string-for-the-proof-key-exchange';
- const {origin,searchParams}=new URL(await authorization(callback,verifier,'test-state'));
- assert.equal(origin,'https://openrouter.ai');
- assert.equal(searchParams.get('code_challenge_method'),'S256');
- assert.equal(searchParams.get('code_challenge'),createHash('sha256').update(verifier).digest('base64url'));
- assert.equal(searchParams.get('state'),'test-state');
- assert.equal(searchParams.get('callback_url'),callback);
- assert.ok(!searchParams.toString().includes(verifier));
-});
+test('sign-in carries a unique state and SHA-256 challenge, keeping the verifier local', async () => {
+  const callback = 'https://example.com/connect.html'
+  const verifier = 'sufficiently-long-test-string-for-the-proof-key-exchange'
+  const { origin, searchParams } = new URL(await authorization(callback, verifier, 'test-state'))
+  assert.equal(origin, 'https://openrouter.ai')
+  assert.equal(searchParams.get('code_challenge_method'), 'S256')
+  assert.equal(
+    searchParams.get('code_challenge'),
+    createHash('sha256').update(verifier).digest('base64url'),
+  )
+  assert.equal(searchParams.get('state'), 'test-state')
+  assert.equal(searchParams.get('callback_url'), callback)
+  assert.ok(!searchParams.toString().includes(verifier))
+})
 
-const catalogue=[
- {id:'google/gemini-test',name:'Google: Gemini Test',pricing:{prompt:0,completion:0}},
- {id:'google/gemma-test',name:'Google: Gemma Test'},
- {id:'other/chat',name:'Other: Chat'},
- {id:'other/image-only',architecture:{output_modalities:['image']}},
- {id:'other/speech',architecture:{input_modalities:['audio']}},
- {id:'openrouter/auto'}
-];
-test('live catalog keeps text variants and separates families from the same provider',()=>{
- const models=liveModels(catalogue);
- assert.deepEqual(models.map(x=>x.family),['Gemini','Gemma','AI-other']);
- assert.equal(models[0].name,'Gemini Test');
-});
+const catalogue = [
+  { id: 'google/gemini-test', name: 'Google: Gemini Test', pricing: { prompt: 0, completion: 0 } },
+  { id: 'google/gemma-test', name: 'Google: Gemma Test' },
+  { id: 'other/chat', name: 'Other: Chat' },
+  { id: 'other/image-only', architecture: { output_modalities: ['image'] } },
+  { id: 'other/speech', architecture: { input_modalities: ['audio'] } },
+  { id: 'openrouter/auto' },
+]
+test('live catalog keeps text variants and separates families from the same provider', () => {
+  const models = liveModels(catalogue)
+  assert.deepEqual(
+    models.map((x) => x.family),
+    ['Gemini', 'Gemma', 'AI-other'],
+  )
+  assert.equal(models[0].name, 'Gemini Test')
+})
 
-test('two accounts route separate live requests and keep credentials out of saved sessions',async t=>{
- const requests=[];
- t.mock.method(globalThis,'fetch',async(url,opts)=>{
-   const body=opts.body&&JSON.parse(opts.body);
-   assert.equal(opts.credentials,'omit');
-   assert.equal(opts.referrerPolicy,'no-referrer');
-   if(url.endsWith('/auth/keys')){
-     assert.equal(body.code_verifier,'verify-'+body.code);
-     assert.equal(body.code_challenge_method,'S256');
-     return Response.json({key:'mock-key-'+body.code});
-   }
-   if(url.endsWith('/models'))return Response.json({data:catalogue});
-   assert.ok(url.endsWith('/chat/completions'));
-   requests.push({body,auth:opts.headers.Authorization});
-   return Response.json({choices:[{message:{content:'  Done.  '}}]});
- });
- const s=blank();
- for(const id of ['work','personal']){
-   t.after(()=>disconnect(id));
-   await finishConnection(id,id,'verify-'+id);
-   assert.equal(connected(id),true);
-   const m=accountModels(id)[0];
-   addMember(s,{family:m.family,name:m.name,modelId:m.modelId,handle:'Gemini-'+id,accountId:id},role('Engineer'));
- }
- const text='@Gemini-personal @Gemini-work Design a photo library';
- add(s,'You',text);
- const keys=simulate(s,text).map(r=>r.author);
- assert.deepEqual(keys,['Gemini-personal','Gemini-work']);
- assert.equal(requests.length,0);
- const signal=new AbortController().signal;
- for(const key of keys){
-   const agent=s.team.find(m=>m.handle===key);
-   const answer=await complete({session:s,agent,keys,signal});
-   add(s,key,answer,{live:true});
- }
- assert.equal(requests.length,2);
- assert.deepEqual(requests.map(r=>r.auth),['Bearer mock-key-personal','Bearer mock-key-work']);
- assert.equal(requests[0].body.model,'google/gemini-test');
- assert.match(requests[1].body.messages[1].content,/Gemini-personal — Done/);
- assert.doesNotMatch(JSON.stringify(s),/mock-key|verify-/);
- disconnect('work');
- assert.ok(!connected('work')&&connected('personal'));
- assert.deepEqual(accountModels('work'),[]);
- await assert.rejects(complete({session:s,agent:s.team[2],keys,signal}),/Reconnect/);
- assert.equal(requests.length,2);
-});
-
-test('a rejected live request never falls back to simulation or retries',async t=>{
- let calls=0;
- t.mock.method(globalThis,'fetch',async url=>{
-   if(url.endsWith('/auth/keys'))return Response.json({key:'mock'});
-   if(url.endsWith('/models'))return Response.json({data:catalogue});
-   calls++;
-   return Response.json({error:'Unexpected service details'},{status:402});
- });
- t.after(()=>disconnect('example'));
- await finishConnection('example','fake','verifier');
- const session=blank();
- const agent={accountId:'example',handle:'GPT',modelId:'google/gemini-test'};
- const signal=new AbortController().signal;
- await assert.rejects(complete({session,agent,keys:['GPT'],signal}),/credits/);
- await assert.rejects(complete({session,agent:{...agent,modelId:'unknown'},keys:['GPT'],signal}),/unavailable/);
- assert.equal(calls,1);
- assert.equal(session.messages.length,0);
-});
-test('an expired connection switches offline without affecting the other account',async t=>{
- t.mock.method(globalThis,'fetch',async (url,opts)=>{
-   if(url.endsWith('/auth/keys'))return Response.json({key:'mock-'+JSON.parse(opts.body).code});
-   if(url.endsWith('/models'))return Response.json({data:catalogue});
-   return new Response('',{status:401});
- });
- for(const id of ['home','school']){
-   t.after(()=>disconnect(id));
-   await finishConnection(id,id,'verifier');
- }
- const agent={accountId:'home',handle:'GPT',modelId:'google/gemini-test'};
- await assert.rejects(complete({session:blank(),agent,keys:['GPT'],signal:new AbortController().signal}),/Reconnect/);
- assert.equal(connected('home'),false);
- assert.equal(connected('school'),true);
-});
+function setup(t, status = 200) {
+  const secret = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
+  const db = sqlite()
+  const env = { db, owner: 'alice', secret, display: 'Alice' }
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const body = options.body && JSON.parse(options.body)
+    if (url.endsWith('/auth/keys')) {
+      assert.equal(body.code_challenge_method, 'S256')
+      assert.ok(body.code_verifier.length > 43)
+      return Response.json({ key: 'key-' + body.code })
+    }
+    calls.push({ url, body, auth: options.headers.Authorization })
+    if (url.endsWith('/models/user')) return Response.json({ data: catalogue })
+    return new Response('data: [DONE]\n\n', { status })
+  })
+  const post = (path, body) =>
+    api.request(
+      '/api/' + path,
+      {
+        method: 'POST',
+        headers: { 'X-Tandem': '1', 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+      env,
+    )
+  async function authorize(id) {
+    const res = await post('oauth/start', { id })
+    const { searchParams } = new URL((await res.json()).url)
+    assert.equal(searchParams.get('limit'), '1')
+    const callback = await api.request(
+      '/api/oauth/callback?code=' + id + '&state=' + searchParams.get('state'),
+      {},
+      env,
+    )
+    assert.equal(callback.status, 303)
+    assert.equal(callback.headers.get('location'), '/connected.html#' + id)
+  }
+  return { env, post, authorize, calls }
+}
+test('the account key stays encrypted, OAuth state is single-use, bound to its owner, and never exported', async (t) => {
+  const {
+    env: { db, owner, secret },
+    post,
+  } = setup(t)
+  const url = new URL(await start(db, owner, 'work', 'https://example.org'))
+  const state = url.searchParams.get('state')
+  await assert.rejects(finish(db, 'another', secret, 'private', state))
+  assert.equal(await finish(db, owner, secret, 'private', state), 'work')
+  await assert.rejects(finish(db, owner, secret, 'private', state))
+  const [row] = await db.orm.select().from(accounts).all()
+  assert.doesNotMatch(JSON.stringify(row), /key-private/)
+  assert.equal((await loadKey(db, owner, 'work', secret)).value, 'key-private')
+  assert.equal(await loadKey(db, 'another', 'work', secret), undefined)
+  await assert.rejects(loadKey(db, owner, 'work', Buffer.alloc(32).toString('base64')))
+  const r = await post('models', { accountId: 'work' })
+  assert.equal(r.status, 200)
+  assert.doesNotMatch(await r.text(), /key-private/)
+})
+test('each model call uses its own account and the server refuses an oversized prompt', async (t) => {
+  const { authorize, post, calls } = setup(t)
+  for (const id of ['work', 'home']) await authorize(id)
+  for (const kind of ['reply', 'synthesis']) {
+    const accountId = kind === 'reply' ? 'home' : 'work'
+    const res = await post(kind, { accountId, model: 'google/gemini-test', prompt: 'hello' })
+    assert.equal(res.status, 200)
+    assert.match(await res.text(), /DONE/)
+  }
+  assert.deepEqual(
+    calls.map((x) => x.auth),
+    ['Bearer key-home', 'Bearer key-work'],
+  )
+  assert.ok(calls.every((x) => x.body.stream && x.body.messages[0].content === 'hello'))
+  assert.deepEqual(
+    calls.map((x) => x.body.max_tokens),
+    [1500, 4000],
+  )
+  assert.equal(
+    (await post('reply', { accountId: 'work', model: 'google/gemini-test', prompt: 'x'.repeat(24001) }))
+      .status,
+    400,
+  )
+  assert.equal(calls.length, 2)
+})
+for (const status of [401, 402, 429])
+  test('provider ' + status + ' does not cause retries or sign out another account', async (t) => {
+    const {
+      authorize,
+      post,
+      calls,
+      env: { db, secret, owner },
+    } = setup(t, status)
+    for (const id of ['work', 'home']) await authorize(id)
+    const res = await post('reply', { accountId: 'work', model: 'google/gemini-test', prompt: 'hello' })
+    assert.equal(res.ok, false)
+    assert.equal(!!(await loadKey(db, owner, 'work', secret)), status !== 401)
+    assert.ok(await loadKey(db, owner, 'home', secret))
+    assert.equal(calls.length, 1)
+  })

@@ -1,0 +1,121 @@
+import { buildPrompt, takeaway } from './prompt.ts'
+import type { Agent, Session, Stream, Turn, Version } from './types.ts'
+import { route, member } from '../src/models.ts'
+export type Step = { agent: Agent; index: number; text: string; done?: Turn }
+export type Runner = {
+  live: Stream
+  simulate: (session: Session, agent: Agent, signal: AbortSignal) => AsyncIterable<string>
+  signal: AbortSignal
+  onStep?: (event: Step) => void
+}
+const errorText = (error: unknown) => (error instanceof Error ? error.message : 'The model did not reply.')
+export function recipients(session: Session, text: string) {
+  const result = route(session, text)
+  if (result.unknown.length || !result.keys.length || !result.prompt)
+    throw new Error('Choose a model and write a message.')
+  return result.keys.map((name) => {
+    const agent = member(session, name)
+    if (!agent) throw new Error('Model unavailable.')
+    return agent
+  })
+}
+// The caller appends the user message first. Never read a mutable UI session
+// after a request starts. Only completed contributions feed subsequent steps.
+export async function runRound(session: Session, agents: Agent[], options: Runner) {
+  const { signal, onStep } = options
+  const context = structuredClone(session)
+  async function step(agent: Agent, index: number) {
+    if (signal.aborted) return
+    const view = { ...context, messages: context.messages.slice() }
+    let text = ''
+    const turn: Turn = {
+      id: crypto.randomUUID(),
+      author: agent.handle,
+      family: agent.family,
+      role: view.roles[agent.handle].name,
+      live: !!agent.accountId,
+      originalModel: agent.name,
+      time: Date.now(),
+      text: '',
+    }
+    const quote = view.messages.find((m) => m.id === view.quoteId)
+    const previous = view.messages.at(-1)
+    const peer = previous?.author !== 'You' ? previous : undefined
+    if (quote)
+      turn.note =
+        (/critique|review|challenge/i.test(view.messages.findLast((m) => m.author === 'You')?.request || '')
+          ? 'Reviewing '
+          : 'Replying to ') + quote.author
+    else if (view.mode === 'Parallel') turn.note = 'Independent take'
+    else if (peer && view.mode === 'Critique') turn.note = 'Reviewing ' + peer.author
+    else if (peer && view.mode === 'Handoff') turn.note = 'Continuing ' + peer.author + '’s work'
+    onStep?.({ agent, index, text })
+    try {
+      const stream = agent.accountId
+        ? options.live({ agent, prompt: buildPrompt(view, agent), kind: 'reply', signal })
+        : options.simulate(view, agent, signal)
+      for await (const delta of stream) {
+        if (signal.aborted) return
+        text += delta
+        onStep?.({ agent, index, text })
+      }
+      if (signal.aborted) return
+      const match = /\n+\s*(?:\*\*)?Takeaway\s*:(?:\*\*)?\s*(.+)\s*$/i.exec(text)
+      turn.text = (match ? text.slice(0, match.index) : text).trim()
+      if (!turn.text) throw new Error('No text returned.')
+      turn.takeaway = takeaway(match?.[1] || turn.text)
+    } catch (error) {
+      if (signal.aborted) return
+      turn.error = errorText(error)
+      turn.text = text.trim()
+    }
+    turn.time = Date.now()
+    if (!turn.error && context.mode !== 'Parallel') context.messages.push(turn)
+    onStep?.({ agent, index, text: turn.text, done: turn })
+    return turn
+  }
+  if (context.mode === 'Parallel') return Promise.all(agents.map(step))
+  const turns = []
+  for (const [i, agent] of agents.entries()) {
+    if (signal.aborted) break
+    turns.push(await step(agent, i))
+  }
+  return turns
+}
+export async function synthesize(
+  session: Session,
+  agent: Agent,
+  stream: Stream,
+  signal: AbortSignal,
+  onText?: (text: string) => void,
+): Promise<Version> {
+  const previous = session.versions.at(-1)
+  const base = {
+    at: session.messages.length,
+    context: JSON.stringify(session.context),
+    number: (previous?.number || 0) + 1,
+  }
+  let text = ''
+  for await (const chunk of stream({
+    kind: 'synthesis',
+    agent,
+    prompt: buildPrompt(session, agent, 'synthesis'),
+    signal,
+  })) {
+    signal.throwIfAborted()
+    text += chunk
+    onText?.(text)
+  }
+  signal.throwIfAborted()
+  text = text
+    .trim()
+    .replace(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i, '$1')
+    .trim()
+  if (!text) throw new Error('The editor returned an empty draft.')
+  return {
+    ...base,
+    text,
+    time: Date.now(),
+    tag: 'Synthesis · @' + agent.handle + (agent.accountId ? '' : ' · Simulated'),
+  }
+}

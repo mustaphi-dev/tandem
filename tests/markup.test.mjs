@@ -1,28 +1,27 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {renderDocument} from '../dist/markup.js';
-
-test('The saved panel and preview render identical text and formatting',()=>{
- const session={title:'Example',cover:true};
- const text='  # A new title\n\n## Priorities\n**Launch** this month.\n- Edit\n- Review\n\nNext steps.  ';
- const preview=renderDocument(text,session);
- const editAction='<button>Edit</button>';
- assert.equal(renderDocument(text.trim(),session,editAction).replace(editAction,''),preview);
- assert.match(preview,/<img class="cover"/);
- assert.match(preview,/<h1>A new title<\/h1>/);
- assert.match(preview,/<h3>Priorities<\/h3>/);
- assert.match(preview,/<strong>Launch<\/strong>/);
- assert.match(preview,/<ul><li>Edit<\/li><li>Review<\/li><\/ul><p>Next steps.<\/p>/);
-});
-test('Untitled drafts use the session title without adding a cover',()=>{
- const html=renderDocument('A working draft',{title:'Shared notes'});
- assert.match(html,/<h1>Shared notes<\/h1>/);
- assert.match(html,/<p>A working draft<\/p>/);
- assert.doesNotMatch(html,/<img/);
-});
-test('Typed HTML stays visible as text in the title and body',()=>{
- const html=renderDocument('# <b>Chapters</b>\n**<img src=x>**\n- <script>test</script>',{title:'Example'});
- assert.doesNotMatch(html,/<(?:b|img|script)\b/);
- assert.ok(html.includes('&lt;img src=x&gt;'));
- assert.ok(html.includes('&lt;script&gt;test&lt;/script&gt;'));
-});
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Markdown } from '../src/components/Markdown.ts'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+const render = (text) => renderToStaticMarkup(createElement(Markdown, { text }))
+test('transcript and preview use the same Markdown component for lists, links and code', () => {
+  const html = render(
+    '# Plan\n\n## Priorities\n\n1. **Edit**\n2. [Review](https://example.com)\n\nUse `npm test`',
+  )
+  for (const tag of ['h1', 'h2', 'ol', 'li', 'strong', 'code']) assert.ok(html.includes('<' + tag + '>'))
+  assert.match(html, /href="https:\/\/example.com"/)
+  assert.match(html, /noopener noreferrer/)
+})
+test('the renderer escapes HTML and blocks unsafe links and remote images', () => {
+  const html = render(
+    '<script>alert("test")</script>\n\n[link](javascript:alert(1)) ![watch](https://example.org/tracker)',
+  )
+  assert.doesNotMatch(html, /<script|<img|javascript:|tracker/)
+  assert.match(html, /&lt;script&gt;/)
+})
+test('fenced code and GFM tables survive preview', () => {
+  const html = render('```js\nconst name = "<b>"\n```\n\n| A | B |\n|---|---|\n| 1 | 2 |')
+  assert.match(html, /<table>/)
+  assert.match(html, /language-js/)
+  assert.match(html, /&lt;b&gt;/)
+})

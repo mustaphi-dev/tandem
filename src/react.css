@@ -1,0 +1,251 @@
+#root {
+  height: 100%;
+}
+[hidden] {
+  display: none !important;
+}
+.avatar.mark {
+  background: white;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.avatar.mark img {
+  width: 83%;
+  height: 83%;
+  object-fit: contain;
+}
+.model-page .mark {
+  border-radius: 0;
+}
+.model-page .mark img {
+  width: 100%;
+  height: 100%;
+}
+#pop {
+  position: absolute;
+  bottom: calc(100% - 4px);
+  left: var(--pad);
+  width: min(335px, calc(100% - var(--pad) * 2));
+  z-index: 5;
+  top: auto;
+}
+.team-picker {
+  max-height: 68dvh;
+}
+.pick-row > button:first-child:hover {
+  background: var(--bg);
+}
+.pick-row .mark {
+  flex: none;
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: #15142b56;
+  backdrop-filter: blur(3px);
+  z-index: 10;
+}
+.dialog {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  z-index: 11;
+  background: white;
+  box-shadow: 0 15px 50px #2321391f;
+  border: 1px solid var(--stroke);
+  color: var(--ink);
+  border-radius: 19px;
+  width: min(500px, calc(100vw - 24px));
+  max-height: 92dvh;
+  overflow: hidden;
+}
+.dialog.wide {
+  width: min(650px, calc(100vw - 24px));
+}
+.dialog form {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.menu-list > * + * {
+  margin-top: 4px;
+}
+.dialog .panel-entry {
+  margin-top: 2px;
+  justify-content: space-between;
+}
+.dialog .panel-tabs {
+  margin: 0 0 8px;
+}
+.dialog label + .option {
+  margin-top: 15px;
+}
+.mark img {
+  display: block;
+}
+.prose h1,
+.prose h2,
+.prose h4 {
+  color: var(--ink);
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+  font-weight: 630;
+  margin: 1.1em 0 0.45em;
+}
+.prose h1 {
+  font-size: 1.4rem;
+}
+.prose h2 {
+  font-size: 1.12rem;
+}
+.prose h1:first-child,
+.prose h2:first-child {
+  margin-top: 0;
+}
+.prose code {
+  background: #f4f3f8;
+  font-size: 0.91em;
+  border-radius: 4px;
+  padding: 2px 4px;
+}
+.prose pre {
+  background: #f6f6f9;
+  padding: 16px;
+  border-radius: 10px;
+  overflow: auto;
+}
+.prose pre code {
+  background: transparent;
+  white-space: pre;
+}
+.prose ol {
+  margin: 8px 0 14px;
+  padding-left: 26px;
+}
+.prose blockquote {
+  border-left: 3px solid #d8cff8;
+  padding-left: 1em;
+  margin: 14px 0;
+  color: #5b5b68;
+}
+.prose table {
+  max-width: 100%;
+  display: block;
+  overflow: auto;
+  border-collapse: collapse;
+}
+.prose td,
+.prose th {
+  border: 1px solid var(--stroke);
+  padding: 5px;
+}
+.streaming {
+  padding-top: 12px;
+}
+.streaming .prose {
+  white-space: pre-wrap;
+}
+.error-turn,
+.hub-error {
+  color: #ae323e;
+  font-size: 0.92rem;
+}
+.sync-error {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: white;
+  border: 1px solid #f2a9a9;
+  padding: 12px;
+  border-radius: 12px;
+  box-shadow: 0 3px 20px #3123441a;
+  width: max-content;
+  max-width: 96vw;
+  flex-wrap: wrap;
+}
+.cm-editor {
+  line-height: 1.7;
+  min-height: 50dvh;
+}
+.cm-editor .cm-scroller {
+  font:
+    1rem/1.7 Inter,
+    sans-serif;
+}
+.cm-editor .cm-content {
+  padding-block: 12px;
+  caret-color: var(--accent);
+}
+.cm-editor.cm-focused {
+  outline: none;
+}
+.cm-editor .cm-line {
+  padding: 0;
+}
+.draft-actions .iconbtn {
+  margin: 0;
+}
+.doc-title {
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+#doc-body .paper {
+  width: 100%;
+}
+.expanded #doc-body .paper {
+  max-width: 870px;
+  margin: auto;
+  padding-inline: 32px;
+}
+.expanded .doc-foot {
+  padding-inline: max(32px, 50% - 400px);
+}
+@media (max-width: 600px) {
+  .by time {
+    display: none;
+  }
+  .by {
+    flex-wrap: wrap;
+  }
+  .doc-buttons .primary {
+    font-size: 0.85rem;
+  }
+  .dialog .modal-head {
+    padding: 14px 14px 14px 17px;
+  }
+  .dialog {
+    font-size: 0.96rem;
+  }
+  .intro .starters {
+    flex-direction: column;
+    align-items: center;
+  }
+}
+@media (max-width: 820px) {
+  #pop {
+    max-height: calc(100dvh - 152px);
+  }
+  .team-picker {
+    max-height: calc(100dvh - 154px);
+  }
+}
+
+.starters .primary svg {
+  color: inherit;
+}
+@media (max-width: 430px) {
+  .intro > .starters {
+    flex-flow: column;
+  }
+  .dialog .modal-footer {
+    padding: 12px 16px;
+  }
+}

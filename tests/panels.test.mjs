@@ -1,28 +1,32 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {helpContent} from '../dist/panels.js';
-import {blank,manualPrompt} from '../dist/workspace.js';
-import {catalogue,addMember} from '../dist/models.js';
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { helpRows } from '../src/panels.js'
+import { blank, manualPrompt } from '../src/workspace.js'
+import { catalogue, addMember } from '../src/models.ts'
 
-const icon=()=>'';
-test('Each provider can hand off the current role without sending a request',()=>{
-  const session=blank();
-  for(const {family} of catalogue){
-    if(!session.roles[family])addMember(session,{handle:family,family},{name:'Editor',task:'Review for '+family});
-    assert.ok(manualPrompt(session,family).includes(session.roles[family].task));
+const icon = () => ''
+test('Each provider can hand off the current role without sending a request', () => {
+  const session = blank()
+  for (const { family } of catalogue) {
+    if (!session.roles[family])
+      addMember(session, { handle: family, family }, { name: 'Editor', task: 'Review for ' + family })
+    assert.ok(manualPrompt(session, family).includes(session.roles[family].task))
   }
-  assert.match(helpContent({icon,enter:true,modifier:'Ctrl'})[1][1],/@all/);
-});
+  assert.match(JSON.stringify(helpRows(true, 'Ctrl').guide), /@all/)
+})
 
-test('Shortcuts use the current Send with Enter preference and platform modifier',()=>{
-  for(const modifier of ['Ctrl','⌘']){
-    for(const enter of [true,false]){
-      const [[,shortcuts],[,guide]]=helpContent({icon,modifier,enter});
-      const send=shortcuts.split('Send message')[1].split('</span>')[0];
-      assert.equal(send.includes(modifier),!enter);
-      assert.ok(send.includes('<kbd>Enter</kbd>'));
-      assert.ok(shortcuts.includes('<kbd>'+modifier+'</kbd><kbd>S</kbd>'));
-      assert.doesNotMatch(guide,/<kbd>/);
+test('Shortcuts use the current Send with Enter preference and platform modifier', () => {
+  for (const modifier of ['Ctrl', '⌘']) {
+    for (const enter of [true, false]) {
+      const { keys } = helpRows(enter, modifier)
+      assert.deepEqual(
+        keys.find((k) => k[0] === 'Send message').slice(1),
+        enter ? ['Enter'] : [modifier, 'Enter'],
+      )
+      assert.deepEqual(
+        keys.find((k) => k[0] === 'Save synthesis'),
+        ['Save synthesis', modifier, 'S'],
+      )
     }
   }
-});
+})

@@ -1,0 +1,107 @@
+import { liveModels } from './models.ts'
+import type { Stream } from '../core/types.ts'
+export type Variant = ReturnType<typeof liveModels>[number]
+const catalogues = new Map<string, Variant[]>()
+export const connected = (id: string) => catalogues.has(id)
+export const accountModels = (id: string) => catalogues.get(id) || []
+export async function request(
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+  method = body ? 'POST' : 'GET',
+) {
+  const response = await fetch('/api/' + path, {
+    method,
+    headers: { 'X-Tandem': '1', 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+    signal,
+    cache: 'no-store',
+  })
+  if (response.status === 401 && body && typeof body === 'object' && 'accountId' in body)
+    catalogues.delete(String(body.accountId))
+  if (!response.ok)
+    throw Error(
+      (await response.json().catch(() => null))?.error || 'Unable to reach Tandem. Retry shortly.',
+    )
+  return response
+}
+export async function refreshAccount(accountId: string) {
+  const { data } = await (await request('models', { accountId })).json()
+  const models = liveModels(data)
+  if (!models.length) throw Error('No text models available on this account.')
+  catalogues.set(accountId, models)
+}
+export async function disconnect(id: string) {
+  await request('accounts/' + encodeURIComponent(id), undefined, undefined, 'DELETE')
+  catalogues.delete(id)
+}
+export async function connect(id: string, signal: AbortSignal) {
+  const popup = window.open('about:blank', '_blank', 'popup,width=610,height=750')
+  if (!popup) throw Error('Allow pop-ups to sign in.')
+  popup.opener = null
+  const channel = new BroadcastChannel('tandem-result')
+  try {
+    const { url } = await (await request('oauth/start', { id }, signal)).json()
+    if (new URL(url).origin !== 'https://openrouter.ai') throw Error('Unexpected sign-in address.')
+    signal.throwIfAborted()
+    await new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        cleanup()
+        reject(Error('Sign-in expired.'))
+      }, 300000)
+      function cleanup() {
+        clearTimeout(timeout)
+        signal.removeEventListener('abort', cancel)
+      }
+      function cancel() {
+        cleanup()
+        reject(Error('Sign-in cancelled.'))
+      }
+      signal.addEventListener('abort', cancel, { once: true })
+      channel.onmessage = ({ data }) => {
+        if (data !== id && data !== 'failed') return
+        cleanup()
+        data === id ? resolve() : reject(Error('Could not sign in. Try again.'))
+      }
+      popup.location.replace(url)
+    })
+    await refreshAccount(id)
+  } finally {
+    channel.close()
+    if (!popup.closed) popup.close()
+  }
+}
+export async function* readStream(body: ReadableStream<Uint8Array<ArrayBuffer>>) {
+  const reader = body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
+  try {
+    for (;;) {
+      const { value, done } = await reader.read()
+      buffer += value || ''
+      const lines = buffer.split('\n')
+      buffer = done ? '' : lines.pop() || ''
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue
+        const data = line.slice(5).trim()
+        if (data === '[DONE]') return
+        if (!data) continue
+        const event = JSON.parse(data)
+        const choice = event.choices?.[0]
+        if (event.error || choice?.error || choice?.finish_reason === 'error')
+          throw Error('Model stream interrupted.')
+        if (typeof choice?.delta?.content === 'string') yield choice.delta.content
+        if (choice?.finish_reason === 'length') throw Error('Reply reached the output limit.')
+      }
+      if (done) throw Error('Connection closed before the response finished.')
+    }
+  } finally {
+    await reader.cancel().catch(() => {})
+  }
+}
+export const complete: Stream = async function* ({ agent, kind, prompt, signal }) {
+  if (!agent.accountId || !accountModels(agent.accountId).some((m) => m.modelId === agent.modelId))
+    throw Error('Check this model in Integrations.')
+  const response = await request(kind, { accountId: agent.accountId, model: agent.modelId, prompt }, signal)
+  if (!response.body) throw Error('No stream received.')
+  yield* readStream(response.body)
+}

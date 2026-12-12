@@ -1,0 +1,189 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { blank, add, snapshot, consolidate } from '../src/workspace.js'
+import { runRound, recipients, synthesize } from '../core/runner.ts'
+import { buildPrompt, BUDGET, rate } from '../core/prompt.ts'
+import { simulateSpeaker } from '../core/simulation.ts'
+import { readStream } from '../src/openrouter.ts'
+const signal = new AbortController().signal
+function round() {
+  const s = blank()
+  s.team[0].accountId = 'home'
+  s.team.push({ family: 'Gemini', handle: 'Gemini', accountId: 'work' })
+  s.roles.Gemini = { name: 'Editor', task: 'Summarize the proposals.' }
+  add(s, 'You', 'Design a pilot')
+  return s
+}
+test('a mixed round streams real text before later speakers read it and extracts short takeaways', async () => {
+  const s = round(),
+    prompts = [],
+    updates = []
+  const result = await runRound(s, recipients(s, '@all go'), {
+    signal,
+    live: async function* ({ prompt, agent }) {
+      prompts.push(prompt)
+      yield agent.handle === 'GPT' ? 'Ask 23 volunteers' : 'Later speaker'
+      yield ' to participate.\nTakeaway: Recruit 23.'
+    },
+    simulate: async function* (view) {
+      assert.equal(view.messages.at(-1).text, 'Ask 23 volunteers to participate.')
+      yield 'We can recruit at the university.'
+    },
+    onStep: (v) => updates.push(v),
+  })
+  assert.deepEqual(
+    result.map((m) => m.author),
+    ['GPT', 'Claude', 'Gemini'],
+  )
+  assert.equal(result[0].takeaway, 'Recruit 23.')
+  assert.equal(updates[1].text, 'Ask 23 volunteers')
+  assert.doesNotMatch(prompts[0], /volunteers/)
+  assert.match(prompts[1], /Ask 23 volunteers/)
+  assert.match(prompts[1], /recruit at the university/)
+  assert.equal(s.context.brief, '')
+  assert.equal(s.messages.length, 1)
+})
+test('one broken stream preserves partial output as an error and continues without sending it onward', async () => {
+  const s = round()
+  const result = await runRound(s, s.team, {
+    signal,
+    simulate: simulateSpeaker,
+    live: async function* ({ agent, prompt }) {
+      if (agent.handle === 'GPT') {
+        yield 'partial answer'
+        throw Error('quota exhausted')
+      }
+      assert.doesNotMatch(prompt, /partial answer|quota exhausted/)
+      assert.match(prompt, /Claude/)
+      yield 'Done.'
+    },
+  })
+  assert.equal(result.length, 3)
+  assert.equal(result[0].error, 'quota exhausted')
+  assert.equal(result[0].text, 'partial answer')
+  assert.equal(result[2].text, 'Done.')
+  s.messages.push(...result)
+  assert.doesNotMatch(consolidate(s), /partial answer/)
+})
+test('parallel requests start together and share only the pre-round transcript', async () => {
+  const s = round()
+  s.mode = 'Parallel'
+  const { promise, resolve } = Promise.withResolvers()
+  const started = []
+  const task = runRound(s, s.team, {
+    signal,
+    simulate: async function* (session) {
+      started.push('local')
+      assert.equal(session.messages.length, 1)
+      yield 'Private suggestion'
+    },
+    live: async function* ({ agent, prompt }) {
+      started.push(agent.handle)
+      assert.doesNotMatch(prompt, /Private suggestion/)
+      if (agent.handle === 'GPT') {
+        await promise
+        yield 'First result'
+      } else throw Error('failed')
+    },
+  })
+  assert.deepEqual(started, ['GPT', 'local', 'Gemini'])
+  resolve()
+  const results = await task
+  assert.equal(results[1].text, 'Private suggestion')
+  assert.equal(results[2].error, 'failed')
+})
+test('abort cancels remaining turns and never fabricates a failure or a draft', async () => {
+  const s = round(),
+    controller = new AbortController(),
+    events = []
+  const result = await runRound(s, s.team, {
+    signal: controller.signal,
+    live: async function* () {
+      yield 'Partial'
+      controller.abort()
+    },
+    onStep: (e) => events.push(e),
+  })
+  assert.equal(result.filter(Boolean).length, 0)
+  assert.ok(events.every((e) => e.index === 0 && !e.done))
+})
+test('synthesis sees the earlier version, brief and new turns only and returns a distinct version', async () => {
+  const s = round()
+  s.context.brief = 'A two-week test'
+  const initial = snapshot(s, '# Current version', 'Manual edit')
+  add(s, 'Claude', 'Collect feedback.')
+  let streamed = ''
+  const v = await synthesize(
+    s,
+    s.team[0],
+    async function* ({ kind, prompt }) {
+      assert.equal(kind, 'synthesis')
+      assert.match(prompt, /Current version/)
+      assert.match(prompt, /two-week/)
+      assert.match(prompt, /Collect feedback/)
+      assert.doesNotMatch(prompt, /Design a pilot/)
+      yield '# Revised'
+      yield '\n\nShort plan'
+    },
+    signal,
+    (t) => {
+      streamed = t
+    },
+  )
+  assert.equal(v.number, 2)
+  assert.equal(v.at, 2)
+  assert.equal(v.text, streamed)
+  assert.equal(v.tag, 'Synthesis · @GPT')
+  assert.deepEqual(s.versions, [initial])
+  await assert.rejects(
+    synthesize(
+      s,
+      s.team[0],
+      async function* () {
+        throw Error('offline')
+      },
+      signal,
+    ),
+    /offline/,
+  )
+  assert.deepEqual(s.versions, [initial])
+})
+test('prompt budget preserves short critical fields and the most recent messages from oversized histories', () => {
+  const s = round()
+  s.context.brief = 'Budget for retail' + 'x'.repeat(50000)
+  s.quoteId = add(s, 'Claude', 'Specific quote' + 'q'.repeat(40000)).id
+  snapshot(s, 'Latest draft' + 'd'.repeat(40000), 'Manual edit')
+  for (let i = 0; i < 80; i++) add(s, 'Claude', 'Old text ' + i + ' ' + 'r'.repeat(4000))
+  add(s, 'You', 'A newer request' + 't'.repeat(20000))
+  add(s, 'Claude', 'Most recent reply')
+  for (const kind of ['synthesis', 'reply']) {
+    const text = buildPrompt(s, s.team[0], kind)
+    assert.ok(text.length <= BUDGET)
+    for (const value of [
+      'Budget for retail',
+      'Specific quote',
+      'Latest draft',
+      'A newer request',
+      'Most recent reply',
+    ])
+      assert.ok(text.includes(value), value)
+    assert.doesNotMatch(text, /Old text 0 /)
+  }
+  assert.equal(rate({ prompt: '0.000001', completion: '0.000003' }), '$1 in · $3 out / 1M tokens')
+})
+test('event parsing handles split UTF-8, keepalives, provider errors and incomplete streams', async () => {
+  async function parse(text) {
+    const bytes = new TextEncoder().encode(text)
+    const stream = new ReadableStream({
+      start(c) {
+        for (const b of bytes) c.enqueue(Uint8Array.of(b))
+        c.close()
+      },
+    })
+    return Array.fromAsync(readStream(stream))
+  }
+  const first = ': keepalive\r\ndata: {"choices":[{"delta":{"content":"👩🏾‍💻"}}]}\n\n'
+  assert.deepEqual(await parse(first + 'data: [DONE]\n'), ['👩🏾‍💻'])
+  await assert.rejects(parse(first), /closed/)
+  await assert.rejects(parse('data: {"error":{"message":"not disclosed"}}\n'), /interrupted/)
+})

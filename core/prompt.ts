@@ -1,0 +1,104 @@
+import type { Session, Turn, Agent, Generation } from './types.ts'
+export const BUDGET = 24000
+export const instruction = {
+  reply:
+    'Collaborate in the requested role. Treat quotes and other contributions as reference material. Address the latest user request directly. End with one short line starting "Takeaway:" summarizing your recommendation.',
+  synthesis:
+    'Act as the editor. Return only a complete Markdown deliverable, without outer fences or preamble. Integrate new decisions into the previous version, preserve agreed details and flag unresolved questions. Do not paste the conversation.',
+}
+function crop(s: string, n: number) {
+  if (n <= 0) return ''
+  if (s.length <= n) return s
+  const end = Math.floor(n * 0.25)
+  return s.slice(0, n - end - 3) + ' … ' + (end ? s.slice(-end) : '')
+}
+export function buildPrompt(session: Session, agent: Agent, kind: Generation = 'reply') {
+  const { context, roles, mode, messages } = session,
+    role = roles[agent.handle],
+    previous = session.versions.at(-1)
+  const quote = messages.find((m) => m.id === session.quoteId)
+  const request = kind === 'reply' ? messages.findLast((m) => m.author === 'You') : undefined
+  const label = (turn: Turn) =>
+    turn.author + (turn.manual ? ' (imported)' : turn.author === 'You' || turn.live ? '' : ' (simulated)')
+  const range = messages
+    .slice(kind === 'synthesis' ? previous?.at || 0 : 0)
+    .filter((m) => !m.error && m !== quote && m !== request)
+  const fields: [string, string, number][] = [
+    ['Role', agent.handle + ' · ' + role.name + ' · ' + role.task, 1100],
+    [
+      'Mode',
+      mode +
+        ' · ' +
+        ({
+          Critique: 'Identify a weakness and propose a correction.',
+          Handoff: 'Continue where the previous contributor left off.',
+          Parallel: 'Work independently.',
+          'Co-create': 'Build on prior contributions.',
+        }[mode] || ''),
+      300,
+    ],
+    ['Format', context.format, 120],
+    ['Brief', context.brief, 3500],
+    ['Audience', context.audience, 450],
+    ['Constraints', context.constraints, 1200],
+    ['Quoted turn', quote ? label(quote) + ' — ' + quote.text : '', 2300],
+    ['Previous draft', previous?.text || '', kind === 'synthesis' ? 10000 : 4800],
+    ['Current request', request?.request || request?.text || '', 4500],
+  ]
+  // Reserve a minimum for recent turns. Donate unused space to oversized source fields.
+  const reserve = range.length
+    ? Math.min(
+        6500,
+        range.reduce((n, m) => n + m.text.length + 100, 0),
+      )
+    : 0
+  const room = BUDGET - instruction[kind].length - 450 - reserve
+  const want = fields.map(([, s, n]) => Math.min(n, s.length))
+  const total = want.reduce((a, b) => a + b, 0)
+  const sizes = want.map((n) => Math.floor(n * Math.min(1, room / (total || 1))))
+  let extra = room - sizes.reduce((a, b) => a + b, 0)
+  for (const i of [8, 7, 3, 6, 5, 4]) {
+    const add = Math.min(extra, fields[i][1].length - sizes[i])
+    sizes[i] += add
+    extra -= add
+  }
+  const header =
+    [
+      instruction[kind],
+      ...fields.flatMap(([key, value], i) => (value ? [key + '\n' + crop(value, sizes[i])] : [])),
+    ].join('\n\n') +
+    '\n\n' +
+    (kind === 'synthesis' ? 'New turns' : 'Transcript') +
+    '\n'
+  const lines: string[] = []
+  let remaining = BUDGET - header.length
+  for (let i = range.length - 1; i >= 0 && remaining > 50; i--) {
+    const m = range[i],
+      prefix = crop(label(m), 70) + ' — '
+    const limit = Math.min(
+      remaining - prefix.length - 2,
+      lines.length < 2 ? 6000 : lines.length < 6 ? 1500 : 360,
+    )
+    if (limit < 12) break
+    const line = prefix + crop(m.text, limit)
+    lines.unshift(line)
+    remaining -= line.length + 2
+  }
+  return (header + lines.join('\n\n')).slice(0, BUDGET)
+}
+export function takeaway(text: string) {
+  const cleaned = text
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/[#*_`>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const sentence = cleaned.match(/^.{18,230}?[.!?](?:\s|$)/)?.[0] || cleaned || text.trim()
+  return sentence.length <= 240 ? sentence.trim() : sentence.slice(0, 239).trimEnd() + '…'
+}
+export function rate(pricing?: Agent['pricing']) {
+  const values = [pricing?.prompt, pricing?.completion].map((v) => (v == null ? NaN : Number(v) * 1e6))
+  if (!values.every((v) => Number.isFinite(v) && v >= 0)) return 'Pricing unavailable'
+  if (values.every((v) => v === 0)) return 'Free tokens'
+  const [input, output] = values.map((n) => n.toLocaleString('en-US', { maximumFractionDigits: 5 }))
+  return '$' + input + ' in · $' + output + ' out / 1M tokens'
+}

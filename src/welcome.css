@@ -1,0 +1,127 @@
+@font-face{font-family:Fraunces;src:url('/assets/fraunces-italic.woff') format('woff');font-display:swap;font-weight:400;font-style:italic}
+#workspace[inert]{visibility:hidden}
+#sidebar .home-brand,.wordmark{display:flex;align-items:center;gap:10px;font-weight:690;letter-spacing:-.055em}
+#sidebar .home-brand{font-size:inherit;margin:0}
+#sidebar .home-brand:hover{background:none;color:var(--accent)}
+#welcome{
+ --night:#192332;
+ --margin:clamp(22px,4vw,72px);
+ color:var(--night);position:fixed;inset:0;overflow:auto;z-index:10;background:#cbe8ea;
+}
+.welcome-inner{position:relative;isolation:isolate;height:100%;min-height:540px;overflow:hidden;container-type:size}
+.landscape{position:absolute;inset:0;z-index:-1;background:url('/assets/meadow.webp') no-repeat center bottom / 100% 100%}
+.welcome-nav,.idea-controls,.partners{display:flex;align-items:center}
+.welcome-nav{position:relative;justify-content:space-between;padding:clamp(20px,3.6dvh,44px) var(--margin) 0}
+.wordmark{font-size:1.56rem}
+#resume,.motion{border:1px solid #ffffffb5;background:#ffffff99;box-shadow:0 2px 6px #2024370c;backdrop-filter:blur(12px)}
+#resume{padding:0 19px;border-radius:23px;min-height:42px;font-weight:565}
+#resume:hover,.motion:hover{color:var(--night);background:#fff}
+.welcome-copy{position:absolute;inset:0 0 auto;top:34%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:clamp(24px,4.6cqh,54px);z-index:2}
+.welcome-copy h1{margin:0;font-size:clamp(3rem,min(7.2vw,9.5cqh),7.25rem);line-height:1.05;font-weight:555;letter-spacing:-.064em;word-spacing:.025em;text-align:center}
+.welcome-copy h1 em{letter-spacing:-.055em;font-family:Fraunces,Georgia,serif;font-size:1.04em;font-weight:400}
+.idea-box{
+ width:min(38.5rem,calc(100% - 40px));background:#fffffff5;border:1px solid #ffffff;
+ padding:19px 14px 14px 20px;border-radius:24px;box-shadow:0 10px 35px #24455213,0 2px 5px #2637470a,0 0 0 1px #13344d0d;
+ transition:box-shadow .2s;
+}
+.idea-box:focus-within{box-shadow:0 12px 40px #24455220,0 0 0 2px #7770de70}
+.idea-box textarea{padding:0 4px 0 2px;margin:0;font-size:1.125rem;line-height:1.48;letter-spacing:-.021em;background:transparent;border:0;outline:none;box-shadow:none;resize:none;scrollbar-width:thin}
+.idea-box textarea::placeholder{color:#767982;opacity:1}
+.idea-controls{justify-content:space-between;gap:6px;margin-top:17px}
+.partners{gap:9px;font-size:.875rem;letter-spacing:-.018em}
+.partners .duo .avatar{width:27px;height:27px}
+.partners strong{font-weight:550}
+.partners>span:last-child{color:#676a75;font-size:.8rem}
+.partners>span:last-child::before{content:'·';margin-right:9px}
+.start-session{padding:0 21px;background:var(--night);color:white;min-height:42px;border-radius:24px;font-weight:570;box-shadow:0 2px 4px #111b2a20}
+.start-session:hover:not(:disabled){background:#353e4c;color:white}
+.motion{width:38px;height:38px;border-radius:50%;position:absolute;bottom:max(24px,env(safe-area-inset-bottom));right:clamp(20px,2.4vw,48px)}
+.motion[hidden]{display:none}
+
+.scene{position:absolute;bottom:6cqh;left:50%;transform:translateX(-50%);width:min(64vw,66cqh,760px);aspect-ratio:630/340;isolation:isolate}
+.illustration{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
+.scene .pet{position:absolute;top:14%;width:42%;height:69%;border-radius:50%;touch-action:manipulation}
+.scene .pet:hover{background:none}
+.pet-ink{left:3%}
+.pet-ember{right:3%}
+.pet:focus-visible{outline:3px solid white}
+.speech{position:absolute;bottom:101%;padding:10px 16px;background:#fff;box-shadow:0 5px 16px #1830371c;font-weight:510;letter-spacing:-.02em;white-space:nowrap;font-size:.94rem;border-radius:18px 18px 18px 4px;left:14%}
+.speech:empty{display:none}
+.play-ember .speech{left:auto;right:13%;border-radius:18px 18px 4px 18px}
+.ink{--look-x:3px;--look-y:2px}
+.ember{--look-x:-4px;--look-y:2px}
+.pupil{transform:translate(var(--look-x),var(--look-y));transition:transform .2s ease-out}
+.ink-pose,.ember-pose,.wave,.ears,.sprout,.blink,.scribble,.hop{transform-box:fill-box;transform-origin:50% 100%}
+.ink-pose{animation:inhale 4s ease-in-out infinite}
+.ember-pose{animation:inhale 3.6s ease-in-out -2.3s infinite}
+.sprout{animation:sway 5s ease-in-out infinite}
+.ears{animation:twitch 6.2s ease-in-out infinite}
+.blink{transform-origin:center;animation:blink 5.7s ease-in-out infinite}
+.ember .blink{animation-delay:-2.2s}
+.wave{transform-origin:17% 89%;animation:wave 8s ease-in-out -1s infinite}
+.scribble{transform-origin:70% 100%;animation:scribble 6s ease-in-out infinite}
+.written{stroke-dasharray:42;animation:write 6s ease-in-out infinite}
+.writing .scribble{animation-duration:2s}
+.writing .written{animation-duration:2s}
+.scene:has(.pet-ink:hover) .ink-pose,.scene:has(.pet-ember:hover) .ember-pose{animation:lean .34s ease both}
+.play-ink .ink .hop,.play-ember .ember .hop{animation:hop .56s ease-in-out}
+.play-ember .wave{animation:wave 2s ease-in-out}
+.speech:not(:empty){animation:appear .2s ease-out both}
+@keyframes appear{from{opacity:0;transform:translateY(6px)}}
+@keyframes inhale{50%{transform:translateY(-3px) rotate(1.5deg)}}
+@keyframes lean{to{transform:rotate(-4deg) translateY(-5px)}}
+@keyframes hop{20%{transform:scale(1.06,.94)}50%{transform:translateY(-22px) rotate(-5deg)}85%{transform:scale(1.04,.97)}}
+@keyframes blink{0%,25%,28%,79%,82%,100%{transform:scaleY(1)}26.5%,80.5%{transform:scaleY(.055)}}
+@keyframes sway{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(7deg)}}
+@keyframes twitch{0%,54%,72%,100%{transform:rotate(0)}59%,68%{transform:rotate(-6deg)}64%{transform:rotate(3deg)}}
+@keyframes wave{0%,14%,30%,100%{transform:rotate(0)}6%,21%{transform:rotate(-20deg)}10%,26%{transform:rotate(13deg)}}
+@keyframes scribble{0%,100%{transform:translate(-2px,-4px) rotate(1deg)}8%{transform:translate(-31px,4px) rotate(8deg)}12%{transform:translate(-24px,6px) rotate(4deg)}16%{transform:translate(-22px,2px) rotate(6deg)}20%{transform:translate(-18px,8px) rotate(1deg)}24%{transform:translate(-13px,4px) rotate(3deg)}29%{transform:translate(-10px,9px) rotate(0)}34%{transform:translate(-5px,5px) rotate(4deg)}40%{transform:translate(3px,10px) rotate(-4deg)}50%,86%{transform:translate(5px,0) rotate(-5deg)}}
+@keyframes write{0%,8%{stroke-dashoffset:42}40%,94%{stroke-dashoffset:0}100%{stroke-dashoffset:42}}
+#welcome.still *{animation:none!important;transition:none!important}
+#welcome.still .pupil{transform:none}
+
+@media(max-aspect-ratio:6/5){
+ .landscape{background-size:max(100%,min(126cqh,174cqw)) 100%}
+ .welcome-copy{top:34%}
+ .welcome-copy h1{font-size:clamp(2.4rem,min(9.4vw,10cqh),6rem)}
+ .scene{width:min(86%,64cqh);bottom:7.2cqh}
+}
+@media(max-width:620px){
+ .welcome-nav{padding:20px 19px 0}
+ .wordmark{font-size:1.25rem;gap:6px}
+ .wordmark img{width:29px;height:29px}
+ #resume{padding:0 14px;min-height:38px;font-size:.85rem}
+ .welcome-copy{top:35%;gap:3.5cqh}
+ .welcome-copy h1{font-size:clamp(2.15rem,min(11.3vw,9.7cqh),4rem)}
+ .idea-box{width:calc(100% - 32px);padding:16px 11px 11px 15px;border-radius:20px}
+ .idea-box textarea{font-size:1rem}
+ .idea-controls{margin-top:17px}
+ .partners{gap:7px}
+ .partners strong{display:none}
+ .partners .duo .avatar{width:25px;height:25px}
+ .partners>span:last-child::before{content:none}
+ .partners>span:last-child{font-size:.78rem}
+ .start-session{min-height:40px;padding:0 16px;font-size:.87rem}
+ .scene{width:min(93%,60cqh);bottom:8.5cqh}
+ .motion{bottom:max(14px,env(safe-area-inset-bottom));right:16px;width:34px;height:34px}
+ .speech{font-size:.85rem;padding:9px 13px;bottom:102%}
+}
+@media(max-width:365px){
+ .welcome-nav{padding-inline:15px}
+ .idea-box{padding-inline:11px}
+ .start-session{padding:0 11px}
+ .partners{gap:6px}
+}
+@media(max-height:806px){
+ .scene{width:min(90%,59cqh);bottom:6cqh}
+ .welcome-copy{top:33%;gap:3.2cqh}
+ .speech{bottom:102%;font-size:.875rem}
+}
+@media(max-height:650px){
+ .welcome-nav{padding-top:14px}
+ .welcome-copy{top:32%;gap:17px}
+ .idea-box{padding-block:14px 10px;width:min(calc(100% - 32px),35rem)}
+ .idea-controls{margin-top:7px}
+ .speech{font-size:.85rem}
+ .scene{width:min(90%,56cqh)}
+}

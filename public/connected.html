@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><title>Tandem · OpenRouter</title
+  ><meta name="referrer" content="no-referrer" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><style>
+    body {
+      font: 16px system-ui;
+      text-align: center;
+      margin-top: 20vh;
+      color: #242233;
+    }
+    a {
+      color: #6745e7;
+    }
+  </style>
+  <h1>Tandem</h1>
+  <p></p>
+  <a href="/#integrations">Return to integrations</a>
+  <script type="module">
+    const id = location.hash.slice(1)
+    document.querySelector('p').textContent =
+      id === 'failed'
+        ? 'Sign-in failed or expired. Try again.'
+        : 'Account connected. You can close this tab.'
+    new BroadcastChannel('tandem-result').postMessage(id)
+    window.close()
+  </script>
+</html>

@@ -1,0 +1,387 @@
+import { useState, useRef, useLayoutEffect, useEffect } from 'react'
+import { ArrowUp, Check, ChevronDown, Plug, Plus, Reply, Search, Square, UsersRound, X } from 'lucide-react'
+import type { Agent } from '../../core/types.ts'
+import {
+  memberNames,
+  member,
+  candidates,
+  route,
+  replaceMention,
+  mentionRange,
+  type Range,
+  definition,
+} from '../models.ts'
+import type { Store, Setup } from '../store.ts'
+import { Avatar } from './Avatar'
+import { IconButton } from './ui/button'
+function Picker({ store, close }: { store: Store; close: () => void }) {
+  const s = store.session,
+    pool = store.pool,
+    names = memberNames(s)
+  const [query, setQuery] = useState(store.picker || '')
+  const q = query.trim().toLowerCase().replace(/^@/, '')
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    function dismiss(e: PointerEvent) {
+      if (!ref.current?.contains(e.target as Node) && !(e.target as Element).closest('.target')) close()
+    }
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
+  }, [])
+  const account = (a: Agent) => store.db.accounts.find((acc) => acc.id === a.accountId)?.name
+  const match = (a: Agent) =>
+    [
+      a.handle,
+      a.name,
+      a.family,
+      definition(a.family)?.provider,
+      definition(a.family)?.alias,
+      account(a),
+      pool.roles[a.handle]?.name,
+    ].some((name) => name?.toLowerCase().includes(q))
+  function row(agent: Agent, setup?: Setup) {
+    const { family, handle, accountId } = agent,
+      checked = !!member(s, handle)
+    const action = setup?.status === 'signin' ? 'Sign in' : 'Configure'
+    const info = (
+      accountId
+        ? [
+            setup ? (setup.status === 'signin' ? 'Offline' : 'Unavailable') : 'Live',
+            account(agent),
+            agent.name,
+          ]
+        : ['Simulated', pool.roles[handle]?.name || definition(family)?.provider]
+    )
+      .filter(Boolean)
+      .join(' · ')
+    return (
+      <div key={handle} className="pick-row">
+        <button
+          type="button"
+          role={setup ? 'button' : 'checkbox'}
+          aria-label={(setup ? action + ' ' : '') + handle}
+          aria-checked={setup ? undefined : checked}
+          title={info}
+          onClick={() => {
+            if (setup) {
+              const mention = store.pendingMention
+              close()
+              store.navigate(true, { ...setup, mention })
+              return
+            }
+            store.choose(checked ? names.filter((n) => n !== handle) : [...names, handle])
+          }}
+        >
+          <Avatar family={family} />
+          <span className="pick-name">
+            <b className="truncate">{handle}</b>
+            <small className="truncate">{info}</small>
+          </span>
+          {setup ? (
+            <span className="pick-action">{action}</span>
+          ) : (
+            <span className="pick-box">
+              <Check size={13} />
+            </span>
+          )}
+        </button>
+        {!setup && !(checked && names.length === 1) && (
+          <button
+            className="pick-only"
+            aria-label={'Select only ' + handle}
+            onClick={() => {
+              store.choose([handle])
+              close()
+            }}
+          >
+            Only
+          </button>
+        )}
+      </div>
+    )
+  }
+  const ready = pool.team.filter(match),
+    setup = pool.setup.filter((o) => match(o.agent))
+  return (
+    <div
+      id="pop"
+      ref={ref}
+      role="dialog"
+      aria-label="Session models"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation()
+          close()
+          return
+        }
+        const els = Array.from(
+          ref.current!.querySelectorAll<HTMLElement>('input,.pick-row>button:first-child'),
+        )
+        const i = els.indexOf(e.target as HTMLElement)
+        if (e.key === 'Enter' && !i) els[1]?.click()
+        if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
+          e.preventDefault()
+          els[Math.max(0, i + (e.key === 'ArrowDown' ? 1 : -1))]?.focus()
+        }
+      }}
+    >
+      <div className="team-picker">
+        <div className="pick-head">
+          <strong>Session models</strong>
+          <span className="pick-count" aria-live="polite">
+            {names.length}
+          </span>
+          <button disabled={!names.length} onClick={() => store.choose([])}>
+            Clear
+          </button>
+        </div>
+        <label className="pick-filter">
+          <Search className="icon" size={16} />
+          <input
+            type="search"
+            autoFocus={matchMedia('(pointer:fine)').matches}
+            aria-label="Find a model"
+            placeholder="Find a model"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        <div className="pick-list">
+          {ready.map((a) => row(a))}
+          {!!ready.length && !!setup.length && <p className="pick-group">Set up</p>}
+          {setup.map((o) => row(o.agent, o))}
+          {!ready.length && !setup.length && <p className="pick-empty">No matching models</p>}
+        </div>
+        <div className="pick-foot">
+          <button onClick={() => store.navigate(true)}>
+            <Plug size={16} />
+            Integrations
+          </button>
+          <button data-pick="done" onClick={close}>
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+export function Composer({ store }: { store: Store }) {
+  const s = store.session,
+    pool = store.pool,
+    input = useRef<HTMLTextAreaElement>(null)
+  const [range, setRange] = useState<Range | null>(null),
+    [index, setIndex] = useState(0)
+  const items = range
+    ? candidates(pool, range.query).filter((a) => a.handle !== 'all' || s.team.length)
+    : []
+  const { keys, unknown } = route({ ...s, setup: pool.setup }, s.input)
+  const label =
+    unknown.length && !range
+      ? 'Check mention'
+      : !keys.length
+        ? 'Select models'
+        : keys.length === 1
+          ? keys[0]
+          : keys.length + ' models'
+  const quote = s.messages.find((m) => s.quoteId === m.id)
+  const close = () => {
+    store.picker = null
+    store.pendingMention = undefined
+    store.refresh()
+    input.current?.focus()
+  }
+  function display(el: HTMLTextAreaElement) {
+    const token = mentionRange(el.value, el.selectionStart)
+    setRange(el.selectionEnd === el.selectionStart ? token : null)
+    setIndex(0)
+  }
+  function choose(i: number) {
+    setRange(null)
+    if (!range) return
+    if (!items[i]) {
+      store.pendingMention = { ...range, draft: s.input }
+      store.picker = range.query
+      store.refresh()
+      return
+    }
+    const { value, caret } = replaceMention(s.input, range, items[i].handle)
+    store.input(value, caret)
+    requestAnimationFrame(() => {
+      input.current?.focus()
+      input.current?.setSelectionRange(caret, caret)
+    })
+  }
+  useLayoutEffect(() => {
+    const el = input.current!
+    el.style.height = 'auto'
+    el.style.height = el.scrollHeight + 'px'
+  }, [s.input, store.right, store.left, store.directory])
+  useLayoutEffect(() => {
+    document.getElementById('suggest-' + index)?.scrollIntoView({ block: 'nearest' })
+  }, [index, range])
+  return (
+    <div id="composer">
+      {store.picker !== null && <Picker store={store} close={close} />}
+      {range && store.picker === null && (
+        <div
+          id="mentions"
+          role="listbox"
+          aria-label="Mention a model"
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          {items.length ? (
+            items.map((item, i) => {
+              const a = member(pool, item.handle)
+              return (
+                <button
+                  key={item.handle}
+                  tabIndex={-1}
+                  role="option"
+                  id={'suggest-' + i}
+                  aria-selected={index === i}
+                  onClick={() => choose(i)}
+                >
+                  {a ? <Avatar family={a.family} /> : <UsersRound size={18} />}
+                  <strong>@{item.handle}</strong>
+                  <span className="truncate">
+                    {!a
+                      ? 'Session models'
+                      : a.accountId
+                        ? 'Live · ' + store.db.accounts.find((x) => x.id === a.accountId)?.name
+                        : 'Simulated · ' + item.title}
+                  </span>
+                </button>
+              )
+            })
+          ) : (
+            <button role="option" id="suggest-0" aria-selected onClick={() => choose(0)}>
+              <Plug size={16} />
+              Configure models
+            </button>
+          )}
+        </div>
+      )}
+      <div className="writebox">
+        {quote && (
+          <div className="quoting">
+            <Reply size={16} />
+            <span className="truncate">
+              {quote.author} · {quote.text}
+            </span>
+            <IconButton
+              label="Cancel reply"
+              onClick={() => {
+                delete s.quoteId
+                store.save()
+              }}
+            >
+              <X size={16} />
+            </IconButton>
+          </div>
+        )}
+        <textarea
+          id="input"
+          rows={1}
+          ref={input}
+          role="combobox"
+          aria-label="Message"
+          aria-controls="mentions"
+          aria-autocomplete="list"
+          aria-expanded={!!range}
+          aria-activedescendant={range ? 'suggest-' + index : undefined}
+          placeholder={
+            s.team.length === 1
+              ? 'Message ' + s.team[0].handle + '…'
+              : 'Write a message or type @ to mention…'
+          }
+          maxLength={25000}
+          value={s.input}
+          onBlur={() => setRange(null)}
+          onClick={(e) => display(e.currentTarget)}
+          onChange={(e) => {
+            store.input(e.target.value, e.target.selectionStart)
+            display(e.target)
+          }}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return
+            if (range) {
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                e.stopPropagation()
+                setRange(null)
+                return
+              }
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault()
+                const n = items.length || 1
+                setIndex((index + n + (e.key === 'ArrowDown' ? 1 : -1)) % n)
+                return
+              }
+              if ((e.key === 'Tab' || e.key === 'Enter') && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
+                e.preventDefault()
+                choose(index)
+                return
+              }
+            }
+            if (e.key === 'Enter' && !e.shiftKey && (store.db.enter || e.metaKey || e.ctrlKey)) {
+              e.preventDefault()
+              setRange(null)
+              store.send()
+            }
+          }}
+        />
+        <div className="writebar">
+          <IconButton
+            className="add"
+            label="Import conversation into session"
+            onClick={() => store.importChat()}
+          >
+            <Plus size={19} />
+          </IconButton>
+          <button
+            className="target"
+            aria-label={
+              'Select models for this session' + (s.team.length ? ', ' + s.team.length + ' selected' : '')
+            }
+            title={keys.join(', ')}
+            aria-haspopup="dialog"
+            aria-expanded={store.picker !== null}
+            onClick={() => {
+              if (store.picker !== null) close()
+              else {
+                store.picker = unknown[0] || ''
+                store.refresh()
+              }
+            }}
+          >
+            {keys.length ? (
+              <span className="duo">
+                {keys.slice(0, 3).map((k) => (
+                  <Avatar key={k} family={member(s, k)?.family || k} />
+                ))}
+              </span>
+            ) : (
+              <UsersRound size={16} />
+            )}
+            <span className="truncate">{label}</span>
+            <ChevronDown size={14} />
+          </button>
+          {store.run ? (
+            <IconButton label="Stop responses" className="send stop" onClick={store.stop}>
+              <Square size={15} />
+            </IconButton>
+          ) : (
+            <IconButton
+              className="send"
+              label="Send message"
+              disabled={!s.input.trim()}
+              onClick={store.send}
+            >
+              <ArrowUp size={21} />
+            </IconButton>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
