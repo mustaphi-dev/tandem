@@ -1,0 +1,129 @@
+/* The directory occupies the workspace surface. Its scroll position is separate from the document. */
+#integrations{flex:1;min-width:0;overflow:auto;overscroll-behavior:contain;container-type:inline-size}
+#workspace.directory main{display:none}
+.directory #sidebar [data-act=integrations]{color:#6041d7;background:var(--lav);font-weight:570}
+.directory #sidebar [data-act=integrations] svg{color:inherit}
+.directory #sidebar .session.selected:not(:hover){background:none}
+.directory #sidebar .session.selected button{color:#494955;font-weight:470}
+.hub-nav,.hub-heading,.hub-tabs,.hub-tools,.section-top,.team-entry,.account-row,.detail-title,.live-hint,.account-links{display:flex;align-items:center;gap:14px}
+.hub-nav,.hub-heading,.hub-tools,.section-top{justify-content:space-between}
+.hub-nav{height:var(--head);border-bottom:1px solid var(--stroke);padding:0 calc(var(--pad) - 10px)}
+.hub-nav .back-session{min-width:0;font-weight:540}
+.hub-nav .basic:last-child{flex-shrink:0}
+.hub-view{width:100%;max-width:1240px;margin-inline:auto;padding:clamp(32px,4.5cqw,58px) clamp(24px,5cqw,62px) 60px}
+.hub-heading h1{font-size:clamp(1.8rem,3.8cqw,2.25rem);line-height:1.25;letter-spacing:-.055em;font-weight:665;outline:0}
+.hub-heading .primary{font-size:.9rem;height:41px}
+.hub-tabs{gap:28px;margin-top:22px;border-bottom:1px solid var(--stroke)}
+.hub-tabs button{border-radius:0;height:49px;font-size:.94rem;letter-spacing:-.012em;font-weight:530;gap:7px;color:#696975;border-bottom:2px solid transparent;margin-bottom:-1px}
+.hub-tabs button:hover:not(:disabled){background:none;color:var(--ink)}
+.hub-tabs button[aria-pressed=true]{color:#6341df;border-color:#6846e9}
+.hub-tabs button span{color:inherit;font-size:.8rem;padding:2px 6px;background:#f2f2f6;border-radius:7px}
+.hub-tabs button[aria-pressed=true] span{background:var(--lav)}
+.hub-tools{margin:26px 0 22px}
+.model-search,.catalog-source,.handle-field{position:relative;display:flex;align-items:center}
+.model-search{flex:1;max-width:410px}
+.model-search .icon,.catalog-source .icon,.handle-field span{position:absolute;left:14px;color:#797986;pointer-events:none;z-index:1}
+.hub-tools input,.hub-tools select{margin:0;padding:0 12px 0 41px;height:42px;font-size:.93rem;font-weight:450;letter-spacing:-.01em;line-height:1.35;border-radius:11px}
+.model-search input::placeholder{color:#81818e}
+.catalog-source select{padding:0 34px 0 38px;width:auto;field-sizing:content;max-width:220px;text-overflow:ellipsis;font-weight:510;font-size:.88rem}
+.catalog-source .icon:last-child{left:auto;right:12px}
+.catalog-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.model-card{position:relative;min-height:159px}
+.model-page{width:100%;height:100%;border-radius:16px;border:1px solid #e3e3eb;box-shadow:0 1px 3px #21173d05;flex-flow:column;align-items:flex-start;justify-content:flex-start;text-align:left;white-space:normal;gap:0;padding:20px;transition:border-color .17s,box-shadow .17s}
+.model-page:hover:not(:disabled){background:#fff;box-shadow:0 4px 16px #2519440b;border-color:#bbb2e2}
+.model-page .avatar{width:44px;height:44px;margin-bottom:24px}
+.avatar.vendor{border-radius:12px;background:var(--bg);color:#4b4968}
+.avatar.vendor svg{height:84%;width:84%}
+.model-page .vendor{background:white;border-radius:0;margin-left:-2px}
+.model-page .vendor svg{width:100%;height:100%}
+.model-label{display:block;color:var(--ink);font-weight:615;font-size:1.055rem;line-height:1.31;letter-spacing:-.028em;overflow-wrap:anywhere}
+.provider-label{font-size:.9rem;line-height:1.3;font-weight:440;color:#6b6b79;margin-top:5px;overflow-wrap:anywhere}
+.model-add{position:absolute;right:17px;top:20px;min-width:70px;min-height:31px;border-radius:20px;padding:0 12px;background:#f2f2f7;font-size:.875rem;gap:4px;font-weight:560;color:#3c3c48}
+.model-add:hover:not(:disabled){background:#eae5ff;color:#5936ce}
+.model-add.present{background:#f1edff;color:#6340da}
+.model-add svg{stroke-width:2.1}
+.catalog-empty{display:grid;justify-items:center;gap:9px;padding-block:70px;color:var(--muted)}
+.catalog-empty strong{color:var(--ink)}
+.more-models{display:flex;margin:25px auto}
+.hub-section{padding-top:20px}
+.section-top{padding:4px 0 18px}
+.hub-section h2{font-size:1.16rem;font-weight:610;letter-spacing:-.035em;overflow-wrap:anywhere}
+.team-entry,.account-row{min-height:81px;border-bottom:1px solid var(--stroke);gap:13px;padding:15px 0}
+.team-entry .team-text,.account-row .team-text{flex:1;min-width:0}
+.team-text strong,.team-text small{display:block;overflow-wrap:anywhere;line-height:1.5}
+.team-text strong{font-weight:590;letter-spacing:-.025em}
+.team-text small,.hub-section p{font-size:.9rem;color:#696977;line-height:1.5}
+.team-role{padding:6px 10px;background:#f6f5fb;color:#59566b;border-radius:8px;overflow-wrap:anywhere;white-space:normal;max-width:36%;text-align:left}
+.team-entry button.iconbtn{width:36px;height:36px}
+.hub-section .bordered{height:36px;font-size:.875rem;padding-inline:12px}
+.add-another{margin:17px 0 0 -8px;color:var(--accent)}
+.model-detail,.accounts{max-width:730px}
+.model-detail>.basic{margin-left:-10px}
+.detail-title{padding:22px 0}
+.detail-title h2{font-size:1.45rem;margin-bottom:5px}
+.detail-title .avatar,.router-symbol{width:54px;height:54px;flex-shrink:0}
+.router-symbol{border-radius:14px;background:var(--lav);display:grid;place-items:center;color:var(--accent)}
+.profile-form,.connect-form{display:flex;align-items:flex-end;gap:14px;margin-top:20px;flex-wrap:wrap}
+.profile-form label,.connect-form label{font-size:.89rem;font-weight:550;flex:1;min-width:min(175px,100%)}
+.profile-form input,.profile-form select,.connect-form input{height:43px;font-size:.94rem}
+.handle-field{margin-top:7px}
+.handle-field input{margin-top:0;padding-left:33px}
+.live-hint,.account-links{gap:5px;color:var(--muted);margin-top:27px;font-size:.89rem;flex-wrap:wrap}
+.live-hint .icon{margin-right:3px}
+.live-hint button,.account-links a{color:var(--accent);font-weight:510}
+.accounts .account-hint{margin-top:21px;max-width:62ch}
+.accounts .account-links{gap:24px;margin-top:12px}
+.account-links a{text-decoration:none;display:flex;gap:5px;align-items:center}
+.account-links a:hover{text-decoration:underline}
+.hub-section .hub-error:not(:empty){margin-top:14px;color:#b43450}
+@container (max-width:1090px){
+ .catalog-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (max-width:775px){
+ .catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+}
+@container (max-width:580px){
+ .hub-nav{padding-inline:6px}
+ .hub-nav button{font-size:.84rem;gap:5px}
+ .hub-view{padding:26px 16px 50px}
+ .hub-heading{gap:6px}
+ .hub-heading h1{font-size:clamp(1.32rem,6.8cqw,1.72rem)}
+ .hub-heading .primary{height:37px;padding-inline:11px;font-size:.84rem;gap:5px}
+ .hub-tabs{gap:23px;margin-top:12px}
+ .hub-tabs button{font-size:.89rem;gap:5px}
+ .hub-tools{margin:19px 0 17px;gap:8px}
+ .model-search{min-width:0}
+ .model-search input{font-size:1rem;padding-left:32px}
+ .model-search .icon{left:10px}
+ .catalog-source select{max-width:130px;padding:0 28px 0 11px}
+ .catalog-source .icon:first-child{display:none}
+ .catalog-source .icon:last-child{right:9px}
+ .model-card{min-height:142px}
+ .model-page{padding:15px;border-radius:14px}
+ .model-page .avatar{width:36px;height:36px;margin-bottom:22px}
+ .model-label{font-size:1rem}
+ .provider-label{font-size:.86rem;margin-top:4px}
+ .model-add{right:12px;top:16px;min-width:54px;padding:0 8px;gap:3px;font-size:.83rem}
+ .team-entry{display:grid;grid-template-columns:auto 1fr auto auto;gap:7px 10px}
+ .team-entry .team-role{grid-column:2/5;grid-row:2;max-width:100%;justify-self:start}
+ .team-entry .avatar{width:32px;height:32px;grid-area:1/1}
+ .team-entry .team-text{grid-area:1/2}
+ .team-entry .iconbtn[data-act=prompt]{grid-area:1/3}
+ .team-entry .iconbtn[data-hub=remove]{grid-area:1/4}
+ .account-row{flex-wrap:wrap;gap:8px}
+ .account-row .team-text{flex:auto;width:100%}
+ .section-top h2{font-size:1.02rem}
+ .profile-form,.connect-form{display:grid;grid-template-columns:1fr}
+ .profile-form button,.connect-form button{width:100%}
+ .detail-title h2{font-size:1.22rem}
+}
+@container (max-width:360px){
+ .hub-heading .primary svg{display:none}
+ .hub-tabs{gap:16px}
+ .catalog-grid{gap:10px}
+ .model-add{padding-inline:6px;right:8px;top:13px}
+ .model-page{padding:12px}
+ .model-page .avatar{width:32px;height:32px}
+ .hub-view{padding-inline:12px}
+ .catalog-source select{max-width:112px}
+}

@@ -1,0 +1,58 @@
+#composer .writebar{gap:6px}
+.writebar .mention-btn{color:#676676}
+.writebar .target{min-width:0;max-width:calc(100% - 120px)}
+.target.unresolved{color:#b83346}
+.target .duo .avatar.vendor,.option .duo .avatar.vendor,.intro .duo .avatar.vendor{background:white;border-radius:50%;box-shadow:0 0 0 1.5px white}
+.duo>.avatar:nth-child(n+2){margin-left:-5px}
+.message .role{background:#f2effc;color:#615287}
+.message .role.GPT{color:#087c64;background:#e4f6ef}
+.message .role.Claude{color:#b9512d;background:#fff0e9}
+.by b{overflow-wrap:anywhere;min-width:0}
+.by .role{flex-shrink:0;white-space:nowrap;text-overflow:ellipsis}
+.mixed-mode,.simulated-flag{font-size:.76rem;color:#676575}
+.prose .ping{font-weight:560;color:#6244cb}
+#mentions{position:absolute;left:var(--pad);bottom:calc(100% - 2px);width:min(355px,calc(100% - var(--pad) * 2));padding:6px;z-index:3;border:1px solid var(--stroke);border-radius:15px;background:white;box-shadow:0 6px 24px #2419571a;max-height:min(355px,37dvh);overflow:auto;overscroll-behavior:contain}
+#mentions button{width:100%;justify-content:flex-start;min-height:45px;gap:10px;padding:7px 11px;line-height:1.35}
+#mentions button[aria-selected=true]{background:#f1edff;color:#5f3dd6}
+#mentions button:hover{background:#f5f4fa}
+#mentions .all-mark,#mentions .avatar{width:25px;height:25px;flex:none}
+#mentions .all-mark{background:var(--lav);display:grid;place-items:center;border-radius:50%;color:var(--accent)}
+#mentions strong{font-weight:570;overflow:hidden;text-overflow:ellipsis}
+#mentions .truncate{color:var(--muted);font-size:.83rem;margin-left:auto;font-weight:430}
+#mentions .add-models{color:#6542d6;padding-left:15px;gap:14px}
+.model-selector{display:flex;align-items:center;gap:7px;overflow:auto;scrollbar-width:thin;padding:2px 1px 7px}
+.model-selector button{gap:6px;border:1px solid var(--stroke);height:37px;border-radius:11px;padding:0 11px 0 8px;font-size:.88rem;max-width:190px;flex:none}
+.model-selector button[aria-pressed=true]{border-color:#c1b1fb;color:#6041d7;background:#f3efff}
+.model-selector .avatar{width:23px;height:23px}
+.model-selector+div,.role-page{margin-top:10px}
+.role-page label+label,.role-page div:not([hidden])+label,.role-page div:not([hidden]){margin-top:15px}
+.role-page[hidden]{display:none}
+.role-page .task{resize:none}
+.roles .modal-body{padding-bottom:19px}
+.role-lead{padding-top:16px;border-top:1px solid var(--stroke)}
+.role-lead label{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.role-lead .select{max-width:58%;margin:0}
+.role-lead select{text-overflow:ellipsis}
+#tools .basic{margin-left:auto}
+#tools .add-team{margin-left:8px;color:#6d6b79}
+#tools .add-team:hover{color:var(--accent)}
+#pop .option .avatar{flex:none}
+#pop .option span:not(.avatar,.duo){min-width:0}
+#pop .option.danger{color:#b43d4d}
+.model-page .avatar.GPT{background:#101218;border-radius:13px}
+.model-page .avatar.Claude{background:#d97755;border-radius:13px}
+.live-badge{color:#146f5b;font-size:.8rem;font-weight:520}
+.sim.live{background:#eaf8f1;color:#146f5b}
+@media(max-width:600px){
+ #tools .basic{padding-inline:7px;margin-right:-5px}
+ #tools .add-team{margin-left:2px}
+ .by{flex-wrap:wrap;gap:5px 7px}
+ .by b{max-width:62%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+ .by:has(.live-badge,.simulated-flag) time{display:none}
+ .writebar .target{gap:6px;padding-inline:4px}
+}
+@media(max-width:370px){
+ .writebar .duo .avatar:nth-child(n+3){display:none}
+ #tools .basic{font-size:.82rem}
+ #tools .mode{font-size:.87rem}
+}
