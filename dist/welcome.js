@@ -1,7 +1,7 @@
 import {companions} from './companions.js';
 
 // The landing page and workspace share the same live session, even on Back.
-export function mountWelcome({duo,enter,open,begin,home,title}){
+export function mountWelcome({duo,demoReady,enter,open,begin,home,title}){
   const page=document.getElementById('welcome');
   const workspace=document.getElementById('workspace');
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -21,7 +21,7 @@ export function mountWelcome({duo,enter,open,begin,home,title}){
         <form class="idea-box">
           <textarea aria-label="Your idea" rows="2" maxlength="25000" placeholder="What should we work on together?"></textarea>
           <div class="idea-controls">
-            <span class="partners">${duo()}<strong>GPT &amp; Claude</strong><span>Simulated</span></span>
+            <span class="partners"></span>
             <button class="start-session" type="submit">Start session</button>
           </div>
         </form>
@@ -93,6 +93,7 @@ export function mountWelcome({duo,enter,open,begin,home,title}){
       settle();
       open();
     }else{
+      $('.partners').innerHTML=demoReady()?duo()+'<strong>GPT &amp; Claude</strong><span>Simulated</span>':'Choose models next';
       home();
       page.scrollTop=0;
     }

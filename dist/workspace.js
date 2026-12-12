@@ -265,5 +265,5 @@ export function initialData() {
     snapshot(t,`# ${h}\n\n## ${h1}\n${p1}\n\n## ${h2}\n${p2}\n\n## ${h3}\n${p3}`,'Initial synthesis');
     return stampDay(t,days);
   })];
-  return {sessions, active:s.id, name:'Mustapha Adams',collapsed:false,enter:true};
+  return {sessions, library:{team:[],roles:{}}, active:s.id, name:'Mustapha Adams',collapsed:false,enter:true};
 }

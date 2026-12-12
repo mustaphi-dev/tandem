@@ -4,10 +4,10 @@ import {mountIntegrations} from './integrations.js';
 import {attachMentions} from './mentions.js';
 import {brand} from './marks.js';
 import {openPicker} from './picker.js';
-import {availableModels,attachNamed,selectModels,prepareWorkspace,manualSession} from './library.js';
+import {availableModels,attachNamed,selectModels,prepareWorkspace,manualSession,isReady,reconcileSession,selectConfigured} from './library.js';
 import {panelState,panelShortcut,panelKeys} from './shortcuts.js';
-import {memberNames,member,route} from './models.js';
-import {connected,complete} from './openrouter.js';
+import {memberNames,member,route,initialTeam} from './models.js';
+import {complete} from './openrouter.js';
 import {startDraft,saveDraft,mountEditor,readPosition,restorePosition} from './editor.js';
 import {openImporter} from './imports/dialog.js';
 import {commitImport,exportTranscript,selectedStats} from './imports/session.js';
@@ -87,10 +87,10 @@ function sidebar(){
 }
 function topbar(){
  const live=s.team.filter(item=>item.accountId);
- const status=!live.length?'Simulated':live.some(x=>!connected(x.accountId))?'Offline':live.length===s.team.length?'Live':'Mixed';
+ const status=!s.team.length&&(!s.messages.length||s.messages.some(m=>m.live))?'No models':!live.length?'Simulated':live.length===s.team.length?'Live':'Mixed';
  el('topbar').innerHTML=`${button('toggle-side',narrow.matches?'Menu':'PanelLeft','Open sidebar','reopen',20)}
  <button class="title" data-act="session-menu" data-id="${s.id}" aria-label="${esc(s.title)}, session options"><span class="truncate">${esc(s.title)}</span>${icon('ChevronDown',17)}</button>
- <div class="top-actions"><button class="sim ${status==='Live'?'live':''}" data-act="integrations" title="View integrations">${icon(live.length?'Plug':'FlaskConical',15)}<span>${status}</span></button><i class="separator"></i>
+ <div class="top-actions"><button class="sim ${status==='Live'?'live':''}" data-act="integrations" title="View integrations">${icon(status==='Simulated'?'FlaskConical':'Plug',15)}<span>${status}</span></button><i class="separator"></i>
  <button class="basic context" data-act="context" aria-label="Edit shared context">${icon('BookOpen',18)}<span>Shared context</span></button>
  ${hideDoc?`<button data-act="toggle-doc" class="paneltoggle off">${icon('PanelRight',17)}Show synthesis</button>`:button('toggle-doc','PanelRight','Hide synthesis','paneltoggle',20)}</div>`;
  shortcutHint(el('topbar').querySelector('[data-act="toggle-side"]'),'left');
@@ -141,8 +141,8 @@ function composer(focus=false){
  ${active?button('stop','Square','Stop responses','send stop',15):button('send','ArrowUp','Send message','send',22)}</div></div>
  ${saveFailed?'<div class="disclosure">Storage unavailable. Download your work before leaving.</div>':''}`;
  const input=el('input');
- mentionPicker=attachMentions({input,list:el('mentions'),audience:$('.target'),session:s,avatars:stack,icon,accountName,connected,pool,avatar,
-   send,canEnter:()=>db.enter,change:caret=>{attachFromDraft(caret);resize();save();},openModels:integrations});
+ mentionPicker=attachMentions({input,list:el('mentions'),audience:$('.target'),session:s,avatars:stack,icon,accountName,pool,avatar,
+   send,canEnter:()=>db.enter,change:caret=>{attachFromDraft(caret);resize();save();},openModels:pickTeam});
  resize();if(focus)input.focus();
 }
 function resize(){
@@ -214,6 +214,7 @@ function setPanelVisible(visible){
 }
 function revealDoc(scroll='top'){if(!mobile.matches)split.hidden=false;hideDoc=false;mobileTab='doc';layout();topbar();synthesis(scroll);}
 function switchTo(item){
+ reconcileSession(item,db.library);
  if(directory())returnToSession();
  closePop();closeDialog();closeSide();s=item;db.active=s.id;quote=s.messages.find(m=>m.id===s.quoteId)||null;mobileTab='conversation';expanded=false;
  save();draw(s.messages.length>4?'end':'top');if(!editor)el('doc-body').scrollTop=0;
@@ -232,13 +233,14 @@ function refreshTeam(){
 function attachFromDraft(caret){
  if(s.input.includes('@')&&attachNamed(s,pool(),caret))refreshTeam();
 }
-function pickTeam(){
+function pickTeam(query='',mention){
  const anchor=$('[data-act="target"]'),options=pool();
  mentionPicker.hide();
- openPicker({anchor,menu,pop,session:s,pool:options,icon,avatar,accountName,connected,
+ openPicker({anchor,menu,pop,session:s,pool:options,icon,avatar,accountName,query,
+  configure:setup=>integrations({...setup,mention}),
   apply(handles){
     const previous={...s};
-    selectModels(s,options,handles);
+    selectModels(s,pool(),handles);
     save();
     if(saveFailed)Object.assign(s,previous);
     refreshTeam();mentionPicker.refresh();resize();
@@ -251,9 +253,13 @@ function pickTeam(){
 }
 function send(){
  if(running||!s.input.trim())return;
+ if(reconcileSession(s,db.library))refreshTeam();
  attachFromDraft();mentionPicker.refresh();save();
- const selection=route(s,s.input);
+ const {setup}=pool();
+ const selection=route({...s,setup},s.input);
  if(selection.unknown.length){
+   const name=selection.unknown[0];
+   if(setup.some(({agent})=>agent.handle.toLowerCase()===name.toLowerCase()))return pickTeam(name);
    notice('Unknown model: @'+selection.unknown.join(', @')+'. Type @ to see models.');
    el('input').focus();return;
  }
@@ -261,17 +267,12 @@ function send(){
  if(!selection.prompt){notice('Add a message after the mention.');el('input').focus();return;}
  const paid=selection.keys.map(k=>member(s,k)).filter(item=>item.accountId);
  if(!paid.length)return beginRound(selection);
- const offline=paid.filter(item=>!connected(item.accountId));
- if(offline.length){
-  modal('Reconnect to continue',`<p>${esc(offline.map(m=>'@'+m.handle).join(', '))} offline. Reconnect in Accounts, or mention an available model.</p>`,
-   'Open accounts',()=>{integrations();hub.open('accounts');},'','Plug');
-  return;
- }
  modal('Send to live models?',`<p>${esc(paid.map(m=>'@'+m.handle+' · '+m.name+' ('+accountName(m.accountId)+')').join(', '))}</p>
   <p>OpenRouter will send your message, session history, brief and saved draft to these models. API charges may apply.</p>`,
   'Send message',()=>beginRound(selection),'','Plug');
 }
 function beginRound({keys,prompt,everyone,tags}){
+ if(!keys.every(handle=>isReady(member(s,handle),db.library)))return pickTeam();
  const session=s,text=s.input.trim();
  if(s.title==='New session')s.title=titleFrom(prompt);
  const note=quote?'Replying to '+quote.author:everyone||tags.length?'':'To '+keys.join(', ');
@@ -281,7 +282,7 @@ function beginRound({keys,prompt,everyone,tags}){
  const context={...s,context:{...s.context},team:s.team.slice(),roles:{...s.roles},messages:s.messages.slice(),versions:s.versions.slice(),input:'',quoteId:quote?.id};
  const replies=simulate(context,text,quote,keys);
  quote=null;s.input='';
- const run=running={session,author:replies[0].author,controller:new AbortController()};
+ const run=running={session,recipients:keys.map(k=>member(context,k)),author:replies[0].author,controller:new AbortController()};
  save();draw('end');el('input').focus();
  const schedule=()=>{run.timer=setTimeout(advance,member(context,run.author).accountId?0:680);};
  async function advance(){
@@ -299,7 +300,7 @@ function beginRound({keys,prompt,everyone,tags}){
     if(run!==running)return;
     running=null;
     notice('@'+author+' · '+error.message);
-    topbar();hub.refresh();
+    reconcileAccess();refreshAccess();save();hub.refresh();
     if(session===s){feed();composer();synthesis();}else resize();
     return;
    }
@@ -455,17 +456,36 @@ function toggleFullView(){
 function versionsDialog(){
  modal('Version history',`<p>Restoring a draft creates a new version.</p><div class="versions">${[...s.versions].reverse().map(v=>`<details><summary>${icon('ChevronRight',16)}<b>v${v.number}</b> ${v.tag} <small>${dateTime(v.time)}</small></summary><div class="prose">${prose(v.text)}</div>${v===latest(s)?'':`<button type="button" class="bordered" data-act="restore" data-id="${v.number}">${icon('RotateCcw',15)}Restore v${v.number}</button>`}</details>`).join('')}</div>`,null,null,'wide','History');
 }
-function changeLibrary(update){
+function reconcileAccess(){
+ for(const session of db.sessions)reconcileSession(session,db.library);
+}
+function refreshAccess(){
+ if(running?.recipients.some(agent=>!isReady(agent,db.library)))stop();
+ if(popAnchor?.matches('[data-act="target"]'))closePop();
+ refreshTeam();mentionPicker.refresh();resize();
+}
+function changeLibrary(update,select){
  const next=structuredClone(db.library);
  update(next);
  const previous=db.library;
- db.library=next;
- save();
- if(saveFailed){db.library=previous;throw new Error('Could not save this change. Check your browser storage.');}
- topbar();
+ const before=db.sessions.map(session=>({...session}));
+ try{
+  db.library=next;
+  reconcileAccess();
+  if(select)selectConfigured(s,next,select);
+  save();
+  if(saveFailed)throw new Error('Could not save this change. Check your browser storage.');
+ }catch(error){
+  db.library=previous;
+  db.sessions.forEach((session,i)=>Object.assign(session,before[i]));
+  reconcileAccess();
+  throw error;
+ }finally{
+  refreshAccess();
+ }
 }
 let feedPosition=null;
-function showDirectory(active){
+function showDirectory(active,setup){
  if(active){
   if(!el('workspace').classList.contains('directory')){
    const box=el('feed');
@@ -477,7 +497,7 @@ function showDirectory(active){
  el('workspace').classList.toggle('directory',active);
  el('integrations').hidden=!active;
  sidebar();
- if(active)hub.open();
+ if(active)hub.open(setup);
  else{
   split.paint();resize();
   const box=el('feed');
@@ -485,9 +505,9 @@ function showDirectory(active){
   feedPosition=null;
  }
 }
-function integrations(){
+function integrations(setup){
  if(!directory())history.pushState(null,'','#integrations');
- showDirectory(true);
+ showDirectory(true,setup);
 }
 function returnToSession(){
  history.replaceState(null,'','#workspace');
@@ -499,7 +519,7 @@ function startImport(preferNew){
  closeDialog();closeSide();
  const active=s;
  const choices=pool();
- openImporter({active,available:choices.team.filter(m=>!choices.examples.has(m.handle)),preferNew,icon,commit:options=>{
+ openImporter({active,available:choices.team,preferNew,icon,commit:options=>{
    if(options.target===running?.session)throw new Error('Wait for this round to finish or import into a new session.');
    const next=commitImport(db,options,payload=>localStorage.setItem(storageKey,payload));
    const count=selectedStats(options.rows).count;
@@ -681,6 +701,7 @@ function handle(act,anchor,key){
     case 'import-new':startImport(true);break;
     case 'import-info':importInfo(msg);break;
     case 'prompt':
+      if(!member(pool(),key))return notice('Configure this model first.');
       anchor.dataset.label??=anchor.getAttribute('aria-label');
       copy(manualPrompt(manualSession(s,db.library,key),key),'Prompt for '+key+' copied',anchor);break;
     case 'settings':settings();break;
@@ -746,8 +767,9 @@ draw(s.messages.length>4?'end':'top');closeSide();save();
 const hub=mountIntegrations({page:el('integrations'),avatar,icon,getSession:()=>s,
  getLibrary:()=>db.library,getAccounts:()=>db.accounts,accountInUse:id=>[db.library,...db.sessions].some(item=>item.team.some(m=>m.accountId===id)),
  notice,returnToSession,change:changeLibrary});
+const demoReady=()=>initialTeam().every(agent=>isReady(agent,db.library));
 const welcome=mountWelcome({
- duo,enter:()=>db.enter,title:()=>s.title+' · Tandem',
+ duo,demoReady,enter:()=>db.enter,title:()=>s.title+' · Tandem',
  home(){showDirectory(false);closeSide();closePop();closeDialog();$('dialog.importer[open]')?.close();},
  open(){
   showDirectory(directory());
@@ -757,8 +779,8 @@ const welcome=mountWelcome({
  },
  begin(text){
   if(text){
-   // The welcome page advertises the original simulated pair.
-   const session=blank();
+   // Only use the advertised pair when both simulations are configured.
+   const session=demoReady()?blank():freshSession();
    session.input=text;
    db.sessions.unshift(session);
    switchTo(session);

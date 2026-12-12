@@ -1,21 +1,23 @@
 import {mentionRange,replaceMention,candidates,route,all} from './models.js';
 import {esc} from './markup.js';
 
-export function attachMentions({input,list,audience,session,avatars,avatar,pool,icon,accountName,connected,send,canEnter,change,openModels}){
+export function attachMentions({input,list,audience,session,avatars,avatar,pool,icon,accountName,send,canEnter,change,openModels}){
   let position=0,range,items=[];
-  function description(item,options){
+  function description(item){
     if(item.handle===all)return 'Session models';
-    if(item.accountId)return (connected(item.accountId)?'Live':'Offline')+' · '+accountName(item.accountId);
-    return options.examples.has(item.handle)?'Simulated':item.title;
+    if(item.accountId)return 'Live · '+accountName(item.accountId);
+    return 'Simulated · '+item.title;
   }
   const iconFor=item=>item.handle===all?'<span class="all-mark">'+icon('UsersRound',17)+'</span>':avatar(item.family);
   function target(){
-    const {keys,unknown,everyone}=route(session,input.value);
-    const pending=!list.hidden&&items.length&&unknown.length===1&&range?.query===unknown[0].toLowerCase();
+    const options=pool();
+    const {keys,unknown,everyone}=route({...session,setup:options.setup},input.value);
+    const setup=unknown.length&&options.setup.find(({agent})=>agent.handle.toLowerCase()===unknown[0].toLowerCase());
+    const pending=!list.hidden&&!setup&&unknown.length===1&&range?.query===unknown[0].toLowerCase();
     const missing=unknown.length&&!pending;
-    const label=missing?'Unknown mention':!session.team.length?'Select models':
+    const label=missing?(setup?'Set up model':'Unknown mention'):!session.team.length?'Select models':
       keys.length===1?keys[0]:keys.length+' models';
-    audience.title=missing?'Unknown model: @'+unknown.join(' @'):
+    audience.title=missing?(setup?'Set up @':'Unknown model: @')+unknown.join(' @'):
       !session.team.length?'Select models':(everyone?'Session models: ':'Send to ')+keys.join(', ');
     audience.innerHTML=(missing?icon('CircleHelp',16):session.team.length?avatars(keys):icon('UsersRound',17))+
       '<span class="truncate">'+esc(label)+'</span>'+icon('ChevronDown',14);
@@ -42,15 +44,14 @@ export function attachMentions({input,list,audience,session,avatars,avatar,pool,
     range=mentionRange(input.value,input.selectionStart);
     if(!range||input.selectionStart!==input.selectionEnd){hide();return;}
     const options=pool();
-    items=candidates(options,range.query).filter(item=>
-      item.handle===all?session.team.length:range.query||!options.examples.has(item.handle)||options.team.length===options.examples.size);
+    items=candidates(options,range.query).filter(item=>item.handle!==all||session.team.length);
     const exact=items.findIndex(item=>item.handle.toLowerCase()===range.query);
     if(items.length===1&&exact===0&&session.team.some(m=>m.handle===items[0].handle)){hide();return;}
     position=Math.max(0,exact);
     list.innerHTML=items.map((item,i)=>`<button type="button" tabindex="-1" id="suggest-${i}" data-index="${i}" role="option">
-      ${iconFor(item)}<strong>@${esc(item.handle)}</strong><span class="truncate">${esc(description(item,options))}</span>
-    </button>`).join('')+
-      `<button type="button" tabindex="-1" data-index="${items.length}" id="suggest-${items.length}" role="option" class="add-models">${icon('Plus',17)}Integrations</button>`;
+      ${iconFor(item)}<strong>@${esc(item.handle)}</strong><span class="truncate">${esc(description(item))}</span>
+    </button>`).join('')||
+      `<button type="button" tabindex="-1" data-index="0" id="suggest-0" role="option" class="add-models">${icon('Plug',17)}Configure models</button>`;
     list.hidden=false;
     input.setAttribute('aria-expanded','true');
     highlight();
@@ -58,9 +59,7 @@ export function attachMentions({input,list,audience,session,avatars,avatar,pool,
   function choose(index){
     hide();
     if(index===items.length){
-      if(!range.query)input.setRangeText('',range.start,range.end,'end');
-      session.input=input.value;change(input.selectionStart);target();
-      return openModels();
+      return openModels(range.query,{...range,draft:input.value});
     }
     const replacement=replaceMention(input.value,range,items[index].handle);
     input.value=replacement.value;input.focus();input.setSelectionRange(replacement.caret,replacement.caret);
@@ -93,7 +92,6 @@ export function attachMentions({input,list,audience,session,avatars,avatar,pool,
       }
       if((e.key==='Enter'||e.key==='Tab')&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey){
         e.preventDefault();
-        if(!items.length&&e.key==='Enter'){hide();send();return;}
         choose(position);return;
       }
     }
@@ -104,7 +102,7 @@ export function attachMentions({input,list,audience,session,avatars,avatar,pool,
   list.onmousedown=e=>e.preventDefault();
   list.onclick=e=>{
     const option=e.target.closest('[data-index]');
-    if(option)choose(+option.dataset.index);
+    if(option){e.stopPropagation();choose(+option.dataset.index);}
   };
   target();
   return {refresh,hide};

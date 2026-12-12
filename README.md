@@ -14,13 +14,17 @@ Open [Tandem](http://127.0.0.1:8000/) or go straight to [Integrations](http://12
 
 ## Model access
 
-The 18 built-in model families use local simulations. Optional live access uses OpenRouter through the Accounts tab. The app asks for confirmation before sending the conversation, brief and saved draft to live models. API charges may apply.
+The 18 built-in model families use local simulations. Select **Configure** to save a simulation with its own mention name and role. New installations start with example conversations and no configured profiles.
+
+For live replies, connect OpenRouter under **Integrations → Accounts** and configure a model from that account. Each live profile needs an active sign-in for the same account and access to the saved model variant. **Sign in** reconnects an offline profile. Chat subscriptions do not establish API access.
+
+The app asks for confirmation before sending the conversation, brief and saved draft to live models. API charges may apply.
 
 Session data stays in the browser. Live credentials stay in memory until disconnect or reload. Use HTTPS or localhost for live sign-in.
 
 ## Sessions
 
-Add profiles under **Integrations → My models**. A new workspace session starts with no models selected. Use the dropdown below your message to choose one or more, or type a name such as `@Gemini`. Each mention adds the model to the session. Named models answer that message, and `@all` reaches the current session. Removing a model leaves its earlier replies in the conversation.
+Manage saved profiles under **Integrations → My models**. A new workspace session starts with no models selected. Use the dropdown below your message to choose one or more, or type a name such as `@Gemini`. The mention list shows only ready profiles. Each mention adds the model to the session. You can also choose **Configure → Save and select** in the session picker. Named models answer that message, and `@all` reaches the current session. Removing or disconnecting a profile detaches it from sessions and preserves earlier replies and unsent drafts. A message with an unavailable mention stays unsent until you resolve the mention.
 
 Use Command on macOS or Control elsewhere with Shift and one of these keys.
 

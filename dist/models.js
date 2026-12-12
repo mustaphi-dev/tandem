@@ -77,6 +77,8 @@ function resolve(s,tag){
   if(k===all)return all;
   const exact=s.team.find(x=>x.handle.toLowerCase()===k);
   if(exact)return exact.handle;
+  // An offline exact handle cannot fall through to a different account.
+  if(s.setup?.some(({agent})=>agent.handle.toLowerCase()===k))return;
   const matches=s.team.filter(x=>x.family.toLowerCase()===k||definition(x.family)?.alias===k);
   if(matches.length===1)return matches[0].handle;
 }

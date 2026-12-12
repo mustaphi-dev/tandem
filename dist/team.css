@@ -55,7 +55,7 @@
 .writebar .target{font-weight:530;font-size:.875rem;min-height:32px}
 #pop:has(.team-picker){border-radius:16px;padding:0;overflow:hidden}
 .team-picker{display:flex;flex-direction:column;max-height:calc(100dvh - 32px)}
-.pick-head,.pick-foot,.pick-filter,.pick-row>button[role=checkbox]{display:flex;align-items:center;gap:9px}
+.pick-head,.pick-foot,.pick-filter,.pick-row>button:first-child{display:flex;align-items:center;gap:9px}
 .pick-head{padding:12px 14px 9px 16px;font-size:.94rem;letter-spacing:-.02em}
 .pick-head strong{font-weight:615}
 .pick-count{background:var(--lav);color:#5a3dcc;border-radius:7px;font-weight:570;padding:2px 6px;font-size:.8rem}
@@ -68,12 +68,14 @@
 .pick-filter input:focus{background:white;border-color:#b9a9f3}
 .pick-list{height:clamp(115px,37dvh,310px);min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 7px}
 .pick-row{position:relative}
-.pick-row>button[role=checkbox]{width:100%;min-height:54px;justify-content:flex-start;text-align:left;padding:7px 11px;gap:12px;border-radius:10px}
+.pick-row>button:first-child{width:100%;min-height:54px;justify-content:flex-start;text-align:left;padding:7px 11px;gap:12px;border-radius:10px}
 .pick-row button:focus-visible{outline-offset:-2px}
 .pick-row .avatar{width:28px;height:28px}
 .pick-name{display:grid;min-width:0;gap:3px;margin-right:auto}
 .pick-name b{font-weight:560;color:var(--ink);font-size:.94rem}
 .pick-name small{font-size:.8rem;font-weight:430;color:#676674}
+.pick-action{flex:none;padding:5px 9px;border-radius:8px;background:var(--lav);color:#5b38cb;font-weight:550;font-size:.81rem}
+.pick-row [data-setup]:is(:hover,:focus-visible) .pick-action{background:#e7e0ff}
 .pick-box{height:18px;width:18px;border:1.5px solid #ceced9;flex:none;display:grid;place-items:center;color:transparent;border-radius:5px}
 .pick-box svg{stroke-width:2.7}
 .pick-row [aria-checked=true] .pick-box{color:white;background:var(--accent);border-color:var(--accent)}

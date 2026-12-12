@@ -1,6 +1,7 @@
 import {esc} from './markup.js';
 import {id,role,roles} from './workspace.js';
 import {catalogue,nextHandle,addMember,removeMember,member} from './models.js';
+import {profileStatus} from './library.js';
 import {accountModels,connected,connect,disconnect} from './openrouter.js';
 
 const matches=(candidate,agent,accountId)=>agent.family===candidate.family&&
@@ -9,6 +10,7 @@ const display=model=>model.name||model.family;
 
 export function mountIntegrations({page,icon,avatar,getSession,getLibrary,getAccounts,change,notice,returnToSession,accountInUse}){
   let view='explore',search='',source='',detail=null,pending=null,error='',limit=36;
+  let selecting=null;
   const $=q=>page.querySelector(q);
   const account=key=>getAccounts().find(a=>a.id===key);
   const choices=()=>source?accountModels(source):catalogue;
@@ -58,7 +60,7 @@ export function mountIntegrations({page,icon,avatar,getSession,getLibrary,getAcc
     source=value;search='';limit=36;section('explore');
   }
   function section(tab){
-    view=tab;detail=null;error='';
+    view=tab;detail=null;error='';selecting=null;
     render();
   }
   function showGrid(){
@@ -74,8 +76,8 @@ export function mountIntegrations({page,icon,avatar,getSession,getLibrary,getAcc
           <span class="model-label">${esc(label)}</span>
           <span class="provider-label">${esc(m.provider)}</span>
         </button>
-        <button type="button" data-hub="${added?'detail':'add'}" data-value="${i}" class="model-add ${added?'present':''}" aria-label="${added?'Manage':'Add'} ${esc(label)}">
-          ${icon(added?'Check':'Plus',15)}${added?'Added':'Add'}
+        <button type="button" data-hub="detail" data-value="${i}" class="model-add ${added?'present':''}" aria-label="${added?'Manage':'Configure'} ${esc(label)}">
+          ${added?icon('Check',15)+'Added':'Configure'}
         </button>
       </article>`;
     }).join('');
@@ -85,12 +87,15 @@ export function mountIntegrations({page,icon,avatar,getSession,getLibrary,getAcc
   function teamRow(agent){
     const {handle,family,accountId}=agent;
     const s=getLibrary();
-    const provider=accountId?esc(account(accountId)?.name||'Disconnected')+(connected(accountId)?' · Live':' · Offline'):'Simulated';
+    const status=profileStatus(agent);
+    const provider=accountId?esc(account(accountId)?.name||'Disconnected')+({ready:' · Live',signin:' · Offline',unavailable:' · Unavailable'})[status]:'Simulated';
+    const setup=status==='signin'?action('reconnect','Sign in','','bordered',accountId):
+      action('use','Configure','','bordered',accountId);
     return `<div class="team-entry">
       ${avatar(family)}
       <div class="team-text"><strong>@${esc(handle)}</strong><small>${esc(agent.name||family)} · ${provider}</small></div>
       <span class="team-role">${esc(s.roles[handle].name)}</span>
-      <button class="iconbtn muted" type="button" data-act="prompt" data-id="${esc(handle)}" title="Copy prompt for ${esc(handle)}" aria-label="Copy prompt for ${esc(handle)}">${icon('Copy',17)}</button>
+      ${status!=='ready'?setup:`<button class="iconbtn muted" type="button" data-act="prompt" data-id="${esc(handle)}" title="Copy prompt for ${esc(handle)}" aria-label="Copy prompt for ${esc(handle)}">${icon('Copy',17)}</button>`}
       <button class="iconbtn muted" type="button" data-hub="remove" data-value="${esc(handle)}" title="Remove from My models" aria-label="Remove ${esc(handle)} from My models">${icon('X',17)}</button>
      </div>`;
   }
@@ -118,7 +123,7 @@ export function mountIntegrations({page,icon,avatar,getSession,getLibrary,getAcc
       <form class="profile-form">
         <label>Mention name<div class="handle-field"><span>@</span><input name="handle" required maxlength="24" value="${esc(nickname)}" autocomplete="off" spellcheck="false"></div></label>
         <label>Role<span class="select"><select name="role">${Object.keys(roles).map(r=>`<option ${r===m.role?'selected':''}>${r}</option>`).join('')}</select>${icon('ChevronDown',16)}</span></label>
-        <button type="submit" class="primary">${roster.length?'Add another':'Add to My models'}</button>
+        <button type="submit" class="primary">${selecting?'Save and select':roster.length?'Add another':'Add to My models'}</button>
       </form>
       <p class="hub-error" role="alert"></p>
       ${!source?'<div class="live-hint">'+icon('Plug',16)+'<span>For live models, </span><button type="button" data-hub="accounts">connect an account</button></div>':''}
@@ -129,17 +134,19 @@ export function mountIntegrations({page,icon,avatar,getSession,getLibrary,getAcc
       add(m,fields.get('handle').trim(),fields.get('role'));
     };
   }
-  function add(m,handle=nextHandle(getLibrary(),m.family,source?account(source)?.name:''),job=m.role){
+  function add(m,handle,job){
     const agent={family:m.family,handle};
     if(source)Object.assign(agent,{accountId:source,modelId:m.modelId,name:m.name});
     try{
-      change(s=>addMember(s,agent,role(job)));
-      $('[data-section="team"] span').textContent=getLibrary().team.length;
-      if(detail!==null)showDetail();
-      else{
-        showGrid();
-        $('[data-hub="detail"].model-add[data-value="'+choices().indexOf(m)+'"]')?.focus({preventScroll:true});
+      if(profileStatus(agent)!=='ready')throw new Error('Check the account in Integrations.');
+      change(s=>addMember(s,agent,role(job)),selecting?{handle,mention:selecting.mention}:null);
+      if(selecting){
+        returnToSession();
+        notice('@'+handle+' added to this session');
+        return;
       }
+      $('[data-section="team"] span').textContent=getLibrary().team.length;
+      showDetail();
       notice('@'+handle+' added to My models');
     }catch(err){
       if($('.hub-error'))$('.hub-error').textContent=err.message;else notice(err.message);
@@ -158,7 +165,7 @@ export function mountIntegrations({page,icon,avatar,getSession,getLibrary,getAcc
     const accounts=getAccounts();
     const rows=accounts.map(a=>`<div class="account-row">
       <div class="team-text"><strong>${esc(a.name)}</strong><small>OpenRouter · ${connected(a.id)?'Connected':'Offline'}</small></div>
-      ${connected(a.id)?action('use','Browse','', 'bordered',a.id):action('reconnect','Reconnect','','bordered',a.id)}
+      ${connected(a.id)?action('use','Browse','', 'bordered',a.id):action('reconnect','Sign in','','bordered',a.id)}
       ${connected(a.id)?action('disconnect','Disconnect','','basic',a.id):action('forget','Remove','','basic',a.id)}
     </div>`).join('');
     $('.hub-content').innerHTML=`<div class="hub-section accounts">
@@ -188,19 +195,26 @@ export function mountIntegrations({page,icon,avatar,getSession,getLibrary,getAcc
       authorize({id:id(),name});
     };
   }
-  async function authorize(info){
+  async function authorize(info,setup){
+    const requested=setup?.agent;
     if(pending)return;
+    if(!info)return notice('Connect this account in Integrations.');
+    const session=getSession();
+    if(view!=='accounts')section('accounts');
     pending=new AbortController();error='';
     showAccounts();
     try{
       await connect(info.id,pending.signal);
       const accounts=getAccounts();
+      const resume=requested&&!page.hidden&&view==='accounts'&&getSession()===session&&
+        member(getLibrary(),requested.handle)===requested&&profileStatus(requested)==='ready';
       if(!account(info.id)){
         accounts.push(info);
         try{change(()=>{});}
         catch(e){accounts.pop();throw e;}
-      }else change(()=>{});
-      notice(info.name+' connected');
+      }else change(()=>{},resume?{handle:requested.handle,mention:setup.mention}:null);
+      if(resume)return returnToSession();
+      notice(requested&&profileStatus(requested)!=='ready'?'Model unavailable. Choose another model.':info.name+' connected');
       if(!page.hidden&&view==='accounts')switchSource(info.id);
     }catch(e){
       disconnect(info.id);
@@ -221,7 +235,6 @@ export function mountIntegrations({page,icon,avatar,getSession,getLibrary,getAcc
       case 'back':returnToSession();break;
       case 'detail':detail=Number(value);render();break;
       case 'browse':section('explore');break;
-      case 'add':add(choices()[Number(value)]);break;
       case 'more':limit+=36;showGrid();break;
       case 'remove':remove(value);break;
       case 'accounts':section('accounts');break;
@@ -242,7 +255,23 @@ export function mountIntegrations({page,icon,avatar,getSession,getLibrary,getAcc
     }
   });
   return {
-    open(tab='explore'){search='';limit=36;section(tab);$('h1').focus({preventScroll:true});},
+    open(setup){
+      search='';limit=36;selecting=null;error='';detail=null;view='explore';
+      if(setup){
+        const {agent,status}=setup;
+        source=agent.accountId||'';
+        if(status==='signin'){
+          section('accounts');
+          return authorize(account(source),setup);
+        }
+        if(status==='configure'){
+          detail=catalogue.findIndex(m=>m.family===agent.family);
+          selecting=setup;
+        }
+      }
+      render();
+      $('h1').focus({preventScroll:true});
+    },
     refresh(){if(!page.hidden)render(false);}
   };
 }

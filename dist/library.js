@@ -1,5 +1,6 @@
-import {addMember,all,catalogue,definition,member,memberNames,migrate,namedModels,nextHandle,withoutMentions} from './models.js';
+import {addMember,all,catalogue,definition,member,memberNames,migrate,namedModels,nextHandle,replaceMention,withoutMentions} from './models.js';
 import {role} from './workspace.js';
+import {accountModels,connected} from './openrouter.js';
 
 const key=name=>name.toLowerCase();
 const same=(a,b)=>a.family===b.family&&a.accountId===b.accountId&&a.modelId===b.modelId;
@@ -11,7 +12,11 @@ export function prepareWorkspace(db){
     migrate(s);
     s.target=all;
   }
-  if(db.library)return;
+  if(!db.library)migrateLibrary(db);
+  for(const session of db.sessions)reconcileSession(session,db.library);
+}
+
+function migrateLibrary(db){
   const library=db.library={team:[],roles:{}};
   for(const session of db.sessions){
     for(const agent of session.team){
@@ -24,33 +29,66 @@ export function prepareWorkspace(db){
   }
 }
 
-// Session profiles take priority in the event of a legacy handle collision.
+// A live profile needs both its own account and the exact saved variant.
+export function profileStatus(agent){
+  if(!agent.accountId)return !agent.modelId&&definition(agent.family)?'ready':'unavailable';
+  if(!connected(agent.accountId))return 'signin';
+  return accountModels(agent.accountId).some(m=>m.modelId===agent.modelId)?'ready':'unavailable';
+}
+export function isReady(agent,library){
+  if(!agent)return false;
+  const saved=member(library,agent.handle);
+  return !!saved&&same(agent,saved)&&profileStatus(saved)==='ready';
+}
+
+// Never turn a historic participant or catalogue entry into a selectable profile.
 export function availableModels(session,library){
-  const pool={team:[],roles:{},examples:new Set()};
-  const seen=new Set();
-  function include(agent,job){
-    if(seen.has(key(agent.handle)))return;
-    seen.add(key(agent.handle));
+  const pool={team:[],roles:{},setup:[]};
+  const active=new Set();
+  for(const agent of session.team){
+    if(!isReady(agent,library))continue;
+    active.add(agent.handle);
     pool.team.push(agent);
-    pool.roles[agent.handle]=job;
+    pool.roles[agent.handle]=session.roles[agent.handle];
   }
-  for(const agent of session.team)include(agent,session.roles[agent.handle]);
-  for(const agent of library.team)include(agent,library.roles[agent.handle]);
+  for(const agent of library.team){
+    if(active.has(agent.handle))continue;
+    const status=profileStatus(agent);
+    if(status!=='ready'){
+      pool.setup.push({agent,status});
+      continue;
+    }
+    pool.team.push(agent);
+    pool.roles[agent.handle]=library.roles[agent.handle];
+  }
+  const configured=new Set(library.team.map(a=>a.family));
   for(const {family} of catalogue){
-    if(seen.has(key(family))||pool.team.some(a=>a.family===family))continue;
-    const agent={family,handle:family};
-    include(agent,defaultRole(agent));
-    pool.examples.add(family);
+    if(!configured.has(family))pool.setup.push({agent:{family,handle:family},status:'configure'});
   }
   return pool;
 }
 
+// Access changes leave past messages and unsent mentions intact. Reconnecting
+// an account alone must never add it back to the recipients of a paid round.
+export function reconcileSession(s,library){
+  const ready=s.team.filter(agent=>isReady(agent,library));
+  const changed=ready.length!==s.team.length;
+  if(changed)selectModels(s,{team:ready,roles:s.roles},ready.map(a=>a.handle),{keepDraft:true});
+  for(const [handle,entry] of Object.entries(s.inactive||{})){
+    const saved=member(library,handle);
+    if(saved&&same(saved,entry.agent))continue;
+    s.inactive={...s.inactive};
+    delete s.inactive[handle];
+  }
+  return changed;
+}
+
 // Keep previous roles private to this session when a checkmark is toggled off.
-export function selectModels(s,pool,handles){
+export function selectModels(s,pool,handles,{keepDraft=false}={}){
   const chosen=new Set(handles),roles={},team=[],inactive={...s.inactive};
   for(const handle of chosen){
     const agent=member(pool,handle);
-    if(!agent)throw new Error('Model unavailable. Check Integrations.');
+    if(!agent||profileStatus(agent)!=='ready')throw new Error('Model unavailable. Check Integrations.');
     const old=inactive[handle];
     const job=old&&same(old.agent,agent)?old.job:pool.roles[handle];
     team.push({...agent});
@@ -63,9 +101,14 @@ export function selectModels(s,pool,handles){
     removed.add(agent.handle);
     inactive[agent.handle]={agent,job:s.roles[agent.handle]};
   }
-  if(removed.size)s.input=withoutMentions(s,s.input,removed);
+  if(!keepDraft&&removed.size)s.input=withoutMentions(s,s.input,removed);
   const lead=chosen.has(s.lead)?s.lead:team[0]?.handle||'';
   Object.assign(s,{team,roles,inactive,lead,target:all});
+}
+
+export function selectConfigured(s,library,{handle,mention}){
+  selectModels(s,availableModels(s,library),[...memberNames(s),handle]);
+  if(mention&&s.input===mention.draft)s.input=replaceMention(s.input,mention,handle).value;
 }
 
 export function attachNamed(s,pool,caret){
@@ -75,8 +118,9 @@ export function attachNamed(s,pool,caret){
   return true;
 }
 export function manualSession(s,library,handle){
-  if(member(s,handle))return s;
   const copy={...s};
-  selectModels(copy,availableModels(s,library),[...memberNames(s),handle]);
+  reconcileSession(copy,library);
+  if(member(copy,handle))return copy;
+  selectModels(copy,availableModels(copy,library),[...memberNames(copy),handle]);
   return copy;
 }
