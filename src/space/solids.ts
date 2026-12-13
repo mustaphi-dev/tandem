@@ -1,38 +1,37 @@
 import * as T from 'three'
+import { finish } from './finish.ts'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
-export const elevation = 0.366
-export const sinPitch = Math.sin(elevation)
+export { elevation, sinPitch } from '../studio.ts'
 export const paint = {
   butter: 0xffbd27,
   jade: 0x32c8b4,
   purple: 0x8757fe,
-  blue: 0x438bff,
+  blue: 0x347eff,
   peach: 0xff8835,
-  green: 0x69d987,
-  pink: 0xff639f,
-  porcelain: 0xdfdfff,
+  green: 0x50de8c,
+  pink: 0xff549a,
+  porcelain: 0xe9e9ff,
   paper: 0xfffefe,
   silver: 0xc7c9dc,
   white: 0xf1f1fc,
   slate: 0x76758f,
-  ink: 0x3b394e,
+  ink: 0x302e44,
+  eye: 0x17132a,
 }
-const materials = new Map<number, T.MeshPhongMaterial>()
+const materials = new Map<number, T.MeshMatcapMaterial>()
 const geometries = new Map<string, T.BufferGeometry>()
 function geometry(id: string, build: () => T.BufferGeometry) {
   if (!geometries.has(id)) geometries.set(id, build())
   return geometries.get(id)!
 }
 export function mesh(parent: T.Object3D, geo: T.BufferGeometry, color: number, x = 0, y = 0, z = 0) {
-  let mat = materials.get(color)
+  const occluded = geo.hasAttribute('color')
+  const id = color + (occluded ? 0x1000000 : 0)
+  let mat = materials.get(id)
   if (!mat) {
-    mat = new T.MeshPhongMaterial({
-      color,
-      shininess: 20,
-      specular: color === paint.ink ? 0x111118 : 0x353541,
-    })
-    materials.set(color, mat)
+    mat = finish(color, color === paint.eye, occluded)
+    materials.set(id, mat)
   }
   const part = new T.Mesh(geo, mat)
   part.position.set(x, y, z)
@@ -74,7 +73,9 @@ export function ball(
 ) {
   const node = mesh(
     parent,
-    geometry('ball', () => new T.SphereGeometry(1, 16, 12)),
+    rx < 2
+      ? geometry('glint', () => new T.SphereGeometry(1, 10, 6))
+      : geometry('ball', () => new T.SphereGeometry(1, 22, 14)),
     c,
     x,
     y,
@@ -95,7 +96,10 @@ export function cylinder(
 ) {
   return mesh(
     parent,
-    geometry('c' + [r, h, base].join('/'), () => new T.CylinderGeometry(r, base, h, r > 12 ? 48 : 16)),
+    geometry(
+      'c' + [r, h, base].join('/'),
+      () => new T.CylinderGeometry(r, base, h, r > 50 ? 96 : r > 12 ? 48 : 24),
+    ),
     c,
     x,
     y,
@@ -165,17 +169,6 @@ export function shade(
   return node
 }
 
-export function lightStage(scene: T.Scene) {
-  const sky = new T.HemisphereLight(0xffffff, 0xd7d9ff, 1.84)
-  const key = new T.DirectionalLight(0xfffbf4, 2.19)
-  key.position.set(-4, 8, 5)
-  const rim = new T.DirectionalLight(0xe6edff, 1.56)
-  rim.position.set(4, 6, -6)
-  const fill = new T.DirectionalLight(0xf5f8ff, 0.54)
-  fill.position.set(4, 1, 5)
-  scene.add(sky, key, rim, fill)
-}
-
 export type Shape = 'orb' | 'bun' | 'clover' | 'drop' | 'ghost' | 'heart' | 'capsule' | 'square'
 
 // Loft closed, rounded contours around the front and back poles. Keeping
@@ -208,9 +201,9 @@ function loft(shape: 'bun' | 'clover' | 'drop' | 'heart') {
     outline.bezierCurveTo(-23, -56, -56, -23, -30, 0)
     outline.bezierCurveTo(-56, 23, -23, 56, 0, 30)
   }
-  const edge = outline.getSpacedPoints(64).reverse()
+  const edge = outline.getSpacedPoints(88).reverse()
   const depth = shape === 'heart' ? 26 : shape === 'clover' ? 30 : 35
-  return surface(64, 26, (i, t) => {
+  return surface(88, 36, (i, t) => {
     const angle = Math.PI * t
     const radial = Math.sin(angle) ** 0.78
     // Relax each contour toward a circle on the cheeks, away from the rim.
@@ -263,9 +256,9 @@ function ghost() {
       [0, -31],
     ].map(([r, y]) => new T.Vector3(r, y, 0)),
   )
-  return surface(64, 28, (i, t) => {
+  return surface(84, 36, (i, t) => {
     const { x: r, y } = profile.getPoint(t),
-      a = (i * Math.PI) / 32
+      a = (i * Math.PI) / 42
     const hem = Math.exp(-((t - 0.75) ** 2) * 50)
     return [Math.sin(a) * r, y + hem * (Math.cos(7 * a) * 5 - 2), Math.cos(a) * r * 0.84]
   })
@@ -275,11 +268,11 @@ export function bodyGeometry(shape: Shape) {
   return geometry(shape, () => {
     switch (shape) {
       case 'orb':
-        return new T.SphereGeometry(40, 40, 28)
+        return new T.SphereGeometry(40, 64, 40)
       case 'capsule':
-        return new T.CapsuleGeometry(34, 18, 10, 32)
+        return new T.CapsuleGeometry(34, 18, 16, 52, 8)
       case 'square':
-        return new RoundedBoxGeometry(76, 76, 65, 6, 24)
+        return new RoundedBoxGeometry(76, 76, 65, 8, 24)
       case 'ghost':
         return ghost()
       default:

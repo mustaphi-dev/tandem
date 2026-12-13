@@ -115,58 +115,113 @@ export function arrange({ width: w, height: h, top, bottom, nav, boxWidth }: Sta
     low = lower - 129 * s
   if (edge > 86 * s && low - high > 43 * s) {
     lane('editor', s * 1.12, w * 0.062, low, edge, high, 0.38, 26)
-    lane('reader', s * 0.97, w - edge, low + 17 * s, w - w * 0.063, high, 0.73, 28)
+    // A diagonal across the gutter leaves a view of the folder on the
+    // return trip, even when the camera sees the back of the courier.
+    const inner = Math.min(gutter - 68 * s - 22, w * 0.196)
+    const outer = w * 0.054
+    const mid = (low + high) / 2 + 7 * s
+    const rise = Math.min((low - high) / 2, (inner - outer) * 0.165)
+    lane('reader', s * 0.97, w - inner, mid + rise, w - outer, mid - rise, 0.73, 28)
   }
   return set
 }
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const random = (lo: number, high: number) => mix(lo, high, Math.random())
-type Foot = Point & { lift: number; pitch: number }
-export type WalkFrame = Point & { facing: number; stride: number; feet: Foot[] }
+// Screen x is ground x. A unit along ground z travels only sin(elevation)
+// in screen y under the workshop's orthographic camera.
+export const elevation = 0.366
+export const sinPitch = Math.sin(elevation)
+type Foot = Point & { yaw: number; lift: number; pitch: number }
+export type WalkFrame = Point & { yaw: number; facing: number; stride: number; feet: Foot[] }
+type Stance = Point & { yaw: number }
+type Motion = 'idle' | 'depart' | 'walk' | 'arrive'
 
-// Every trip is a whole number of steps. Both feet start and finish together.
-// During each step one foot stays at a fixed point on the ground while the
-// other swings through to the next foothold. Measure in scene coordinates
-// so sloping paths work just like horizontal ones.
+const sweep = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
+const smooth = (x: number) => x * x * (3 - 2 * x)
+
+// A bend changes the heading throughout a trip. Compute the exact tangent
+// in ground space, including when the agent is walking away from the camera.
 export function walk(route: Route, scale: number) {
   const { from, to } = route
-  const length = Math.hypot(to.x - from.x, to.y - from.y) / scale
+  const dx = to.x - from.x,
+    dy = to.y - from.y
   let departure = route.start,
-    target = departure,
-    progress = 1,
-    rest = 0
+    target = departure
   let facing = departure < 0.5 ? 1 : -1
-  let steps = 2,
-    bend = 0,
-    speed = route.speed
-  function sample(t: number) {
+  let bend = 0,
+    pace = 0,
+    count = 2
+  let motion: Motion = 'idle',
+    progress = 0,
+    pause = random(0.2, 1)
+  let duration = 1,
+    steps = 2
+  let pivot = facing * 0.55,
+    turn = 0
+
+  function path(t: number): Stance {
     const position = mix(departure, target, t)
+    const travel = target - departure
+    const tangent = travel * dy + Math.cos(Math.PI * t) * Math.PI * bend
     return {
-      x: mix(from.x, to.x, position),
-      y: mix(from.y, to.y, position) + Math.sin(t * Math.PI) * bend,
+      x: from.x + dx * position,
+      y: from.y + dy * position + Math.sin(Math.PI * t) * bend,
+      yaw: Math.atan2(dx * travel, tangent / sinPitch),
+    }
+  }
+  function sample(t: number): Stance {
+    if (motion === 'walk') return path(t)
+    const pos = motion === 'depart' ? departure : target
+    return { x: from.x + dx * pos, y: from.y + dy * pos, yaw: pivot + turn * t }
+  }
+  function swivel(phase: 'depart' | 'arrive', start: number, end: number) {
+    motion = phase
+    pivot = start
+    turn = sweep(start, end)
+    // Short alternating steps let one shoe support the turn at all times.
+    steps = Math.max(2, 1 + Math.ceil(Math.abs(turn) / 0.81))
+    duration = steps * 0.175
+  }
+  function next() {
+    progress = 0
+    switch (motion) {
+      case 'idle': {
+        departure = target
+        facing = departure < 0.28 ? 1 : departure > 0.72 ? -1 : Math.random() < 0.5 ? 1 : -1
+        target = facing === 1 ? random(departure + 0.22, 1) : random(0, departure - 0.22)
+        const span = Math.abs(target - departure)
+        const distance = (Math.hypot(dx, dy) * span) / scale
+        bend = random(-1, 1) * Math.min(12, distance * 0.075) * scale
+        const depth = (Math.abs(dy) * span + Math.abs(bend) * Math.PI) / sinPitch
+        count = 1 + Math.ceil(Math.hypot(dx * span, depth) / (12 * scale))
+        pace = Math.max(distance / (route.speed * random(0.84, 1.18)), count / 3.65)
+        swivel('depart', pivot, path(0).yaw)
+        break
+      }
+      case 'depart':
+        motion = 'walk'
+        steps = count
+        duration = pace
+        break
+      case 'walk':
+        swivel('arrive', path(1).yaw, facing * 0.55)
+        break
+      case 'arrive':
+        pivot = facing * 0.55
+        turn = 0
+        motion = 'idle'
+        pause = random(1.1, 3.7)
     }
   }
   return (dt: number): WalkFrame => {
-    if (progress === 1 && rest <= 0 && dt > 0) {
-      departure = target
-      facing = departure < 0.28 ? 1 : departure > 0.72 ? -1 : Math.random() < 0.5 ? 1 : -1
-      target = facing === 1 ? random(departure + 0.22, 1) : random(0, departure - 0.22)
-      const distance = Math.abs(target - departure) * length
-      bend = random(-1, 1) * Math.min(12, distance * 0.1) * scale
-      // Limit the vertical reach as well as stride length. When crossing
-      // the stage in depth, keep the rear shoe clear of the body and props.
-      const depth = Math.abs(((target - departure) * (to.y - from.y)) / scale)
-      const verticalTravel = depth + (Math.abs(bend) * Math.PI) / scale
-      steps = 1 + Math.ceil(Math.max(distance / 10, verticalTravel / 6))
-      speed = Math.min((route.speed * random(0.84, 1.18)) / distance, 3.45 / steps)
-      progress = 0
+    if (dt > 0) {
+      if (motion === 'idle') {
+        pause -= dt
+        if (pause <= 0) next()
+      } else if (progress === 1) next()
+      else progress = Math.min(1, progress + dt / duration)
     }
-    if (progress < 1) {
-      progress = Math.min(1, progress + dt * speed)
-      if (progress === 1) rest = random(1.1, 3.7)
-    } else rest -= dt
-
     const center = sample(progress)
     const beat = progress * steps
     const index = Math.min(steps - 1, Math.floor(beat))
@@ -175,16 +230,18 @@ export function walk(route: Route, scale: number) {
     const planted = sample(index / (steps - 1))
     const start = sample(Math.max(0, index - 1) / (steps - 1))
     const end = sample(Math.min(steps - 1, index + 1) / (steps - 1))
-    const ease = phase * phase * (3 - 2 * phase)
+    const ease = smooth(phase)
+    const height = lift * (motion === 'walk' ? 1 : 0.55)
     const feet = [0, 1].map((i) => {
       const swing = index % 2 === i
       return {
         x: (swing ? mix(start.x, end.x, ease) : planted.x) - center.x,
         y: (swing ? mix(start.y, end.y, ease) : planted.y) - center.y,
-        lift: swing ? lift : 0,
-        pitch: swing && lift > 0 ? Math.sin(phase * Math.PI * 2) * 12 : 0,
+        yaw: swing ? start.yaw + sweep(start.yaw, end.yaw) * ease : planted.yaw,
+        lift: swing ? height : 0,
+        pitch: swing && height > 0 && motion === 'walk' ? Math.sin(phase * Math.PI * 2) * 12 : 0,
       }
     })
-    return { ...center, facing, stride: (index % 2 === 0 ? 1 : -1) * lift, feet }
+    return { ...center, facing, stride: (index % 2 === 0 ? 1 : -1) * height, feet }
   }
 }

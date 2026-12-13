@@ -12,11 +12,12 @@ function graphics(canvas: HTMLCanvasElement, scene: T.Scene, camera: T.Orthograp
   if (!context) return
   const renderer = new T.WebGLRenderer({ canvas, context, antialias: true })
   renderer.setClearColor(0xffffff)
-  renderer.toneMapping = T.NeutralToneMapping
   return {
     fps: 30,
     resize(w: number, h: number) {
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(5_000_000 / (w * h))))
+      renderer.setPixelRatio(
+        Math.min(Math.max(devicePixelRatio, 1.75), 3, Math.sqrt(10_500_000 / (w * h))),
+      )
       renderer.setSize(w, h, false)
     },
     render() {

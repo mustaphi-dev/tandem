@@ -102,7 +102,7 @@ test('each step has one stationary foot, including on steep phone routes', () =>
         assert.ok(foot.lift >= 0 && foot.lift <= 1)
         assert.ok(Math.abs(foot.y) < 7, 'step too high for the body')
       })
-      if (point.x === prev.x) {
+      if (point.x === prev.x && point.yaw === prev.yaw) {
         assert.ok(point.feet.every((foot) => foot.lift === 0 && foot.pitch === 0))
       }
       prev = point
@@ -205,4 +205,58 @@ test('without WebGL the same Three.js meshes render, animate and keep the middle
   tick(0.33, 0.33, null)
   engine.render()
   assert.ok(!first.every((value, i) => pixels[i] === value))
+})
+
+test('the blue agent, folder and shoes follow the ground path in both directions', (t) => {
+  let seed = 19334
+  t.mock.method(Math, 'random', () => (seed = (seed * 16807) % 2147483647) / 2147483647)
+  const { scene, layout } = buildWorkshop()
+  const plan = arrange({ width: 1363, height: 936, top: 306, bottom: 593, nav: 76, boxWidth: 624 })
+  const tick = layout({ reader: plan.reader }, 1363, 936)
+  const reader = scene.getObjectByName('reader')
+  const body = reader.getObjectByName('orb')
+  const file = reader.getObjectByName('Folder')
+  const feet = reader.getObjectsByProperty('name', 'Foot')
+  tick(0, 0, null)
+  const position = reader.position.clone()
+  const direction = new T.Vector3(),
+    forward = new T.Vector3()
+  const directions = new Set()
+  const previous = body.getWorldDirection(new T.Vector3())
+  let pivotFrames = 0
+  for (let frame = 1; frame <= 3600; frame++) {
+    tick(frame / 30, 1 / 30, { x: reader.position.x + 780, y: 438 })
+    direction.subVectors(reader.position, position)
+    position.copy(reader.position)
+    const angle = previous.angleTo(body.getWorldDirection(forward))
+    assert.ok(angle < 0.21, 'unanimated turn')
+    previous.copy(forward)
+    if (direction.lengthSq() < 1e-8) {
+      if (angle > 0.02) pivotFrames++
+      continue
+    }
+    direction.normalize()
+    directions.add(Math.sign(direction.z))
+    assert.ok(body.getWorldDirection(forward).dot(direction) > 0.99, 'head turned away from path')
+    assert.ok(file.getWorldDirection(forward).dot(direction) > 0.97, 'folder facing wrong way')
+    for (const foot of feet)
+      assert.ok(foot.getWorldDirection(forward).dot(direction) > 0.8, 'shoe facing wrong way')
+  }
+  assert.equal(directions.size, 2)
+  assert.ok(pivotFrames > 30, 'agent turns before resuming movement')
+})
+
+test('the studio shares detailed material captures and sculpt shading at browser resolution', () => {
+  const { scene } = buildWorkshop()
+  const courier = scene.getObjectByName('reader')
+  const body = courier.getObjectByName('orb')
+  const eye = courier.getObjectByName('Eye')
+  assert.ok(body.material instanceof T.MeshMatcapMaterial)
+  assert.ok(body.material.vertexColors)
+  const map = body.material.matcap
+  assert.equal(map.colorSpace, T.SRGBColorSpace)
+  assert.ok(map.image.width >= 128)
+  assert.notEqual(eye.material.matcap, map)
+  assert.ok(body.geometry.attributes.color.array.some((v) => v < 0.64))
+  assert.ok(scene.getObjectByName('meeting').getObjectByName('square').material === body.material)
 })

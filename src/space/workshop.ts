@@ -1,12 +1,11 @@
 import * as T from 'three'
 import { agent, type Pose } from './agents.ts'
-import { paint as c, group, lightStage, shade, sinPitch } from './solids.ts'
+import { paint as c, group, shade, sinPitch } from './solids.ts'
 import { board, books, mug, plant, plinth, table } from './props.ts'
 import { walk, type Layout, type Point } from '../studio.ts'
 
 export function buildWorkshop() {
   const scene = new T.Scene()
-  lightStage(scene)
   const stations = new Map<string, { root: T.Group; poses: Pose[]; floor: number }>()
   const station = (name: string, floor: number, setup: (root: T.Group) => Pose[]) => {
     const root = group(scene)
@@ -42,8 +41,8 @@ export function buildWorkshop() {
     table(root)
     shade(root, 34, 0, -64, 86, 64, 0.13)
     return [
-      agent(root, 'square', c.blue, 'meet', -49, 11, -62, 0.96, 0.38, 1),
-      agent(root, 'capsule', c.green, 'meet', 41, 10, -63, 0.88, -0.4, -1),
+      agent(root, 'square', c.blue, 'meet', -56, 11, -62, 0.96, 0.38, 1),
+      agent(root, 'capsule', c.green, 'meet', 48, 10, -63, 0.88, -0.4, -1),
       agent(root, 'heart', c.pink, 'wave', 115, 0, 73, 0.89, -0.37, -1),
     ]
   })

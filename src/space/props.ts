@@ -33,13 +33,26 @@ export function notebook(parent: T.Object3D) {
 }
 
 export function folder(parent: T.Object3D) {
-  const file = group(parent, 7, -13, 40)
-  file.rotation.set(-0.12, 0.08, 0.12)
-  box(file, 0xefa42f, 49, 30, 3, 0, 0, -3, 1.2)
-  box(file, 0xefa42f, 17, 7, 3, -15, 15, -3, 1.3)
-  box(file, p.paper, 45, 29, 3, 1, 1, 0, 1).rotation.z = 0.08
-  box(file, 0xffc345, 50, 26, 3, 0, -3, 3, 1.4).rotation.x = 0.1
-  box(file, 0xffecba, 14, 3, 1, -12, 3, 5)
+  const file = group(parent, 3, -13, 42)
+  file.name = 'Folder'
+  file.rotation.set(-0.12, 0.04, 0.12)
+  box(file, 0xe2851c, 50, 29, 2.4, 0, 0, -3, 1.1)
+  box(file, 0xe2851c, 17, 8, 2.4, -15, 15, -3, 1.15)
+  box(file, 0xffd277, 10, 1.6, 0.5, -15, 17, -1.65, 0.2)
+  // Staggered pages, a folded spine and a rolled front lip.
+  box(file, 0xe9e6fb, 45, 29, 1.6, -1, 1, -1, 0.68).rotation.z = 0.1
+  box(file, p.paper, 45, 28, 1.6, 0.5, 0, 0.9, 0.6).rotation.z = -0.027
+  box(file, 0xf49c22, 50, 4.5, 8.8, 0, -13, 0, 2)
+  const cover = group(file, 0, -2.5, 3.6)
+  cover.rotation.x = 0.038
+  box(cover, 0xffb723, 50, 25, 2.5, 0, 0, 0, 1.1)
+  box(cover, 0xffcf54, 48, 1.25, 1.3, 0, 11.8, 0.91, 0.6)
+  box(cover, 0xfff3d8, 14, 5.2, 0.75, -8, 4, 1.5, 0.35)
+  box(cover, 0xe7a547, 9, 1.18, 0.45, -9, 4, 1.95)
+  for (const side of [-1, 1]) {
+    const contact = shade(cover, side * 21, 0.7, 1.3, 10, 17, 0.32)
+    contact.rotation.x = 0
+  }
   return file
 }
 
@@ -70,7 +83,9 @@ export function mug(parent: T.Object3D, x: number, y: number, z: number) {
   const cup = group(parent, x, y, z, 0.29)
   shade(cup, 2, 0, 2, 18, 17, 0.36)
   cylinder(cup, 0xfdfbff, 10, 19, 0, 9.5, 0, 8)
-  cylinder(cup, 0x724d38, 8, 1, 0, 19, 0)
+  cylinder(cup, 0xa86839, 8.7, 0.6, 0, 19, 0)
+  cylinder(cup, 0x613722, 7.6, 0.5, 0, 19.16, 0)
+  hoop(cup, p.paper, 9.47, 0.78, 0, 19, 0).rotation.x = Math.PI / 2
   hoop(cup, p.paper, 6.2, 1.8, 10, 10, 0)
 }
 
@@ -157,7 +172,10 @@ export function table(parent: T.Object3D) {
     cylinder(desk, p.silver, 8, 51, side * 70, 25, 0, 6)
     shade(desk, side * 70, 0, 0, 23, 25, 0.31)
   }
-  cylinder(desk, p.white, 110, 9, 0, 49, 0).scale.z = 0.58
+  cylinder(desk, 0xdcddec, 110, 8, 0, 49, 0).scale.z = 0.58
+  cylinder(desk, 0xe2e2f0, 109, 1, 0, 53.5, 0).scale.z = 0.58
+  shade(desk, 47, 54, -4, 55, 44, 0.13)
+  shade(desk, -47, 54, -8, 77, 54, 0.22)
   laptop(desk, -45, 54, 3, 0.2)
   mug(desk, 68, 54, -2)
   const sheet = group(desk, 29, 54, 21, -0.4)
