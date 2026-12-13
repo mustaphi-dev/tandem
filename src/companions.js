@@ -24,9 +24,12 @@ const ramp = (name, from, to) => `<linearGradient id="studio-${name}" x2=".35" y
 const materials = `<defs>
   ${Object.entries(colors)
     .map(
-      ([name, stops]) => `<radialGradient id="studio-${name}" cx=".32" cy=".17" r=".86">
-  ${stops.map((hex, i) => `<stop offset="${[0, 0.32, 0.67, 0.94, 1][i]}" stop-color="#${hex}"/>`).join('')}
-  </radialGradient>`,
+      ([name, stops]) => `<radialGradient id="studio-${name}" cx=".32" cy=".17" r=".95">
+  ${stops.map((hex, i) => `<stop offset="${[0, 0.32, 0.65, 0.92, 1][i]}" stop-color="#${hex}"/>`).join('')}
+  </radialGradient>
+  <linearGradient id="studio-${name}Limb" gradientUnits="userSpaceOnUse" x1="0" y1="22" x2="0" y2="55">
+    <stop stop-color="#${stops[3]}"/><stop offset="1" stop-color="#${stops[2]}"/>
+  </linearGradient>`,
     )
     .join('')}
   <radialGradient id="studio-shade"><stop stop-color="#393058"/>
@@ -77,16 +80,39 @@ const phones = `
   ${oval(39, 2, 8, 15, 'ink')}${oval(-39, 2, 9, 16, 'ink')}
   ${oval(-43, 2, 7.5, 14, 'foil')}${oval(-45, 2, 4, 10, 'ink')}`
 
+// Symmetric pairs of curves keep the silhouettes readable at phone scale.
+// The rim of the bun is almost flat. The ghost's flared hem floats freely.
 const silhouettes = {
-  orb: 'M-40 0a40 40 0 1 0 80 0 40 40 0 1 0-80 0',
-  bun: 'M-43 17C-43-11-28-33 0-33S43-9 43 17Q43 31 32 33C20 36-21 36-32 33Q-43 31-43 17Z',
-  bean: 'M-37-4C-37-30-22-41 0-41S37-30 37-4V7C37 29 21 39 0 39S-37 29-37 7Z',
-  square: 'M-39 0C-39-32-32-38 0-38S39-32 39 0 32 38 0 38-39 32-39 0Z',
-  drop: 'M-11-43C-3-46 11-33 23-22C53 6 32 40 1 40S-48 14-31-18Q-21-40-11-43Z',
-  heart: 'M0-28C22-52 61-23 36 9C26 22 9 37 0 37S-26 23-36 9C-61-23-22-52 0-28Z',
-  clover: 'M0-32C22-51 52-22 34 1C52 27 21 52 0 34C-25 53-51 22-34 1C-51-23-24-51 0-32Z',
+  orb: 'M-40 0 A40 40 0 1 0 40 0 A40 40 0 1 0 -40 0Z',
+  bun: 'M-44 24 C-44 -10 -27 -35 0 -35 C27 -35 44 -10 44 24 Q44 31 37 32 Q0 35 -37 32 Q-44 31 -44 24Z',
+  bean: 'M-34 -10 A34 34 0 0 1 34 -10 V9 A34 34 0 0 1 -34 9Z',
+  square: 'M0 -39 C32 -39 39 -32 39 0 S32 39 0 39 S-39 32 -39 0 S-32 -39 0 -39Z',
+  drop: 'M-9 -44 C-4 -46 2 -41 8 -36 C25 -23 39 -12 39 5 C39 26 22 41 0 41 C-22 41 -39 26 -39 5 C-39 -10 -21 -41 -9 -44Z',
+  heart:
+    'M-3 -24 Q0 -20 3 -24 C21 -48 46 -32 44 -10 C43 7 23 24 5 37 Q0 41 -5 37 C-23 24 -43 7 -44 -10 C-46 -32 -21 -48 -3 -24Z',
+  clover:
+    'M-3 -32 Q0 -29 3 -32 C24 -52 52 -24 32 -3 Q29 0 32 3 C52 24 24 52 3 32 Q0 29 -3 32 C-24 52 -52 24 -32 3 Q-29 0 -32 -3 C-52 -24 -24 -52 -3 -32Z',
   ghost:
-    'M-36-4C-34-27-23-44 0-44S34-27 36-4Q38 11 45 20C52 31 41 34 32 32C26 47 12 41 7 37Q2 34-4 38C-15 46-25 43-30 33C-43 36-51 30-44 20Q-38 11-36-4Z',
+    'M0 -44 C23 -44 31 -29 34 -9 C36 4 39 11 46 18 C52 25 48 31 38 30 Q33 30 32 35 C30 44 20 45 13 40 Q8 37 4 41 C-2 47 -13 46 -17 40 Q-20 36 -24 39 C-30 43 -36 40 -36 33 Q-36 29 -40 29 C-49 29 -51 24 -46 18 C-39 10 -36 4 -34 -9 C-31 -29 -23 -44 0 -44Z',
+}
+
+// Soles are drawn at local y=0. Each leg starts inside the body and ends
+// inside its own heel. The shoe can pitch without pulling on the hip.
+function legs(color, seated) {
+  const sole = seated ? 64 : 47
+  const hip = seated ? 26 : 7
+  return [-1, 1]
+    .map((side) => {
+      const x = side * 16
+      return `<g data-leg="${side}" transform="translate(${x} 0)">
+      ${seated ? '' : `<g data-contact transform="translate(0 ${sole})">${shadow(1, 0, 15, 3.7, 0.62)}</g>`}
+      <path data-shin d="M0 ${hip} V${sole - 7}" stroke="${fill(color + 'Limb')}" stroke-width="10.5" stroke-linecap="round" fill="none"/>
+      <g data-foot transform="translate(0 ${sole})">
+        <path d="M-8 -6 C-8 -11 -5 -14 0 -14 C5 -14 11 -10 11 -5 Q11 0 5 0 H-3 Q-8 0 -8 -6Z" fill="${fill(color)}"/>
+      </g>
+    </g>`
+    })
+    .join('')
 }
 
 function arms(job, c) {
@@ -106,6 +132,8 @@ function arms(job, c) {
       return `${palm(-33, 17, -26)}<g data-tool transform="rotate(-8)">
         <path d="M43 9l6-27" stroke="#343048" stroke-width="5" stroke-linecap="round"/>
         <path d="M49-18l1-5" stroke="#8965ff" stroke-width="4" stroke-linecap="round"/>${palm(41, 1, 56)}</g>`
+    case 'wave':
+      return `${palm(-27, 11, -36)}<g data-tool>${palm(43, 2, 36)}</g>`
     case 'meet':
       return `${palm(-32, 15, -24)}<g data-tool>${palm(38, 4, 38)}</g>`
     default:
@@ -118,24 +146,20 @@ function arms(job, c) {
 function actor(x, y, size, shape, c, job, direction = 1, options = '') {
   const ghost = shape === 'ghost'
   const sitting = options.includes('sit')
-  const tilt = job === 'read' ? 6 : job === 'check' ? 3 : job === 'point' ? -5 : 0
-  const eyeline = job === 'point' ? -1 : job === 'meet' ? -6 : shape === 'bun' ? -8 : -11
-  const gaze = job === 'point' ? 17 : job === 'meet' ? 14 : job === 'check' ? 6 : 7
-  const foot = (side) =>
-    `<g data-foot="${side}">${group(
-      (sitting ? 18 : 16) * side,
-      sitting ? 38 : 36,
-      oval(0, 0, sitting ? 8 : 11, sitting ? 12 : 7, c),
-      side * (sitting ? -16 : 4),
-    )}</g>`
+  const tilt = job === 'read' ? 3 : job === 'check' ? 2 : job === 'point' ? -2 : 0
+  const eyeline =
+    job === 'point' ? -1 : job === 'meet' || job === 'wave' ? -6 : shape === 'bun' ? -8 : -11
+  const gaze = job === 'point' ? 17 : job === 'meet' || job === 'wave' ? 11 : job === 'check' ? 6 : 7
+  const pose = ghost ? 'float' : sitting ? 'sit' : job === 'meet' ? 'behind-desk' : 'stand'
+  const hasLegs = pose === 'stand' || pose === 'sit'
   return group(
     x,
     y,
     `
-    <g data-actor="${job}" data-shape="${shape}" data-direction="${direction}">
-      ${!sitting ? ground(0, ghost ? 50 : 41, 44, 9) : shadow(3, 32, 57, 14, 0.6)}
+    <g data-actor="${job}" data-shape="${shape}" data-pose="${pose}" data-direction="${direction}">
+      ${sitting ? shadow(1, 35, 54, 12, 0.56) : ground(0, ghost ? 51 : 47, ghost ? 37 : 44, 9)}
       <g data-facing transform="scale(${direction} 1)">
-        ${!ghost && !sitting ? foot(-1) + foot(1) : ''}
+        ${hasLegs ? legs(c, sitting) : ''}
         <g data-body>
           <g transform="rotate(${tilt})">
             <path d="${silhouettes[shape]}" fill="${fill(c)}" stroke="${ghost ? '#dad5f8' : 'none'}" stroke-width="1.2"/>
@@ -147,7 +171,6 @@ function actor(x, y, size, shape, c, job, direction = 1, options = '') {
             </g>
             ${options.includes('phones') ? phones : ''}
           </g>
-          ${sitting && !ghost ? foot(-1) + foot(1) : ''}
           ${arms(job, c)}
         </g>
       </g>
@@ -258,9 +281,9 @@ const focus = `
 const library = `
   ${cube(-56, -18, 161, 92, true)}
   ${group(-106, -12, mug)}
-  ${actor(-51, -50, 1.08, 'orb', 'iris', 'type', 1, 'sit')}
+  ${actor(-51, -35, 1.08, 'orb', 'iris', 'type', 1, 'sit')}
   ${cube(67, 22, 133, 66)}
-  ${actor(63, -8, 0.97, 'bun', 'melon', 'read', -1, 'sit')}
+  ${actor(62, 6, 0.97, 'bun', 'melon', 'read', -1, 'sit')}
   ${group(-125, 98, plant, 0, 1.14)}
   ${group(-12, 114, books, 0, 1.03)}
 `
@@ -285,9 +308,9 @@ const desk = `
 `
 const meeting = `
   ${actor(-48, -22, 0.96, 'square', 'blue', 'meet')}
-  ${actor(43, -25, 0.94, 'heart', 'rose', 'meet', -1)}
+  ${actor(45, -25, 0.93, 'bean', 'mint', 'meet', -1)}
   ${desk}
-  ${actor(117, 48, 0.82, 'bean', 'mint', 'folder', -1)}
+  ${actor(113, 47, 0.9, 'heart', 'rose', 'wave', -1)}
 `
 
 const stations = {

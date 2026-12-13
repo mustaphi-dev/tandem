@@ -74,3 +74,51 @@ test('a still frame does not advance any worker or leave broken paint references
     assert.ok(companions.includes(`id="${id}"`), id)
   }
 })
+
+test('each step has one stationary foot, including on steep phone routes', () => {
+  for (const [x, y] of [
+    [300, 0],
+    [148, 188],
+    [51, -290],
+  ]) {
+    const move = walk({ from: { x: 0, y: 0 }, to: { x, y }, start: 0.33, speed: 32 }, 0.86)
+    let prev = move(0)
+    const stepped = new Set()
+    for (let frame = 0; frame < 1800; frame++) {
+      const point = move(1 / 30)
+      const planted = point.feet.findIndex((foot) => foot.lift === 0)
+      assert.ok(planted >= 0)
+      const fixed = point.feet[planted]
+      if (prev.facing === point.facing && prev.feet[planted].lift === 0) {
+        for (const axis of ['x', 'y']) {
+          const currentContact = point[axis] + fixed[axis]
+          const previousContact = prev[axis] + prev.feet[planted][axis]
+          assert.ok(Math.abs(currentContact - previousContact) < 1e-6, 'planted foot slipped')
+        }
+      }
+      point.feet.forEach((foot, i) => {
+        if (foot.lift > 0) stepped.add(i)
+        assert.ok(foot.lift >= 0 && foot.lift <= 1)
+        assert.ok(Math.abs(foot.y) < 7, 'step too high for the body')
+      })
+      if (point.x === prev.x) {
+        assert.ok(point.feet.every((foot) => foot.lift === 0 && foot.pitch === 0))
+      }
+      prev = point
+    }
+    assert.equal(stepped.size, 2)
+  }
+})
+
+test('the two seated figures have dangling feet and ghosts hover without legs', () => {
+  assert.equal(companions.match(/data-pose="sit"/g).length, 2)
+  assert.equal(companions.match(/data-shape="ghost" data-pose="float"/g).length, 2)
+  const actors = companions.split('<g data-actor=').slice(1)
+  for (const actor of actors) {
+    const pose = actor.match(/data-pose="([^"]+)"/)[1]
+    const legs = pose === 'sit' || pose === 'stand' ? 2 : 0
+    assert.equal(actor.match(/data-shin/g)?.length ?? 0, legs)
+    assert.equal(actor.match(/data-foot/g)?.length ?? 0, legs)
+    assert.equal(actor.match(/data-contact/g)?.length ?? 0, pose === 'stand' ? 2 : 0)
+  }
+})
