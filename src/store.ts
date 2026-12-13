@@ -13,6 +13,7 @@ import { runRound, recipients, synthesize, type Step } from '../core/runner.ts'
 import { buildPrompt, rate } from '../core/prompt.ts'
 import { titleFrom } from './workspace.js'
 import { combineTakeaways } from './editor.ts'
+import { apply, changes, compare } from '../core/review.ts'
 import {
   availableModels,
   selectConfigured,
@@ -438,14 +439,51 @@ export class Store {
     this.save(s)
     this.show(null)
   }
+  decide = (index: number, accepted: boolean | null) => {
+    const s = this.session
+    if (!s.proposal) return
+    s.decisions = Object.assign([...(s.decisions || [])], { [index]: accepted })
+    this.save(s)
+  }
+  decideAll = (accepted: boolean) => {
+    const s = this.session
+    const v = s.versions.at(-1)
+    if (!s.proposal || !v) return
+    s.decisions = Array(changes(compare(v.text, s.proposal.text))).fill(accepted)
+    this.save(s)
+  }
+  closeReview = (keep: boolean) => {
+    const s = this.session,
+      { proposal, decisions = [] } = s,
+      v = s.versions.at(-1)
+    if (!proposal || !v) return
+    const hunks = compare(v.text, proposal.text)
+    const total = changes(hunks),
+      accepted = Array.from({ length: total }, (_, i) => decisions[i] !== false).filter(Boolean).length
+    delete s.proposal
+    delete s.decisions
+    if (!keep || !accepted) return this.save(s)
+    this.publish(s, {
+      ...proposal,
+      text: apply(hunks, decisions),
+      time: Date.now(),
+      tag: proposal.tag + (accepted < total ? ' · ' + accepted + ' of ' + total + ' changes' : ''),
+    })
+  }
+  discuss = (point: string) => {
+    this.input('@all Help us settle this open question: ' + point)
+    if (mobile()) this.right = false
+    this.refresh()
+    requestAnimationFrame(() => document.getElementById('input')?.focus())
+  }
   compile = (rebuild = false) => {
-    if (this.run || this.session.workingDraft !== undefined) return
+    if (this.run || this.session.workingDraft !== undefined || this.session.proposal) return
     if (!combineTakeaways(this.session, rebuild)) return this.toast('No new takeaways')
     this.save()
   }
   synthesize = (a: Agent) => {
     const s = this.session
-    if (this.run || s.workingDraft !== undefined || !isReady(a, this.db.library)) return
+    if (this.run || s.workingDraft !== undefined || s.proposal || !isReady(a, this.db.library)) return
     this.confirm(s, [a], 'synthesis', () => void this.writeDraft(s, a))
   }
   writeDraft = async (s: Session, a: Agent) => {
@@ -463,7 +501,13 @@ export class Store {
         run.draft = text
         this.refresh()
       })
-      if (run === this.run) this.publish(s, v)
+      if (run !== this.run) return
+      const previous = s.versions.at(-1)
+      if (!previous || !changes(compare(previous.text, v.text))) return this.publish(s, v)
+      // A rewrite of an existing draft waits for the user to accept or reject each change.
+      s.proposal = v
+      s.decisions = []
+      this.save(s)
     } catch (e) {
       if (!run.controller.signal.aborted) this.toast((e as Error).message)
     } finally {

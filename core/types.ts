@@ -44,6 +44,7 @@ export type Version = {
   at: number
   context: string
   time: number
+  disagreements?: string[]
 }
 export type Session = Team & {
   id: string
@@ -66,6 +67,9 @@ export type Session = Team & {
   imports?: Record<string, { label: string; url?: string }>
   workingDraft?: string
   draftBase?: { at: number; context: string }
+  // A model draft waiting for review against the latest version, one decision per change.
+  proposal?: Version
+  decisions?: (boolean | null)[]
 }
 export type Account = { id: string; name: string }
 // The models every user gets without connecting an account of their own.

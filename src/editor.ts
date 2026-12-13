@@ -9,6 +9,7 @@ export function hasSource(s: Session) {
 
 export function synthesisState(s: Session) {
   if (s.workingDraft !== undefined) return 'editing'
+  if (s.proposal) return 'reviewing'
   if (!s.versions.length) return hasSource(s) ? 'create' : 'empty'
   if (!dirty(s)) return 'current'
   const last = s.versions.at(-1)!
@@ -19,7 +20,13 @@ export function synthesisState(s: Session) {
 // The main action only adds new material. Rebuilding is an explicit, separate choice.
 export function combineTakeaways(s: Session, rebuild = false) {
   const state = synthesisState(s)
-  if (state === 'editing' || state === 'empty' || (state === 'current' && !rebuild)) return false
+  if (
+    state === 'editing' ||
+    state === 'reviewing' ||
+    state === 'empty' ||
+    (state === 'current' && !rebuild)
+  )
+    return false
   if (rebuild && !hasSource(s)) return false
   const versions = s.versions
   let end = versions.length

@@ -1,4 +1,5 @@
 import { imageInputs } from './attachments.ts'
+import { splitDisagreements } from './review.ts'
 import { buildPrompt, takeaway } from './prompt.ts'
 import type { Agent, Session, Stream, Turn, Version } from './types.ts'
 import { route, member } from '../src/models.ts'
@@ -126,10 +127,12 @@ export async function synthesize(
     .trim()
     .replace(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i, '$1')
     .trim()
-  if (!text) throw new Error('The editor returned an empty draft.')
+  const { text: body, disagreements } = splitDisagreements(text)
+  if (!body) throw new Error('The editor returned an empty draft.')
   return {
     ...base,
-    text,
+    text: body,
+    disagreements,
     time: Date.now(),
     tag: 'Synthesis · @' + agent.handle + (agent.accountId ? '' : ' · Simulated'),
   }

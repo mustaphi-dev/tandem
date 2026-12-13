@@ -14,6 +14,7 @@ import {
 import { coverSource, savedCover } from '../../core/images.ts'
 import { commitDraft, beginEdit, discardDraft, synthesisState } from '../editor.ts'
 import { SynthesisAction } from './SynthesisAction'
+import { Disagreements, Review, useReview } from './Review'
 import type { Store } from '../store.ts'
 import { Markdown } from './Transcript'
 import { Button, IconButton } from './ui/button'
@@ -25,6 +26,7 @@ export function DraftPanel({ store }: { store: Store }) {
     writing = working !== undefined,
     generating = store.active?.draft,
     state = useMemo(() => synthesisState(s), [s, s.messages.length, s.context, v, writing])
+  const review = useReview(s)
   const [preview, setPreview] = useState(false)
   const toolbar = useRef<HTMLDivElement>(null)
   const [busy, setBusy] = useState(false)
@@ -184,6 +186,8 @@ export function DraftPanel({ store }: { store: Store }) {
               </div>
             )}
           </div>
+        ) : s.proposal ? (
+          <Review store={store} />
         ) : generating !== undefined ? (
           <div className="paper prose document">
             <p role="status">Writing draft…</p>
@@ -198,6 +202,7 @@ export function DraftPanel({ store }: { store: Store }) {
                 <Pencil size={17} />
               </IconButton>
             </div>
+            <Disagreements store={store} items={v.disagreements} />
             <div className="document prose" ref={documentText}>
               <Markdown text={v.text} session={s} />
             </div>
@@ -234,7 +239,18 @@ export function DraftPanel({ store }: { store: Store }) {
             Save changes
           </Button>
         </footer>
-      ) : state !== 'empty' && state !== 'editing' ? (
+      ) : s.proposal ? (
+        <footer className="draft-foot">
+          <div className="draft-details">
+            {review.total - (s.decisions || []).filter((d) => d === false).length} of {review.total}{' '}
+            accepted
+          </div>
+          <Button variant="ghost" onClick={() => store.closeReview(false)}>
+            Discard
+          </Button>
+          <Button onClick={() => store.closeReview(true)}>Save version</Button>
+        </footer>
+      ) : state === 'create' || state === 'update' || state === 'current' ? (
         <footer className="doc-foot">
           <div className="doc-buttons">
             {generating !== undefined ? (
