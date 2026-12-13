@@ -1,8 +1,8 @@
 // Distances use the illustration's local coordinates. The measured copy and
 // nav, including their actual font metrics, define the edges of the stage.
-type Point = { x: number; y: number }
+export type Point = { x: number; y: number }
 type Route = { from: Point; to: Point; start: number; speed: number }
-type Station = Point & { scale: number; route?: Route }
+export type Station = Point & { scale: number; route?: Route }
 type Stage = {
   width: number
   height: number
@@ -11,7 +11,7 @@ type Stage = {
   nav: number
   boxWidth: number
 }
-type Layout = Record<string, Station>
+export type Layout = Record<string, Station>
 
 export function arrange({ width: w, height: h, top, bottom, nav, boxWidth }: Stage): Layout {
   const set: Layout = {}
@@ -71,7 +71,7 @@ export function arrange({ width: w, height: h, top, bottom, nav, boxWidth }: Sta
       lane(
         'courier',
         Math.min(lower * 1.17, 1.25),
-        w * 0.12,
+        w * 0.138,
         y2 + below * 0.19,
         w * 0.26,
         y2 - below * 0.17,
@@ -122,12 +122,8 @@ export function arrange({ width: w, height: h, top, bottom, nav, boxWidth }: Sta
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const random = (lo: number, high: number) => mix(lo, high, Math.random())
-const turn = (x: number, y: number) => `translate(${x.toFixed(2)} ${y.toFixed(2)})`
-const rotate = (d: number) => `rotate(${d.toFixed(2)})`
-const transform = (node: Element | null, value: string) => node?.setAttribute('transform', value)
-
 type Foot = Point & { lift: number; pitch: number }
-type WalkFrame = Point & { facing: number; stride: number; feet: Foot[] }
+export type WalkFrame = Point & { facing: number; stride: number; feet: Foot[] }
 
 // Every trip is a whole number of steps. Both feet start and finish together.
 // During each step one foot stays at a fixed point on the ground while the
@@ -190,177 +186,5 @@ export function walk(route: Route, scale: number) {
       }
     })
     return { ...center, facing, stride: (index % 2 === 0 ? 1 : -1) * lift, feet }
-  }
-}
-
-// The knee and heel move together. A seated actor swings its lower legs
-// gently over the cube edge instead of borrowing a walking pose.
-function legRig(node: SVGGElement) {
-  const side = Number(node.dataset.leg)
-  const shin = node.querySelector('[data-shin]')!
-  const shoe = node.querySelector('[data-foot]')!
-  const contact = node.querySelector('[data-contact]')
-  return (clock: number, scale: number, rise: number, foot?: Foot) => {
-    const sitting = !contact
-    const swing = Math.sin(clock * 2.3) * side
-    const x = sitting ? side * 2 + 2.6 * swing : (foot?.x ?? 0) / scale
-    const ground = sitting ? 64 - 2 * side - 2.5 * swing : 47 + (foot?.y ?? 0) / Math.abs(scale)
-    const lift = foot?.lift ?? 0
-    const y = ground - lift * 5.5
-    const pitch = sitting ? -9 - 7 * swing : (foot?.pitch ?? 0)
-    const hip = (sitting ? 26 : 13) + rise
-    const knee = sitting ? 41 : (hip + y) / 2
-    shin.setAttribute(
-      'd',
-      `M0 ${hip} Q${(x * 0.4 + 1).toFixed(2)} ${knee} ${x.toFixed(2)} ${(y - 7).toFixed(2)}`,
-    )
-    transform(shoe, turn(x, y) + rotate(pitch))
-    if (contact) {
-      transform(contact, turn(x, ground))
-      contact.setAttribute('opacity', String(1 - lift * 0.85))
-    }
-  }
-}
-
-function rig(node: SVGGElement) {
-  const part = (name: string) => node.querySelector(`[data-${name}]`)
-  const body = part('body'),
-    eyes = part('eyes'),
-    tool = part('tool'),
-    tap = part('tap'),
-    facing = part('facing')
-  const legs = [...node.querySelectorAll<SVGGElement>('[data-leg]')].map(legRig)
-  const job = node.dataset.actor,
-    ghost = node.dataset.shape === 'ghost'
-  const phase = random(0, 8),
-    tempo = random(0.83, 1.17)
-  const direction = Number(node.dataset.direction)
-  // Each actor has a fixed pose relative to the furniture or walking path.
-  const local = (node.parentNode as SVGGElement).transform.baseVal.consolidate()!.matrix
-  let nextBlink = random(0.6, 4.4),
-    attention = 0,
-    turnTo = direction
-  return (t: number, dt: number, pointer: Point | null, scale: number, trip?: WalkFrame) => {
-    const clock = t * tempo + phase
-    const busy = Math.max(0, Math.sin(clock * 1.27))
-    const rocking = Math.sin(clock * 2.4)
-    const step = ghost ? 0 : (trip?.stride ?? 0)
-    const travel = trip?.facing
-    const base = trip ? -10 : node.dataset.pose === 'stand' ? -6 : 0
-    const tilt = rocking * 1.35 + step * 3
-    const rise = ghost ? Math.sin(clock * 2) * 4 : base + rocking * 0.9 - Math.abs(step) * 2.3
-    if (travel && travel !== turnTo) {
-      transform(facing, `scale(${travel} 1)`)
-      turnTo = travel
-    }
-    let dx = 0,
-      dy = 0
-    if (pointer) {
-      const x = (pointer.x - local.e) / local.a,
-        y = (pointer.y - local.f) / local.d
-      const near = Math.max(0, 1 - Math.hypot(x, y) / 210)
-      dx = turnTo * x * near * 0.085
-      dy = y * near * 0.048
-    }
-    attention = mix(attention, Math.max(-5, Math.min(5, dx)), Math.min(1, dt * 9))
-    if (t > nextBlink + 0.17) nextBlink = t + random(2, 6)
-    const blink = dt > 0 && t > nextBlink ? Math.max(0.08, Math.abs(t - nextBlink - 0.085) / 0.085) : 1
-    const look = job === 'point' ? -2 : job === 'meet' ? 0 : 1
-    transform(
-      eyes,
-      turn(attention + Math.sin(clock * 1.2) * 2, look + dy + busy * 1.6) +
-        ` scale(1 ${blink.toFixed(2)})`,
-    )
-    transform(body, turn(0, rise) + rotate(tilt))
-    legs.forEach((animate, i) => animate(clock, scale * local.a * turnTo, rise, trip?.feet[i]))
-    if (tap) transform(tap, rotate(Math.sin(clock * 16) * busy * 10))
-    if (tool) {
-      const gesture = job === 'point' || job === 'meet' || job === 'wave'
-      transform(
-        tool,
-        gesture
-          ? rotate(-5 - busy * (19 + Math.sin(clock * 7) * 8))
-          : turn(0, -busy * 3) + rotate(2 * Math.sin(clock * 3)),
-      )
-    }
-  }
-}
-
-export function mountStudio(scene: HTMLElement, copy: HTMLElement, nav: HTMLElement) {
-  const groups = [...scene.querySelectorAll<SVGGElement>('[data-station]')].map((node) => ({
-    node,
-    actors: [...node.querySelectorAll<SVGGElement>('[data-actor]')].map(rig),
-  }))
-  let pointer: Point | null = null
-  let active = false,
-    frame = 0,
-    previous = 0,
-    time = 0
-  let motions: Array<(dt: number) => void> = []
-  function layout() {
-    if (!scene.clientWidth) return
-    const origin = scene.getBoundingClientRect().top
-    const { top, bottom, width } = copy.getBoundingClientRect()
-    const plan = arrange({
-      width: scene.clientWidth,
-      height: scene.clientHeight,
-      top: top - origin,
-      bottom: bottom - origin,
-      boxWidth: width,
-      nav: nav.getBoundingClientRect().bottom - origin,
-    })
-    motions = []
-    for (const { node, actors } of groups) {
-      const station = plan[node.dataset.station!]
-      node.style.display = station ? '' : 'none'
-      if (!station) continue
-      const { x, y, scale, route } = station
-      const move = route && walk(route, scale)
-      const place = (p: Point) => transform(node, turn(p.x, p.y) + ` scale(${scale})`)
-      place({ x, y })
-      motions.push((dt) => {
-        const trip = move?.(dt)
-        const point = trip ?? station
-        if (trip) place(trip)
-        const relative = pointer && {
-          x: (pointer.x - point.x) / scale,
-          y: (pointer.y - point.y) / scale,
-        }
-        for (const animate of actors) animate(time, dt, relative, scale, trip)
-      })
-    }
-    for (const move of motions) move(0)
-  }
-  function tick(now: number) {
-    frame = requestAnimationFrame(tick)
-    if (now - previous < 1000 / 30 - 1) return
-    const dt = Math.min((now - previous) / 1000, 0.065)
-    previous = now
-    time += dt
-    for (const move of motions) move(dt)
-  }
-  function sync() {
-    cancelAnimationFrame(frame)
-    previous = 0
-    if (active && !document.hidden) frame = requestAnimationFrame(tick)
-  }
-  const resize = new ResizeObserver(layout)
-  for (const item of [scene, copy, nav]) resize.observe(item)
-  document.addEventListener('visibilitychange', sync)
-  const stage = scene.parentElement!
-  stage.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'mouse')
-      pointer = { x: e.clientX, y: e.clientY + (stage.parentElement?.scrollTop || 0) }
-  })
-  stage.addEventListener('pointerleave', () => {
-    pointer = null
-  })
-  return (running: boolean) => {
-    active = running
-    if (!active) {
-      pointer = null
-      if (!scene.closest('[hidden]')) for (const move of motions) move(0)
-    }
-    sync()
   }
 }

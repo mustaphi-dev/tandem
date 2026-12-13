@@ -1,6 +1,4 @@
 import { modelMark } from './marks.ts'
-import { mountStudio } from './studio.ts'
-import { companions } from './companions.js'
 
 // The landing page and workspace share the same live session, even on Back.
 export function mountWelcome({ open, begin, home, title }) {
@@ -29,7 +27,7 @@ export function mountWelcome({ open, begin, home, title }) {
           </div>
         </form>
       </div>
-      <div class="scene" aria-hidden="true">${companions}</div>
+      <div class="scene" aria-hidden="true"></div>
       <button type="button" class="motion"></button>
     </div>`
   for (const family of ['GPT', 'Claude', 'Gemini']) {
@@ -42,13 +40,27 @@ export function mountWelcome({ open, begin, home, title }) {
   const idea = $('textarea'),
     form = $('form')
   const motion = $('.motion')
-  const animate = mountStudio($('.scene'), $('.welcome-copy'), $('.welcome-nav'))
+  // Avoid loading the 3D engine for links directly into the workspace.
+  let studio
+  let animate
+  function loadScene() {
+    if (studio) return
+    studio = import('./space/stage.ts')
+      .then(async ({ mountStudio }) => {
+        animate = await mountStudio($('.scene'), $('.welcome-copy'), $('.welcome-nav'))
+        syncMotion()
+      })
+      .catch((error) => {
+        console.error('Unable to start the landing scene', error)
+        motion.hidden = true
+      })
+  }
   function syncMotion() {
-    animate(!paused && !reduced.matches && !page.hidden)
+    animate?.(!paused && !reduced.matches && !page.hidden)
     const label = paused ? 'Play animation' : 'Pause animation'
     motion.setAttribute('aria-label', label)
     motion.title = label
-    motion.hidden = reduced.matches
+    motion.hidden = !animate || reduced.matches
     motion.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">${paused ? '<path d="M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z"/>' : '<rect x="5" y="4" width="5" height="16" rx="1.7"/><rect x="14" y="4" width="5" height="16" rx="1.7"/>'}</svg>`
   }
   reduced.addEventListener('change', syncMotion)
@@ -64,6 +76,7 @@ export function mountWelcome({ open, begin, home, title }) {
   function render() {
     const active = inside()
     page.hidden = active
+    if (!active) loadScene()
     syncMotion()
     workspace.inert = !active
     document.title = active ? title() : 'Tandem — AI workspace'

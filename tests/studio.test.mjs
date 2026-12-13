@@ -1,7 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { arrange, walk } from '../src/studio.ts'
-import { companions } from '../src/companions.js'
+import * as T from 'three'
+import { buildWorkshop } from '../src/space/workshop.ts'
+import { elevation } from '../src/space/solids.ts'
+import { software } from '../src/space/software.ts'
 
 // Cover the tablet, narrow-portrait and short-landscape breakpoints as
 // well as the main desktop stage. Values are in CSS pixels.
@@ -20,6 +23,7 @@ const viewports = [
 ]
 
 test('workgroups fit around the title and prompt on phones, tablets and desktops', () => {
+  const { scene } = buildWorkshop()
   const bounds = { planning: [133, 88], library: [150, 116], focus: [115, 98], meeting: [155, 89] }
   for (const [width, height, top, bottom, nav, boxWidth] of viewports) {
     const layout = arrange({ width, height, top, bottom, nav, boxWidth })
@@ -27,7 +31,7 @@ test('workgroups fit around the title and prompt on phones, tablets and desktops
     assert.ok(layout.library && layout.planning)
     assert.ok(Object.values(layout).filter((group) => group.route).length >= 2)
     for (const [id, station] of Object.entries(layout)) {
-      assert.ok(companions.includes(`data-station="${id}"`))
+      assert.ok(scene.getObjectByName(id)?.isGroup)
       const { x, y, scale, route } = station
       const [rx, ry] = route ? [46, 47] : bounds[id]
       const a = rx * scale,
@@ -64,15 +68,12 @@ test('couriers change course and stop without jumping out of the lane', () => {
   assert.ok(stops > 30)
 })
 
-test('a still frame does not advance any worker or leave broken paint references', () => {
+test('a still frame does not advance any worker', () => {
   const route = { from: { x: 15, y: 20 }, to: { x: 220, y: 60 }, start: 0.6, speed: 30 }
   const move = walk(route, 0.9)
   move(0.04)
   const still = move(0)
   assert.deepEqual(move(0), still)
-  for (const [, id] of companions.matchAll(/url\(#(studio-[\w-]+)\)/g)) {
-    assert.ok(companions.includes(`id="${id}"`), id)
-  }
 })
 
 test('each step has one stationary foot, including on steep phone routes', () => {
@@ -110,15 +111,98 @@ test('each step has one stationary foot, including on steep phone routes', () =>
   }
 })
 
-test('the two seated figures have dangling feet and ghosts hover without legs', () => {
-  assert.equal(companions.match(/data-pose="sit"/g).length, 2)
-  assert.equal(companions.match(/data-shape="ghost" data-pose="float"/g).length, 2)
-  const actors = companions.split('<g data-actor=').slice(1)
-  for (const actor of actors) {
-    const pose = actor.match(/data-pose="([^"]+)"/)[1]
-    const legs = pose === 'sit' || pose === 'stand' ? 2 : 0
-    assert.equal(actor.match(/data-shin/g)?.length ?? 0, legs)
-    assert.equal(actor.match(/data-foot/g)?.length ?? 0, legs)
-    assert.equal(actor.match(/data-contact/g)?.length ?? 0, pose === 'stand' ? 2 : 0)
+test('twelve articulated agents have solid bodies and outward facing eyes', () => {
+  const { scene } = buildWorkshop()
+  assert.ok(scene instanceof T.Scene)
+  const figures = scene
+    .getObjectsByProperty('type', 'Group')
+    .filter((g) => g.name.startsWith('Agent · '))
+  assert.equal(figures.length, 12)
+  for (const figure of figures) {
+    const shape = figure.name.split(' · ')[1]
+    const body = figure.getObjectByName(shape)
+    assert.ok(body instanceof T.Mesh)
+    body.geometry.computeBoundingBox()
+    const size = body.geometry.boundingBox.getSize(new T.Vector3())
+    assert.ok(Math.min(size.x, size.y, size.z) > 40, shape)
+    const feet = figure.getObjectsByProperty('name', 'Foot')
+    assert.equal(feet.length, shape === 'ghost' ? 0 : 2)
+    const eyes = figure.getObjectsByProperty('name', 'Eye')
+    assert.equal(eyes.length, 2)
+    assert.ok(
+      eyes.every((eye) => eye.position.z > 12),
+      shape,
+    )
   }
+  for (const foot of scene.getObjectByName('library').getObjectsByProperty('name', 'Foot')) {
+    assert.ok(foot.position.y < 0 && foot.position.z > 20)
+  }
+})
+
+test('a planted 3D foot stays still on the ground as the courier advances', () => {
+  const { scene, layout } = buildWorkshop()
+  const plan = arrange({ width: 1363, height: 936, top: 306, bottom: 593, nav: 76, boxWidth: 624 })
+  const tick = layout(plan, 1363, 936)
+  const courier = scene.getObjectByName('courier')
+  const feet = courier.getObjectsByProperty('name', 'Foot')
+  const sample = () => feet.map((leg) => leg.getWorldPosition(new T.Vector3()))
+  tick(0, 0, null)
+  let last = sample()
+  let moving = 0,
+    contacts = 0
+  for (let i = 1; i <= 270; i++) {
+    tick(i / 30, 1 / 30, null)
+    const now = sample()
+    if (last.every((v, n) => v.distanceTo(now[n]) < 1e-5)) continue
+    moving++
+    // A sampled frame may straddle the instant support changes sides.
+    const stance = last.findIndex((v, n) => Math.abs(v.y - now[n].y) < 1e-7)
+    if (stance !== -1) {
+      contacts++
+      assert.ok(last[stance].distanceTo(now[stance]) < 1e-5)
+    }
+    last = now
+  }
+  assert.ok(moving > 60)
+  assert.ok(contacts > moving * 0.6)
+})
+
+test('without WebGL the same Three.js meshes render, animate and keep the middle clear', () => {
+  const { scene, layout } = buildWorkshop()
+  const w = 720,
+    h = 540
+  const camera = new T.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 1, 50000)
+  camera.position.set(0, 20000 * Math.sin(elevation), 20000 * Math.cos(elevation))
+  camera.lookAt(0, 0, 0)
+  const tick = layout(
+    arrange({ width: w, height: h, top: 169, bottom: 360, nav: 52, boxWidth: 496 }),
+    w,
+    h,
+  )
+  let pixels
+  const ctx = {
+    createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    putImageData: (image) => {
+      pixels = image.data
+    },
+  }
+  const canvas = { getContext: () => ctx }
+  const engine = software(canvas, scene, camera)
+  engine.resize(w, h)
+  tick(0, 0, null)
+  engine.render()
+  const first = pixels.slice()
+  let colored = 0
+  for (let y = 0; y < canvas.height; y++)
+    for (let x = 0; x < canvas.width; x++) {
+      const i = 4 * (y * canvas.width + x)
+      if (pixels[i] < 170 || pixels[i + 1] < 170 || pixels[i + 2] < 170) {
+        colored++
+        assert.ok(x < 224 || x > 1216 || y < 338 || y > 720)
+      }
+    }
+  assert.ok(colored > 5000)
+  tick(0.33, 0.33, null)
+  engine.render()
+  assert.ok(!first.every((value, i) => pixels[i] === value))
 })
