@@ -13,7 +13,10 @@ export const api = new Hono<{ Bindings: Runtime }>().basePath('/api')
 api.use('*', async (c, next) => {
   c.header('Cache-Control', 'no-store')
   c.header('Referrer-Policy', 'no-referrer')
-  if (!c.env.owner) return c.json({ error: 'Please sign in to Tandem.' }, 401)
+  if (!c.env.owner) {
+    c.header('X-Tandem-Session', 'ended')
+    return c.json({ error: 'Please sign in to Tandem.' }, 401)
+  }
   if (
     c.req.method !== 'GET' &&
     (c.req.header('X-Tandem') !== '1' ||

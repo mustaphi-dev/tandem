@@ -1,6 +1,6 @@
 # Tandem
 
-A private workspace for one person to work with multiple AI models. Start a session, choose participants and responsibilities, then turn the conversation into a versioned Markdown document.
+A private workspace for working with multiple AI models. Start a session, choose participants and responsibilities, then turn the conversation into a versioned Markdown document.
 
 ## Run locally
 
@@ -23,6 +23,8 @@ The tests run the migrations against an in-process Postgres (PGlite) and mock pr
 
 ## Get started
 
+Create an account with your email and a password of at least 10 characters, or sign in from the landing page. **Forgot password?** emails a one-hour reset link. An idea typed on the landing page before signing in opens as your first session.
+
 1. A new account starts with no saved models or conversations. Open **Integrations** to configure a model.
 2. For live models, choose **Accounts → Connect with OpenRouter**. Name the account and approve access on OpenRouter. Review the suggested $1 key limit and one-day expiry there. API usage is billed separately from chat subscriptions. Direct provider logins are not supported.
 3. Choose an account in **Explore**, choose a model, and save its mention name and default role. Use distinct handles for personal and work accounts. Only saved models from connected accounts appear in mentions. Earlier simulated replies keep their labels in history.
@@ -38,9 +40,9 @@ Use Command on macOS or Control elsewhere with Shift and **1** for the sidebar, 
 
 ## Storage and privacy
 
-The private hosted app uses the signed-in site identity. Each user has separate sessions, messages, versions and provider credentials. Writes are debounced per record, with append-only turns and versions. Each transaction checks a revision. If two tabs change the same session, download the unsynced copy before reloading. There is no automatic merge or real-time shared editing.
+The API verifies the Amplify sign-in JWT on every request and scopes all data to that user. Each user has separate sessions, messages, versions and provider credentials. Image requests from the page carry the same short-lived token in a cookie limited to `/api` and to reads. Writes are debounced per record, with append-only turns and versions. Each transaction checks a revision. If two tabs change the same session, download the unsynced copy before reloading. There is no automatic merge or real-time shared editing.
 
-Open **Settings** from the sidebar to edit your name, chat text size and timestamps. Enter sends a message and Shift+Enter adds a line. Choose a default collaboration mode and synthesis format for new sessions. Use **Model accounts** to manage connections.
+Open **Settings** from the sidebar to edit your name, chat text size and timestamps. Enter sends a message and Shift+Enter adds a line. Choose a default collaboration mode and synthesis format for new sessions. Use **Model accounts** to manage connections and **Sign out** to end the session on this device.
 
 **Settings → Download workspace** exports a JSON snapshot of the current workspace including draft text, conversation history, versions, account labels and model profiles. It excludes keys and sign-in challenges. Treat the download as private. The separate conversation importer accepts transcripts and supported exports, not whole workspace backups.
 

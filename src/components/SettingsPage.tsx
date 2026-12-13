@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ChevronDown,
   ChevronLeft,
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { modes } from '../workspace.js'
 import { connected } from '../openrouter.ts'
+import { currentUser, signOut } from '../account.ts'
 import { defaultFormats, textSizes } from '../session.ts'
 import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
@@ -119,6 +120,10 @@ function Profile({ store }: { store: Store }) {
 export function SettingsPage({ store }: { store: Store }) {
   const { db, preferences } = store
   const count = db.accounts.filter((a) => connected(a.id)).length
+  const [email, setEmail] = useState('')
+  useEffect(() => {
+    void currentUser().then((user) => setEmail(user?.email || ''), () => {})
+  }, [])
   function select(key: 'mode' | 'format', label: string, options: string[]) {
     return (
       <span className="select">
@@ -207,21 +212,17 @@ export function SettingsPage({ store }: { store: Store }) {
               Export JSON
             </Button>
           </Row>
-          {store.hosted && (
-            <a
-              className="sign-out"
-              href="/signout-with-chatgpt?return_to=/"
-              target="_top"
-              onClick={async (e) => {
-                e.preventDefault()
-                const url = e.currentTarget.href
-                await store.writer.flush()
-                if (!store.error) window.open(url, '_top')
-              }}
-            >
-              <LogOut size={18} /> Sign out
-            </a>
-          )}
+          <button
+            className="sign-out"
+            onClick={async () => {
+              await store.writer.flush()
+              if (store.error) return
+              await signOut()
+              location.replace('/')
+            }}
+          >
+            <LogOut size={18} /> Sign out{email && <span className="signed-in-as">{email}</span>}
+          </button>
         </section>
       </div>
     </section>

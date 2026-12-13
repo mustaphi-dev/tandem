@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { postgres } from './postgres.ts'
+import { identifier } from './identity.ts'
 // The development server stores its OpenRouter encryption key under .local/.
 function developmentSecret() {
   mkdirSync('.local', { recursive: true, mode: 0o700 })
@@ -10,10 +11,7 @@ function developmentSecret() {
   return readFileSync(file, 'utf8').trim()
 }
 export async function localRuntime() {
-  return {
-    owner: 'local',
-    secret: process.env.TANDEM_KEY || developmentSecret(),
-    display: 'Local workspace',
-    db: await postgres(),
-  }
+  const runtime = { secret: process.env.TANDEM_KEY || developmentSecret(), db: await postgres() }
+  const identify = identifier()
+  return async (request: Request) => ({ ...runtime, ...(await identify(request)) })
 }

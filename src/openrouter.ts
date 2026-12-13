@@ -1,6 +1,9 @@
 import { portable } from './images.ts'
 import { liveModels } from './models.ts'
 import type { Stream } from '../core/types.ts'
+import { accessToken } from './account.ts'
+let sessionEnded = () => {}
+export const onSessionEnded = (handler: () => void) => (sessionEnded = handler)
 export type Variant = ReturnType<typeof liveModels>[number]
 const catalogues = new Map<string, Variant[]>()
 export const connected = (id: string) => catalogues.has(id)
@@ -11,13 +14,22 @@ export async function request(
   signal?: AbortSignal,
   method = body ? 'POST' : 'GET',
 ) {
+  const token = await accessToken()
   const response = await fetch('/api/' + path, {
     method,
-    headers: { 'X-Tandem': '1', 'Content-Type': 'application/json' },
+    headers: {
+      'X-Tandem': '1',
+      'Content-Type': 'application/json',
+      ...(token && { Authorization: 'Bearer ' + token }),
+    },
     body: body ? JSON.stringify(body) : undefined,
     signal,
     cache: 'no-store',
   })
+  if (response.status === 401 && response.headers.get('X-Tandem-Session') === 'ended') {
+    sessionEnded()
+    throw Error('Your session ended. Sign in again.')
+  }
   if (response.status === 401 && body && typeof body === 'object' && 'accountId' in body)
     catalogues.delete(String(body.accountId))
   if (!response.ok)
