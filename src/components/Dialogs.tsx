@@ -1,31 +1,28 @@
 import { savedCover, coverSource } from '../../core/images.ts'
 import { useRef, useState, type ReactNode } from 'react'
-import { BookOpen, Check, ChevronDown, ChevronRight, Download, Trash2 } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight } from 'lucide-react'
 import { Dialog } from './ui/dialog'
 import { Button } from './ui/button'
 import { Avatar } from './Avatar'
 import { Markdown } from './Transcript'
-import { type Store, download } from '../store.ts'
+import type { Store } from '../store.ts'
 import { memberNames } from '../models.ts'
 import { formats, modes, roles, snapshot, titleFrom } from '../workspace.js'
-import { exportTranscript } from '../imports/session.js'
 import { helpRows } from '../panels.js'
 import { BUDGET } from '../../core/prompt.ts'
 
 const titles = {
   roles: 'Model roles',
   context: 'Shared context',
-  session: 'Session options',
   mode: 'Collaboration mode',
   search: 'Search sessions',
   history: 'Version history',
   confirm: 'Send to live models?',
   help: 'Help & shortcuts',
-  delete: 'Delete session?',
   importInfo: 'Import details',
 }
 export function Dialogs({ store }: { store: Store }) {
-  const { modal, db, session: s, message: m, confirmation: c } = store,
+  const { modal, session: s, message: m, confirmation: c } = store,
     latest = s.versions.at(-1)
   const names = memberNames(s)
   const [who, setWho] = useState(names.includes(store.activeRole) ? store.activeRole : s.lead)
@@ -222,73 +219,6 @@ export function Dialogs({ store }: { store: Store }) {
             </div>
           </div>
         )
-      case 'session':
-        return finish(
-          <>
-            {field('title', 'Session name', s.title)}
-            <div>
-              <button
-                type="button"
-                className="option"
-                onClick={() => download(exportTranscript(s), s.title + '.json')}
-              >
-                <Download size={16} />
-                Download conversation
-              </button>
-              <button
-                type="button"
-                className="option"
-                onClick={() =>
-                  store.markdown(
-                    s,
-                    [
-                      '# ' + s.title,
-                      '## Shared context',
-                      ...Object.entries(s.context).map(([k, v]) => k + ' — ' + v),
-                      '## Conversation',
-                      ...s.messages.map(
-                        (m) =>
-                          '### ' +
-                          m.author +
-                          (m.author === 'You'
-                            ? ''
-                            : ' (' + (m.live ? 'live' : m.manual ? 'imported' : 'simulated') + ')') +
-                          '\n\n' +
-                          (m.error || m.text),
-                      ),
-                      '## Synthesis',
-                      '',
-                    ].join('\n\n'),
-                  )
-                }
-              >
-                <BookOpen size={16} />
-                Export Markdown
-              </button>
-              <button
-                type="button"
-                className="option danger"
-                disabled={!!store.active}
-                onClick={() => store.show('delete')}
-              >
-                <Trash2 size={16} />
-                Delete session
-              </button>
-            </div>
-          </>,
-          'Save',
-          (data) => {
-            s.title = data.title.trim() || s.title
-            save()
-          },
-        )
-      case 'delete':
-        return finish(<p>This removes “{s.title}” and its draft versions.</p>, 'Delete', () => {
-          db.sessions = db.sessions.filter((t) => t !== s)
-          store.writer.remove(s.id)
-          if (db.sessions.length) store.use(db.sessions[0])
-          else store.create()
-        })
       case 'importInfo':
         return (
           <div className="modal-body">

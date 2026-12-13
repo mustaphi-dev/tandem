@@ -56,3 +56,19 @@ export function greeting(display: string, hour: number) {
   const time = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'
   return 'Good ' + time + ', ' + first
 }
+
+export function sessionMarkdown(s: Session) {
+  return [
+    '# ' + s.title,
+    '## Shared context',
+    ...Object.entries(s.context).map(([key, value]) => key + ' — ' + value),
+    '## Conversation',
+    ...s.messages.map((m) => {
+      const source = m.live ? 'live' : m.manual ? 'imported' : 'simulated'
+      const label = m.author === 'You' ? '' : ' (' + source + ')'
+      return '### ' + m.author + label + '\n\n' + (m.error || m.text)
+    }),
+    '## Synthesis',
+    '',
+  ].join('\n\n')
+}

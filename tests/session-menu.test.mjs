@@ -1,0 +1,83 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Store } from '../src/store.ts'
+import { openWorkspace } from '../src/storage.ts'
+import { add, freshSession } from '../src/workspace.js'
+import { sessionMarkdown } from '../src/session.ts'
+import { sqlite } from '../server/local.ts'
+import { api } from '../server/api.ts'
+
+function workspace(t) {
+  const runtime = { owner: 'test', display: 'Test', db: sqlite(), secret: '' }
+  const tab = new Map()
+  const fake = {
+    matchMedia: () => ({ matches: false }),
+    addEventListener() {},
+    document: { addEventListener() {} },
+    sessionStorage: { getItem: (key) => tab.get(key), setItem: (key, id) => tab.set(key, id) },
+  }
+  for (const [key, value] of Object.entries(fake)) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, key, original)
+      else delete globalThis[key]
+    })
+  }
+  t.mock.method(globalThis, 'fetch', (path, init) => api.request(path, init, runtime))
+  return async () => new Store(await openWorkspace())
+}
+
+test('renaming and removing another session leave the active chat selected across reloads', async (t) => {
+  const load = workspace(t)
+  const store = await load()
+  const first = store.session
+  first.title = 'First'
+  store.save(first)
+  await store.writer.flush()
+  const second = freshSession()
+  store.db.sessions.push(second)
+  second.title = 'Renamed'
+  store.save(second)
+  await store.writer.flush()
+  const restored = await load()
+  assert.equal(restored.session.id, first.id)
+  const renamed = restored.db.sessions.find((s) => s.id === second.id)
+  assert.equal(renamed.title, 'Renamed')
+  restored.run = { id: second.id }
+  restored.deleteSession(renamed)
+  assert.equal(restored.history.length, 2)
+  restored.run = undefined
+  restored.deleteSession(renamed)
+  await restored.writer.flush()
+  assert.equal(restored.session.id, first.id)
+  assert.deepEqual(
+    (await load()).history.map((s) => s.title),
+    ['First'],
+  )
+})
+
+test('removing the last session in Settings preserves the page and creates a clean session', async (t) => {
+  const store = await workspace(t)()
+  store.page = 'settings'
+  const id = store.session.id
+  store.deleteSession(store.session)
+  await store.writer.flush()
+  assert.equal(store.page, 'settings')
+  assert.notEqual(store.session.id, id)
+  assert.equal(store.history.length, 0)
+})
+
+test('Markdown export keeps the targeted brief, speaker attribution and draft section', () => {
+  const s = freshSession()
+  s.title = 'Review'
+  s.context.brief = 'Build a prototype'
+  add(s, 'You', 'Review this')
+  add(s, 'GPT', 'Test the flow', { live: true })
+  add(s, 'Claude', 'Check margins', { manual: true })
+  const md = sessionMarkdown(s)
+  assert.ok(md.startsWith('# Review\n\n## Shared context\n\nbrief — Build a prototype'))
+  assert.ok(md.includes('### You\n\nReview this'))
+  assert.ok(md.includes('### GPT (live)\n\nTest the flow'))
+  assert.ok(md.endsWith('### Claude (imported)\n\nCheck margins\n\n## Synthesis\n\n'))
+})

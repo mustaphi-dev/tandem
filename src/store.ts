@@ -25,11 +25,9 @@ export type Modal =
   | 'context'
   | 'roles'
   | 'search'
-  | 'session'
   | 'history'
   | 'help'
   | 'confirm'
-  | 'delete'
   | 'mode'
   | 'importInfo'
 export type Confirmation = {
@@ -98,6 +96,8 @@ export class Store {
   }
   constructor(boot: Bootstrap) {
     this.db = boot.db
+    // Editing a different row can change the database's sort order on reload.
+    sessionStorage.setItem('tandem.active', this.db.active)
     this.hosted = boot.hosted
     this.right = !mobile() && this.hasDraft
     this.writer = createWriter(boot.records, (msg) => {
@@ -198,12 +198,15 @@ export class Store {
     if (location.hash !== hash) history.pushState(null, '', hash)
     this.refresh()
   }
-  use = (s: Session) => {
+  private selectSession(s: Session) {
     const switching = s.id !== this.db.active
     this.db.active = s.id
     sessionStorage.setItem('tandem.active', s.id)
     this.expanded = false
     if (switching || mobile() || isUntouched(s)) this.right = !mobile() && this.hasDraft
+  }
+  use = (s: Session) => {
+    this.selectSession(s)
     this.navigate('workspace')
     requestAnimationFrame(() => document.getElementById('input')?.focus({ preventScroll: true }))
   }
@@ -218,6 +221,18 @@ export class Store {
       this.input(text)
       this.send()
     }
+  }
+  deleteSession = (s: Session) => {
+    if (this.run?.id === s.id || !this.db.sessions.includes(s)) return
+    this.db.sessions = this.db.sessions.filter((item) => item !== s)
+    this.writer.remove(s.id)
+    if (this.db.active !== s.id) return this.refresh()
+    if (!this.db.sessions.length) this.db.sessions.push(newSession(this.db.defaults))
+    const next = this.history[0] ?? this.db.sessions[0]
+    if (!this.directory) return this.use(next)
+    this.selectSession(next)
+    this.setup = undefined
+    this.refresh()
   }
   backup = async () => {
     try {

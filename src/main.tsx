@@ -9,9 +9,6 @@ import {
   Plus,
   Plug,
   Search,
-  MessageSquare,
-  Ellipsis,
-  ChevronDown,
   Settings,
   Menu,
 } from 'lucide-react'
@@ -25,6 +22,7 @@ import { Composer } from './components/Composer'
 import { DraftPanel } from './components/DraftPanel'
 import { Integrations } from './components/Integrations'
 import { SettingsPage } from './components/SettingsPage'
+import { SessionMenu } from './components/SessionMenu'
 import { Dialogs } from './components/Dialogs'
 import { Avatar } from './components/Avatar'
 import { Button, IconButton } from './components/ui/button'
@@ -72,25 +70,7 @@ function Sidebar({ store }: { store: Store }) {
       <div id="history">
         {!!history.length && <h2>Sessions</h2>}
         {history.map((s) => (
-          <div className={'session' + (s === store.session ? ' selected' : '')} key={s.id}>
-            <button
-              onClick={() => store.use(s)}
-              title={s.title}
-              aria-label={s.title === 'New session' ? 'Resume untitled session' : s.title}
-            >
-              <MessageSquare size={16} />
-              <span className="truncate">{s.title}</span>
-            </button>
-            <IconButton
-              label={'Options for ' + s.title}
-              onClick={() => {
-                store.use(s)
-                store.show('session')
-              }}
-            >
-              <Ellipsis size={17} />
-            </IconButton>
-          </div>
+          <SessionMenu key={s.id} store={store} session={s} sidebar />
         ))}
       </div>
       <div className="bottomnav">
@@ -219,14 +199,7 @@ function App({ store }: { store: Store }) {
           <IconButton label="Open sidebar" className="reopen" onClick={() => store.toggle('left')}>
             <Menu size={19} />
           </IconButton>
-          <button
-            className="title"
-            aria-label={s.title + ', session options'}
-            onClick={() => store.show('session')}
-          >
-            <span className="truncate">{s.title}</span>
-            <ChevronDown size={16} />
-          </button>
+          <SessionMenu key={s.id} store={store} session={s} />
           <div className="top-actions">
             <button
               className="context"
