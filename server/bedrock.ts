@@ -76,7 +76,8 @@ export const model = (id: string): LanguageModel | undefined => {
   const entry = enabledModels().find((m) => m.id === id)
   if (!entry) return
   provider ??= createAmazonBedrock({
-    region: process.env.BEDROCK_REGION || process.env.AWS_REGION || 'us-east-1',
+    // The catalogue uses US inference-profile ids, which only resolve in a US Region.
+    region: 'us-east-1',
     credentialProvider: fromNodeProviderChain(),
   })
   return provider(entry.bedrock)

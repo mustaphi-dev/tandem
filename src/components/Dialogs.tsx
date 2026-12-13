@@ -27,6 +27,7 @@ export function Dialogs({ store }: { store: Store }) {
   const names = memberNames(s)
   const [who, setWho] = useState(names.includes(store.activeRole) ? store.activeRole : s.lead)
   const [jobs, setJobs] = useState(() => structuredClone(s.roles))
+  const [customHandles, setCustomHandles] = useState<string[]>([])
   const [lead, setLead] = useState(s.lead)
   const [query, setQuery] = useState('')
   const searchInput = useRef<HTMLInputElement>(null)
@@ -114,10 +115,22 @@ export function Dialogs({ store }: { store: Store }) {
               </Button>
             </div>
           )
-        const job = jobs[who],
-          custom = !(job.name in roles)
+        const job = jobs[who] || { name: '', task: '' },
+          custom = customHandles.includes(who) || (!!job.name && !(job.name in roles)),
+          none = !custom && !job.name
         function patch(name: string, task: string) {
           setJobs({ ...jobs, [who]: { name, task } })
+        }
+        function chooseRole(v: string) {
+          setCustomHandles((current) =>
+            v === 'Custom'
+              ? [...new Set([...current, who])]
+              : current.filter((handle) => handle !== who),
+          )
+          patch(
+            v === 'None' || v === 'Custom' ? '' : v,
+            v === 'None' || v === 'Custom' ? '' : roles[v as keyof typeof roles] || '',
+          )
         }
         return finish(
           <>
@@ -135,8 +148,11 @@ export function Dialogs({ store }: { store: Store }) {
               ))}
             </div>
             <div key={who} className="role-page">
-              {select('Role', [...Object.keys(roles), 'Custom'], custom ? 'Custom' : job.name, (v) =>
-                patch(v === 'Custom' ? '' : v, roles[v as keyof typeof roles] || ''),
+              {select(
+                'Role',
+                ['None', ...Object.keys(roles), 'Custom'],
+                none ? 'None' : custom ? 'Custom' : job.name,
+                chooseRole,
               )}
               {custom && (
                 <label>
@@ -149,24 +165,38 @@ export function Dialogs({ store }: { store: Store }) {
                   />
                 </label>
               )}
-              <label>
-                Responsibility
-                <textarea
-                  required
-                  rows={4}
-                  maxLength={750}
-                  value={job.task}
-                  onChange={(e) => patch(job.name, e.target.value)}
-                />
-              </label>
+              {!none && (
+                <label>
+                  Responsibility
+                  <textarea
+                    required
+                    rows={4}
+                    maxLength={750}
+                    value={job.task}
+                    onChange={(e) => patch(job.name, e.target.value)}
+                  />
+                </label>
+              )}
             </div>
             {select('First to respond', names, lead, setLead)}
           </>,
           'Save roles',
           () => {
-            if (names.some((n) => !jobs[n].name.trim() || !jobs[n].task.trim()))
+            if (
+              names.some((n) => {
+                const name = jobs[n]?.name.trim() || ''
+                const task = jobs[n]?.task.trim() || ''
+                if (customHandles.includes(n)) return !(name && task)
+                return (name || task) && !(name && task)
+              })
+            )
               return store.toast('Complete each responsibility first.')
-            s.roles = jobs
+            s.roles = Object.fromEntries(
+              names.map((n) => [
+                n,
+                { name: jobs[n]?.name.trim() || '', task: jobs[n]?.task.trim() || '' },
+              ]),
+            )
             s.lead = lead
             save()
           },

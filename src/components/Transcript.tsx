@@ -182,7 +182,7 @@ export function Transcript({ store }: { store: Store }) {
                     </span>
                   </div>
                   <div className="prose" aria-live="off">
-                    {text}
+                    <Markdown text={text} session={s} />
                   </div>
                 </div>
               </article>

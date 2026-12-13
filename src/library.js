@@ -12,22 +12,30 @@ import {
 } from './models.ts'
 import { accountModels, connected } from './openrouter.ts'
 import { builtin } from '../core/types.ts'
-import { role } from './workspace.js'
+import { role, roles } from './workspace.js'
 
-// A new workspace starts with a small team on the included models.
+// A new workspace starts with a small team and no jobs. A role is chosen later.
 const starters = [
-  ['GPT', 'openai/gpt-oss-120b', 'Product strategist'],
-  ['DeepSeek', 'deepseek/deepseek-v3.2', 'Critic'],
-  ['Mistral', 'mistralai/mistral-large-3', 'Editor'],
+  ['GPT', 'openai/gpt-oss-120b'],
+  ['DeepSeek', 'deepseek/deepseek-v3.2'],
+  ['Mistral', 'mistralai/mistral-large-3'],
 ]
+const blank = { name: '', task: '' }
+const unasked = { GPT: 'Product strategist', DeepSeek: 'Critic', Mistral: 'Editor' }
+function clearUnasked(bag) {
+  for (const [handle, name] of Object.entries(unasked)) {
+    const job = bag.roles?.[handle]
+    if (job?.name === name && job.task === roles[name]) bag.roles[handle] = { ...blank }
+  }
+}
 export function seedLibrary(library) {
   if (library.seeded || !connected(builtin.id)) return
   library.seeded = true
-  for (const [handle, modelId, job] of starters) {
+  for (const [handle, modelId] of starters) {
     const variant = accountModels(builtin.id).find((m) => m.modelId === modelId)
     if (!variant || library.team.some((a) => a.handle.toLowerCase() === handle.toLowerCase())) continue
     const { family, name, pricing } = variant
-    addMember(library, { handle, family, accountId: builtin.id, modelId, name, pricing }, role(job))
+    addMember(library, { handle, family, accountId: builtin.id, modelId, name, pricing }, blank)
   }
 }
 
@@ -48,6 +56,8 @@ export function prepareWorkspace(db) {
     library.retired.push({ agent, job: library.roles[agent.handle] })
     removeMember(library, agent.handle)
   }
+  clearUnasked(library)
+  for (const session of db.sessions) clearUnasked(session)
   for (const session of db.sessions) reconcileSession(session, library)
 }
 

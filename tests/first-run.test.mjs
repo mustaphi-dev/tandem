@@ -41,6 +41,7 @@ test('a fresh login starts with included models ready but nothing selected', asy
   assert.deepEqual(db.accounts, [{ id: 'tandem', name: 'Tandem' }])
   assert.deepEqual(memberNames(db.library), ['GPT', 'DeepSeek', 'Mistral'])
   assert.ok(db.library.seeded)
+  assert.deepEqual(db.library.roles.GPT, { name: '', task: '' })
   assert.equal(db.sessions.length, 1)
   const [s] = db.sessions
   assert.ok(isUntouched(s))

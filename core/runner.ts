@@ -2,7 +2,7 @@ import { imageInputs } from './attachments.ts'
 import { splitDisagreements } from './review.ts'
 import { buildPrompt, takeaway } from './prompt.ts'
 import type { Agent, Session, Stream, Turn, Version } from './types.ts'
-import { route, member } from '../src/models.ts'
+import { all, member, memberNames, route } from '../src/models.ts'
 export type Step = { agent: Agent; index: number; text: string; done?: Turn }
 export type Runner = {
   live: Stream
@@ -35,7 +35,7 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
       id: crypto.randomUUID(),
       author: agent.handle,
       family: agent.family,
-      role: view.roles[agent.handle].name,
+      role: view.roles[agent.handle]?.name || undefined,
       live: !!agent.accountId,
       originalModel: agent.name,
       time: Date.now(),
@@ -90,10 +90,23 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
     return turn
   }
   if (context.mode === 'Parallel') return Promise.all(agents.map(step))
+  const queue = agents.slice()
+  const called = new Set(queue.map((agent) => agent.handle))
   const turns = []
-  for (const [i, agent] of agents.entries()) {
+  for (let i = 0; i < queue.length; i++) {
     if (signal.aborted) break
-    turns.push(await step(agent, i))
+    const turn = await step(queue[i], i)
+    turns.push(turn)
+    // @Handle in a reply calls that model once. @You stays with the person.
+    if (!turn?.text || turn.error) continue
+    const { tags } = route(context, turn.text)
+    for (const name of tags.includes(all) ? memberNames(context) : tags) {
+      if (called.has(name)) continue
+      const extra = member(context, name)
+      if (!extra) continue
+      called.add(name)
+      queue.push(extra)
+    }
   }
   return turns
 }

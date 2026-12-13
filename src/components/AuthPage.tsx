@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react'
+import { LoaderCircle } from 'lucide-react'
 import { backend, currentUser, describe } from '../account.ts'
+import { modelMark } from '../marks.ts'
 import { Button } from './ui/button'
 import './auth.css'
 type View = 'signin' | 'signup' | 'forgot' | 'reset'
@@ -18,11 +20,13 @@ export function AuthPage({ token, onSignedIn }: { token?: string | null; onSigne
   const [view, setView] = useState<View>(token ? 'reset' : 'signin')
   const [status, setStatus] = useState({ text: '', ok: false })
   const [busy, setBusy] = useState(false)
+  const [sentTo, setSentTo] = useState('')
   const [title, intro, action] = copy[view]
   const invited = !!sessionStorage.getItem('tandem.join') && (view === 'signin' || view === 'signup')
   const line = invited ? 'You’ve been invited to a shared session. ' + action + ' to join.' : intro
   function go(next: View) {
     setView(next)
+    setSentTo('')
     setStatus({ text: '', ok: false })
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -55,8 +59,7 @@ export function AuthPage({ token, onSignedIn }: { token?: string | null; onSigne
             : await auth.resetPassword({ token: token!, newPassword: data.password })
     setBusy(false)
     if (result.error) return setStatus({ text: describe(result.error), ok: false })
-    if (view === 'forgot')
-      return setStatus({ text: 'If that email has an account, a reset link is on its way.', ok: true })
+    if (view === 'forgot') return setSentTo(email)
     if (view === 'reset') {
       setView('signin')
       return setStatus({ text: 'Password saved. Sign in with your new password.', ok: true })
@@ -78,9 +81,15 @@ export function AuthPage({ token, onSignedIn }: { token?: string | null; onSigne
             Think in <em>Tandem.</em>
           </h1>
           <p>
-            Ask several AI models at once, let them build on and challenge each other, and turn the
-            result into one shared draft.
+            Several models in one conversation.
+            <br />
+            One shared draft.
           </p>
+          <span className="partners" aria-hidden="true">
+            {['GPT', 'DeepSeek', 'Mistral', 'Nova', 'Qwen'].map((family) => (
+              <img key={family} src={modelMark(family)} alt="" width={34} height={34} />
+            ))}
+          </span>
         </div>
         <form
           key={view}
@@ -91,47 +100,69 @@ export function AuthPage({ token, onSignedIn }: { token?: string | null; onSigne
             if (!busy) void submit(e)
           }}
         >
-          <h2>{title}</h2>
-          <p>{line}</p>
-          {view === 'signup' && (
-            <label>
-              Name
-              <input name="name" autoComplete="name" maxLength={55} required autoFocus />
-            </label>
+          {sentTo ? (
+            <>
+              <h2>Check your inbox</h2>
+              <p>
+                A reset link is sent only if <span className="auth-address">{sentTo}</span> has an
+                account. If it doesn’t, create one.
+              </p>
+            </>
+          ) : (
+            <>
+              <h2>{title}</h2>
+              <p>{line}</p>
+              {view === 'signup' && (
+                <label>
+                  Name
+                  <input name="name" autoComplete="name" maxLength={55} required autoFocus />
+                </label>
+              )}
+              {view !== 'reset' && (
+                <label>
+                  Email
+                  <input
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    autoFocus={view !== 'signup'}
+                  />
+                </label>
+              )}
+              {view !== 'forgot' && (
+                <label>
+                  Password
+                  <input
+                    name="password"
+                    type="password"
+                    minLength={10}
+                    required
+                    autoFocus={view === 'reset'}
+                    autoComplete={view === 'signin' ? 'current-password' : 'new-password'}
+                  />
+                </label>
+              )}
+              <p className={'auth-status' + (status.ok ? ' ok' : '')} role="alert">
+                {status.text}
+              </p>
+              <Button type="submit" disabled={busy} aria-busy={busy}>
+                {busy && <LoaderCircle className="auth-spin" size={18} aria-hidden />}
+                {action}
+              </Button>
+            </>
           )}
-          {view !== 'reset' && (
-            <label>
-              Email
-              <input
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                autoFocus={view !== 'signup'}
-              />
-            </label>
-          )}
-          {view !== 'forgot' && (
-            <label>
-              Password
-              <input
-                name="password"
-                type="password"
-                minLength={10}
-                required
-                autoFocus={view === 'reset'}
-                autoComplete={view === 'signin' ? 'current-password' : 'new-password'}
-              />
-            </label>
-          )}
-          <p className={'auth-status' + (status.ok ? ' ok' : '')} role="alert">
-            {status.text}
-          </p>
-          <Button type="submit" disabled={busy}>
-            {busy ? 'Please wait…' : action}
-          </Button>
           <div className="auth-links">
-            {view === 'signin' ? (
+            {sentTo ? (
+              <>
+                <button type="button" className="basic" onClick={() => go('signin')}>
+                  Back to sign in
+                </button>
+                <button type="button" className="basic" onClick={() => go('signup')}>
+                  Create an account
+                </button>
+              </>
+            ) : view === 'signin' ? (
               <>
                 <button type="button" className="basic" onClick={() => go('forgot')}>
                   Forgot password?

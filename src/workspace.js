@@ -343,7 +343,7 @@ export function exampleReply(s, a, prompt, quote, peer) {
       : raw
   const [, core, refine, test] = kit
   function proposal(who, second) {
-    const { name, task } = s.roles[who],
+    const { name, task } = s.roles[who] || { name: '', task: '' },
       r = name + ' ' + task
     if (/copywriter|branding/i.test(r))
       return (
@@ -379,7 +379,7 @@ export function exampleReply(s, a, prompt, quote, peer) {
   const intro = audience ? 'For **' + compact(audience, 70) + '**, I’d start here.' : ''
   const review =
     (peer && s.mode === 'Critique') ||
-    s.roles[a].name === 'Critic' ||
+    s.roles[a]?.name === 'Critic' ||
     /\b(critique|review|challenge)\b/i.test(prompt)
   if (review) return { text: risk + '\n\n' + fix, takeaway: fix }
   if (quote) return { text: fix + '\n\n' + test, takeaway: fix }
@@ -459,18 +459,17 @@ export function consolidate(s, extend = true) {
   return items.join('\n\n')
 }
 export function manualPrompt(s, m, participants = memberNames(s)) {
-  const peers = participants.filter((x) => x !== m).map((x) => x + ' (' + s.roles[x].name + ')')
+  const label = (x) => (s.roles[x]?.name ? x + ' (' + s.roles[x].name + ')' : x)
+  const peers = participants.filter((x) => x !== m).map(label)
+  const job = s.roles[m] || { name: '', task: '' }
   return [
     'You are ' +
-      m +
-      ', the ' +
-      s.roles[m].name +
+      label(m) +
       ' in a ' +
       s.mode.toLowerCase() +
       ' session' +
       (peers.length ? ' with ' + peers.join(', ') : '') +
-      '. ' +
-      s.roles[m].task,
+      (job.task ? '. ' + job.task : '.'),
     modes[s.mode][1],
     ...Object.entries(s.context)
       .filter(([, v]) => v)

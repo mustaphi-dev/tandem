@@ -44,6 +44,22 @@ test('a mixed round streams real text before later speakers read it and extracts
   assert.equal(s.context.brief, '')
   assert.equal(s.messages.length, 1)
 })
+test('a reply can call one other model with @ and cannot call the same model twice', async () => {
+  const s = round()
+  s.team[1].accountId = 'home'
+  const result = await runRound(s, [s.team[0]], {
+    signal,
+    live: async function* ({ agent }) {
+      yield agent.handle === 'GPT'
+        ? '@Claude what would you cut?\nTakeaway: Ask Claude.'
+        : '@GPT and @You, drop payments.\nTakeaway: Cut payments.'
+    },
+  })
+  assert.deepEqual(
+    result.map((m) => m.author),
+    ['GPT', 'Claude'],
+  )
+})
 test('one broken stream preserves partial output as an error and continues without sending it onward', async () => {
   const s = round()
   const result = await runRound(s, s.team, {

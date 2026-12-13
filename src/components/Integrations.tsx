@@ -123,7 +123,7 @@ export function Integrations({ store }: { store: Store }) {
               : 'Unavailable'}
           </small>
         </div>
-        <span className="team-role">{library.roles[handle].name}</span>
+        {library.roles[handle]?.name && <span className="team-role">{library.roles[handle].name}</span>}
         {status === 'ready' ? (
           <IconButton
             data-act="prompt"
@@ -184,11 +184,11 @@ export function Integrations({ store }: { store: Store }) {
         <Button
           variant="ghost"
           className="back-session"
-          aria-label={fromSettings ? 'Back to settings' : 'Back to session'}
+          aria-label={fromSettings ? 'Back to settings' : 'Back to workspace'}
           onClick={store.back}
         >
           <ChevronLeft size={17} />
-          <span className="truncate">{fromSettings ? 'Settings' : store.session.title}</span>
+          <span className="truncate">{fromSettings ? 'Settings' : 'Workspace'}</span>
         </Button>
       </header>
       <div className="hub-view">
