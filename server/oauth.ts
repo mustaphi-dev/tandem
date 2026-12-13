@@ -22,11 +22,10 @@ export async function authorization(callback: string, verifier: string, state: s
 export async function start(db: Database, owner: string, account: string, origin: string) {
   const verifier = urlSafe(crypto.getRandomValues(new Uint8Array(48))),
     state = crypto.randomUUID()
-  await db.orm.delete(challenges).where(lte(challenges.expires, Date.now())).run()
+  await db.orm.delete(challenges).where(lte(challenges.expires, Date.now()))
   await db.orm
     .insert(challenges)
     .values({ owner, account, state, verifier, expires: Date.now() + 300000 })
-    .run()
   return authorization(origin + '/api/oauth/callback', verifier, state)
 }
 async function cipher(secret: string, owner: string, id: string, iv: string) {
@@ -47,7 +46,6 @@ export async function finish(db: Database, owner: string, secret: string, code: 
       and(eq(challenges.owner, owner), eq(challenges.state, state), gt(challenges.expires, Date.now())),
     )
     .returning()
-    .all()
   if (!row || !code) throw new Error('Invalid or expired state')
   const response = await fetch('https://openrouter.ai/api/v1/auth/keys', {
     method: 'POST',
@@ -68,12 +66,11 @@ export async function finish(db: Database, owner: string, secret: string, code: 
     .insert(accounts)
     .values({ owner, id, sealed })
     .onConflictDoUpdate({ target: [accounts.owner, accounts.id], set: { sealed } })
-    .run()
   return id
 }
 const where = (owner: string, id: string) => and(eq(accounts.owner, owner), eq(accounts.id, id))
 export async function loadKey(db: Database, owner: string, id: string, secret: string) {
-  const [row] = await db.orm.select().from(accounts).where(where(owner, id)).all()
+  const [row] = await db.orm.select().from(accounts).where(where(owner, id))
   if (!row) return
   const [iv, data] = row.sealed.split('.')
   const { key, algorithm } = await cipher(secret, owner, id, iv)
@@ -86,5 +83,4 @@ export async function unlink(db: Database, owner: string, id: string, old?: stri
   await db.orm
     .delete(accounts)
     .where(and(where(owner, id), old ? eq(accounts.sealed, old) : undefined))
-    .run()
 }

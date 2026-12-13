@@ -1,13 +1,15 @@
 import { imageInputs } from './attachments.ts'
+import { splitDisagreements } from './review.ts'
 import { buildPrompt, takeaway } from './prompt.ts'
 import type { Agent, Session, Stream, Turn, Version } from './types.ts'
-import { route, member } from '../src/models.ts'
+import { all, member, memberNames, route } from '../src/models.ts'
 export type Step = { agent: Agent; index: number; text: string; done?: Turn }
 export type Runner = {
   live: Stream
   simulate?: (session: Session, agent: Agent, signal: AbortSignal) => AsyncIterable<string>
   signal: AbortSignal
   onStep?: (event: Step) => void
+  person?: string
 }
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : 'The model did not reply.'
@@ -34,7 +36,7 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
       id: crypto.randomUUID(),
       author: agent.handle,
       family: agent.family,
-      role: view.roles[agent.handle].name,
+      role: view.roles[agent.handle]?.name || undefined,
       live: !!agent.accountId,
       originalModel: agent.name,
       time: Date.now(),
@@ -59,7 +61,7 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
       const stream = agent.accountId
         ? options.live({
             agent,
-            prompt: buildPrompt(view, agent),
+            prompt: buildPrompt(view, agent, 'reply', options.person),
             kind: 'reply',
             signal,
             images: imageInputs(
@@ -89,10 +91,23 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
     return turn
   }
   if (context.mode === 'Parallel') return Promise.all(agents.map(step))
+  const queue = agents.slice()
+  const called = new Set(queue.map((agent) => agent.handle))
   const turns = []
-  for (const [i, agent] of agents.entries()) {
+  for (let i = 0; i < queue.length; i++) {
     if (signal.aborted) break
-    turns.push(await step(agent, i))
+    const turn = await step(queue[i], i)
+    turns.push(turn)
+    // @Handle in a reply calls that model once. A person's name is not a model.
+    if (!turn?.text || turn.error) continue
+    const { tags } = route(context, turn.text)
+    for (const name of tags.includes(all) ? memberNames(context) : tags) {
+      if (called.has(name)) continue
+      const extra = member(context, name)
+      if (!extra) continue
+      called.add(name)
+      queue.push(extra)
+    }
   }
   return turns
 }
@@ -126,10 +141,12 @@ export async function synthesize(
     .trim()
     .replace(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i, '$1')
     .trim()
-  if (!text) throw new Error('The editor returned an empty draft.')
+  const { text: body, disagreements } = splitDisagreements(text)
+  if (!body) throw new Error('The editor returned an empty draft.')
   return {
     ...base,
-    text,
+    text: body,
+    disagreements,
     time: Date.now(),
     tag: 'Synthesis · @' + agent.handle + (agent.accountId ? '' : ' · Simulated'),
   }

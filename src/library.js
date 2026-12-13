@@ -1,4 +1,5 @@
 import {
+  addMember,
   all,
   catalogue,
   removeMember,
@@ -10,6 +11,33 @@ import {
   withoutMentions,
 } from './models.ts'
 import { accountModels, connected } from './openrouter.ts'
+import { builtin } from '../core/types.ts'
+import { role, roles } from './workspace.js'
+
+// A new workspace starts with a small team and no jobs. A role is chosen later.
+const starters = [
+  ['GPT', 'openai/gpt-oss-120b'],
+  ['DeepSeek', 'deepseek/deepseek-v3.2'],
+  ['Mistral', 'mistralai/mistral-large-3'],
+]
+const blank = { name: '', task: '' }
+const unasked = { GPT: 'Product strategist', DeepSeek: 'Critic', Mistral: 'Editor' }
+function clearUnasked(bag) {
+  for (const [handle, name] of Object.entries(unasked)) {
+    const job = bag.roles?.[handle]
+    if (job?.name === name && job.task === roles[name]) bag.roles[handle] = { ...blank }
+  }
+}
+export function seedLibrary(library) {
+  if (library.seeded || !connected(builtin.id)) return
+  library.seeded = true
+  for (const [handle, modelId] of starters) {
+    const variant = accountModels(builtin.id).find((m) => m.modelId === modelId)
+    if (!variant || library.team.some((a) => a.handle.toLowerCase() === handle.toLowerCase())) continue
+    const { family, name, pricing } = variant
+    addMember(library, { handle, family, accountId: builtin.id, modelId, name, pricing }, blank)
+  }
+}
 
 const same = (a, b) => a.family === b.family && a.accountId === b.accountId && a.modelId === b.modelId
 export function prepareWorkspace(db) {
@@ -28,6 +56,8 @@ export function prepareWorkspace(db) {
     library.retired.push({ agent, job: library.roles[agent.handle] })
     removeMember(library, agent.handle)
   }
+  clearUnasked(library)
+  for (const session of db.sessions) clearUnasked(session)
   for (const session of db.sessions) reconcileSession(session, library)
 }
 
@@ -35,10 +65,14 @@ export function prepareWorkspace(db) {
 export function profileStatus(agent) {
   if (!agent.accountId || !agent.modelId) return 'unavailable'
   if (!connected(agent.accountId)) return 'signin'
-  return accountModels(agent.accountId).some((m) => m.modelId === agent.modelId) ? 'ready' : 'unavailable'
+  return accountModels(agent.accountId).some((m) => m.modelId === agent.modelId)
+    ? 'ready'
+    : 'unavailable'
 }
 export function isReady(agent, library) {
   if (!agent) return false
+  // Everyone has the included models, so they also work in sessions shared by others.
+  if (agent.accountId === builtin.id) return profileStatus(agent) === 'ready'
   const saved = member(library, agent.handle)
   return !!saved && same(agent, saved) && profileStatus(saved) === 'ready'
 }
@@ -65,7 +99,8 @@ export function availableModels(session, library) {
   }
   const configured = new Set(library.team.filter((a) => a.accountId).map((a) => a.family))
   for (const { family } of catalogue) {
-    if (!configured.has(family)) pool.setup.push({ agent: { family, handle: family }, status: 'configure' })
+    if (!configured.has(family))
+      pool.setup.push({ agent: { family, handle: family }, status: 'configure' })
   }
   return pool
 }

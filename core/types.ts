@@ -33,6 +33,9 @@ export type Turn = {
   replyTo?: string
   recipients?: string[]
   section?: number
+  // Who wrote a message in a shared session.
+  by?: string
+  byId?: string
 }
 // true identifies the original bundled cover. Uploaded covers use an image ID.
 export type Cover = boolean | string
@@ -44,6 +47,7 @@ export type Version = {
   at: number
   context: string
   time: number
+  disagreements?: string[]
 }
 export type Session = Team & {
   id: string
@@ -66,8 +70,17 @@ export type Session = Team & {
   imports?: Record<string, { label: string; url?: string }>
   workingDraft?: string
   draftBase?: { at: number; context: string }
+  // A model draft waiting for review against the latest version, one decision per change.
+  proposal?: Version
+  decisions?: (boolean | null)[]
+  // The owner shared this session, or this is someone else's session you joined.
+  shared?: boolean
+  guest?: { owner: string; name: string }
+  members?: string[]
 }
 export type Account = { id: string; name: string }
+// The models every user gets without connecting an account of their own.
+export const builtin = { id: 'tandem', name: 'Tandem' }
 export type SessionDefaults = { mode: string; format: string }
 export type Preferences = {
   timestamps: boolean
@@ -75,11 +88,11 @@ export type Preferences = {
   defaults: SessionDefaults
 }
 export type Settings = Preferences & {
-  library: Team & { retired?: { agent: Agent; job: Role }[] }
+  library: Team & { retired?: { agent: Agent; job: Role }[]; seeded?: boolean }
   accounts: Account[]
   name: string
 }
-export type Workspace = Settings & { sessions: Session[]; active: string }
+export type Workspace = Settings & { sessions: Session[]; active: string; user: string }
 export type Generation = 'reply' | 'synthesis'
 export type Call = {
   images?: string[]

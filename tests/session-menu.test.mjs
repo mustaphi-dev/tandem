@@ -4,11 +4,11 @@ import { Store } from '../src/store.ts'
 import { openWorkspace } from '../src/storage.ts'
 import { add, freshSession } from '../src/workspace.js'
 import { sessionMarkdown } from '../src/session.ts'
-import { sqlite } from '../server/local.ts'
+import { memoryDatabase } from '../server/memory.ts'
 import { api } from '../server/api.ts'
 
-function workspace(t) {
-  const runtime = { owner: 'test', display: 'Test', db: sqlite(), secret: '' }
+async function workspace(t) {
+  const runtime = { owner: 'test', display: 'Test', db: await memoryDatabase(), secret: '' }
   const tab = new Map()
   const fake = {
     matchMedia: () => ({ matches: false }),
@@ -29,7 +29,7 @@ function workspace(t) {
 }
 
 test('renaming and removing another session leave the active chat selected across reloads', async (t) => {
-  const load = workspace(t)
+  const load = await workspace(t)
   const store = await load()
   const first = store.session
   first.title = 'First'
@@ -58,7 +58,7 @@ test('renaming and removing another session leave the active chat selected acros
 })
 
 test('removing the last session in Settings preserves the page and creates a clean session', async (t) => {
-  const store = await workspace(t)()
+  const store = await (await workspace(t))()
   store.page = 'settings'
   const id = store.session.id
   store.deleteSession(store.session)

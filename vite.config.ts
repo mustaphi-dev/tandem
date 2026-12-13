@@ -2,17 +2,27 @@ import { defineConfig } from 'vite'
 import { getRequestListener } from '@hono/node-server'
 import { localRuntime } from './server/local.ts'
 import { api } from './server/api.ts'
-export default defineConfig({
+const env = (name: string) => JSON.stringify(process.env[name] ?? '')
+export default defineConfig(({ isSsrBuild }) => ({
+  // The server bundle needs no copy of public/.
+  publicDir: isSsrBuild ? false : 'public',
   esbuild: { jsx: 'automatic' },
   build: { outDir: 'build/client', emptyOutDir: true },
+  // Amplify sets both for `local run` and every build. The publishable key only grants anon.
+  define: {
+    'import.meta.env.AMPLIFY_BACKEND_URL': env('AMPLIFY_BACKEND_URL'),
+    'import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY': env('AMPLIFY_BACKEND_PUBLISHABLE_KEY'),
+  },
   plugins: [
     {
       name: 'tandem-api',
       configureServer(server) {
-        const listener = getRequestListener((req) => api.fetch(req, local), {
-          overrideGlobalObjects: false,
-        })
-        const local = localRuntime()
+        // Connect on first use so the client still loads while the local backend starts.
+        let local: ReturnType<typeof localRuntime> | undefined
+        const listener = getRequestListener(
+          async (req) => api.fetch(req, await (await (local ??= localRuntime()))(req)),
+          { overrideGlobalObjects: false },
+        )
         server.middlewares.use((req, res, next) => {
           if (req.url?.startsWith('/api/')) return void listener(req, res)
           next()
@@ -21,6 +31,6 @@ export default defineConfig({
     },
   ],
   server: {
-    fs: { deny: ['.env', '.env.*', '**/.git/**', '**/.local/**', '**/server/**', '**/*.sqlite*'] },
+    fs: { deny: ['.env', '.env.*', '**/.git/**', '**/.local/**', '**/server/**', '**/.secrets/**'] },
   },
-})
+}))

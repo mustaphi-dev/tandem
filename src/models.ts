@@ -155,12 +155,13 @@ export function route(s: Pool, text: string) {
   })
     .replace(/^[\s,:;]+/, '')
     .trim()
-  const everyone = tags.has(all) || (!tags.size && !member(s, s.target))
+  // No @ means the lead speaks. @all is how the rest of the session joins.
+  const everyone = tags.has(all)
   const keys = everyone
     ? [s.lead, ...memberNames(s).filter((n) => n !== s.lead)].filter((x): x is string => !!x)
     : tags.size
       ? [...tags]
-      : [s.target!]
+      : [member(s, s.target) ? s.target! : s.lead].filter((x): x is string => !!x)
   return {
     keys,
     unknown: [...unknown],

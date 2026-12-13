@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { sqlite } from '../server/local.ts'
+import { memoryDatabase } from '../server/memory.ts'
 import { api } from '../server/api.ts'
 import { readWorkspace, writeRecord } from '../server/database.ts'
 import { createWriter } from '../src/storage.ts'
 const settings = { owner: 'alice', display: 'Alice', secret: '' }
 test('private records reject anonymous and cross-origin requests', async () => {
-  const db = sqlite()
+  const db = await memoryDatabase()
   assert.equal((await api.request('/api/workspace', {}, { ...settings, db, owner: '' })).status, 401)
   const res = await api.request(
     '/api/records/s',
@@ -16,7 +16,7 @@ test('private records reject anonymous and cross-origin requests', async () => {
   assert.equal(res.status, 403)
 })
 test('session and version writes are atomic, owner-scoped, and protected from stale tabs', async () => {
-  const db = sqlite()
+  const db = await memoryDatabase()
   const first = {
     metadata: { title: 'One' },
     messages: [{ id: '1', text: 'Hello', author: 'You' }],
@@ -72,7 +72,7 @@ test('typing coalesces into a single write and later saves send only new rows', 
   assert.equal(requests[1].revision, 'saved')
 })
 test('two large imports round-trip outside localStorage', async () => {
-  const db = sqlite()
+  const db = await memoryDatabase()
   for (const id of ['a', 'b'])
     await writeRecord(db, 'alice', id, {
       revision: '',

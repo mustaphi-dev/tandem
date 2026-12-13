@@ -1,6 +1,19 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { BookOpen, ChevronDown, Download, Ellipsis, MessageSquare, Pencil, Trash2 } from 'lucide-react'
+import {
+  BookOpen,
+  ChevronDown,
+  Download,
+  Ellipsis,
+  Link2,
+  Link2Off,
+  LogOut,
+  MessageSquare,
+  Pencil,
+  Trash2,
+  Users,
+} from 'lucide-react'
+import { isUntouched } from '../session.ts'
 import type { Session } from '../../core/types.ts'
 import { exportTranscript } from '../imports/session.js'
 import { sessionMarkdown } from '../session.ts'
@@ -97,7 +110,7 @@ export function SessionMenu({ store, session, sidebar }: Props) {
         title={title}
         aria-label={title === 'New session' ? 'Resume untitled session' : title}
       >
-        <MessageSquare size={16} />
+        {session.guest || session.shared ? <Users size={16} /> : <MessageSquare size={16} />}
         <span className="truncate">{title}</span>
       </button>
       {menu}
@@ -116,7 +129,11 @@ function SessionActions({ store, session, onRename }: Props & { onRename: () => 
   if (confirming)
     return (
       <>
-        <Menu.Label className="delete-prompt">Delete “{session.title}” and its drafts?</Menu.Label>
+        <Menu.Label className="delete-prompt">
+          {session.guest
+            ? 'Leave “' + session.title + '”? You need a new invite to rejoin.'
+            : 'Delete “' + session.title + '” and its drafts?'}
+        </Menu.Label>
         <Menu.Separator />
         <Menu.Item ref={cancel}>Cancel</Menu.Item>
         <Menu.Item
@@ -124,15 +141,27 @@ function SessionActions({ store, session, onRename }: Props & { onRename: () => 
           disabled={busy}
           onSelect={() => store.deleteSession(session)}
         >
-          <Trash2 /> Delete
+          {session.guest ? <LogOut /> : <Trash2 />} {session.guest ? 'Leave' : 'Delete'}
         </Menu.Item>
       </>
     )
   return (
     <>
-      <Menu.Item onSelect={onRename}>
-        <Pencil /> Rename
-      </Menu.Item>
+      {!session.guest && (
+        <Menu.Item onSelect={onRename}>
+          <Pencil /> Rename
+        </Menu.Item>
+      )}
+      {!session.guest && !isUntouched(session) && (
+        <Menu.Item onSelect={() => void store.share(session)}>
+          <Link2 /> Copy invite link
+        </Menu.Item>
+      )}
+      {session.shared && (
+        <Menu.Item onSelect={() => void store.stopSharing(session)}>
+          <Link2Off /> Stop sharing
+        </Menu.Item>
+      )}
       <Menu.Item onSelect={() => download(exportTranscript(session), session.title + '.json')}>
         <Download /> Download conversation
       </Menu.Item>
@@ -148,7 +177,15 @@ function SessionActions({ store, session, onRename }: Props & { onRename: () => 
           setConfirming(true)
         }}
       >
-        <Trash2 /> Delete session
+        {session.guest ? (
+          <>
+            <LogOut /> Leave session
+          </>
+        ) : (
+          <>
+            <Trash2 /> Delete session
+          </>
+        )}
       </Menu.Item>
     </>
   )

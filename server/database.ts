@@ -1,33 +1,33 @@
-import { drizzle, type RemoteCallback } from 'drizzle-orm/sqlite-proxy'
-import { sqliteTable, text, integer, SQLiteSyncDialect } from 'drizzle-orm/sqlite-core'
+import { pgSchema, text, bigint, PgDialect, type PgDatabase } from 'drizzle-orm/pg-core'
 import { eq, and, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { imageKey, imageMime } from '../core/images.ts'
+const schema = pgSchema('tandem')
 const owner = () => text('owner').notNull()
-const sessions = sqliteTable('sessions', {
+const sessions = schema.table('sessions', {
   owner: owner(),
   id: text('id').notNull(),
   revision: text('revision').notNull(),
   metadata: text('metadata'),
-  updated: integer('updated').notNull(),
+  updated: bigint('updated', { mode: 'number' }).notNull(),
 })
-export const accounts = sqliteTable('accounts', {
+export const accounts = schema.table('accounts', {
   owner: owner(),
   id: text('id').notNull(),
   sealed: text('sealed').notNull(),
 })
-export const challenges = sqliteTable('challenges', {
+export const challenges = schema.table('challenges', {
   owner: owner(),
   state: text('state').notNull(),
   account: text('account').notNull(),
   verifier: text('verifier').notNull(),
-  expires: integer('expires').notNull(),
+  expires: bigint('expires', { mode: 'number' }).notNull(),
 })
 type Query = { sql: string; params: unknown[] }
+// Runs every query in one transaction and returns each result's rows.
 type Batch = (queries: Query[]) => Promise<Record<string, unknown>[][]>
-const dialect = new SQLiteSyncDialect()
-export function database(query: RemoteCallback, batch: Batch) {
-  const orm = drizzle(query)
+const dialect = new PgDialect()
+export function database(orm: PgDatabase<any>, batch: Batch) {
   const atomic = (queries: SQL[]) => batch(queries.map((q) => dialect.sqlToQuery(q)))
   return { orm, atomic }
 }
@@ -62,7 +62,7 @@ export async function writeRecord(db: Database, user: string, id: string, patch:
     expected = patch.revision
   const metadata = patch.metadata && JSON.stringify(patch.metadata)
   const match = and(eq(sessions.owner, user), eq(sessions.id, id), eq(sessions.revision, token))
-  // The CAS and dependent writes execute in one SQLite transaction. The random
+  // The CAS and dependent writes execute in one transaction. The random
   // revision guards every statement, including deletes from a stale tab.
   const first = expected
     ? db.orm
@@ -75,12 +75,12 @@ export async function writeRecord(db: Database, user: string, id: string, patch:
         .values({ owner: user, id, revision: token, metadata, updated: now })
         .onConflictDoNothing()
         .returning({ revision: sessions.revision })
-  const guard = sql`exists (select 1 from sessions where ${match})`
+  const guard = sql`exists (select 1 from ${sessions} where ${match})`
   const queries: SQL[] = [first.getSQL()]
   if (!metadata) {
-    for (const table of ['turns', 'versions', 'draft_images'])
+    for (const table of ['turns', 'versions', 'draft_images', 'invites', 'members'])
       queries.push(
-        sql`delete from ${sql.identifier(table)} where owner=${user} and session=${id} and ${guard}`,
+        sql`delete from ${sql.raw('tandem.' + table)} where owner=${user} and session=${id} and ${guard}`,
       )
   } else {
     // A file and the draft that references it commit under the same revision guard.
@@ -88,23 +88,23 @@ export async function writeRecord(db: Database, user: string, id: string, patch:
     if (images && typeof images === 'object') {
       const keep = JSON.stringify(Object.keys(images))
       queries.push(
-        sql`delete from draft_images where owner=${user} and session=${id} and id not in (select value from json_each(${keep})) and ${guard}`,
+        sql`delete from tandem.draft_images where owner=${user} and session=${id} and id not in (select json_array_elements_text(${keep}::json)) and ${guard}`,
       )
       for (const [key, data] of Object.entries(patch.uploads || {})) {
         if (Object.hasOwn(images, key))
           queries.push(
-            sql`insert into draft_images(owner,session,id,data) select ${user},${id},${key},${data} where ${guard} on conflict do nothing`,
+            sql`insert into tandem.draft_images(owner,session,id,data) select ${user}::text,${id}::text,${key}::text,${data}::text where ${guard} on conflict do nothing`,
           )
       }
     }
-    // json_each keeps bulk imports within SQLite's bound parameter limit.
+    // Chunks keep each bound JSON parameter a manageable size for bulk imports.
     for (const part of chunks(patch.messages))
       queries.push(
-        sql`insert into turns(owner,session,id,body) select ${user},${id},json_extract(value,'$.id'),value from json_each(${part}) where ${guard} on conflict do nothing`,
+        sql`insert into tandem.turns(owner,session,id,body) select ${user}::text,${id}::text,t.value->>'id',t.value::text from json_array_elements(${part}::json) with ordinality as t(value,n) where ${guard} order by t.n on conflict do nothing`,
       )
     for (const part of chunks(patch.versions))
       queries.push(
-        sql`insert into versions(owner,session,number,tag,created,body) select ${user},${id},json_extract(value,'$.number'),json_extract(value,'$.tag'),json_extract(value,'$.time'),value from json_each(${part}) where ${guard}`,
+        sql`insert into tandem.versions(owner,session,number,tag,created,body) select ${user}::text,${id}::text,(t.value->>'number')::int,t.value->>'tag',(t.value->>'time')::numeric::bigint,t.value::text from json_array_elements(${part}::json) as t(value) where ${guard}`,
       )
   }
   const [result] = await db.atomic(queries)
@@ -127,9 +127,9 @@ function* chunks(rows: unknown[]) {
 }
 export async function readWorkspace(db: Database, user: string) {
   const [records, turns, versions] = await db.atomic([
-    sql`select id,metadata,revision from sessions where owner=${user} and metadata is not null order by updated desc`,
-    sql`select session,body from turns where owner=${user} order by rowid`,
-    sql`select session,body from versions where owner=${user} order by session,number`,
+    sql`select id,metadata,revision from tandem.sessions where owner=${user} and metadata is not null order by updated desc`,
+    sql`select session,body from tandem.turns where owner=${user} order by seq`,
+    sql`select session,body from tandem.versions where owner=${user} order by session,number`,
   ])
   const entries = new Map(
     records.map((r) => [

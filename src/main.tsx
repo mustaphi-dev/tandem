@@ -11,9 +11,13 @@ import {
   Search,
   Settings,
   Menu,
+  Users,
 } from 'lucide-react'
 import { Store } from './store.ts'
 import { openWorkspace } from './storage.ts'
+import { accessToken, currentUser, signOut } from './account.ts'
+import { onSessionEnded, request } from './openrouter.ts'
+import { AuthPage } from './components/AuthPage'
 import { mountWelcome } from './welcome.js'
 import { panelShortcut, searchShortcut } from './shortcuts.js'
 import { splitController } from './split.js'
@@ -118,6 +122,11 @@ function App({ store }: { store: Store }) {
       open: store.openRoute,
       begin: (text: string) => store.create(text),
     })
+    const pending = sessionStorage.getItem('tandem.pending')
+    if (pending) {
+      sessionStorage.removeItem('tandem.pending')
+      store.create(pending)
+    }
     const narrow = matchMedia('(max-width:1080px)'),
       small = matchMedia('(max-width:820px)')
     narrow.onchange = () => {
@@ -200,15 +209,30 @@ function App({ store }: { store: Store }) {
             <Menu size={19} />
           </IconButton>
           <SessionMenu key={s.id} store={store} session={s} />
-          <div className="top-actions">
-            <button
-              className="context"
-              aria-label="Edit shared context"
-              onClick={() => store.show('context')}
+          {(s.guest || s.shared) && (
+            <span
+              className="shared-pill"
+              title={s.members?.length ? 'With ' + s.members.join(', ') : ''}
             >
-              <BookOpen size={18} />
-              <span>Shared context</span>
-            </button>
+              <Users size={14} />
+              {s.guest
+                ? 'Shared by ' + s.guest.name
+                : s.members?.length
+                  ? 'Shared with ' + s.members.length + (s.members.length === 1 ? ' person' : ' people')
+                  : 'Shared'}
+            </span>
+          )}
+          <div className="top-actions">
+            {!s.guest && (
+              <button
+                className="context"
+                aria-label="Edit shared context"
+                onClick={() => store.show('context')}
+              >
+                <BookOpen size={18} />
+                <span>Shared context</span>
+              </button>
+            )}
             <button
               className={'paneltoggle basic' + (store.right || empty ? '' : ' off')}
               title={store.right ? 'Hide synthesis' : 'Show synthesis'}
@@ -273,21 +297,65 @@ function App({ store }: { store: Store }) {
     </div>
   )
 }
+// Signed-out visitors see the landing page; the workspace route shows sign-in.
+function SignedOut({ token }: { token: string | null }) {
+  useLayoutEffect(() => {
+    mountWelcome({
+      signedOut: true,
+      title: () => 'Sign in · Tandem',
+      home: () => {},
+      open: () => {},
+      begin: (text: string) => text && sessionStorage.setItem('tandem.pending', text),
+    })
+  }, [])
+  return (
+    <div id="workspace">
+      <AuthPage token={token} onSignedIn={() => location.reload()} />
+    </div>
+  )
+}
 const root = createRoot(document.getElementById('root')!)
-async function start() {
+// An invite link survives signing in and opens the shared session afterwards.
+async function acceptInvite() {
+  const invite = /^#join=([\w-]+)$/.exec(location.hash)?.[1]
+  if (invite) {
+    sessionStorage.setItem('tandem.join', invite)
+    history.replaceState(null, '', location.pathname + '#workspace')
+  }
+  const pending = sessionStorage.getItem('tandem.join')
+  if (!pending || !(await currentUser())) return ''
+  sessionStorage.removeItem('tandem.join')
   try {
+    const { session, name } = await (await request('join', { token: pending })).json()
+    sessionStorage.setItem('tandem.active', session)
+    return 'You joined ' + name + '’s session.'
+  } catch (e) {
+    return (e as Error).message
+  }
+}
+window.addEventListener('hashchange', () => location.hash.startsWith('#join=') && location.reload())
+async function start() {
+  const token = new URLSearchParams(location.search).get('token')
+  try {
+    if (token) history.replaceState(null, '', location.pathname + '#workspace')
+    const joined = await acceptInvite()
+    const user = token ? null : await currentUser()
+    if (!user) return root.render(<SignedOut token={token} />)
+    onSessionEnded(() => location.reload())
+    // Keeps the image cookie current while the tab sits idle.
+    setInterval(() => void accessToken().catch(() => {}), 10 * 60000)
     const store = new Store(await openWorkspace())
+    setInterval(() => void store.poll(), 4000)
     root.render(<App store={store} />)
+    if (joined) store.toast(joined)
   } catch (e) {
     root.render(
       <section className="intro">
         <h1>Unable to open Tandem</h1>
         <p>{(e as Error).message}</p>
         <Button onClick={() => location.reload()}>Retry</Button>{' '}
-        <Button variant="outline" asChild>
-          <a target="_top" href="/signin-with-chatgpt?return_to=/">
-            Sign in
-          </a>
+        <Button variant="outline" onClick={() => void signOut().finally(() => location.reload())}>
+          Sign out
         </Button>
       </section>,
     )

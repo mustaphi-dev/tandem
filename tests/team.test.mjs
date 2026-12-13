@@ -35,7 +35,7 @@ test('an existing two-model session retains its roles, lead and history', () => 
   s.roles.GPT.task = 'Plan a study'
   s.lead = 'Claude'
   migrate(s)
-  assert.deepEqual(route(s, 'Begin').keys, ['Claude', 'GPT'])
+  assert.deepEqual(route(s, 'Begin').keys, ['Claude'])
   assert.equal(s.roles.GPT.task, 'Plan a study')
   assert.equal(s.messages[0], before)
   s.target = 'Claude'
@@ -107,7 +107,7 @@ test('removal keeps contributions and resets invalid lead/target, including sing
   const reply = add(s, 'Gemini', 'Schedule an interview.')
   s.target = 'Gemini'
   removeMember(s, 'Gemini')
-  assert.deepEqual(route(s, 'Continue').keys, ['GPT', 'Claude'])
+  assert.deepEqual(route(s, 'Continue').keys, ['GPT'])
   assert.equal(s.messages[0], reply)
   assert.equal(s.roles.Gemini, undefined)
   removeMember(s, 'GPT')

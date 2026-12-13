@@ -95,7 +95,7 @@ test('typed names attach independently of the default audience, @all stays local
     ['GPT'],
   )
   assert.deepEqual(route(fresh, '@all answer').keys, ['Claude', 'Gemini', 'GPT'])
-  assert.deepEqual(route(fresh, 'again').keys, ['Claude', 'Gemini', 'GPT'])
+  assert.deepEqual(route(fresh, 'again').keys, ['Claude'])
   assert.deepEqual(memberNames(library), ['GPT', 'Claude', 'Gemini'])
 })
 

@@ -7,3 +7,7 @@ dist/
 .wrangler/
 *.tsbuildinfo
 build/
+/.amplify/
+/amplify.local.json
+.secrets/
+.DS_Store

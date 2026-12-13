@@ -175,6 +175,12 @@
 }
 #settings .sign-out:hover {
   text-decoration: underline;
+  background: none;
+}
+#settings .signed-in-as {
+  color: var(--muted);
+  font-weight: 450;
+  margin-left: 4px;
 }
 #workspace[data-text-size='Small'] #feed .prose {
   font-size: 0.91rem;

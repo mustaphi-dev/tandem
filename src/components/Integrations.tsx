@@ -11,11 +11,11 @@ import {
   ExternalLink,
 } from 'lucide-react'
 import { catalogue, memberNames, nextHandle, addMember, removeMember } from '../models.ts'
-import { accountModels, connect, connected, disconnect, type Variant } from '../openrouter.ts'
+import { accountModels, connect, connected, developer, disconnect, type Variant } from '../openrouter.ts'
 import { role, roles, manualPrompt } from '../workspace.js'
 import { manualSession, profileStatus } from '../library.js'
 import type { Store } from '../store.ts'
-import type { Agent, Account } from '../../core/types.ts'
+import { builtin, type Agent, type Account } from '../../core/types.ts'
 import { rate } from '../../core/prompt.ts'
 import { Avatar } from './Avatar'
 import { Button, IconButton } from './ui/button'
@@ -25,6 +25,7 @@ export function Integrations({ store }: { store: Store }) {
   const { db, setup } = store,
     { accounts, library } = db
   const fromSettings = store.page === 'accounts'
+  const dev = developer()
   const [tab, setTab] = useState(fromSettings || setup?.status === 'signin' ? 'Accounts' : 'Explore')
   const [search, setSearch] = useState(''),
     [limit, setLimit] = useState(36)
@@ -122,7 +123,7 @@ export function Integrations({ store }: { store: Store }) {
               : 'Unavailable'}
           </small>
         </div>
-        <span className="team-role">{library.roles[handle].name}</span>
+        {library.roles[handle]?.name && <span className="team-role">{library.roles[handle].name}</span>}
         {status === 'ready' ? (
           <IconButton
             data-act="prompt"
@@ -183,17 +184,17 @@ export function Integrations({ store }: { store: Store }) {
         <Button
           variant="ghost"
           className="back-session"
-          aria-label={fromSettings ? 'Back to settings' : 'Back to session'}
+          aria-label={fromSettings ? 'Back to settings' : 'Back to workspace'}
           onClick={store.back}
         >
           <ChevronLeft size={17} />
-          <span className="truncate">{fromSettings ? 'Settings' : store.session.title}</span>
+          <span className="truncate">{fromSettings ? 'Settings' : 'Workspace'}</span>
         </Button>
       </header>
       <div className="hub-view">
         <div className="hub-heading">
           <h1>Integrations</h1>
-          {tab !== 'Accounts' && !detail && (
+          {dev && tab !== 'Accounts' && !detail && (
             <Button onClick={() => change('Accounts')}>
               <Plug size={16} />
               Connect account
@@ -201,7 +202,7 @@ export function Integrations({ store }: { store: Store }) {
           )}
         </div>
         <div className="hub-tabs">
-          {['Explore', 'team', 'Accounts'].map((t) => (
+          {['Explore', 'team', ...(dev ? ['Accounts'] : [])].map((t) => (
             <button key={t} disabled={!!pending} aria-pressed={t === tab} onClick={() => change(t)}>
               {t === 'team' ? (
                 <>My models {library.team.length > 0 && <span>{memberNames(library).length}</span>}</>
@@ -240,7 +241,7 @@ export function Integrations({ store }: { store: Store }) {
                         Live · {a.name}
                       </option>
                     ))}
-                    <option value="connect">Connect account…</option>
+                    {dev && <option value="connect">Connect account…</option>}
                   </select>
                   <ChevronDown size={15} className="icon" />
                 </label>
@@ -301,7 +302,9 @@ export function Integrations({ store }: { store: Store }) {
                 </p>
               </div>
             </div>
-            {'pricing' in detail && <p>{rate(detail.pricing)}</p>}
+            {'pricing' in detail && (
+              <p>{active === builtin.id ? 'Included in your daily allowance' : rate(detail.pricing)}</p>
+            )}
             {matches(detail).map(row)}
             {!('modelId' in detail) ? (
               <div className="model-paths">
@@ -326,7 +329,11 @@ export function Integrations({ store }: { store: Store }) {
                       name="handle"
                       maxLength={24}
                       required
-                      defaultValue={nextHandle(library, detail.family, account(active)?.name || '')}
+                      defaultValue={nextHandle(
+                        library,
+                        detail.family,
+                        active === builtin.id ? '' : account(active)?.name,
+                      )}
                     />
                   </div>
                 </label>
@@ -356,41 +363,43 @@ export function Integrations({ store }: { store: Store }) {
         )}
         {tab === 'Accounts' && (
           <div className="hub-section accounts">
-            {accounts.map((a) => (
-              <div className="account-row" key={a.id}>
-                <div className="team-text">
-                  <strong>{a.name}</strong>
-                  <small>OpenRouter · {connected(a.id) ? 'Connected' : 'Offline'}</small>
-                </div>
-                <Button
-                  disabled={!!pending}
-                  variant="outline"
-                  onClick={() => (connected(a.id) ? browse(a.id) : authorize(a))}
-                >
-                  {connected(a.id) ? 'Browse' : 'Sign in'}
-                </Button>
-                <Button
-                  disabled={!!store.run || !!pending}
-                  variant="ghost"
-                  onClick={async () => {
-                    try {
-                      if (connected(a.id)) await disconnect(a.id)
-                      else {
-                        if (library.team.some((m) => m.accountId === a.id))
-                          return setError('Remove this account’s saved models first.')
-                        await disconnect(a.id)
-                        db.accounts = accounts.filter((m) => m !== a)
+            {accounts
+              .filter((a) => a.id !== builtin.id)
+              .map((a) => (
+                <div className="account-row" key={a.id}>
+                  <div className="team-text">
+                    <strong>{a.name}</strong>
+                    <small>OpenRouter · {connected(a.id) ? 'Connected' : 'Offline'}</small>
+                  </div>
+                  <Button
+                    disabled={!!pending}
+                    variant="outline"
+                    onClick={() => (connected(a.id) ? browse(a.id) : authorize(a))}
+                  >
+                    {connected(a.id) ? 'Browse' : 'Sign in'}
+                  </Button>
+                  <Button
+                    disabled={!!store.run || !!pending}
+                    variant="ghost"
+                    onClick={async () => {
+                      try {
+                        if (connected(a.id)) await disconnect(a.id)
+                        else {
+                          if (library.team.some((m) => m.accountId === a.id))
+                            return setError('Remove this account’s saved models first.')
+                          await disconnect(a.id)
+                          db.accounts = accounts.filter((m) => m !== a)
+                        }
+                        store.settings()
+                      } catch (e) {
+                        setError((e as Error).message)
                       }
-                      store.settings()
-                    } catch (e) {
-                      setError((e as Error).message)
-                    }
-                  }}
-                >
-                  {connected(a.id) ? 'Disconnect' : 'Remove'}
-                </Button>
-              </div>
-            ))}
+                    }}
+                  >
+                    {connected(a.id) ? 'Disconnect' : 'Remove'}
+                  </Button>
+                </div>
+              ))}
             <div className="detail-title">
               <Avatar family="OpenRouter" />
               <div>

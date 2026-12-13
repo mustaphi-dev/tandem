@@ -13,11 +13,13 @@ const Message = memo(function Message({
   turn: m,
   store,
   name,
+  label,
   timestamps,
 }: {
   turn: Turn
   store: Store
   name: string
+  label: string
   timestamps: boolean
 }) {
   const mine = m.author === 'You'
@@ -26,7 +28,7 @@ const Message = memo(function Message({
       <Avatar family={m.family || m.author} name={name} />
       <div className="message-content">
         <div className="by">
-          <b>{m.author}</b>
+          <b>{label}</b>
           {m.manual ? (
             <button
               className="import-badge"
@@ -152,15 +154,20 @@ export function Transcript({ store }: { store: Store }) {
               aria-live="polite"
               aria-relevant="additions"
             >
-              {s.messages.map((m) => (
-                <Message
-                  key={m.id}
-                  turn={m}
-                  store={store}
-                  name={store.db.name}
-                  timestamps={store.db.timestamps}
-                />
-              ))}
+              {s.messages.map((m) => {
+                // Messages from collaborators in a shared session carry their name.
+                const guest = m.author === 'You' && !!m.byId && m.byId !== store.db.user
+                return (
+                  <Message
+                    key={m.id}
+                    turn={m}
+                    store={store}
+                    name={guest ? m.by || 'Guest' : store.db.name}
+                    label={guest ? m.by || 'Guest' : m.author}
+                    timestamps={store.db.timestamps}
+                  />
+                )
+              })}
             </div>
             {pending.map(({ agent, text }) => (
               <article key={agent.handle} className="message streaming">
@@ -175,7 +182,7 @@ export function Transcript({ store }: { store: Store }) {
                     </span>
                   </div>
                   <div className="prose" aria-live="off">
-                    {text}
+                    <Markdown text={text} session={s} />
                   </div>
                 </div>
               </article>

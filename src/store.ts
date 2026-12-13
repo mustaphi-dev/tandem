@@ -1,10 +1,20 @@
 import { exportImages, portableMarkdown } from './images.ts'
+import { accessToken } from './account.ts'
 import { isUntouched, newSession, applyDefaults } from './session.ts'
-import type { Agent, Session, Turn, Workspace, Version, Preferences } from '../core/types.ts'
+import {
+  builtin,
+  type Agent,
+  type Session,
+  type Turn,
+  type Workspace,
+  type Version,
+  type Preferences,
+} from '../core/types.ts'
 import { runRound, recipients, synthesize, type Step } from '../core/runner.ts'
 import { buildPrompt, rate } from '../core/prompt.ts'
 import { titleFrom } from './workspace.js'
 import { combineTakeaways } from './editor.ts'
+import { apply, changes, compare } from '../core/review.ts'
 import {
   availableModels,
   selectConfigured,
@@ -14,8 +24,8 @@ import {
   selectModels,
 } from './library.js'
 import { route, type Range } from './models.ts'
-import { accountModels, complete, supportsImages } from './openrouter.ts'
-import { createWriter, openWorkspace } from './storage.ts'
+import { accountModels, complete, request, supportsImages } from './openrouter.ts'
+import { createWriter, guestFields, openWorkspace, sharedPath, type SharedData } from './storage.ts'
 import { panelState } from './shortcuts.js'
 import { openImporter } from './imports/dialog.js'
 import { makeSession } from './imports/session.js'
@@ -89,7 +99,11 @@ export class Store {
     steps: Map<number, Step>
     draft?: string
     agents: Agent[]
+    frame?: number
   }
+  // Turns already read from the server for each shared session.
+  private remote = new Map<string, number>()
+  private polling = false
   constructor(boot: Bootstrap) {
     this.db = boot.db
     // Editing a different row can change the database's sort order on reload.
@@ -102,10 +116,13 @@ export class Store {
         this.refresh()
       }
     })
+    this.writer.name(this.db.name)
+    for (const s of this.db.sessions) this.remote.set(s.id, s.messages.length)
     const flush = () => void this.writer.flush()
     addEventListener('pagehide', flush)
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) flush()
+      else void this.poll()
     })
     addEventListener('beforeunload', (e) => {
       if (this.writer.pending() || this.run) {
@@ -163,6 +180,7 @@ export class Store {
       for (const s of this.db.sessions) if (isUntouched(s)) applyDefaults(s, changes.defaults)
     }
     Object.assign(this.db, changes)
+    this.writer.name(this.db.name)
     this.writer.settings(this.db)
     this.refresh()
     await this.writer.flush()
@@ -201,9 +219,79 @@ export class Store {
     this.expanded = false
     if (switching || mobile() || isUntouched(s)) this.right = !mobile() && this.hasDraft
   }
+  share = async (s: Session) => {
+    try {
+      await this.writer.flush()
+      const response = await request('sessions/' + encodeURIComponent(s.id) + '/invite', {
+        name: this.db.name,
+      })
+      const link = location.origin + '/#join=' + (await response.json()).token
+      if (!s.shared) {
+        s.shared = true
+        this.save(s)
+      }
+      try {
+        await navigator.clipboard.writeText(link)
+        this.toast('Invite link copied. Anyone with a Tandem account can join.')
+      } catch {
+        this.toast('Invite link: ' + link)
+      }
+    } catch (e) {
+      this.toast((e as Error).message)
+    }
+  }
+  stopSharing = async (s: Session) => {
+    try {
+      await request('sessions/' + encodeURIComponent(s.id) + '/invite', undefined, undefined, 'DELETE')
+      s.shared = false
+      s.members = []
+      this.save(s)
+      this.toast('Stopped sharing. The link no longer works.')
+    } catch (e) {
+      this.toast((e as Error).message)
+    }
+  }
+  // Collaborators' turns arrive by polling the open session while the tab is visible.
+  poll = async () => {
+    const s = this.session
+    if (document.hidden || this.directory || this.polling || !(s.guest || s.shared)) return
+    this.polling = true
+    try {
+      const path = sharedPath(s.guest?.owner || this.db.user, s.id)
+      const response = await fetch('/api/' + path + '?after=' + (this.remote.get(s.id) ?? 0), {
+        headers: { Authorization: 'Bearer ' + (await accessToken()) },
+        cache: 'no-store',
+      })
+      if (response.status === 404 && s.guest) {
+        this.forget(s)
+        if (this.db.active === s.id) this.reopen()
+        return this.toast(s.guest.name + ' stopped sharing “' + s.title + '”')
+      }
+      if (!response.ok) return
+      const data: SharedData = await response.json()
+      this.remote.set(s.id, data.total)
+      const known = new Set(s.messages.map((m) => m.id))
+      const fresh = data.messages.filter((m) => !known.has(m.id))
+      if (fresh.length) {
+        s.messages.push(...fresh)
+        s.updated = Date.now()
+        this.writer.seen(s.id, s.messages.length)
+      }
+      if (s.guest) {
+        const { title, context, mode, cover, members } = guestFields(data)
+        Object.assign(s, { title, context, mode, cover, members, versions: data.versions })
+      } else s.members = data.members
+      this.refresh()
+    } catch {
+      // A missed poll is retried on the next tick.
+    } finally {
+      this.polling = false
+    }
+  }
   use = (s: Session) => {
     this.selectSession(s)
     this.navigate('workspace')
+    void this.poll()
     requestAnimationFrame(() => document.getElementById('input')?.focus({ preventScroll: true }))
   }
   create = (text = '') => {
@@ -220,9 +308,19 @@ export class Store {
   }
   deleteSession = (s: Session) => {
     if (this.run?.id === s.id || !this.db.sessions.includes(s)) return
-    this.db.sessions = this.db.sessions.filter((item) => item !== s)
-    this.writer.remove(s.id)
+    if (s.guest)
+      void request(sharedPath(s.guest.owner, s.id) + '/member', undefined, undefined, 'DELETE').catch(
+        () => {},
+      )
+    this.forget(s)
+    if (!s.guest) this.writer.remove(s.id)
     if (this.db.active !== s.id) return this.refresh()
+    this.reopen()
+  }
+  private forget(s: Session) {
+    this.db.sessions = this.db.sessions.filter((item) => item !== s)
+  }
+  private reopen() {
     if (!this.db.sessions.length) this.db.sessions.push(newSession(this.db.defaults))
     const next = this.history[0] ?? this.db.sessions[0]
     if (!this.directory) return this.use(next)
@@ -302,7 +400,7 @@ export class Store {
     const files = kind === 'reply' ? s.messages.at(-1)?.attachments : undefined
     let shortened = false
     const rows = agents
-      .filter((a) => a.accountId)
+      .filter((a) => a.accountId && a.accountId !== builtin.id)
       .map((a) => {
         const prompt = buildPrompt(s, a, kind)
         if (files?.some((item) => 'text' in item && !prompt.includes(item.text))) shortened = true
@@ -334,6 +432,14 @@ export class Store {
     if ((!s.input.trim() && !s.attachments?.length) || this.run) return
     if (reconcileSession(s, this.db.library)) this.save()
     this.input(s.input)
+    // A first message without a chosen team goes to the ready models in My models.
+    if (!s.team.length && this.pool.team.length)
+      selectModels(
+        s,
+        this.pool,
+        this.pool.team.slice(0, 3).map((a) => a.handle),
+        { keepDraft: true },
+      )
     const result = route({ ...s, setup: this.pool.setup }, s.input)
     if (result.unknown.length || !result.keys.length) {
       this.picker = result.unknown[0] || ''
@@ -363,6 +469,7 @@ export class Store {
       request: result.prompt || 'Review the attached material.',
       replyTo: s.quoteId,
       recipients: result.keys,
+      ...((s.guest || s.shared) && { by: this.db.name, byId: this.db.user }),
     }
     const view = { ...s, messages: [...s.messages, user], input: '' }
     this.confirm(view, agents, 'reply', () => void this.begin(s, view, user, agents))
@@ -374,6 +481,7 @@ export class Store {
       controller: new AbortController(),
       steps: new Map<number, Step>(),
       agents,
+      frame: 0,
     })
     if (s.title === 'New session')
       s.title = titleFrom(user.text ? user.request : user.attachments?.[0]?.name || user.request)
@@ -387,16 +495,24 @@ export class Store {
       await runRound(view, agents, {
         signal: run.controller.signal,
         live: complete,
+        person: (user.by || this.db.name).trim().split(/\s+/)[0],
         onStep: (event) => {
           if (run !== this.run) return
           if (event.done) {
+            if (run.frame) cancelAnimationFrame(run.frame)
+            run.frame = 0
             run.steps.delete(event.index)
             s.messages.push(event.done)
             s.updated = Date.now()
             this.save(s)
           } else {
             run.steps.set(event.index, event)
-            this.refresh()
+            // One paint per frame. A token-by-token refresh repaints the whole page.
+            if (run.frame) return
+            run.frame = requestAnimationFrame(() => {
+              run.frame = 0
+              if (this.run === run) this.refresh()
+            })
           }
         },
       })
@@ -406,6 +522,7 @@ export class Store {
   }
   finish = (run: NonNullable<Store['run']>) => {
     if (this.run !== run) return
+    if (run.frame) cancelAnimationFrame(run.frame)
     this.run = undefined
     for (const s of this.db.sessions) if (reconcileSession(s, this.db.library)) this.writer.session(s)
     this.refresh()
@@ -422,14 +539,51 @@ export class Store {
     this.save(s)
     this.show(null)
   }
+  decide = (index: number, accepted: boolean | null) => {
+    const s = this.session
+    if (!s.proposal) return
+    s.decisions = Object.assign([...(s.decisions || [])], { [index]: accepted })
+    this.save(s)
+  }
+  decideAll = (accepted: boolean) => {
+    const s = this.session
+    const v = s.versions.at(-1)
+    if (!s.proposal || !v) return
+    s.decisions = Array(changes(compare(v.text, s.proposal.text))).fill(accepted)
+    this.save(s)
+  }
+  closeReview = (keep: boolean) => {
+    const s = this.session,
+      { proposal, decisions = [] } = s,
+      v = s.versions.at(-1)
+    if (!proposal || !v) return
+    const hunks = compare(v.text, proposal.text)
+    const total = changes(hunks),
+      accepted = Array.from({ length: total }, (_, i) => decisions[i] !== false).filter(Boolean).length
+    delete s.proposal
+    delete s.decisions
+    if (!keep || !accepted) return this.save(s)
+    this.publish(s, {
+      ...proposal,
+      text: apply(hunks, decisions),
+      time: Date.now(),
+      tag: proposal.tag + (accepted < total ? ' · ' + accepted + ' of ' + total + ' changes' : ''),
+    })
+  }
+  discuss = (point: string) => {
+    this.input('@all Help us settle this open question: ' + point)
+    if (mobile()) this.right = false
+    this.refresh()
+    requestAnimationFrame(() => document.getElementById('input')?.focus())
+  }
   compile = (rebuild = false) => {
-    if (this.run || this.session.workingDraft !== undefined) return
+    if (this.run || this.session.workingDraft !== undefined || this.session.proposal) return
     if (!combineTakeaways(this.session, rebuild)) return this.toast('No new takeaways')
     this.save()
   }
   synthesize = (a: Agent) => {
     const s = this.session
-    if (this.run || s.workingDraft !== undefined || !isReady(a, this.db.library)) return
+    if (this.run || s.workingDraft !== undefined || s.proposal || !isReady(a, this.db.library)) return
     this.confirm(s, [a], 'synthesis', () => void this.writeDraft(s, a))
   }
   writeDraft = async (s: Session, a: Agent) => {
@@ -447,7 +601,13 @@ export class Store {
         run.draft = text
         this.refresh()
       })
-      if (run === this.run) this.publish(s, v)
+      if (run !== this.run) return
+      const previous = s.versions.at(-1)
+      if (!previous || !changes(compare(previous.text, v.text))) return this.publish(s, v)
+      // A rewrite of an existing draft waits for the user to accept or reject each change.
+      s.proposal = v
+      s.decisions = []
+      this.save(s)
     } catch (e) {
       if (!run.controller.signal.aborted) this.toast((e as Error).message)
     } finally {

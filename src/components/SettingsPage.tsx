@@ -1,10 +1,11 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ChevronDown,
   ChevronLeft,
   Clock3,
   Download,
   FileText,
+  Gauge,
   LogOut,
   Menu,
   Pencil,
@@ -13,9 +14,11 @@ import {
   Workflow,
 } from 'lucide-react'
 import { modes } from '../workspace.js'
-import { connected } from '../openrouter.ts'
+import { connected, developer, request } from '../openrouter.ts'
+import { currentUser, signOut } from '../account.ts'
 import { defaultFormats, textSizes } from '../session.ts'
 import type { Store } from '../store.ts'
+import { builtin } from '../../core/types.ts'
 import { Avatar } from './Avatar'
 import { Button, IconButton } from './ui/button'
 import './settings.css'
@@ -118,7 +121,22 @@ function Profile({ store }: { store: Store }) {
 
 export function SettingsPage({ store }: { store: Store }) {
   const { db, preferences } = store
-  const count = db.accounts.filter((a) => connected(a.id)).length
+  const count = db.accounts.filter((a) => connected(a.id) && a.id !== builtin.id).length
+  const [allowance, setAllowance] = useState('')
+  const [email, setEmail] = useState('')
+  useEffect(() => {
+    void currentUser().then(
+      (user) => setEmail(user?.email || ''),
+      () => {},
+    )
+    void request('usage')
+      .then((response) => response.json())
+      .then(
+        ({ used, limit }: { used: number; limit: number }) =>
+          setAllowance(used.toLocaleString() + ' of ' + limit.toLocaleString() + ' tokens'),
+        () => {},
+      )
+  }, [])
   function select(key: 'mode' | 'format', label: string, options: string[]) {
     return (
       <span className="select">
@@ -190,38 +208,41 @@ export function SettingsPage({ store }: { store: Store }) {
         </section>
         <section>
           <h2>Account &amp; data</h2>
-          <Row icon={<Plug />} label="Model accounts">
+          <Row icon={<Gauge />} label="Included models today">
             <div className="account-action">
-              {!!count && <span>{count} connected</span>}
-              <Button
-                variant="outline"
-                aria-label={db.accounts.length ? 'Manage accounts' : 'Connect account'}
-                onClick={() => store.navigate('accounts')}
-              >
-                {db.accounts.length ? 'Manage' : 'Connect'}
-              </Button>
+              <span>{allowance}</span>
             </div>
           </Row>
+          {developer() && (
+            <Row icon={<Plug />} label="Model accounts">
+              <div className="account-action">
+                {!!count && <span>{count} connected</span>}
+                <Button
+                  variant="outline"
+                  aria-label={count ? 'Manage accounts' : 'Connect account'}
+                  onClick={() => store.navigate('accounts')}
+                >
+                  {count ? 'Manage' : 'Connect'}
+                </Button>
+              </div>
+            </Row>
+          )}
           <Row icon={<Download />} label="Download workspace">
             <Button variant="outline" aria-label="Download workspace" onClick={store.backup}>
               Export JSON
             </Button>
           </Row>
-          {store.hosted && (
-            <a
-              className="sign-out"
-              href="/signout-with-chatgpt?return_to=/"
-              target="_top"
-              onClick={async (e) => {
-                e.preventDefault()
-                const url = e.currentTarget.href
-                await store.writer.flush()
-                if (!store.error) window.open(url, '_top')
-              }}
-            >
-              <LogOut size={18} /> Sign out
-            </a>
-          )}
+          <button
+            className="sign-out"
+            onClick={async () => {
+              await store.writer.flush()
+              if (store.error) return
+              await signOut()
+              location.replace('/')
+            }}
+          >
+            <LogOut size={18} /> Sign out{email && <span className="signed-in-as">{email}</span>}
+          </button>
         </section>
       </div>
     </section>

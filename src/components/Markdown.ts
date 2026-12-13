@@ -1,13 +1,50 @@
-import { memo, createElement } from 'react'
+import { Children, memo, createElement, type ReactNode } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import gfm from 'remark-gfm'
 import type { Session } from '../../core/types.ts'
 import { imageId, imageSource } from '../../core/images.ts'
 
-export const Markdown = memo(function Markdown({ text, session }: { text: string; session?: Session }) {
+const mention = /(^|[\s([{,;:])(@[A-Za-z0-9_][\w-]*)(?![\w-])/g
+function mark(text: string): ReactNode {
+  const parts: ReactNode[] = []
+  let last = 0
+  for (const match of text.matchAll(mention)) {
+    const start = match.index + match[1].length
+    if (start > last) parts.push(text.slice(last, start))
+    parts.push(createElement('span', { key: start, className: 'ping' }, match[2]))
+    last = start + match[2].length
+  }
+  if (!parts.length) return text
+  if (last < text.length) parts.push(text.slice(last))
+  return parts
+}
+function markChildren(children: ReactNode) {
+  return Children.map(children, (child) => (typeof child === 'string' ? mark(child) : child))
+}
+const text = (tag: string) =>
+  function Text({ children }: { children?: ReactNode }) {
+    return createElement(tag, null, markChildren(children))
+  }
+
+export const Markdown = memo(function Markdown({ text: body, session }: { text: string; session?: Session }) {
   const components: Components = {
+    p: text('p'),
+    li: text('li'),
+    blockquote: text('blockquote'),
+    td: text('td'),
+    th: text('th'),
+    h1: text('h1'),
+    h2: text('h2'),
+    h3: text('h3'),
+    h4: text('h4'),
+    strong: text('strong'),
+    em: text('em'),
     a: ({ href, children }) =>
-      createElement('a', { href, target: '_blank', rel: 'noopener noreferrer' }, children),
+      createElement(
+        'a',
+        { href, target: '_blank', rel: 'noopener noreferrer' },
+        markChildren(children),
+      ),
     // Only render attachments belonging to the current draft. A pasted or
     // generated remote image must never trigger a third-party request.
     img: ({ src, alt }) => {
@@ -18,5 +55,5 @@ export const Markdown = memo(function Markdown({ text, session }: { text: string
         : createElement('span', null, alt)
     },
   }
-  return createElement(ReactMarkdown, { remarkPlugins: [gfm], components }, text)
+  return createElement(ReactMarkdown, { remarkPlugins: [gfm], components }, body)
 })

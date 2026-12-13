@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { authorization, start, finish, loadKey } from '../server/oauth.ts'
-import { sqlite } from '../server/local.ts'
+import { memoryDatabase } from '../server/memory.ts'
 import { api } from '../server/api.ts'
 import { accounts } from '../server/database.ts'
 import { liveModels } from '../src/models.ts'
@@ -39,9 +39,9 @@ test('live catalog keeps text variants and separates families from the same prov
   assert.equal(models[0].name, 'Gemini Test')
 })
 
-function setup(t, status = 200) {
+async function setup(t, status = 200) {
   const secret = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
-  const db = sqlite()
+  const db = await memoryDatabase()
   const env = { db, owner: 'alice', secret, display: 'Alice' }
   const calls = []
   t.mock.method(globalThis, 'fetch', async (url, options) => {
@@ -83,13 +83,13 @@ test('the account key stays encrypted, OAuth state is single-use, bound to its o
   const {
     env: { db, owner, secret },
     post,
-  } = setup(t)
+  } = await setup(t)
   const url = new URL(await start(db, owner, 'work', 'https://example.org'))
   const state = url.searchParams.get('state')
   await assert.rejects(finish(db, 'another', secret, 'private', state))
   assert.equal(await finish(db, owner, secret, 'private', state), 'work')
   await assert.rejects(finish(db, owner, secret, 'private', state))
-  const [row] = await db.orm.select().from(accounts).all()
+  const [row] = await db.orm.select().from(accounts)
   assert.doesNotMatch(JSON.stringify(row), /key-private/)
   assert.equal((await loadKey(db, owner, 'work', secret)).value, 'key-private')
   assert.equal(await loadKey(db, 'another', 'work', secret), undefined)
@@ -99,7 +99,7 @@ test('the account key stays encrypted, OAuth state is single-use, bound to its o
   assert.doesNotMatch(await r.text(), /key-private/)
 })
 test('each model call uses its own account and the server refuses an oversized prompt', async (t) => {
-  const { authorize, post, calls } = setup(t)
+  const { authorize, post, calls } = await setup(t)
   for (const id of ['work', 'home']) await authorize(id)
   for (const kind of ['reply', 'synthesis']) {
     const accountId = kind === 'reply' ? 'home' : 'work'
@@ -130,7 +130,7 @@ for (const status of [401, 402, 429])
       post,
       calls,
       env: { db, secret, owner },
-    } = setup(t, status)
+    } = await setup(t, status)
     for (const id of ['work', 'home']) await authorize(id)
     const res = await post('reply', { accountId: 'work', model: 'google/gemini-test', prompt: 'hello' })
     assert.equal(res.ok, false)
@@ -140,7 +140,7 @@ for (const status of [401, 402, 429])
   })
 
 test('the proxy passes validated images with the prompt and rejects remote or excessive inputs', async (t) => {
-  const { post, authorize, calls } = setup(t)
+  const { post, authorize, calls } = await setup(t)
   await authorize('work')
   const body = { accountId: 'work', model: 'google/gemini-test', prompt: 'Describe the image.' }
   const image =

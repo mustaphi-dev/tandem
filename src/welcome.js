@@ -1,7 +1,7 @@
 import { modelMark } from './marks.ts'
 
 // The landing page and workspace share the same live session, even on Back.
-export function mountWelcome({ open, begin, home, title }) {
+export function mountWelcome({ open, begin, home, title, signedOut = false }) {
   const page = document.getElementById('welcome')
   const workspace = document.getElementById('workspace')
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -15,7 +15,7 @@ export function mountWelcome({ open, begin, home, title }) {
     <div class="welcome-inner">
       <header class="welcome-nav">
         <div class="wordmark"><img src="./assets/mark.svg" width="35" height="35" alt="">Tandem</div>
-        <button type="button" id="resume">Open workspace</button>
+        <button type="button" id="resume">${signedOut ? 'Sign in' : 'Open workspace'}</button>
       </header>
       <div class="welcome-copy">
         <h1 id="greeting">Think in <em>Tandem.</em></h1>

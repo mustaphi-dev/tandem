@@ -41,7 +41,7 @@ export function simulatedDraft(session: Session): Stream {
       v?.text || '# ' + session.title,
       !v ? '## Objective\n' + brief : '## Revision\n' + (notes.at(-1) || brief),
       '## Recommendations\n' + (summary.join('\n\n') || notes.join('\n\n') || brief),
-      '## Next step\n' + session.roles[agent.handle].task,
+      '## Next step\n' + (session.roles[agent.handle]?.task || 'Ask what to do next.'),
     ].join('\n\n')
     yield* words(body, signal)
   }

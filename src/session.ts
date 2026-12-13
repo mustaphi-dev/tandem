@@ -31,6 +31,7 @@ export function newSession(defaults: SessionDefaults) {
 // An untouched composer is a place to start, not a history entry.
 export function isUntouched(s: Session) {
   return (
+    !s.guest &&
     s.title === 'New session' &&
     !s.input &&
     !s.attachments?.length &&
