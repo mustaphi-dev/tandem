@@ -19,6 +19,13 @@ test('the renderer escapes HTML and blocks unsafe links and remote images', () =
   assert.doesNotMatch(html, /<script|<img|javascript:|tracker/)
   assert.match(html, /&lt;script&gt;/)
 })
+test('mentions get a chip and code, emails and fences do not', () => {
+  const html = render('Ask @GPT and team@example.org.\n\n`@Claude`\n\n```\n@Mistral\n```')
+  assert.equal(html.match(/class="ping"/g)?.length, 1)
+  assert.match(html, /<span class="ping">@GPT<\/span>/)
+  assert.match(html, /team@example.org/)
+  assert.match(html, /<code>@Claude<\/code>/)
+})
 test('fenced code and GFM tables survive preview', () => {
   const html = render('```js\nconst name = "<b>"\n```\n\n| A | B |\n|---|---|\n| 1 | 2 |')
   assert.match(html, /<table>/)

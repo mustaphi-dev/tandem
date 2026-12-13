@@ -99,6 +99,7 @@ export class Store {
     steps: Map<number, Step>
     draft?: string
     agents: Agent[]
+    frame?: number
   }
   // Turns already read from the server for each shared session.
   private remote = new Map<string, number>()
@@ -480,6 +481,7 @@ export class Store {
       controller: new AbortController(),
       steps: new Map<number, Step>(),
       agents,
+      frame: 0,
     })
     if (s.title === 'New session')
       s.title = titleFrom(user.text ? user.request : user.attachments?.[0]?.name || user.request)
@@ -493,16 +495,24 @@ export class Store {
       await runRound(view, agents, {
         signal: run.controller.signal,
         live: complete,
+        person: (user.by || this.db.name).trim().split(/\s+/)[0],
         onStep: (event) => {
           if (run !== this.run) return
           if (event.done) {
+            if (run.frame) cancelAnimationFrame(run.frame)
+            run.frame = 0
             run.steps.delete(event.index)
             s.messages.push(event.done)
             s.updated = Date.now()
             this.save(s)
           } else {
             run.steps.set(event.index, event)
-            this.refresh()
+            // One paint per frame. A token-by-token refresh repaints the whole page.
+            if (run.frame) return
+            run.frame = requestAnimationFrame(() => {
+              run.frame = 0
+              if (this.run === run) this.refresh()
+            })
           }
         },
       })
@@ -512,6 +522,7 @@ export class Store {
   }
   finish = (run: NonNullable<Store['run']>) => {
     if (this.run !== run) return
+    if (run.frame) cancelAnimationFrame(run.frame)
     this.run = undefined
     for (const s of this.db.sessions) if (reconcileSession(s, this.db.library)) this.writer.session(s)
     this.refresh()

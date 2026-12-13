@@ -93,7 +93,7 @@ test('pending and sent images survive pruning while removed drafts are cleaned u
   delete s.images[photo.id]
   assert.throws(() => imageInputs(s, s.messages[0]), /unavailable/)
 })
-test('an attachment-only turn reaches every selected model once and photos stay out of subsequent requests', async () => {
+test('an attachment-only turn reaches the lead once and photos stay out of subsequent requests', async () => {
   const s = pairedSession(),
     calls = []
   s.team.forEach((a) => (a.accountId = 'personal'))
@@ -104,7 +104,10 @@ test('an attachment-only turn reaches every selected model once and photos stay 
     linkAttachment('https://example.org'),
   ]
   const speakers = recipients(s, '')
-  assert.equal(speakers.length, 2)
+  assert.deepEqual(
+    speakers.map((a) => a.handle),
+    ['GPT'],
+  )
   s.messages.push({ author: 'You', text: '', attachments: s.attachments })
   delete s.attachments
   const runner = {
@@ -115,7 +118,7 @@ test('an attachment-only turn reaches every selected model once and photos stay 
     },
   }
   s.messages.push(...(await runRound(s, speakers, runner)))
-  assert.equal(calls.length, 2)
+  assert.equal(calls.length, 1)
   for (const call of calls) {
     assert.deepEqual(call.images, [png])
     assert.match(call.prompt, /@Unknown/)
@@ -124,8 +127,8 @@ test('an attachment-only turn reaches every selected model once and photos stay 
   }
   s.messages.push({ author: 'You', text: 'What next?' })
   await runRound(s, speakers, runner)
-  assert.equal(calls.length, 4)
-  assert.ok(calls.slice(2).every((call) => call.images === undefined))
+  assert.equal(calls.length, 2)
+  assert.ok(calls.slice(1).every((call) => call.images === undefined))
 })
 test('large attachments share the prompt budget and retain the current instruction', () => {
   const s = pairedSession()

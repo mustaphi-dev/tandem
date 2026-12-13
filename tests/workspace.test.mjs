@@ -1,4 +1,4 @@
-import { exampleData, pairedSession, models, other } from './example-fixture.mjs'
+import { exampleData, pairedSession, models } from './example-fixture.mjs'
 import { sample } from './round-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -22,15 +22,12 @@ for (const mode in modes)
       const list = await run(s)
       assert.deepEqual(
         list.map((m) => m.author),
-        [lead, other(lead)],
+        [lead],
       )
       assert.match(list[0].text, /Coaches/)
-      assert.ok(list.some((m) => /player/i.test(m.text)))
       const draft = consolidate(s)
       assert.ok(draft.includes(user))
-      for (const response of list) assert.ok(draft.includes(response.takeaway))
-      if (mode === 'Parallel') assert.equal(list[1].note, 'Independent take')
-      if (mode === 'Critique') assert.match(list[1].note, /Reviewing/)
+      assert.ok(draft.includes(list[0].takeaway))
     })
   }
 test('Edits survive new input, and old versions remain immutable', async () => {

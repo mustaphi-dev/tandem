@@ -9,6 +9,7 @@ export type Runner = {
   simulate?: (session: Session, agent: Agent, signal: AbortSignal) => AsyncIterable<string>
   signal: AbortSignal
   onStep?: (event: Step) => void
+  person?: string
 }
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : 'The model did not reply.'
@@ -60,7 +61,7 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
       const stream = agent.accountId
         ? options.live({
             agent,
-            prompt: buildPrompt(view, agent),
+            prompt: buildPrompt(view, agent, 'reply', options.person),
             kind: 'reply',
             signal,
             images: imageInputs(
@@ -97,7 +98,7 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
     if (signal.aborted) break
     const turn = await step(queue[i], i)
     turns.push(turn)
-    // @Handle in a reply calls that model once. @You stays with the person.
+    // @Handle in a reply calls that model once. A person's name is not a model.
     if (!turn?.text || turn.error) continue
     const { tags } = route(context, turn.text)
     for (const name of tags.includes(all) ? memberNames(context) : tags) {

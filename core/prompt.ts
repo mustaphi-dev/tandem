@@ -3,7 +3,7 @@ import type { Session, Turn, Agent, Generation } from './types.ts'
 export const BUDGET = 24000
 export const instruction = {
   reply:
-    'Talk in the conversation and answer the latest request. If the idea is still vague, ask one or two questions instead of drafting a template, table, or outline. The Format field is the later shared draft, not the shape of this reply. Address another model as @Handle, or the person as @You, only when you want that one to respond. End with one short line starting "Takeaway:" summarizing your recommendation.',
+    'Talk in the conversation and answer the latest request. If the idea is still vague, ask one or two questions instead of drafting a template, table, or outline. The Format field is the later shared draft, not the shape of this reply. Address another model as @Handle only when the person asked for that model. Address the person by the first name given with your role. End with one short line starting "Takeaway:" summarizing your recommendation.',
   synthesis:
     'Act as the editor. Return only a complete Markdown deliverable, without outer fences or preamble. Integrate new decisions into the previous version, preserve Markdown image references and agreed details, and flag unresolved questions. Do not paste the conversation. End with a section headed exactly "## Disagreements" listing, one bullet each, points where contributors still disagree and who holds each position, or "None".',
 }
@@ -13,7 +13,7 @@ function crop(s: string, n: number) {
   const end = Math.floor(n * 0.25)
   return s.slice(0, n - end - 3) + ' … ' + (end ? s.slice(-end) : '')
 }
-export function buildPrompt(session: Session, agent: Agent, kind: Generation = 'reply') {
+export function buildPrompt(session: Session, agent: Agent, kind: Generation = 'reply', person = '') {
   const { context, roles, mode, messages } = session,
     role = roles[agent.handle] || { name: '', task: '' },
     previous = session.versions.at(-1)
@@ -31,7 +31,10 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
     [
       'Role',
       [agent.handle, role.name, role.task].filter(Boolean).join(' · ') +
-        (kind === 'reply' ? ' Apply this only as far as the conversation has gone.' : ''),
+        (kind === 'reply'
+          ? ' Apply this only as far as the conversation has gone.' +
+            (person ? ' The person is ' + person + '.' : '')
+          : ''),
       1100,
     ],
     [
