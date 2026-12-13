@@ -30,7 +30,6 @@ export type Modal =
   | 'help'
   | 'synthesize'
   | 'confirm'
-  | 'message'
   | 'delete'
   | 'mode'
   | 'importInfo'

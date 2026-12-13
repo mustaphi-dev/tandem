@@ -1,0 +1,197 @@
+import * as Menu from '@radix-ui/react-dropdown-menu'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Ellipsis,
+  FilePlus2,
+  GitFork,
+  MessageSquareMore,
+  Reply,
+} from 'lucide-react'
+import type { Turn } from '../../core/types.ts'
+import type { Store } from '../store.ts'
+import { beginEdit } from '../editor.ts'
+import { Avatar } from './Avatar'
+import './message-menu.css'
+
+const followUps = [
+  {
+    label: 'Ask for critique',
+    icon: MessageSquareMore,
+    prompt: 'Critique this suggestion and propose a practical fix.',
+  },
+  { label: 'Build on this', icon: GitFork, prompt: 'Build on this suggestion with a concrete next step.' },
+]
+type FollowUp = (typeof followUps)[number]
+type Props = { store: Store; turn: Turn }
+
+export function MessageMenu({ store, turn }: Props) {
+  const moveFocus = useRef(false)
+  return (
+    <span className="msg-actions">
+      <Menu.Root
+        modal={false}
+        onOpenChange={(open) => {
+          if (open) moveFocus.current = false
+        }}
+      >
+        <Menu.Trigger type="button" aria-label={'Actions for ' + turn.author + ' message'}>
+          <Ellipsis size={18} />
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Content
+            className="message-menu"
+            align="end"
+            sideOffset={5}
+            collisionPadding={10}
+            hideWhenDetached
+            loop
+            onCloseAutoFocus={(e) => {
+              if (moveFocus.current) e.preventDefault()
+            }}
+          >
+            <Actions
+              store={store}
+              turn={turn}
+              transferFocus={() => {
+                moveFocus.current = true
+              }}
+            />
+          </Menu.Content>
+        </Menu.Portal>
+      </Menu.Root>
+    </span>
+  )
+}
+
+// Read the current team only while the menu is mounted. A message can outlive
+// the profiles that originally participated in its session.
+function Actions({ store, turn, transferFocus }: Props & { transferFocus: () => void }) {
+  useSyncExternalStore(store.subscribe, store.getSnapshot)
+  const session = store.session
+  const peers =
+    turn.author === 'You' || turn.error
+      ? []
+      : store.pool.team.filter(
+          (a) => a.handle !== turn.author && session.team.some((m) => m.handle === a.handle),
+        )
+  const [action, setAction] = useState<FollowUp>()
+  const focusTarget = useRef<HTMLDivElement>(null)
+  const previous = useRef<FollowUp>(undefined)
+  useLayoutEffect(() => {
+    if (action !== previous.current) focusTarget.current?.focus({ preventScroll: true })
+    previous.current = action
+  }, [action])
+  function reply(to?: string, task?: FollowUp) {
+    session.quoteId = turn.id
+    if (to && task) store.input('@' + to + ' ' + task.prompt + ' ' + session.input)
+    else store.save()
+    transferFocus()
+    const input = document.querySelector<HTMLTextAreaElement>('#input')
+    input?.focus()
+  }
+  function addToDraft() {
+    if (turn.error || store.active?.draft !== undefined) return
+    if (session.workingDraft === undefined) beginEdit(session)
+    const draft = session.workingDraft || ''
+    const gap = !draft || draft.endsWith('\n\n') ? '' : draft.endsWith('\n') ? '\n' : '\n\n'
+    session.workingDraft = draft + gap + turn.text
+    transferFocus()
+    store.right = true
+    store.save()
+  }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(turn.text)
+      store.toast('Copied')
+    } catch {
+      store.toast('Couldn’t copy this message. Select the text to copy it.')
+    }
+  }
+  if (action && peers.length > 0) {
+    const back = () => setAction(undefined)
+    return (
+      <Menu.Group
+        aria-label={action.label}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowLeft') {
+            e.preventDefault()
+            back()
+          }
+        }}
+      >
+        <Menu.Item
+          className="menu-return"
+          onSelect={(e) => {
+            e.preventDefault()
+            back()
+          }}
+        >
+          <ChevronLeft />
+          {action.label}
+        </Menu.Item>
+        <Menu.Separator />
+        {peers.map((peer, i) => (
+          <Menu.Item
+            ref={i === 0 ? focusTarget : undefined}
+            key={peer.handle}
+            textValue={peer.handle}
+            onSelect={() => reply(peer.handle, action)}
+          >
+            <Avatar family={peer.family} />
+            <span className="truncate">{peer.handle}</span>
+          </Menu.Item>
+        ))}
+      </Menu.Group>
+    )
+  }
+  return (
+    <>
+      <Menu.Item onSelect={() => reply()}>
+        <Reply />
+        Reply
+      </Menu.Item>
+      <Menu.Item onSelect={copy} disabled={!turn.text}>
+        <Copy />
+        Copy message
+      </Menu.Item>
+      <Menu.Item disabled={!!turn.error || store.active?.draft !== undefined} onSelect={addToDraft}>
+        <FilePlus2 />
+        Add to synthesis
+      </Menu.Item>
+      {peers.length > 0 && (
+        <>
+          <Menu.Separator />
+          {followUps.map((task) => {
+            const Icon = task.icon
+            const single = peers.length === 1 ? peers[0] : undefined
+            return (
+              <Menu.Item
+                key={task.label}
+                ref={previous.current === task ? focusTarget : undefined}
+                aria-label={single ? task.label + ' · ' + single.handle : task.label}
+                onSelect={(e) => {
+                  if (single) return reply(single.handle, task)
+                  e.preventDefault()
+                  setAction(task)
+                }}
+              >
+                <Icon />
+                {task.label}
+                {single ? (
+                  <span className="menu-end" title={single.handle}>
+                    <Avatar family={single.family} />
+                  </span>
+                ) : (
+                  <ChevronRight className="menu-end" />
+                )}
+              </Menu.Item>
+            )
+          })}
+        </>
+      )}
+    </>
+  )
+}

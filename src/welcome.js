@@ -30,8 +30,8 @@ export function mountWelcome({enter,open,begin,home,title}){
       <div class="scene">${companions}</div>
       <button type="button" class="motion"></button>
     </div>`;
-  for(const family of ['GPT','Claude','Gemini','Grok','DeepSeek']){
-    const logo = new Image(24,24);
+  for(const family of ['GPT','Claude','Gemini']){
+    const logo = new Image(34,34);
     logo.src=modelMark(family);
     logo.alt=family;
     logo.title=family;

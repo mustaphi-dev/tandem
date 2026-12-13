@@ -89,7 +89,6 @@ kbd{font:500 .78rem Inter,sans-serif;color:#797985;border:1px solid #dedee6;bord
 .role{font-size:.76rem;letter-spacing:-.005em;padding:4px 8px;border-radius:6px;line-height:1.2;max-width:47%;overflow:hidden;text-overflow:ellipsis;display:block;font-weight:520}
 .role.GPT{color:#087c64;background:#e4f6ef}
 .role.Claude{color:#b9512d;background:#fff0e9}
-.msg-actions button{color:#9695a2;height:26px;width:29px;margin-right:-6px}
 .prose{font-size:1rem;line-height:1.58;color:#383843;font-weight:410;letter-spacing:-.012em;overflow-wrap:anywhere}
 .prose strong{font-weight:630;color:#23232e}
 .prose p+p{margin-top:10px}
@@ -240,7 +239,6 @@ details button{margin-bottom:15px}
  #composer{padding:6px max(12px,3vw) max(9px,env(safe-area-inset-bottom))}
  .writebar{margin-top:9px}
  .disclosure{font-size:.75rem;margin-top:8px}
- .msg-actions button{opacity:1}
 }
 @media(max-width:600px){
  .context span{display:none}
@@ -254,7 +252,6 @@ details button{margin-bottom:15px}
  .message>.avatar{width:31px;height:31px;font-size:.76rem}
  .message:not(:last-child):after{left:15px;top:40px}
  .prose{line-height:1.52}
- .msg-actions button{width:22px}
  .intro{padding:20px 14px}
  .writebox{padding:12px 11px 10px}
  .modal-body{padding:3px 17px 18px}

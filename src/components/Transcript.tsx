@@ -2,11 +2,12 @@ import { greeting } from '../session.ts'
 import { memo, useLayoutEffect, useRef } from 'react'
 import { Markdown } from './Markdown.ts'
 export { Markdown } from './Markdown.ts'
-import { Ellipsis, CornerDownRight, SlidersHorizontal, ChevronDown, Workflow, BookOpen } from 'lucide-react'
+import { CornerDownRight, SlidersHorizontal, ChevronDown, Workflow, BookOpen } from 'lucide-react'
 import type { Turn } from '../../core/types.ts'
 import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
-import { Button, IconButton } from './ui/button'
+import { Button } from './ui/button'
+import { MessageMenu } from './MessageMenu'
 const Message = memo(function Message({
   turn: m,
   store,
@@ -56,17 +57,7 @@ const Message = memo(function Message({
           <time dateTime={new Date(m.time).toISOString()}>
             {new Date(m.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </time>
-          <span className="msg-actions">
-            <IconButton
-              label={'Actions for ' + m.author + ' message'}
-              onClick={() => {
-                store.message = m
-                store.show('message')
-              }}
-            >
-              <Ellipsis size={18} />
-            </IconButton>
-          </span>
+          <MessageMenu store={store} turn={m} />
         </div>
         {m.note && (
           <div className="note">

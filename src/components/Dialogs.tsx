@@ -1,15 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import {
-  BookOpen,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  Copy,
-  Download,
-  FilePlus2,
-  Reply,
-  Trash2,
-} from 'lucide-react'
+import { BookOpen, Check, ChevronDown, ChevronRight, Download, Trash2 } from 'lucide-react'
 import { Dialog } from './ui/dialog'
 import { Button } from './ui/button'
 import { Avatar } from './Avatar'
@@ -25,7 +15,6 @@ const titles = {
   roles: 'Model roles',
   context: 'Shared context',
   settings: 'Settings',
-  message: 'Message actions',
   session: 'Session options',
   mode: 'Collaboration mode',
   search: 'Search sessions',
@@ -46,7 +35,6 @@ export function Dialogs({ store }: { store: Store }) {
   const [query, setQuery] = useState('')
   const [editor, setEditor] = useState(s.lead)
   const [extend, setExtend] = useState(true)
-  const [peer, setPeer] = useState(names.find((n) => n !== m?.author) || '')
   const [help, setHelp] = useState('Shortcuts')
   if (!modal) return null
   const close = () => store.show(null)
@@ -93,13 +81,6 @@ export function Dialogs({ store }: { store: Store }) {
       </footer>
     </form>
   )
-  function reply(kind?: string) {
-    if (!m) return
-    s.quoteId = m.id
-    if (kind) store.input('@' + peer + ' ' + kind + ' ' + s.input)
-    save()
-    document.getElementById('input')?.focus()
-  }
   function content() {
     switch (modal) {
       case 'context':
@@ -333,61 +314,6 @@ export function Dialogs({ store }: { store: Store }) {
             store.settings()
             close()
           },
-        )
-      case 'message':
-        return (
-          m && (
-            <div className="modal-body menu-list">
-              {peer && m.author !== 'You' && !m.error && (
-                <>
-                  {select(
-                    'Ask',
-                    names.filter((n) => n !== m.author),
-                    peer,
-                    setPeer,
-                  )}
-                  <button
-                    className="option"
-                    onClick={() => reply('Critique this suggestion and propose a practical fix.')}
-                  >
-                    Ask for critique
-                  </button>
-                  <button
-                    className="option"
-                    onClick={() => reply('Build on this suggestion with a concrete next step.')}
-                  >
-                    Build on this
-                  </button>
-                </>
-              )}
-              <button className="option" onClick={() => reply()}>
-                <Reply size={17} />
-                Reply
-              </button>
-              <button
-                className="option"
-                disabled={!!m.error || store.active?.draft !== undefined}
-                onClick={() => {
-                  s.workingDraft = [s.workingDraft ?? latest?.text ?? '# ' + s.title, m.text].join('\n\n')
-                  store.right = true
-                  save()
-                }}
-              >
-                <FilePlus2 size={17} />
-                Add to synthesis
-              </button>
-              <button
-                className="option"
-                onClick={() => {
-                  void navigator.clipboard.writeText(m.text)
-                  close()
-                }}
-              >
-                <Copy size={17} />
-                Copy message
-              </button>
-            </div>
-          )
         )
       case 'importInfo':
         return (

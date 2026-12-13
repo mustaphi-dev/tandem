@@ -146,7 +146,13 @@ function App({ store }: { store: Store }) {
       store.refresh()
     }
     const keys = (e: KeyboardEvent) => {
-      if (!location.hash || store.modal || document.querySelector('dialog[open]')) return
+      if (
+        e.defaultPrevented ||
+        !location.hash ||
+        store.modal ||
+        document.querySelector('dialog[open], .message-menu')
+      )
+        return
       const panel = panelShortcut(e)
       if (panel && !store.directory) {
         e.preventDefault()
