@@ -143,8 +143,6 @@ kbd{font:500 .78rem Inter,sans-serif;color:#797985;border:1px solid #dedee6;bord
 .doc-buttons{gap:9px}
 .doc-buttons .primary{flex:1;padding:0 8px}
 .doc-buttons .iconbtn{width:42px;padding:0}
-.pending{color:#6c54bc;font-size:.83rem;display:flex;align-items:center;gap:7px;margin-bottom:10px}
-.dot{display:inline-block;width:6px;height:6px;background:#7a55ed;border-radius:50%}
 .empty,#doc-body:has(.blank-doc){display:flex;flex-direction:column}
 .intro,.blank-doc{margin:auto;text-align:center;padding:25px;max-width:580px}
 .intro h1{font-size:clamp(1.5rem,2.3vw,2rem);font-weight:640;letter-spacing:-.048em;margin:18px 0 10px}

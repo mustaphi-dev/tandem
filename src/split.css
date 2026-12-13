@@ -21,7 +21,7 @@
     .doc-foot{padding-inline:17px}
   }
   @container (min-width:730px){
-    .paper,.doc-buttons,.pending{max-width:760px;margin-inline:auto}
+    .paper,.doc-buttons{max-width:760px;margin-inline:auto}
   }
 }
 @media(min-width:821px) and (max-width:1200px){

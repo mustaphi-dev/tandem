@@ -30,9 +30,9 @@ The last command runs the built client and Hono API on [localhost](http://127.0.
 3. Choose an account in **Explore**, choose a model, and save its mention name and default role. Use distinct handles for personal and work accounts. To try a model without API access, open its provider, choose **Test with simulated replies** and save a test profile. Only saved profiles appear in mentions.
 4. Pick one or more saved models below the composer or type `@`. Named mentions attach configured models to the session and address only those models for that turn. `@all` reaches everyone in the session. A missing or disconnected model must be configured or reconnected before it can reply.
 5. Use **Model roles** to set responsibilities and speaking order. Save the brief under **Shared context**. The first message only supplies a session title. Co-create, Handoff and Critique run sequentially. Parallel gives everyone the same starting transcript. A failed reply is marked in place and excluded from later prompts.
-6. **Create synthesis → Write draft** asks a selected model to edit the last version using the brief and new contributions. **Compile takeaways** produces a local draft without a model call. Use the pencil to edit or preview Markdown and version history to restore a previous draft.
+6. **Create synthesis** combines takeaways locally. **Update synthesis** adds new takeaways and changes to the brief, keeping earlier edits. The arrow beside the button lets you choose a model to write a draft or rebuild from the conversation. Use the pencil to edit or preview Markdown and version history to restore a previous draft.
 
-Use Command on macOS or Control elsewhere with Shift and **1** for the sidebar, **2** for synthesis or **0** for both. Command or Control with **K** searches sessions and with **S** saves an open draft.
+Use Command on macOS or Control elsewhere with Shift and **1** for the sidebar, **2** for synthesis or **0** for both. Command or Control with **K** opens and focuses session search. Press it again to close search. Command or Control with **S** saves an open draft.
 
 ## Storage and privacy
 

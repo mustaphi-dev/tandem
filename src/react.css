@@ -379,3 +379,64 @@
     display: none;
   }
 }
+
+/* A fixed footer keeps the same action within reach on long drafts. */
+.doc-foot {
+  flex: none;
+}
+.synthesis-action {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  flex: 1;
+}
+.synthesis-action .primary {
+  min-width: 0;
+  gap: 6px;
+  font-weight: 550;
+  white-space: normal;
+}
+.synthesis-action .primary:not(:last-child) {
+  border-radius: 10px 0 0 10px;
+  box-shadow: none;
+}
+.synthesis-action .synthesis-more {
+  flex: 0 0 36px;
+  color: white;
+  background: linear-gradient(110deg, #6745e7, #6241df);
+  border-left: 1px solid #ffffff52;
+  border-radius: 0 10px 10px 0;
+}
+.synthesis-action .synthesis-more:is(:hover, [data-state="open"]):not(:disabled) {
+  background: #5433ce;
+  color: white;
+}
+.synthesis-action.current .primary,
+.synthesis-action.current .synthesis-more {
+  background: var(--bg);
+  color: #64636f;
+  opacity: 1;
+  box-shadow: none;
+}
+.synthesis-action.current .primary {
+  font-weight: 500;
+  cursor: default;
+}
+.synthesis-action.current .synthesis-more {
+  border-color: var(--stroke);
+}
+.synthesis-action.current .synthesis-more:is(:hover, [data-state="open"]):not(:disabled) {
+  background: var(--hover);
+  color: var(--ink);
+}
+.synthesis-menu .writer-label {
+  padding: 7px 10px 5px;
+  font-size: 0.77rem;
+  font-weight: 550;
+  color: var(--muted);
+}
+.synthesis-menu small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.76rem;
+}

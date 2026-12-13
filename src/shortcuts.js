@@ -3,6 +3,16 @@ export const panelKeys = [
   { digit: '2', panel: 'right', label: 'Toggle synthesis' },
   { digit: '0', panel: 'both', label: 'Toggle both panels' },
 ]
+export function searchShortcut(event) {
+  return (
+    !event.defaultPrevented &&
+    !event.isComposing &&
+    !event.altKey &&
+    !event.shiftKey &&
+    (event.metaKey || event.ctrlKey) &&
+    event.key.toLowerCase() === 'k'
+  )
+}
 export function panelShortcut(event) {
   if (
     event.defaultPrevented ||

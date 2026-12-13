@@ -3,7 +3,8 @@ import type { Agent, Session, Turn, Workspace, Version } from '../core/types.ts'
 import { runRound, recipients, synthesize, type Step } from '../core/runner.ts'
 import { simulateSpeaker, simulatedDraft } from '../core/simulation.ts'
 import { buildPrompt, rate } from '../core/prompt.ts'
-import { freshSession, snapshot, titleFrom, consolidate } from './workspace.js'
+import { freshSession, titleFrom } from './workspace.js'
+import { combineTakeaways } from './editor.ts'
 import {
   availableModels,
   selectConfigured,
@@ -28,7 +29,6 @@ export type Modal =
   | 'settings'
   | 'history'
   | 'help'
-  | 'synthesize'
   | 'confirm'
   | 'delete'
   | 'mode'
@@ -343,14 +343,14 @@ export class Store {
     this.save(s)
     this.show(null)
   }
-  compile = (extend: boolean) => {
-    const s = this.session
-    snapshot(s, consolidate(s, extend), 'Local compile')
+  compile = (rebuild = false) => {
+    if (this.run || this.session.workingDraft !== undefined) return
+    if (!combineTakeaways(this.session, rebuild)) return this.toast('No new takeaways')
     this.save()
-    this.show(null)
   }
   synthesize = (a: Agent) => {
     const s = this.session
+    if (this.run || s.workingDraft !== undefined || !isReady(a, this.db.library)) return
     this.confirm(s, [a], 'synthesis', () => void this.writeDraft(s, a))
   }
   writeDraft = async (s: Session, a: Agent) => {

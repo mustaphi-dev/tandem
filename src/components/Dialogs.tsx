@@ -1,11 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { BookOpen, Check, ChevronDown, ChevronRight, Download, Trash2 } from 'lucide-react'
 import { Dialog } from './ui/dialog'
 import { Button } from './ui/button'
 import { Avatar } from './Avatar'
 import { Markdown } from './Transcript'
 import { type Store, download } from '../store.ts'
-import { memberNames, member } from '../models.ts'
+import { memberNames } from '../models.ts'
 import { formats, modes, roles, snapshot, titleFrom } from '../workspace.js'
 import { exportTranscript } from '../imports/session.js'
 import { helpRows } from '../panels.js'
@@ -19,7 +19,6 @@ const titles = {
   mode: 'Collaboration mode',
   search: 'Search sessions',
   history: 'Version history',
-  synthesize: 'Create synthesis',
   confirm: 'Send to live models?',
   help: 'Help & shortcuts',
   delete: 'Delete session?',
@@ -33,8 +32,7 @@ export function Dialogs({ store }: { store: Store }) {
   const [jobs, setJobs] = useState(() => structuredClone(s.roles))
   const [lead, setLead] = useState(s.lead)
   const [query, setQuery] = useState('')
-  const [editor, setEditor] = useState(s.lead)
-  const [extend, setExtend] = useState(true)
+  const searchInput = useRef<HTMLInputElement>(null)
   const [help, setHelp] = useState('Shortcuts')
   if (!modal) return null
   const close = () => store.show(null)
@@ -198,6 +196,7 @@ export function Dialogs({ store }: { store: Store }) {
         return (
           <div className="modal-body">
             <input
+              ref={searchInput}
               type="search"
               placeholder="Search sessions"
               aria-label="Search sessions"
@@ -351,41 +350,6 @@ export function Dialogs({ store }: { store: Store }) {
             ))}
           </div>
         )
-      case 'synthesize':
-        return (
-          <div className="modal-body">
-            {s.team.length > 0 && (
-              <>
-                <label>
-                  Write with
-                  <span className="select">
-                    <select value={editor} onChange={(e) => setEditor(e.target.value)}>
-                      {s.team.map((a) => (
-                        <option key={a.handle} value={a.handle}>
-                          @{a.handle} · {a.accountId ? 'Live' : 'Simulated'}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown size={15} />
-                  </span>
-                </label>
-                <Button onClick={() => store.synthesize(member(s, editor)!)}>Write draft</Button>
-                <hr />
-              </>
-            )}
-            <h3>Local compile</h3>
-            <p>Combine takeaways without a model call.</p>
-            {latest && (
-              <label className="check">
-                <input type="checkbox" checked={extend} onChange={(e) => setExtend(e.target.checked)} />
-                Keep the previous draft
-              </label>
-            )}
-            <Button variant="outline" onClick={() => store.compile(extend)}>
-              Compile takeaways
-            </Button>
-          </div>
-        )
       case 'confirm':
         return (
           c &&
@@ -447,7 +411,12 @@ export function Dialogs({ store }: { store: Store }) {
     }
   }
   return (
-    <Dialog wide={modal === 'history'} title={titles[modal]} close={close}>
+    <Dialog
+      wide={modal === 'history'}
+      title={titles[modal]}
+      initialFocus={modal === 'search' ? searchInput : undefined}
+      close={close}
+    >
       {content()}
     </Dialog>
   )

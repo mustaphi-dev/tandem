@@ -1,18 +1,21 @@
 import * as Primitive from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode, type RefObject } from 'react'
 import { IconButton } from './button'
 export function Dialog({
   title,
   close,
   children,
+  initialFocus,
   wide = false,
 }: {
   title: string
   close: () => void
   children: ReactNode
+  initialFocus?: RefObject<HTMLElement | null>
   wide?: boolean
 }) {
+  const opener = useRef<HTMLElement | null>(null)
   return (
     <Primitive.Root
       open
@@ -22,7 +25,21 @@ export function Dialog({
     >
       <Primitive.Portal>
         <Primitive.Overlay className="overlay" />
-        <Primitive.Content className={'dialog' + (wide ? ' wide' : '')} aria-describedby={undefined}>
+        <Primitive.Content
+          className={'dialog' + (wide ? ' wide' : '')}
+          aria-describedby={undefined}
+          onOpenAutoFocus={(event) => {
+            if (!initialFocus?.current) return
+            event.preventDefault()
+            if (document.activeElement instanceof HTMLElement) opener.current = document.activeElement
+            initialFocus.current.focus({ preventScroll: true })
+          }}
+          onCloseAutoFocus={(event) => {
+            if (!opener.current?.isConnected || document.activeElement !== document.body) return
+            event.preventDefault()
+            opener.current.focus({ preventScroll: true })
+          }}
+        >
           <div className="modal-head">
             <Primitive.Title>{title}</Primitive.Title>
             <Primitive.Close asChild>

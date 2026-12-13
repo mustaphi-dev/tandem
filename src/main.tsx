@@ -18,7 +18,7 @@ import {
 import { Store } from './store.ts'
 import { openWorkspace } from './storage.ts'
 import { mountWelcome } from './welcome.js'
-import { panelShortcut } from './shortcuts.js'
+import { panelShortcut, searchShortcut } from './shortcuts.js'
 import { splitController } from './split.js'
 import { Transcript } from './components/Transcript'
 import { Composer } from './components/Composer'
@@ -101,12 +101,7 @@ function Sidebar({ store }: { store: Store }) {
           <HelpCircle size={18} />
           Help & shortcuts
         </button>
-        <button
-          className="me"
-          title="Settings"
-          aria-label="Settings"
-          onClick={() => store.show('settings')}
-        >
+        <button className="me" title="Settings" aria-label="Settings" onClick={() => store.show('settings')}>
           <Avatar family="You" name={db.name} />
           <span className="truncate">{db.name}</span>
           <Settings size={17} />
@@ -145,22 +140,27 @@ function App({ store }: { store: Store }) {
       store.expanded = false
       store.refresh()
     }
+    // Handle search before an editor or the browser can consume Command/Control + K.
+    const search = (e: KeyboardEvent) => {
+      if (!location.hash || !searchShortcut(e)) return
+      if ((store.modal && store.modal !== 'search') || document.querySelector('dialog[open], [role="menu"]'))
+        return
+      e.preventDefault()
+      e.stopPropagation()
+      if (!e.repeat) store.show(store.modal === 'search' ? null : 'search')
+    }
     const keys = (e: KeyboardEvent) => {
       if (
         e.defaultPrevented ||
         !location.hash ||
         store.modal ||
-        document.querySelector('dialog[open], .message-menu')
+        document.querySelector('dialog[open], [role="menu"]')
       )
         return
       const panel = panelShortcut(e)
       if (panel && !store.directory) {
         e.preventDefault()
         if (!e.repeat) store.toggle(panel)
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        store.show('search')
       }
       if (e.key === 'Escape') {
         if (store.picker !== null) {
@@ -174,8 +174,12 @@ function App({ store }: { store: Store }) {
         } else if (narrow.matches && store.left) store.toggle('left')
       }
     }
+    addEventListener('keydown', search, true)
     addEventListener('keydown', keys)
-    return () => removeEventListener('keydown', keys)
+    return () => {
+      removeEventListener('keydown', search, true)
+      removeEventListener('keydown', keys)
+    }
   }, [store])
   useEffect(() => {
     if (location.hash) document.title = (store.directory ? 'Integrations' : s.title) + ' · Tandem'

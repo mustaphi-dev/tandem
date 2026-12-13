@@ -42,7 +42,7 @@ export function MessageMenu({ store, turn }: Props) {
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Content
-            className="message-menu"
+            className="action-menu"
             align="end"
             sideOffset={5}
             collisionPadding={10}

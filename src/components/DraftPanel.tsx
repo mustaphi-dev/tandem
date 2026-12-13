@@ -1,4 +1,4 @@
-import { useEffect, useState, lazy, Suspense } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, lazy, Suspense } from 'react'
 import {
   Sparkles,
   Copy,
@@ -11,8 +11,8 @@ import {
   Eye,
   FilePenLine,
 } from 'lucide-react'
-import { commitDraft, beginEdit } from '../editor.ts'
-import { dirty } from '../workspace.js'
+import { commitDraft, beginEdit, synthesisState } from '../editor.ts'
+import { SynthesisAction } from './SynthesisAction'
 import { download, type Store } from '../store.ts'
 import { Markdown } from './Transcript'
 import { Button, IconButton } from './ui/button'
@@ -22,8 +22,29 @@ export function DraftPanel({ store }: { store: Store }) {
     v = s.versions.at(-1),
     working = s.workingDraft,
     writing = working !== undefined,
-    generating = store.active?.draft
+    generating = store.active?.draft,
+    state = useMemo(() => synthesisState(s), [s, s.messages.length, s.context, v, writing])
   const [preview, setPreview] = useState(false)
+  const body = useRef<HTMLDivElement>(null)
+  const documentText = useRef<HTMLDivElement>(null)
+  const appendedAt = useRef<number | null>(null)
+  function combine(rebuild = false) {
+    // The existing Markdown blocks stay in place when we append takeaways.
+    appendedAt.current = rebuild ? 0 : (documentText.current?.childElementCount ?? 0)
+    store.compile(rebuild)
+    const next = s.versions.at(-1)
+    if (v === next) appendedAt.current = null
+    else if (!rebuild && v && !next?.text.startsWith(v.text)) appendedAt.current = -1
+  }
+  useLayoutEffect(() => {
+    const index = appendedAt.current
+    if (index === null) return
+    appendedAt.current = null
+    const firstNewBlock =
+      index < 0 ? documentText.current?.lastElementChild : documentText.current?.children[index]
+    if (index && firstNewBlock) firstNewBlock.scrollIntoView({ block: 'start' })
+    else body.current?.scrollTo(0, 0)
+  }, [v])
   function edit() {
     beginEdit(s)
     setPreview(false)
@@ -110,7 +131,7 @@ export function DraftPanel({ store }: { store: Store }) {
           {tools}
         </header>
       )}
-      <div id="doc-body" tabIndex={0}>
+      <div id="doc-body" ref={body} tabIndex={0}>
         {writing ? (
           <div className="paper">
             {cover}
@@ -145,7 +166,7 @@ export function DraftPanel({ store }: { store: Store }) {
                 <Pencil size={17} />
               </IconButton>
             </div>
-            <div className="document prose">
+            <div className="document prose" ref={documentText}>
               <Markdown text={v.text} />
             </div>
           </div>
@@ -155,7 +176,7 @@ export function DraftPanel({ store }: { store: Store }) {
               <FilePenLine size={26} />
             </span>
             <h3>Your shared draft</h3>
-            <p>Collect takeaways or ask one model to write the draft.</p>
+            {state === 'create' && <p>Use the conversation or write your own draft.</p>}
             <Button variant="ghost" onClick={edit}>
               <Pencil size={15} />
               Start writing
@@ -173,34 +194,20 @@ export function DraftPanel({ store }: { store: Store }) {
             Save changes
           </Button>
         </footer>
-      ) : (
+      ) : state !== 'empty' && state !== 'editing' ? (
         <footer className="doc-foot">
-          {dirty(s) && (
-            <div className="pending">
-              <i className="dot" />
-              New input since the last draft
-            </div>
-          )}
           <div className="doc-buttons">
             {generating !== undefined ? (
               <Button onClick={store.stop}>Stop writing</Button>
             ) : (
-              <Button
-                disabled={!!store.run || (!s.messages.length && !s.context.brief && !v)}
-                onClick={() => store.show('synthesize')}
-              >
-                <Sparkles size={16} />
-                {v ? 'Update synthesis' : 'Create synthesis'}
-              </Button>
+              <SynthesisAction store={store} state={state} combine={combine} />
             )}
             {v && (
               <>
                 <IconButton
                   label="Copy synthesis"
                   className="bordered"
-                  onClick={() =>
-                    void navigator.clipboard.writeText(v.text).then(() => store.toast('Copied'))
-                  }
+                  onClick={() => void navigator.clipboard.writeText(v.text).then(() => store.toast('Copied'))}
                 >
                   <Copy size={16} />
                 </IconButton>
@@ -215,7 +222,7 @@ export function DraftPanel({ store }: { store: Store }) {
             )}
           </div>
         </footer>
-      )}
+      ) : null}
     </>
   )
 }
