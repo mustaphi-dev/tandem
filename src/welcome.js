@@ -91,7 +91,7 @@ export function mountWelcome({enter,open,begin,home,title}){
   $('.pet-ink').onclick=()=>play('ink','I’ll start the draft.');
   $('.pet-ember').onclick=()=>play('ember','I’ll give it a second look.');
 
-  const inside=()=>['#workspace','#integrations'].includes(location.hash);
+  const inside=()=>['#workspace','#integrations','#settings','#accounts'].includes(location.hash);
   function render(){
     const active=inside();
     page.hidden=active;

@@ -41,6 +41,7 @@ export type Session = Team & {
   id: string
   title: string
   mode: string
+  initialDefaults?: SessionDefaults
   updated: number
   input: string
   lead: string
@@ -55,7 +56,18 @@ export type Session = Team & {
   draftBase?: { at: number; context: string }
 }
 export type Account = { id: string; name: string }
-export type Settings = { library: Team; accounts: Account[]; name: string; enter: boolean }
+export type SessionDefaults = { mode: string; format: string }
+export type Preferences = {
+  enter: boolean
+  timestamps: boolean
+  textSize: 'Small' | 'Default' | 'Large'
+  defaults: SessionDefaults
+}
+export type Settings = Preferences & {
+  library: Team & { retired?: { agent: Agent; job: Role }[] }
+  accounts: Account[]
+  name: string
+}
 export type Workspace = Settings & { sessions: Session[]; active: string }
 export type Generation = 'reply' | 'synthesis'
 export type Call = { agent: Agent; prompt: string; kind: Generation; signal: AbortSignal }

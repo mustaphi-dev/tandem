@@ -1,9 +1,8 @@
-import { isUntouched } from './session.ts'
-import type { Agent, Session, Turn, Workspace, Version } from '../core/types.ts'
+import { isUntouched, newSession, applyDefaults } from './session.ts'
+import type { Agent, Session, Turn, Workspace, Version, Preferences } from '../core/types.ts'
 import { runRound, recipients, synthesize, type Step } from '../core/runner.ts'
-import { simulateSpeaker, simulatedDraft } from '../core/simulation.ts'
 import { buildPrompt, rate } from '../core/prompt.ts'
-import { freshSession, titleFrom } from './workspace.js'
+import { titleFrom } from './workspace.js'
 import { combineTakeaways } from './editor.ts'
 import {
   availableModels,
@@ -26,7 +25,6 @@ export type Modal =
   | 'roles'
   | 'search'
   | 'session'
-  | 'settings'
   | 'history'
   | 'help'
   | 'confirm'
@@ -71,7 +69,15 @@ export class Store {
   left = !compact()
   right = false
   expanded = false
-  directory = location.hash === '#integrations'
+  hosted: boolean
+  page: 'workspace' | 'settings' | 'integrations' | 'accounts' = 'workspace'
+  get directory() {
+    return this.page !== 'workspace'
+  }
+  get pageTitle() {
+    if (this.page === 'settings') return 'Settings'
+    return this.directory ? 'Integrations' : this.session.title
+  }
   modal: Modal | null = null
   setup?: Setup
   message?: Turn
@@ -91,6 +97,7 @@ export class Store {
   }
   constructor(boot: Bootstrap) {
     this.db = boot.db
+    this.hosted = boot.hosted
     this.right = !mobile() && this.hasDraft
     this.writer = createWriter(boot.records, (msg) => {
       if (msg !== this.error) {
@@ -154,6 +161,16 @@ export class Store {
     for (const s of this.db.sessions) if (reconcileSession(s, this.db.library)) this.writer.session(s)
     this.refresh()
   }
+  preferences = async (changes: Partial<Preferences & { name: string }>) => {
+    if (changes.defaults) {
+      for (const s of this.db.sessions) if (isUntouched(s)) applyDefaults(s, changes.defaults)
+    }
+    Object.assign(this.db, changes)
+    this.writer.settings(this.db)
+    this.refresh()
+    await this.writer.flush()
+    if (!this.error && this.page === 'settings') this.toast('Settings saved')
+  }
   toggle = (panel: string) => {
     const next = panelState(panel, this.left, this.right)
     this.left = next.left
@@ -162,14 +179,21 @@ export class Store {
     if (mobile() && this.left && panel !== 'right') this.right = false
     this.refresh()
   }
-  navigate = (directory: boolean, setup?: Setup) => {
+  openRoute = () => {
+    const route = location.hash.slice(1)
+    this.navigate(
+      route === 'settings' || route === 'integrations' || route === 'accounts' ? route : 'workspace',
+    )
+  }
+  back = () => this.navigate(this.page === 'accounts' ? 'settings' : 'workspace')
+  navigate = (page: Store['page'], setup?: Setup) => {
     this.pendingMention = undefined
     this.setup = setup
-    this.directory = directory
+    this.page = page
     this.modal = null
     this.picker = null
     if (compact()) this.left = false
-    const hash = directory ? '#integrations' : '#workspace'
+    const hash = '#' + page
     if (location.hash !== hash) history.pushState(null, '', hash)
     this.refresh()
   }
@@ -179,13 +203,13 @@ export class Store {
     sessionStorage.setItem('tandem.active', s.id)
     this.expanded = false
     if (switching || mobile() || isUntouched(s)) this.right = !mobile() && this.hasDraft
-    this.navigate(false)
+    this.navigate('workspace')
     requestAnimationFrame(() => document.getElementById('input')?.focus({ preventScroll: true }))
   }
   create = (text = '') => {
     let s = this.db.sessions.find(isUntouched)
     if (!s) {
-      s = freshSession()
+      s = newSession(this.db.defaults)
       this.db.sessions.unshift(s)
     }
     this.use(s)
@@ -218,6 +242,7 @@ export class Store {
         if (options.target && this.run?.id === options.target.id)
           throw Error('Wait until this round ends or import to a new session.')
         const session = makeSession(options) as Session
+        if (!options.target) applyDefaults(session, this.db.defaults)
         if (options.target) Object.assign(options.target, session)
         else this.db.sessions.unshift(session)
         this.use(options.target || session)
@@ -250,7 +275,9 @@ export class Store {
       .map((a) => ({
         handle: a.handle,
         account: this.db.accounts.find((acc) => acc.id === a.accountId)?.name,
-        price: rate(accountModels(a.accountId!).find((m) => m.modelId === a.modelId)?.pricing || a.pricing),
+        price: rate(
+          accountModels(a.accountId!).find((m) => m.modelId === a.modelId)?.pricing || a.pricing,
+        ),
         size: buildPrompt(s, a, kind).length,
       }))
     if (!rows.length) return action()
@@ -307,7 +334,6 @@ export class Store {
       await runRound(view, agents, {
         signal: run.controller.signal,
         live: complete,
-        simulate: simulateSpeaker,
         onStep: (event) => {
           if (run !== this.run) return
           if (event.done) {
@@ -364,16 +390,10 @@ export class Store {
     })
     this.show(null)
     try {
-      const v = await synthesize(
-        s,
-        a,
-        a.accountId ? complete : simulatedDraft(s),
-        run.controller.signal,
-        (text) => {
-          run.draft = text
-          this.refresh()
-        },
-      )
+      const v = await synthesize(s, a, complete, run.controller.signal, (text) => {
+        run.draft = text
+        this.refresh()
+      })
       if (run === this.run) this.publish(s, v)
     } catch (e) {
       if (!run.controller.signal.aborted) this.toast((e as Error).message)

@@ -1,0 +1,257 @@
+#settings {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
+}
+#settings .hub-nav {
+  justify-content: flex-start;
+  gap: 4px;
+}
+#settings .hub-view {
+  max-width: 856px;
+  padding-block: clamp(24px, 4cqw, 46px) 56px;
+}
+.settings-page #sidebar .me,
+.settings-page #sidebar .me svg {
+  color: var(--accent);
+}
+#settings h2 {
+  font-weight: 625;
+  font-size: 1.08rem;
+  letter-spacing: -0.03em;
+  margin-bottom: 7px;
+}
+#settings section {
+  padding-top: 25px;
+}
+#settings section + section {
+  margin-top: 14px;
+  border-top: 1px solid var(--stroke);
+}
+.settings-profile,
+.profile-edit,
+.preference,
+.pref-label,
+.account-action,
+#settings .sign-out {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.settings-profile,
+.profile-edit {
+  padding: 22px 0 23px;
+  border-bottom: 1px solid var(--stroke);
+}
+.settings-profile .avatar {
+  width: 48px;
+  height: 48px;
+  font-size: 1.04rem;
+  font-weight: 600;
+}
+.settings-profile div {
+  flex: 1;
+  min-width: 0;
+}
+.settings-profile div span,
+.account-action span {
+  font-size: 0.875rem;
+  color: #696977;
+}
+.settings-profile strong {
+  display: block;
+  margin-top: 3px;
+  letter-spacing: -0.022em;
+  font-weight: 590;
+  font-size: 1.06rem;
+  overflow-wrap: anywhere;
+}
+.settings-profile .basic {
+  margin-right: -8px;
+}
+.profile-edit input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  height: 48px;
+}
+.preference {
+  min-height: 54px;
+  justify-content: space-between;
+  padding: 6px 0;
+}
+.pref-label,
+#settings .sign-out {
+  font-size: 1rem;
+  font-weight: 460;
+  letter-spacing: -0.016em;
+  line-height: 1.4;
+}
+.pref-label svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  stroke-width: 1.8;
+  color: #737381;
+}
+#settings .select,
+.text-sizes {
+  width: 204px;
+  flex: none;
+  margin: 0;
+}
+#settings select {
+  height: 38px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  padding-block: 0;
+  text-overflow: ellipsis;
+}
+.text-sizes {
+  display: flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: #f2f2f6;
+}
+.text-sizes button {
+  height: 32px;
+  flex: 1;
+  color: #656571;
+  border-radius: 7px;
+}
+.text-sizes button[aria-pressed='true'] {
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 1px 3px #1d19311c;
+}
+.pref-switch {
+  width: 40px;
+  height: 24px;
+  border-radius: 20px;
+  flex: none;
+  background: #b4b5c1;
+  justify-content: flex-start;
+  padding: 3px;
+  position: relative;
+}
+.pref-switch::before {
+  content: '';
+  position: absolute;
+  inset: -8px -2px;
+}
+.pref-switch::after {
+  content: '';
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px #15102126;
+  transition: transform 0.15s;
+}
+.pref-switch:hover:not(:disabled) {
+  background: #9e9fad;
+}
+.pref-switch[aria-checked='true'] {
+  background: var(--accent);
+}
+.pref-switch[aria-checked='true']:hover:not(:disabled) {
+  background: #5737cf;
+}
+.pref-switch[aria-checked='true']::after {
+  transform: translateX(16px);
+}
+#settings .bordered {
+  height: 36px;
+  padding-inline: 12px;
+}
+#settings .sign-out {
+  color: #b13447;
+  text-decoration: none;
+  min-height: 45px;
+  width: fit-content;
+  margin-top: 5px;
+}
+#settings .sign-out:hover {
+  text-decoration: underline;
+}
+#workspace[data-text-size='Small'] #feed .prose {
+  font-size: 0.91rem;
+}
+#workspace[data-text-size='Large'] #feed .prose {
+  font-size: 1.125rem;
+}
+#workspace[data-text-size='Large'] #input {
+  font-size: 1.125rem;
+}
+#workspace[data-text-size='Small'] #input {
+  font-size: max(16px, 0.91rem);
+}
+@container (max-width:540px) {
+  #settings .hub-view {
+    padding: 22px 18px 40px;
+  }
+  .pref-label,
+  #settings .sign-out {
+    font-size: 0.94rem;
+    gap: 9px;
+  }
+  .preference,
+  .profile-edit {
+    gap: 8px;
+  }
+  #settings .select {
+    max-width: 47%;
+  }
+  .account-action {
+    flex-direction: column-reverse;
+    gap: 4px;
+  }
+  #settings .bordered {
+    padding-inline: 10px;
+  }
+  .settings-profile,
+  .profile-edit {
+    padding: 18px 0;
+  }
+  .profile-edit {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .profile-edit input {
+    flex: 1 0 100%;
+    height: 42px;
+  }
+}
+@container (max-width:410px) {
+  .pref-label svg {
+    display: none;
+  }
+  .text-sizes {
+    width: 186px;
+  }
+  #settings .hub-view {
+    padding-inline: 15px;
+  }
+  #settings select {
+    padding-left: 9px;
+    padding-right: 26px;
+  }
+  #settings .select svg {
+    right: 7px;
+  }
+}
+@container (max-width:350px) {
+  .preference:has(.text-sizes),
+  .preference:has(.select) {
+    align-items: stretch;
+    flex-direction: column;
+    padding-block: 9px;
+  }
+  .text-sizes,
+  #settings .select {
+    width: 100%;
+    max-width: none;
+  }
+}

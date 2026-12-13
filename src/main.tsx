@@ -24,6 +24,7 @@ import { Transcript } from './components/Transcript'
 import { Composer } from './components/Composer'
 import { DraftPanel } from './components/DraftPanel'
 import { Integrations } from './components/Integrations'
+import { SettingsPage } from './components/SettingsPage'
 import { Dialogs } from './components/Dialogs'
 import { Avatar } from './components/Avatar'
 import { Button, IconButton } from './components/ui/button'
@@ -93,7 +94,11 @@ function Sidebar({ store }: { store: Store }) {
         ))}
       </div>
       <div className="bottomnav">
-        <button className="navitem" data-act="integrations" onClick={() => store.navigate(true)}>
+        <button
+          className="navitem"
+          data-act="integrations"
+          onClick={() => store.navigate('integrations')}
+        >
           <Plug size={18} />
           Integrations
         </button>
@@ -101,7 +106,12 @@ function Sidebar({ store }: { store: Store }) {
           <HelpCircle size={18} />
           Help & shortcuts
         </button>
-        <button className="me" title="Settings" aria-label="Settings" onClick={() => store.show('settings')}>
+        <button
+          className="me"
+          title="Settings"
+          aria-label="Settings"
+          onClick={() => store.navigate('settings')}
+        >
           <Avatar family="You" name={db.name} />
           <span className="truncate">{db.name}</span>
           <Settings size={17} />
@@ -124,9 +134,9 @@ function App({ store }: { store: Store }) {
     })
     mountWelcome({
       enter: () => store.db.enter,
-      title: () => store.session.title + ' · Tandem',
+      title: () => store.pageTitle + ' · Tandem',
       home: () => store.show(null),
-      open: () => store.navigate(location.hash === '#integrations'),
+      open: store.openRoute,
       begin: (text: string) => store.create(text),
     })
     const narrow = matchMedia('(max-width:1080px)'),
@@ -143,7 +153,10 @@ function App({ store }: { store: Store }) {
     // Handle search before an editor or the browser can consume Command/Control + K.
     const search = (e: KeyboardEvent) => {
       if (!location.hash || !searchShortcut(e)) return
-      if ((store.modal && store.modal !== 'search') || document.querySelector('dialog[open], [role="menu"]'))
+      if (
+        (store.modal && store.modal !== 'search') ||
+        document.querySelector('dialog[open], [role="menu"]')
+      )
         return
       e.preventDefault()
       e.stopPropagation()
@@ -158,7 +171,7 @@ function App({ store }: { store: Store }) {
       )
         return
       const panel = panelShortcut(e)
-      if (panel && !store.directory) {
+      if (panel && (!store.directory || panel === 'left')) {
         e.preventDefault()
         if (!e.repeat) store.toggle(panel)
       }
@@ -167,11 +180,12 @@ function App({ store }: { store: Store }) {
           store.picker = null
           store.pendingMention = undefined
           store.refresh()
-        } else if (store.directory) store.navigate(false)
+        } else if (narrow.matches && store.left) store.toggle('left')
+        else if (store.directory) store.back()
         else if (store.expanded) {
           store.expanded = false
           store.refresh()
-        } else if (narrow.matches && store.left) store.toggle('left')
+        }
       }
     }
     addEventListener('keydown', search, true)
@@ -182,20 +196,25 @@ function App({ store }: { store: Store }) {
     }
   }, [store])
   useEffect(() => {
-    if (location.hash) document.title = (store.directory ? 'Integrations' : s.title) + ' · Tandem'
-  }, [s.title, store.directory])
+    if (location.hash) document.title = store.pageTitle + ' · Tandem'
+  }, [store.pageTitle])
   const layout = [
     empty ? 'first-turn' : '',
     store.left ? 'show-side' : 'collapsed',
     store.right ? 'doc-tab' : 'hide-doc',
     store.expanded ? 'expanded' : '',
     store.directory ? 'directory' : '',
+    store.page === 'settings' ? 'settings-page' : '',
   ].join(' ')
   return (
-    <div id="workspace" className={layout}>
+    <div id="workspace" className={layout} data-text-size={store.db.textSize}>
       <div id="shade" onClick={() => store.toggle('left')} />
       <Sidebar store={store} />
-      {store.directory && <Integrations store={store} />}
+      {store.page === 'settings' ? (
+        <SettingsPage store={store} />
+      ) : (
+        store.directory && <Integrations key={store.page} store={store} />
+      )}
       <main>
         <header id="topbar">
           <IconButton label="Open sidebar" className="reopen" onClick={() => store.toggle('left')}>

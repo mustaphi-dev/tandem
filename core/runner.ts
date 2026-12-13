@@ -4,7 +4,7 @@ import { route, member } from '../src/models.ts'
 export type Step = { agent: Agent; index: number; text: string; done?: Turn }
 export type Runner = {
   live: Stream
-  simulate: (session: Session, agent: Agent, signal: AbortSignal) => AsyncIterable<string>
+  simulate?: (session: Session, agent: Agent, signal: AbortSignal) => AsyncIterable<string>
   signal: AbortSignal
   onStep?: (event: Step) => void
 }
@@ -51,9 +51,10 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
     else if (peer && view.mode === 'Handoff') turn.note = 'Continuing ' + peer.author + '’s work'
     onStep?.({ agent, index, text })
     try {
+      if (!agent.accountId && !options.simulate) throw new Error('Connect a model in Integrations.')
       const stream = agent.accountId
         ? options.live({ agent, prompt: buildPrompt(view, agent), kind: 'reply', signal })
-        : options.simulate(view, agent, signal)
+        : options.simulate!(view, agent, signal)
       for await (const delta of stream) {
         if (signal.aborted) return
         text += delta

@@ -1,8 +1,8 @@
 /* The directory occupies the workspace surface. Its scroll position is separate from the document. */
 #integrations{flex:1;min-width:0;overflow:auto;overscroll-behavior:contain;container-type:inline-size}
 #workspace.directory main{display:none}
-.directory #sidebar [data-act=integrations]{color:#6041d7;background:var(--lav);font-weight:570}
-.directory #sidebar [data-act=integrations] svg{color:inherit}
+.directory:not(.settings-page) #sidebar [data-act=integrations]{color:#6041d7;background:var(--lav);font-weight:570}
+.directory:not(.settings-page) #sidebar [data-act=integrations] svg{color:inherit}
 .directory #sidebar .session.selected:not(:hover){background:none}
 .directory #sidebar .session.selected button{color:#494955;font-weight:470}
 .hub-nav,.hub-heading,.hub-tabs,.hub-tools,.section-top,.team-entry,.account-row,.detail-title,.account-links{display:flex;align-items:center;gap:14px}

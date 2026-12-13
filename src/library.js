@@ -1,7 +1,7 @@
 import {
   all,
   catalogue,
-  definition,
+  removeMember,
   member,
   memberNames,
   migrate,
@@ -20,12 +20,20 @@ export function prepareWorkspace(db) {
   }
   // Only explicit profile saves grant access. Past speakers are historical data.
   db.library ??= { team: [], roles: {} }
-  for (const session of db.sessions) reconcileSession(session, db.library)
+  // Preserve former test roles for export without reserving their mention names.
+  const { library } = db
+  for (const agent of library.team) {
+    if (agent.accountId) continue
+    library.retired ??= []
+    library.retired.push({ agent, job: library.roles[agent.handle] })
+    removeMember(library, agent.handle)
+  }
+  for (const session of db.sessions) reconcileSession(session, library)
 }
 
 // A live profile needs both its own account and the exact saved variant.
 export function profileStatus(agent) {
-  if (!agent.accountId) return !agent.modelId && definition(agent.family) ? 'ready' : 'unavailable'
+  if (!agent.accountId || !agent.modelId) return 'unavailable'
   if (!connected(agent.accountId)) return 'signin'
   return accountModels(agent.accountId).some((m) => m.modelId === agent.modelId) ? 'ready' : 'unavailable'
 }
@@ -46,7 +54,7 @@ export function availableModels(session, library) {
     pool.roles[agent.handle] = session.roles[agent.handle]
   }
   for (const agent of library.team) {
-    if (active.has(agent.handle)) continue
+    if (!agent.accountId || active.has(agent.handle)) continue
     const status = profileStatus(agent)
     if (status !== 'ready') {
       pool.setup.push({ agent, status })
@@ -55,7 +63,7 @@ export function availableModels(session, library) {
     pool.team.push(agent)
     pool.roles[agent.handle] = library.roles[agent.handle]
   }
-  const configured = new Set(library.team.map((a) => a.family))
+  const configured = new Set(library.team.filter((a) => a.accountId).map((a) => a.family))
   for (const { family } of catalogue) {
     if (!configured.has(family)) pool.setup.push({ agent: { family, handle: family }, status: 'configure' })
   }

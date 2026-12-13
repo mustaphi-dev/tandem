@@ -1,6 +1,6 @@
 import { request, refreshAccount } from './openrouter.ts'
 import type { Settings, Session, Workspace, Turn, Version } from '../core/types.ts'
-import { freshSession } from './workspace.js'
+import { preferences, newSession, isUntouched, applyDefaults } from './session.ts'
 import { prepareWorkspace } from './library.js'
 
 type RecordData = {
@@ -12,26 +12,32 @@ type RecordData = {
 }
 type Cursor = { revision: string; messages: number; versions: number }
 export async function openWorkspace() {
-  const { display, records }: { display: string; records: RecordData[] } = await (
+  const {
+    display,
+    records,
+    hosted = false,
+  }: { display: string; records: RecordData[]; hosted?: boolean } = await (
     await request('workspace')
   ).json()
   const settings = records.find((row) => row.id === 'settings')?.metadata
   const sessions = records
     .filter((row) => row.id !== 'settings')
     .map(({ metadata, id, messages, versions }) => ({ ...metadata, id, messages, versions }) as Session)
-  if (!sessions.length) sessions.push(freshSession())
+  const prefs = preferences(settings)
+  if (!sessions.length) sessions.push(newSession(prefs.defaults))
   const current = sessionStorage.getItem('tandem.active')
   const db: Workspace = {
     library: settings?.library || { team: [], roles: {} },
     accounts: settings?.accounts || [],
     name: settings?.name || display,
-    enter: settings?.enter ?? true,
+    ...prefs,
     sessions,
     active: sessions.find((s) => s.id === current)?.id || sessions[0].id,
   }
   await Promise.allSettled(db.accounts.map((a) => refreshAccount(a.id)))
   prepareWorkspace(db)
-  return { db, records }
+  for (const s of sessions) if (isUntouched(s)) applyDefaults(s, prefs.defaults)
+  return { db, records, hosted }
 }
 
 export function createWriter(records: RecordData[], report: (msg: string) => void) {
@@ -83,8 +89,10 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
   return {
     session: (s: Session) => enqueue(s.id, s),
     remove: (id: string) => enqueue(id, null),
-    settings: ({ library, accounts, name, enter }: Workspace) =>
-      enqueue('settings', { library, accounts, name, enter }),
+    settings: (db: Workspace) => {
+      const { library, accounts, name } = db
+      enqueue('settings', { library, accounts, name, ...preferences(db) })
+    },
     flush,
     pending: () => !!active || !!queue.size,
   }

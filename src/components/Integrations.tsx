@@ -8,7 +8,6 @@ import {
   Copy,
   X,
   Layers,
-  FlaskConical,
   ExternalLink,
 } from 'lucide-react'
 import { catalogue, memberNames, nextHandle, addMember, removeMember } from '../models.ts'
@@ -25,12 +24,12 @@ const label = (m: Model) => ('name' in m ? m.name : m.family)
 export function Integrations({ store }: { store: Store }) {
   const { db, setup } = store,
     { accounts, library } = db
-  const [tab, setTab] = useState(setup?.status === 'signin' ? 'Accounts' : 'Explore')
+  const fromSettings = store.page === 'accounts'
+  const [tab, setTab] = useState(fromSettings || setup?.status === 'signin' ? 'Accounts' : 'Explore')
   const [search, setSearch] = useState(''),
     [limit, setLimit] = useState(36)
   const online = accounts.filter((a) => connected(a.id))
   const [source, setSource] = useState(setup ? setup.agent.accountId || '' : online[0]?.id || '')
-  const [testing, setTesting] = useState(false)
   const [familyFilter, setFamilyFilter] = useState('')
   const [detail, setDetail] = useState<Model | undefined>(
     setup?.status === 'configure' ? catalogue.find((a) => a.family === setup.agent.family) : undefined,
@@ -57,7 +56,6 @@ export function Integrations({ store }: { store: Store }) {
   function change(t: string) {
     setTab(t)
     setDetail(undefined)
-    setTesting(false)
     setFamilyFilter('')
     setSearch('')
     setLimit(36)
@@ -75,7 +73,8 @@ export function Integrations({ store }: { store: Store }) {
   }
   function chooseAccount(family: string) {
     if (online.length) {
-      const target = online.find((a) => accountModels(a.id).some((m) => m.family === family)) || online[0]
+      const target =
+        online.find((a) => accountModels(a.id).some((m) => m.family === family)) || online[0]
       browse(target.id, family)
     } else {
       change('Accounts')
@@ -120,7 +119,7 @@ export function Integrations({ store }: { store: Store }) {
               ? a.name +
                 ' · ' +
                 (status === 'ready' ? 'Live' : status === 'signin' ? 'Offline' : 'Unavailable')
-              : 'Simulated'}
+              : 'Unavailable'}
           </small>
         </div>
         <span className="team-role">{library.roles[handle].name}</span>
@@ -158,18 +157,17 @@ export function Integrations({ store }: { store: Store }) {
     )
   }
   function save(fields: FormData) {
-    if (!detail || (!('modelId' in detail) && !testing)) return
+    if (!detail || !('modelId' in detail)) return
     const handle = String(fields.get('handle')).trim()
-    const agent: Agent = { handle, family: detail.family }
-    if ('modelId' in detail) {
-      if (!active || !accountModels(active).some((m) => m.modelId === detail.modelId))
-        return setError('Sign in to this account again.')
-      Object.assign(agent, {
-        accountId: active,
-        modelId: detail.modelId,
-        name: detail.name,
-        pricing: detail.pricing,
-      })
+    if (!active || !accountModels(active).some((m) => m.modelId === detail.modelId))
+      return setError('Sign in to this account again.')
+    const agent: Agent = {
+      handle,
+      family: detail.family,
+      accountId: active,
+      modelId: detail.modelId,
+      name: detail.name,
+      pricing: detail.pricing,
     }
     try {
       addMember(library, agent, role(String(fields.get('role'))))
@@ -185,11 +183,11 @@ export function Integrations({ store }: { store: Store }) {
         <Button
           variant="ghost"
           className="back-session"
-          aria-label="Back to session"
-          onClick={() => store.navigate(false)}
+          aria-label={fromSettings ? 'Back to settings' : 'Back to session'}
+          onClick={store.back}
         >
           <ChevronLeft size={17} />
-          <span className="truncate">{store.session.title}</span>
+          <span className="truncate">{fromSettings ? 'Settings' : store.session.title}</span>
         </Button>
       </header>
       <div className="hub-view">
@@ -252,7 +250,6 @@ export function Integrations({ store }: { store: Store }) {
               {filtered.slice(0, limit).map((m) => {
                 const added = matches(m).some((a) => profileStatus(a) === 'ready')
                 function view() {
-                  setTesting(false)
                   setDetail(m)
                   page.current?.scrollTo(0, 0)
                 }
@@ -270,14 +267,7 @@ export function Integrations({ store }: { store: Store }) {
                     >
                       {added ? (
                         <>
-                          {active ? (
-                            <>
-                              <Check size={15} />
-                              Added
-                            </>
-                          ) : (
-                            'Simulated'
-                          )}
+                          <Check size={15} /> Added
                         </>
                       ) : (
                         'Configure'
@@ -307,21 +297,17 @@ export function Integrations({ store }: { store: Store }) {
                 <h2>{label(detail)}</h2>
                 <p>
                   {detail.provider}
-                  {active ? ' · Live with ' + account(active)?.name : testing ? ' · Simulated' : ''}
+                  {active ? ' · Live with ' + account(active)?.name : ''}
                 </p>
               </div>
             </div>
             {'pricing' in detail && <p>{rate(detail.pricing)}</p>}
             {matches(detail).map(row)}
-            {!('modelId' in detail) && !testing ? (
+            {!('modelId' in detail) ? (
               <div className="model-paths">
                 <Button onClick={() => chooseAccount(detail.family)}>
                   <Plug size={16} />
                   {online.length ? 'Browse live models' : 'Connect account'}
-                </Button>
-                <Button variant="ghost" onClick={() => setTesting(true)}>
-                  <FlaskConical size={16} />
-                  Test with simulated replies
                 </Button>
               </div>
             ) : (

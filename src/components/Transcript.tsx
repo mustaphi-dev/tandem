@@ -12,10 +12,12 @@ const Message = memo(function Message({
   turn: m,
   store,
   name,
+  timestamps,
 }: {
   turn: Turn
   store: Store
   name: string
+  timestamps: boolean
 }) {
   const mine = m.author === 'You'
   return (
@@ -54,9 +56,11 @@ const Message = memo(function Message({
               </>
             )
           )}
-          <time dateTime={new Date(m.time).toISOString()}>
-            {new Date(m.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-          </time>
+          {timestamps && (
+            <time dateTime={new Date(m.time).toISOString()}>
+              {new Date(m.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </time>
+          )}
           <MessageMenu store={store} turn={m} />
         </div>
         {m.note && (
@@ -140,9 +144,20 @@ export function Transcript({ store }: { store: Store }) {
           </div>
         ) : (
           <div className="stream">
-            <div role="log" aria-label="Conversation history" aria-live="polite" aria-relevant="additions">
+            <div
+              role="log"
+              aria-label="Conversation history"
+              aria-live="polite"
+              aria-relevant="additions"
+            >
               {s.messages.map((m) => (
-                <Message key={m.id} turn={m} store={store} name={store.db.name} />
+                <Message
+                  key={m.id}
+                  turn={m}
+                  store={store}
+                  name={store.db.name}
+                  timestamps={store.db.timestamps}
+                />
               ))}
             </div>
             {pending.map(({ agent, text }) => (
@@ -150,7 +165,7 @@ export function Transcript({ store }: { store: Store }) {
                 <Avatar family={agent.family} />
                 <div className="message-content">
                   <div className="typing" role="status">
-                    {agent.handle} · {agent.accountId ? 'Live' : 'Simulated'}{' '}
+                    {agent.handle} · Live{' '}
                     <span>
                       <i />
                       <i />

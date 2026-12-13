@@ -7,7 +7,7 @@ type Model = {
   architecture?: { output_modalities?: string[]; input_modalities?: string[] }
 }
 export type Range = { start: number; end: number; query: string }
-// Simulations are model families. Live variants come from the signed-in account.
+// The catalogue lists families. Only a connected account can supply usable variants.
 export const catalogue = [
   ['GPT', 'OpenAI', 'Product strategist', 'openai', 'chatgpt'],
   ['Claude', 'Anthropic', 'UX designer', 'anthropic', ''],

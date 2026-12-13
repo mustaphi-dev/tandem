@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { patchSchema, readWorkspace, writeRecord, type Database } from './database.ts'
 import { start, finish, loadKey, unlink } from './oauth.ts'
 import { BUDGET } from '../core/prompt.ts'
-export type Runtime = { db: Database; owner: string; secret: string; display: string }
+export type Runtime = { db: Database; owner: string; secret: string; display: string; hosted?: boolean }
 const identifier = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/)
 export const api = new Hono<{ Bindings: Runtime }>().basePath('/api')
 api.use('*', async (c, next) => {
@@ -23,7 +23,11 @@ api.use('*', async (c, next) => {
 api.use('*', bodyLimit({ maxSize: 8 * 1024 * 1024 }))
 api.onError((e, c) => c.json({ error: 'The request could not be completed. Please retry.' }, 500))
 api.get('/workspace', async (c) =>
-  c.json({ display: c.env.display, records: await readWorkspace(c.env.db, c.env.owner) }),
+  c.json({
+    display: c.env.display,
+    hosted: !!c.env.hosted,
+    records: await readWorkspace(c.env.db, c.env.owner),
+  }),
 )
 api.put('/records/:id', async (c) => {
   const patch = patchSchema.safeParse(await c.req.json())

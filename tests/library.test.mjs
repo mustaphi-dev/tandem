@@ -18,16 +18,32 @@ import { refreshAccount, disconnect } from '../src/openrouter.ts'
 import { panelShortcut, panelKeys, panelState } from '../src/shortcuts.js'
 import { helpRows } from '../src/panels.js'
 
+// Exercise real account and variant checks against a test-only provider catalogue.
+const accountId = 'fixture'
+const variants = { GPT: 'openai/gpt', Claude: 'anthropic/claude', Gemini: 'google/gemini', Grok: 'x-ai/grok' }
+const profile = (family, handle = family) => ({ family, handle, accountId, modelId: variants[family] })
+test.before(async () => {
+  const fetch = test.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ data: Object.values(variants).map((id) => ({ id })) }),
+  )
+  try {
+    await refreshAccount(accountId)
+  } finally {
+    fetch.mock.restore()
+  }
+})
+
 function fixture() {
   const original = pairedSession(),
     fresh = freshSession()
+  original.team = original.team.map(({ family }) => profile(family))
   const db = {
     sessions: [original, fresh],
     library: structuredClone({ team: original.team, roles: original.roles }),
   }
   prepareWorkspace(db)
   const library = db.library
-  addMember(library, { family: 'Gemini', handle: 'Gemini' }, role('Researcher'))
+  addMember(library, profile('Gemini'), role('Researcher'))
   return { db, library, original, fresh, pool: availableModels(fresh, library) }
 }
 
@@ -204,7 +220,7 @@ test('catalogue entries are setup actions only, including partial queries and pa
   assert.throws(() => manualSession(fresh, library, 'Grok'), /unavailable/)
   fresh.input = '@Grok @Perplexity @all review'
   assert.equal(attachNamed(fresh, pool), false)
-  addMember(library, { family: 'Grok', handle: 'Grok' }, role('Critic'))
+  addMember(library, profile('Grok'), role('Critic'))
   const updated = availableModels(fresh, library)
   assert.deepEqual(
     candidates(updated, 'gro').map((x) => x.handle),
@@ -248,7 +264,7 @@ test('signed-out, unavailable and expired live variants cannot be attached or si
   assert.equal(pool().setup.find((x) => x.agent.handle === 'GPT').status, 'signin')
   assert.deepEqual(
     candidates(pool(), 'gpt').map((x) => x.handle),
-    ['GPT-demo'],
+    [],
   )
   fresh.input = '@GPT design a map'
   assert.equal(attachNamed(fresh, pool()), false)
@@ -279,7 +295,7 @@ test('setup from a partial mention completes that token and respects intervening
   const { fresh, library } = fixture()
   fresh.input = 'Ask @Gro for edits'
   const mention = { draft: fresh.input, start: 4, end: 8 }
-  addMember(library, { family: 'Grok', handle: 'Reviewer' }, role('Editor'))
+  addMember(library, profile('Grok', 'Reviewer'), role('Editor'))
   selectConfigured(fresh, library, { handle: 'Reviewer', mention })
   assert.equal(fresh.input, 'Ask @Reviewer for edits')
   assert.deepEqual(route(fresh, fresh.input).keys, ['Reviewer'])

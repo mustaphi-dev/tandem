@@ -1,4 +1,32 @@
-import type { Session } from '../core/types.ts'
+import type { Session, SessionDefaults, Preferences } from '../core/types.ts'
+import { formats, modes, freshSession } from './workspace.js'
+
+export const textSizes = ['Small', 'Default', 'Large'] as const
+export const defaultFormats = formats.filter((f) => f !== 'Custom')
+
+export function preferences(saved: Partial<Preferences> = {}): Preferences {
+  const { mode = '', format = '' } = saved.defaults || {}
+  return {
+    enter: typeof saved.enter === 'boolean' ? saved.enter : true,
+    timestamps: typeof saved.timestamps === 'boolean' ? saved.timestamps : true,
+    textSize: saved.textSize && textSizes.includes(saved.textSize) ? saved.textSize : 'Default',
+    defaults: {
+      mode: Object.hasOwn(modes, mode) ? mode : 'Co-create',
+      format: defaultFormats.includes(format) ? format : 'Product brief',
+    },
+  }
+}
+
+// Keep the starting values so changing defaults never hides a customised session.
+export function applyDefaults(s: Session, defaults: SessionDefaults) {
+  s.initialDefaults = { ...defaults }
+  s.mode = defaults.mode
+  s.context.format = defaults.format
+  return s
+}
+export function newSession(defaults: SessionDefaults) {
+  return applyDefaults(freshSession(), defaults)
+}
 
 // An untouched composer is a place to start, not a history entry.
 export function isUntouched(s: Session) {
@@ -12,8 +40,8 @@ export function isUntouched(s: Session) {
     !s.context.brief &&
     !s.context.constraints &&
     !s.context.audience &&
-    s.context.format === 'Product brief' &&
-    s.mode === 'Co-create'
+    s.context.format === (s.initialDefaults?.format ?? 'Product brief') &&
+    s.mode === (s.initialDefaults?.mode ?? 'Co-create')
   )
 }
 

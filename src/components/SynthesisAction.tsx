@@ -63,7 +63,7 @@ export function SynthesisAction({ store, state, combine }: Props) {
                     <Menu.Item key={agent.handle} onSelect={() => store.synthesize(agent)}>
                       <Avatar family={agent.family} />
                       <span className="truncate">{agent.handle}</span>
-                      <small>{agent.accountId ? 'Live' : 'Simulated'}</small>
+                      <small>Live</small>
                     </Menu.Item>
                   ))}
                 </Menu.Group>

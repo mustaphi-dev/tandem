@@ -37,6 +37,7 @@ export default {
         owner: req.headers.get('oai-authenticated-user-id') || '',
         secret: env.TANDEM_KEY,
         display: name(req.headers),
+        hosted: true,
       })
     }
     const asset = ASSET_MAP[path === '/' ? '/index.html' : path]

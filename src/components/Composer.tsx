@@ -1,5 +1,16 @@
 import { useState, useRef, useLayoutEffect, useEffect } from 'react'
-import { ArrowUp, Check, ChevronDown, Plug, Plus, Reply, Search, Square, UsersRound, X } from 'lucide-react'
+import {
+  ArrowUp,
+  Check,
+  ChevronDown,
+  Plug,
+  Plus,
+  Reply,
+  Search,
+  Square,
+  UsersRound,
+  X,
+} from 'lucide-react'
 import type { Agent } from '../../core/types.ts'
 import {
   memberNames,
@@ -50,9 +61,7 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
             account(agent),
             agent.name,
           ]
-        : setup
-          ? [definition(family)?.provider]
-          : ['Simulated', pool.roles[handle]?.name]
+        : [definition(family)?.provider]
     )
       .filter(Boolean)
       .join(' · ')
@@ -68,7 +77,7 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
             if (setup) {
               const mention = store.pendingMention
               close()
-              store.navigate(true, { ...setup, mention })
+              store.navigate('integrations', { ...setup, mention })
               return
             }
             store.choose(checked ? names.filter((n) => n !== handle) : [...names, handle])
@@ -157,7 +166,7 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
           {!ready.length && !setup.length && <p className="pick-empty">No matching models</p>}
         </div>
         <div className="pick-foot">
-          <button onClick={() => store.navigate(true)}>
+          <button onClick={() => store.navigate('integrations')}>
             <Plug size={16} />
             Integrations
           </button>
@@ -278,9 +287,7 @@ export function Composer({ store }: { store: Store }) {
                   <span className="truncate">
                     {!a
                       ? 'Session models'
-                      : a.accountId
-                        ? 'Live · ' + store.db.accounts.find((x) => x.id === a.accountId)?.name
-                        : 'Simulated · ' + item.title}
+                      : 'Live · ' + store.db.accounts.find((x) => x.id === a.accountId)?.name}
                   </span>
                 </button>
               )
@@ -369,7 +376,8 @@ export function Composer({ store }: { store: Store }) {
           <button
             className="target"
             aria-label={
-              'Select models for this session' + (s.team.length ? ', ' + s.team.length + ' selected' : '')
+              'Select models for this session' +
+              (s.team.length ? ', ' + s.team.length + ' selected' : '')
             }
             title={keys.join(', ')}
             aria-haspopup="dialog"

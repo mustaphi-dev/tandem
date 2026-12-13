@@ -14,7 +14,6 @@ import { BUDGET } from '../../core/prompt.ts'
 const titles = {
   roles: 'Model roles',
   context: 'Shared context',
-  settings: 'Settings',
   session: 'Session options',
   mode: 'Collaboration mode',
   search: 'Search sessions',
@@ -108,7 +107,7 @@ export function Dialogs({ store }: { store: Store }) {
         if (!jobs[who])
           return (
             <div className="modal-body">
-              <Button variant="outline" onClick={() => store.navigate(true)}>
+              <Button variant="outline" onClick={() => store.navigate('integrations')}>
                 Integrations
               </Button>
             </div>
@@ -285,35 +284,6 @@ export function Dialogs({ store }: { store: Store }) {
           if (db.sessions.length) store.use(db.sessions[0])
           else store.create()
         })
-      case 'settings':
-        return finish(
-          <>
-            {field('name', 'Display name', db.name)}
-            <label className="check">
-              <input type="checkbox" name="enter" defaultChecked={db.enter} />
-              Enter sends messages
-            </label>
-            <Button type="button" variant="outline" onClick={store.backup}>
-              <Download size={16} />
-              Download workspace
-            </Button>
-            <a
-              className="option"
-              href="/signout-with-chatgpt?return_to=/"
-              target="_top"
-              hidden={db.name === 'Local workspace'}
-            >
-              Sign out
-            </a>
-          </>,
-          'Save',
-          (data) => {
-            db.name = data.name.trim() || db.name
-            db.enter = !!data.enter
-            store.settings()
-            close()
-          },
-        )
       case 'importInfo':
         return (
           <div className="modal-body">

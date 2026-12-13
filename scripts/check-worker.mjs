@@ -25,6 +25,8 @@ test('production assets, private identity and D1 session writes work together', 
   const js = (await index.text()).match(/src="(\/assets\/[^"]+\.js)"/)?.[1]
   assert.ok(js)
   assert.match((await call(js)).headers.get('content-type'), /javascript/)
+  const bundle = await (await call(js)).text()
+  assert.ok(!/Test with simulated replies|I’d start here\.|simulatedDraft/.test(bundle))
   assert.equal((await call('/api/workspace')).status, 401)
   const path = '/api/records/one'
   const body = JSON.stringify({
@@ -36,7 +38,8 @@ test('production assets, private identity and D1 session writes work together', 
   const put = () => call(path, { method: 'PUT', headers, body })
   assert.equal((await put()).status, 200)
   assert.equal((await put()).status, 409)
-  const { records } = await (await call('/api/workspace', { headers })).json()
+  const { records, hosted } = await (await call('/api/workspace', { headers })).json()
+  assert.equal(hosted, true)
   assert.equal(records[0].messages[0].text, 'Hello')
   assert.equal(records[0].versions[0].text, '# Draft')
   sqlite.close()
