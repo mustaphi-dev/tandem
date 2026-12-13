@@ -14,7 +14,7 @@ import {
   selectModels,
 } from './library.js'
 import { route, type Range } from './models.ts'
-import { accountModels, complete } from './openrouter.ts'
+import { accountModels, complete, supportsImages } from './openrouter.ts'
 import { createWriter, openWorkspace } from './storage.ts'
 import { panelState } from './shortcuts.js'
 import { openImporter } from './imports/dialog.js'
@@ -22,17 +22,13 @@ import { makeSession } from './imports/session.js'
 import { icons } from './icons.js'
 export type Setup = { agent: Agent; status: string; mention?: Range & { draft: string } }
 export type Modal =
-  | 'context'
-  | 'roles'
-  | 'search'
-  | 'history'
-  | 'help'
-  | 'confirm'
-  | 'mode'
-  | 'importInfo'
+  'context' | 'roles' | 'search' | 'history' | 'help' | 'confirm' | 'mode' | 'importInfo'
 export type Confirmation = {
   action: () => void
   kind: 'reply' | 'synthesis'
+  attachments?: string[]
+  hasPhotos?: boolean
+  shortened?: boolean
   rows: { handle: string; account?: string; price: string; size: number }[]
 }
 type Bootstrap = Awaited<ReturnType<typeof openWorkspace>>
@@ -249,18 +245,19 @@ export class Store {
   markdown = async (s: Session, intro = '') => {
     const v = s.versions.at(-1)
     try {
-      const draft = v ? await portableMarkdown(s, v) : ''
-      download(intro + draft, s.title + '.md')
+      download(await portableMarkdown(s, v, intro), s.title + '.md')
     } catch (e) {
       this.toast((e as Error).message)
     }
   }
-  importChat = (preferNew = false) => {
+  importChat = (preferNew = false, host?: HTMLElement, dismiss?: () => void) => {
     this.show(null)
     if (compact()) this.left = false
     const active = this.session
-    openImporter({
+    return openImporter({
       active,
+      host,
+      dismiss,
       available: this.pool.team,
       preferNew,
       icon: (name: string, size = 18) =>
@@ -302,18 +299,27 @@ export class Store {
     this.toast('@' + handle + (setup ? ' added to this session' : ' added to My models'))
   }
   confirm = (s: Session, agents: Agent[], kind: Confirmation['kind'], action: () => void) => {
+    const files = kind === 'reply' ? s.messages.at(-1)?.attachments : undefined
+    let shortened = false
     const rows = agents
       .filter((a) => a.accountId)
-      .map((a) => ({
-        handle: a.handle,
-        account: this.db.accounts.find((acc) => acc.id === a.accountId)?.name,
-        price: rate(
-          accountModels(a.accountId!).find((m) => m.modelId === a.modelId)?.pricing || a.pricing,
-        ),
-        size: buildPrompt(s, a, kind).length,
-      }))
+      .map((a) => {
+        const prompt = buildPrompt(s, a, kind)
+        if (files?.some((item) => 'text' in item && !prompt.includes(item.text))) shortened = true
+        return {
+          handle: a.handle,
+          account: this.db.accounts.find((acc) => acc.id === a.accountId)?.name,
+          price: rate(
+            accountModels(a.accountId!).find((m) => m.modelId === a.modelId)?.pricing || a.pricing,
+          ),
+          size: prompt.length,
+        }
+      })
     if (!rows.length) return action()
     this.confirmation = {
+      attachments: files?.map((item) => item.name),
+      hasPhotos: files?.some((item) => item.kind === 'image'),
+      shortened,
       kind,
       rows,
       action: () => {
@@ -325,7 +331,7 @@ export class Store {
   }
   send = () => {
     const s = this.session
-    if (!s.input.trim() || this.run) return
+    if ((!s.input.trim() && !s.attachments?.length) || this.run) return
     if (reconcileSession(s, this.db.library)) this.save()
     this.input(s.input)
     const result = route({ ...s, setup: this.pool.setup }, s.input)
@@ -334,14 +340,27 @@ export class Store {
       this.refresh()
       return
     }
-    if (!result.prompt) return this.toast('Add a message after the mention.')
+    if (!result.prompt && !s.attachments?.length) return this.toast('Add a message after the mention.')
     const agents = recipients(s, s.input)
+    if (s.attachments?.some((item) => item.kind === 'image')) {
+      const unsupported = agents.filter((a) => !supportsImages(a))
+      if (unsupported.length) {
+        this.toast(
+          unsupported.map((a) => '@' + a.handle).join(', ') +
+            ' can’t read photos. Choose a vision model.',
+        )
+        this.picker = ''
+        this.refresh()
+        return
+      }
+    }
     const user: Turn = {
+      attachments: s.attachments,
       id: crypto.randomUUID(),
       time: Date.now(),
       author: 'You',
       text: s.input.trim(),
-      request: result.prompt,
+      request: result.prompt || 'Review the attached material.',
       replyTo: s.quoteId,
       recipients: result.keys,
     }
@@ -356,10 +375,12 @@ export class Store {
       steps: new Map<number, Step>(),
       agents,
     })
-    if (s.title === 'New session') s.title = titleFrom(user.request)
+    if (s.title === 'New session')
+      s.title = titleFrom(user.text ? user.request : user.attachments?.[0]?.name || user.request)
     s.messages.push(user)
     s.updated = Date.now()
     s.input = ''
+    delete s.attachments
     delete s.quoteId
     this.save(s)
     try {

@@ -1,3 +1,4 @@
+import { maxAttachments } from '../core/attachments.ts'
 import { sql } from 'drizzle-orm'
 import { imageKey, imageMime } from '../core/images.ts'
 import { Hono } from 'hono'
@@ -77,6 +78,10 @@ const completion = z.object({
   accountId: identifier,
   model: z.string().min(3).max(256),
   prompt: z.string().min(1).max(BUDGET),
+  images: z
+    .array(z.string().refine((value) => !!imageMime(value)))
+    .max(maxAttachments)
+    .optional(),
 })
 for (const kind of ['reply', 'synthesis', 'models']) {
   api.post('/' + kind, async (c) => {
@@ -103,7 +108,20 @@ for (const kind of ['reply', 'synthesis', 'models']) {
                 model: input.model,
                 max_tokens: kind === 'reply' ? 1500 : 4000,
                 stream: true,
-                messages: [{ role: 'user', content: input.prompt }],
+                messages: [
+                  {
+                    role: 'user',
+                    content: request.data?.images?.length
+                      ? [
+                          { type: 'text', text: request.data.prompt },
+                          ...request.data.images.map((url) => ({
+                            type: 'image_url',
+                            image_url: { url },
+                          })),
+                        ]
+                      : input.prompt,
+                  },
+                ],
               }),
         },
       )

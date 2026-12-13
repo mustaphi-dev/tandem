@@ -1,3 +1,4 @@
+import { turnMarkdown } from '../../core/attachments.ts'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
@@ -97,7 +98,7 @@ function Actions({ store, turn, transferFocus }: Props & { transferFocus: () => 
     if (session.workingDraft === undefined) beginEdit(session)
     const draft = session.workingDraft || ''
     const gap = !draft || draft.endsWith('\n\n') ? '' : draft.endsWith('\n') ? '\n' : '\n\n'
-    session.workingDraft = draft + gap + turn.text
+    session.workingDraft = draft + gap + turnMarkdown(turn)
     transferFocus()
     store.right = true
     store.save()

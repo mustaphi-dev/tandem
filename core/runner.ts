@@ -1,3 +1,4 @@
+import { imageInputs } from './attachments.ts'
 import { buildPrompt, takeaway } from './prompt.ts'
 import type { Agent, Session, Stream, Turn, Version } from './types.ts'
 import { route, member } from '../src/models.ts'
@@ -8,10 +9,11 @@ export type Runner = {
   signal: AbortSignal
   onStep?: (event: Step) => void
 }
-const errorText = (error: unknown) => (error instanceof Error ? error.message : 'The model did not reply.')
+const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : 'The model did not reply.'
 export function recipients(session: Session, text: string) {
   const result = route(session, text)
-  if (result.unknown.length || !result.keys.length || !result.prompt)
+  if (result.unknown.length || !result.keys.length || (!result.prompt && !session.attachments?.length))
     throw new Error('Choose a model and write a message.')
   return result.keys.map((name) => {
     const agent = member(session, name)
@@ -43,7 +45,9 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
     const peer = previous?.author !== 'You' ? previous : undefined
     if (quote)
       turn.note =
-        (/critique|review|challenge/i.test(view.messages.findLast((m) => m.author === 'You')?.request || '')
+        (/critique|review|challenge/i.test(
+          view.messages.findLast((m) => m.author === 'You')?.request || '',
+        )
           ? 'Reviewing '
           : 'Replying to ') + quote.author
     else if (view.mode === 'Parallel') turn.note = 'Independent take'
@@ -53,7 +57,16 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
     try {
       if (!agent.accountId && !options.simulate) throw new Error('Connect a model in Integrations.')
       const stream = agent.accountId
-        ? options.live({ agent, prompt: buildPrompt(view, agent), kind: 'reply', signal })
+        ? options.live({
+            agent,
+            prompt: buildPrompt(view, agent),
+            kind: 'reply',
+            signal,
+            images: imageInputs(
+              view,
+              view.messages.findLast((m) => m.author === 'You'),
+            ),
+          })
         : options.simulate!(view, agent, signal)
       for await (const delta of stream) {
         if (signal.aborted) return

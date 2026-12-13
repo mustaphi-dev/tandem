@@ -1,3 +1,4 @@
+import { portable } from './images.ts'
 import { liveModels } from './models.ts'
 import type { Stream } from '../core/types.ts'
 export type Variant = ReturnType<typeof liveModels>[number]
@@ -98,10 +99,20 @@ export async function* readStream(body: ReadableStream<Uint8Array<ArrayBuffer>>)
     await reader.cancel().catch(() => {})
   }
 }
-export const complete: Stream = async function* ({ agent, kind, prompt, signal }) {
+export const supportsImages = (a: { accountId?: string; modelId?: string }) =>
+  !!a.accountId && accountModels(a.accountId).some((m) => m.modelId === a.modelId && m.vision)
+
+export const complete: Stream = async function* ({ agent, kind, prompt, signal, images }) {
   if (!agent.accountId || !accountModels(agent.accountId).some((m) => m.modelId === agent.modelId))
     throw Error('Check this model in Integrations.')
-  const response = await request(kind, { accountId: agent.accountId, model: agent.modelId, prompt }, signal)
+  if (images?.length && !supportsImages(agent))
+    throw Error('@' + agent.handle + ' does not support photos.')
+  const data = images?.length ? await Promise.all(images.map((src) => portable(src))) : undefined
+  const response = await request(
+    kind,
+    { accountId: agent.accountId, model: agent.modelId, prompt, images: data },
+    signal,
+  )
   if (!response.body) throw Error('No stream received.')
   yield* readStream(response.body)
 }

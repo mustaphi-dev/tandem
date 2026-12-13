@@ -1,3 +1,4 @@
+import {referenceText} from '../../core/attachments.ts';
 import {definition} from '../models.ts';
 import {freshSession,compact,id,titleFrom} from '../workspace.js';
 import {speaker} from './parse.ts';
@@ -69,7 +70,7 @@ export function makeSession({target,title,rows,source}){
 export function exportTranscript(s){
   return JSON.stringify({format:'tandem-transcript-v1',title:s.title,
     messages:s.messages.map(m=>({
-      author:m.author,content:m.text,model:m.originalModel||undefined,
+      author:m.author,content:[m.text,...(m.attachments||[]).map(referenceText)].filter(Boolean).join('\n\n'),model:m.originalModel||undefined,
       timestamp:m.hasOriginalTime===false?null:m.time,simulated:m.author!=='You'&&!m.live&&(!m.manual||!!m.simulated)
     }))},null,2);
 }

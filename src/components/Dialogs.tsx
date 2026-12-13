@@ -268,6 +268,23 @@ export function Dialogs({ store }: { store: Store }) {
           c &&
           finish(
             <>
+              {!!c.attachments?.length && (
+                <p className="cost-files">
+                  {c.attachments.join(' · ')}
+                  {c.shortened && (
+                    <>
+                      <br />
+                      Long files shortened to fit.
+                    </>
+                  )}
+                  {c.hasPhotos && (
+                    <>
+                      <br />
+                      Image charges may apply.
+                    </>
+                  )}
+                </p>
+              )}
               {c.rows.map((row) => (
                 <div className="cost" key={row.handle}>
                   <b>

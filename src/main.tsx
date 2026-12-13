@@ -134,7 +134,7 @@ function App({ store }: { store: Store }) {
       if (!location.hash || !searchShortcut(e)) return
       if (
         (store.modal && store.modal !== 'search') ||
-        document.querySelector('dialog[open], [role="menu"]')
+        document.querySelector('dialog[open], [role="menu"], .attachment-flyout:popover-open')
       )
         return
       e.preventDefault()
@@ -146,7 +146,7 @@ function App({ store }: { store: Store }) {
         e.defaultPrevented ||
         !location.hash ||
         store.modal ||
-        document.querySelector('dialog[open], [role="menu"]')
+        document.querySelector('dialog[open], [role="menu"], .attachment-flyout:popover-open')
       )
         return
       const panel = panelShortcut(e)

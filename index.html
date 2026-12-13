@@ -11,13 +11,48 @@
     <title>Tandem — AI workspace</title>
     <link rel="icon" href="./assets/mark.svg" />
     <link rel="preload" href="./assets/inter.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      /* Available before the app, fonts or Three.js have downloaded. */
+      .boot-agent {position:fixed; inset:0; display:grid; place-items:center; background:white}
+      .boot-agent i, .boot-agent::before {grid-area:1/1}
+      .boot-agent i {
+        position:relative; width:52px; height:47px; border-radius:50% 50% 41% 41% / 61% 61% 38% 38%;
+        background:radial-gradient(ellipse at 29% 19%,#b19aff 0,#8a65ff 30%,#7246f4 61%,#582bd2 91%);
+        box-shadow:inset 2px 1px 4px #d7caff77,inset -3px -4px 6px #3910b42e;
+        transform-origin:center bottom; animation:agent-hop 1.08s infinite;
+      }
+      .boot-agent i::before,.boot-agent i::after {
+        content:"";position:absolute;top:37%;left:32%;width:5px;height:11px;border-radius:6px;
+        background:radial-gradient(circle at 34% 19%,white 0 7%,transparent 12%),#21153e;
+        animation:agent-blink 3.24s infinite;
+      }
+      .boot-agent i::after {left:59%}
+      .boot-agent::before {
+        content:""; width:72px; height:14px; margin-top:49px;
+        background:radial-gradient(ellipse,#412e7447,transparent 68%);animation:agent-shadow 1.08s infinite;
+      }
+      @keyframes agent-hop {
+        0%,100% {transform:scale(1,1)}
+        13% {transform:scale(1.23,.72);animation-timing-function:ease-in}
+        23% {transform:translateY(-8px) scale(.88,1.15);animation-timing-function:cubic-bezier(.18,.65,.48,1)}
+        47% {transform:translateY(-38px) scale(1.06,.96) rotate(5deg);animation-timing-function:cubic-bezier(.54,0,.82,.35)}
+        70% {transform:translateY(-6px) scale(.93,1.12)}
+        78% {transform:scale(1.24,.74)}
+        90% {transform:scale(.97,1.04)}
+      }
+      @keyframes agent-shadow {0%,100% {transform:scale(1)} 47% {transform:scale(.64);opacity:.34}}
+      @keyframes agent-blink {0%,88%,94%,100% {transform:scaleY(1)} 91% {transform:scaleY(.1)}}
+      @media(prefers-reduced-motion:reduce) {
+        .boot-agent i,.boot-agent::before,.boot-agent i::before,.boot-agent i::after {animation:none}
+      }
+    </style>
     <script type="module" src="/src/main.tsx"></script>
   </head>
   <body>
     <section id="welcome" aria-labelledby="greeting" hidden></section>
     <div id="root">
-      <p style="font: 16px system-ui; text-align: center; padding: 20vh">Opening Tandem…</p>
+      <div class="boot-agent" role="status" aria-label="Opening your workspace"><i aria-hidden="true"></i></div>
     </div>
-    <noscript>Tandem needs JavaScript to run the workspace.</noscript>
+    <noscript><style>.boot-agent{display:none}</style>Tandem needs JavaScript to run the workspace.</noscript>
   </body>
 </html>

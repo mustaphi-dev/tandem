@@ -1,0 +1,433 @@
+.attachment-flyout {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  width: 354px;
+  padding: 0;
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid #e6e5ed;
+  border-radius: 18px;
+  box-shadow:
+    0 2px 6px #1b183409,
+    0 10px 34px #1b183414;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-size: 0.9rem;
+  letter-spacing: -0.012em;
+}
+.first-turn #conversation:has(.attachment-flyout:popover-open) .intro {
+  visibility: hidden;
+}
+.attachment-flyout:popover-open {
+  animation: reveal-files 0.14s ease-out;
+}
+@keyframes reveal-files {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.attachment-flyout::backdrop {
+  background: transparent;
+  pointer-events: none;
+}
+.attachment-flyout header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  gap: 4px;
+  background: white;
+}
+.attachment-flyout header b {
+  font-weight: 565;
+}
+.attachment-flyout header button:last-child {
+  margin-left: auto;
+}
+.attachment-flyout form:not(.inline-import form) {
+  padding: 0 14px 13px;
+}
+.attachment-flyout :is(input, textarea) {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+.attachment-flyout textarea {
+  max-height: 29dvh;
+  resize: none;
+}
+.attachment-flyout footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 12px;
+}
+.attachment-flyout footer small {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.attachment-flyout button.primary,
+.attachment-flyout button.bordered {
+  height: 34px;
+  font-size: 0.85rem;
+}
+.attachment-flyout.panel-actions {
+  padding: 6px;
+}
+.attach-options button {
+  width: 100%;
+  display: flex;
+  justify-content: flex-start;
+  min-height: 41px;
+  border-radius: 11px;
+  font-size: 0.91rem;
+  font-weight: 485;
+  letter-spacing: -0.018em;
+  gap: 9px;
+  padding: 8px 11px;
+  outline: none;
+}
+.attach-options button:is(:hover, :focus-visible) {
+  background: #f4f4f7;
+}
+.attach-options button > svg:first-child {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.85;
+  color: #51515e;
+  margin-right: 2px;
+}
+.attach-options button:nth-child(2) > svg:first-child {
+  color: #7e61df;
+}
+.attach-options button:nth-child(4) > svg:first-child {
+  color: #357fcb;
+}
+.attach-options button:nth-child(5) > svg:first-child {
+  color: #159475;
+}
+.attach-options button:nth-child(6) > svg:first-child {
+  color: #b87830;
+}
+.attach-options button:nth-child(7) > svg:first-child {
+  color: #7353df;
+}
+.attach-options small {
+  font-size: 0.825rem;
+  color: #767683;
+  font-weight: 415;
+  letter-spacing: -0.014em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.attach-options .more,
+.attach-options kbd {
+  margin-left: auto;
+  color: #9896a3;
+}
+.attach-options .more {
+  width: 15px;
+  height: 15px;
+}
+.attach-options kbd {
+  background: #f4f4f7;
+  border: none;
+  padding: 3px 6px;
+  color: #696975;
+  font:
+    500 0.77rem Inter,
+    system-ui;
+  border-radius: 6px;
+}
+.attach-options hr {
+  border: 0;
+  border-top: 1px solid var(--stroke);
+  margin: 5px 8px;
+}
+.writebar .add[aria-expanded='true'] {
+  background: #eeedf3;
+  color: var(--ink);
+  border-color: transparent;
+}
+.attachment-flyout .chart-upload {
+  width: 100%;
+  border: 1px dashed #c8c1e3;
+  border-radius: 10px;
+  height: 47px;
+  margin-bottom: 10px;
+  color: #6242cc;
+}
+.attachment-error {
+  margin: 0 14px 13px;
+  color: #b42334;
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+.attachment-list {
+  display: flex;
+  gap: 9px;
+  padding: 5px 4px 10px;
+  overflow: auto;
+  align-items: center;
+  scrollbar-width: thin;
+}
+.message-content .attachment-list {
+  padding: 8px 0 3px;
+  flex-wrap: wrap;
+}
+.file-chip {
+  display: flex;
+  position: relative;
+  flex: none;
+  align-items: center;
+  background: white;
+  border: 1px solid var(--stroke);
+  border-radius: 13px;
+}
+.file-chip .file-open,
+.previous-files button {
+  justify-content: flex-start;
+  gap: 9px;
+  min-width: 0;
+  padding: 7px 12px 7px 7px;
+  text-align: left;
+  border-radius: 12px;
+  font-size: 0.84rem;
+}
+.file-chip:has(.remove-file):not(.image) .file-open {
+  padding-right: 25px;
+}
+.item-symbol {
+  display: grid;
+  place-items: center;
+  background: #f0ebff;
+  color: #7550db;
+  width: 36px;
+  height: 38px;
+  border-radius: 8px;
+}
+.item-symbol.chart {
+  background: #e2f7ed;
+  color: #0a8968;
+}
+.item-symbol.link {
+  background: #e9f4ff;
+  color: #2477ce;
+}
+.item-symbol svg {
+  width: 19px;
+  stroke-width: 1.9;
+}
+.file-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.file-chip .file-info {
+  max-width: 145px;
+}
+.file-info small {
+  font-size: 0.71rem;
+  font-weight: 435;
+  color: var(--muted);
+}
+.file-chip .file-open img,
+.previous-files img {
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.file-chip.image .file-open {
+  padding: 0;
+}
+.file-chip.image .file-open img {
+  width: 66px;
+  height: 62px;
+  border-radius: 12px;
+}
+.file-chip.image .file-info {
+  display: none;
+}
+.file-chip .remove-file {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  height: 21px;
+  width: 21px;
+  color: var(--muted);
+  border-radius: 50%;
+}
+.file-chip.image .remove-file {
+  color: white;
+  background: #171622cb;
+}
+.file-chip.image .remove-file:hover {
+  color: white;
+  background: #171622;
+}
+.attachment-preview {
+  width: 414px;
+}
+.attachment-preview header {
+  padding-left: 15px;
+}
+.attachment-preview > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  max-height: 55dvh;
+}
+.attachment-preview a,
+.attachment-preview pre {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: 3px 16px 16px;
+  font-size: 0.86rem;
+  line-height: 1.58;
+}
+.chart-view {
+  margin: 0;
+  padding: 0 17px 16px;
+  font-size: 0.83rem;
+}
+.chart-view figcaption {
+  font-weight: 545;
+  margin-bottom: 11px;
+  overflow-wrap: anywhere;
+}
+.chart-view > div {
+  display: grid;
+  grid-template-columns: 25% 1fr minmax(36px, auto);
+  gap: 10px;
+  align-items: center;
+  padding: 6px 0;
+}
+.chart-view b {
+  text-align: right;
+  font-weight: 510;
+  font-variant-numeric: tabular-nums;
+}
+.chart-track {
+  height: 11px;
+  border-radius: 3px;
+  background: #f5f3fc;
+  position: relative;
+}
+.chart-track i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--accent);
+  border-radius: 3px;
+}
+.previous-files {
+  padding: 0 10px 10px;
+}
+.previous-files input {
+  margin-bottom: 7px;
+}
+.previous-files button {
+  display: flex;
+  width: 100%;
+}
+.previous-files p {
+  padding: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+  font-size: 0.85rem;
+}
+.file-busy {
+  animation: file-loading 1s linear infinite;
+}
+@keyframes file-loading {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.writebox.drop-files {
+  border-color: var(--accent);
+  background: #faf9ff;
+}
+.vision-label {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.cost-files {
+  overflow-wrap: anywhere;
+}
+.attachment-flyout.panel-chat {
+  width: 434px;
+}
+.inline-import :is(.modal-head, .import-private, .export-guides, .labels:has(label[for='import-text'])) {
+  display: none;
+}
+.inline-import .modal-body {
+  overflow: visible;
+  padding: 0 13px 12px;
+}
+.inline-import .modal-body > * + * {
+  margin-top: 10px;
+}
+.inline-import .modal-body :is(p, small) {
+  font-size: 0.8rem;
+}
+.inline-import .import-tabs button {
+  padding: 6px 5px;
+  font-size: 0.84rem;
+}
+.inline-import #import-text {
+  margin: 0;
+  min-height: 65px;
+  height: clamp(70px, 12dvh, 125px);
+  font-size: 0.89rem;
+  padding: 9px;
+}
+.inline-import .drop {
+  padding: 12px;
+}
+.inline-import .drop > span {
+  display: none;
+}
+.inline-import .modal-footer {
+  padding: 9px 13px;
+  position: sticky;
+  bottom: 0;
+  background: #fff;
+}
+.inline-import .review-by time {
+  display: none;
+}
+.inline-import .review-by {
+  flex-wrap: wrap;
+}
+@media (pointer: coarse) {
+  .attach-options button {
+    min-height: 44px;
+  }
+  .attachment-flyout :is(input, textarea) {
+    font-size: 1rem;
+  }
+}
+@media (max-width: 350px) {
+  .attach-options small {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .attachment-flyout:popover-open,
+  .file-busy {
+    animation: none;
+  }
+}

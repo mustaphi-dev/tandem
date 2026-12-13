@@ -68,7 +68,8 @@ export function addMember(s: Team, item: Agent, role: Role) {
     throw new Error('That mention is taken.')
   if (
     catalogue.some(
-      (m) => m.family !== item.family && [m.family.toLowerCase(), m.alias].includes(handle.toLowerCase()),
+      (m) =>
+        m.family !== item.family && [m.family.toLowerCase(), m.alias].includes(handle.toLowerCase()),
     )
   )
     throw new Error('That name belongs to another model.')
@@ -109,6 +110,7 @@ export function liveModels(data: Model[]) {
         provider: def?.provider || slug,
         role: def?.role || 'Researcher',
         pricing: m.pricing,
+        vision: m.architecture?.input_modalities?.includes('image') === true,
       }
     })
 }

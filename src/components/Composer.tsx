@@ -1,16 +1,5 @@
 import { useState, useRef, useLayoutEffect, useEffect } from 'react'
-import {
-  ArrowUp,
-  Check,
-  ChevronDown,
-  Plug,
-  Plus,
-  Reply,
-  Search,
-  Square,
-  UsersRound,
-  X,
-} from 'lucide-react'
+import { ArrowUp, Check, ChevronDown, Plug, Reply, Search, Square, UsersRound, X } from 'lucide-react'
 import type { Agent } from '../../core/types.ts'
 import {
   memberNames,
@@ -23,6 +12,8 @@ import {
   definition,
 } from '../models.ts'
 import type { Store, Setup } from '../store.ts'
+import { supportsImages } from '../openrouter.ts'
+import { AttachmentList, AttachmentMenu, useAttachments } from './Attachments'
 import { Avatar } from './Avatar'
 import { IconButton } from './ui/button'
 function Picker({ store, close }: { store: Store; close: () => void }) {
@@ -88,6 +79,9 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
             <b className="truncate">{handle}</b>
             <small className="truncate">{info}</small>
           </span>
+          {!setup && s.attachments?.some((a) => a.kind === 'image') && (
+            <span className="vision-label">{supportsImages(agent) ? 'Vision' : 'Text only'}</span>
+          )}
           {setup ? (
             <span className="pick-action">{action}</span>
           ) : (
@@ -182,6 +176,8 @@ export function Composer({ store }: { store: Store }) {
   const s = store.session,
     pool = store.pool,
     input = useRef<HTMLTextAreaElement>(null)
+  const uploads = useAttachments(store)
+  const [dragging, setDragging] = useState(false)
   const [range, setRange] = useState<Range | null>(null),
     [index, setIndex] = useState(0)
   const items = range
@@ -300,12 +296,34 @@ export function Composer({ store }: { store: Store }) {
           )}
         </div>
       )}
-      <div className="writebox">
+      <div
+        className={'writebox' + (dragging ? ' drop-files' : '')}
+        onPaste={(e) => {
+          if (!e.clipboardData.files.length) return
+          e.preventDefault()
+          void uploads.upload(Array.from(e.clipboardData.files))
+        }}
+        onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes('Files')) return
+          e.preventDefault()
+          setDragging(true)
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false)
+        }}
+        onDrop={(e) => {
+          setDragging(false)
+          if (!e.dataTransfer.files.length) return
+          e.preventDefault()
+          void uploads.upload(Array.from(e.dataTransfer.files))
+        }}
+      >
+        <AttachmentList items={s.attachments} session={s} remove={uploads.remove} />
         {quote && (
           <div className="quoting">
             <Reply size={16} />
             <span className="truncate">
-              {quote.author} · {quote.text}
+              {quote.author} · {quote.text || quote.attachments?.[0]?.name}
             </span>
             <IconButton
               label="Cancel reply"
@@ -361,18 +379,12 @@ export function Composer({ store }: { store: Store }) {
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault()
               setRange(null)
-              store.send()
+              if (!uploads.busy) store.send()
             }
           }}
         />
         <div className="writebar">
-          <IconButton
-            className="add"
-            label="Import conversation into session"
-            onClick={() => store.importChat()}
-          >
-            <Plus size={19} />
-          </IconButton>
+          <AttachmentMenu store={store} uploads={uploads} />
           <button
             className="target"
             aria-label={
@@ -410,7 +422,7 @@ export function Composer({ store }: { store: Store }) {
             <IconButton
               className="send"
               label="Send message"
-              disabled={!s.input.trim()}
+              disabled={uploads.busy || (!s.input.trim() && !s.attachments?.length)}
               onClick={store.send}
             >
               <ArrowUp size={21} />

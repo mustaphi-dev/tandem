@@ -9,7 +9,12 @@ export type Agent = {
 export type Role = { name: string; task: string }
 export type Team = { team: Agent[]; roles: Record<string, Role>; lead?: string; target?: string }
 export type Context = { brief: string; audience: string; constraints: string; format: string }
+export type Attachment =
+  | { kind: 'image'; id: string; name: string }
+  | { kind: 'file' | 'chart'; id: string; name: string; text: string }
+  | { kind: 'link'; id: string; name: string; url: string }
 export type Turn = {
+  attachments?: Attachment[]
   id: string
   author: string
   text: string
@@ -47,6 +52,7 @@ export type Session = Team & {
   initialDefaults?: SessionDefaults
   updated: number
   input: string
+  attachments?: Attachment[]
   lead: string
   target: string
   context: Context
@@ -75,5 +81,11 @@ export type Settings = Preferences & {
 }
 export type Workspace = Settings & { sessions: Session[]; active: string }
 export type Generation = 'reply' | 'synthesis'
-export type Call = { agent: Agent; prompt: string; kind: Generation; signal: AbortSignal }
+export type Call = {
+  images?: string[]
+  agent: Agent
+  prompt: string
+  kind: Generation
+  signal: AbortSignal
+}
 export type Stream = (request: Call) => AsyncIterable<string>

@@ -1,3 +1,4 @@
+import { turnMarkdown } from '../core/attachments.ts'
 import type { Session, SessionDefaults, Preferences } from '../core/types.ts'
 import { formats, modes, freshSession } from './workspace.js'
 
@@ -32,6 +33,7 @@ export function isUntouched(s: Session) {
   return (
     s.title === 'New session' &&
     !s.input &&
+    !s.attachments?.length &&
     !s.messages.length &&
     !s.versions.length &&
     s.workingDraft === undefined &&
@@ -66,7 +68,7 @@ export function sessionMarkdown(s: Session) {
     ...s.messages.map((m) => {
       const source = m.live ? 'live' : m.manual ? 'imported' : 'simulated'
       const label = m.author === 'You' ? '' : ' (' + source + ')'
-      return '### ' + m.author + label + '\n\n' + (m.error || m.text)
+      return '### ' + m.author + label + '\n\n' + (m.error || turnMarkdown(m))
     }),
     '## Synthesis',
     '',

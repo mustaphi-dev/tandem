@@ -31,7 +31,7 @@ export async function encodeImage(file: File) {
   }
 }
 
-async function portable(src?: string) {
+export async function portable(src?: string) {
   if (!src) throw Error('Image unavailable.')
   if (src.startsWith('data:')) return src
   const res = await fetch(src)
@@ -52,14 +52,15 @@ export async function exportImages(s: Session) {
   return images
 }
 
-export async function portableMarkdown(s: Session, v: Version) {
-  const cover = coverSource(s, savedCover(s, v))
-  let text = v.text
+export async function portableMarkdown(s: Session, v?: Version, intro = '') {
+  const cover = v && coverSource(s, savedCover(s, v))
+  const banner = cover ? '![Cover](' + (await portable(cover)) + ')\n\n' : ''
+  let text = intro + banner + (v?.text || '')
   const ids = new Set(Array.from(text.matchAll(/!\[[^\]\n]*\]\(images\/([a-f0-9]{16})\)/g), (m) => m[1]))
   for (const id of ids) {
     if (!Object.hasOwn(s.images || {}, id)) continue
     const data = await portable(imageSource(s, id))
     text = text.replaceAll('(images/' + id + ')', '(' + data + ')')
   }
-  return (cover ? '![Cover](' + (await portable(cover)) + ')\n\n' : '') + text
+  return text
 }

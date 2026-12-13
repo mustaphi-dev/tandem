@@ -40,6 +40,41 @@ export function mountWelcome({ open, begin, home, title }) {
   const idea = $('textarea'),
     form = $('form')
   const motion = $('.motion')
+  const prompts = [
+    idea.placeholder,
+    'Have two models review my pitch.',
+    'Turn my meeting notes into a project brief.',
+    'Ask one model to draft and another to critique.',
+    'Compare approaches and agree on a plan.',
+    'Combine the best ideas into one document.',
+  ]
+  let prompt = 0,
+    rotation,
+    fade
+  function rotate() {
+    clearTimeout(rotation)
+    clearTimeout(fade)
+    idea.classList.remove('switching')
+    if (
+      paused ||
+      reduced.matches ||
+      page.hidden ||
+      document.hidden ||
+      idea.value ||
+      idea.matches(':focus')
+    )
+      return
+    rotation = setTimeout(() => {
+      idea.classList.add('switching')
+      fade = setTimeout(() => {
+        prompt = (prompt + 1) % prompts.length
+        idea.placeholder = prompts[prompt]
+        rotate()
+      }, 220)
+    }, 4300)
+  }
+  for (const event of ['input', 'focus', 'blur']) idea.addEventListener(event, rotate)
+  document.addEventListener('visibilitychange', rotate)
   // Avoid loading the 3D engine for links directly into the workspace.
   let studio
   let animate
@@ -56,6 +91,7 @@ export function mountWelcome({ open, begin, home, title }) {
       })
   }
   function syncMotion() {
+    rotate()
     animate?.(!paused && !reduced.matches && !page.hidden)
     const label = paused ? 'Play animation' : 'Pause animation'
     motion.setAttribute('aria-label', label)

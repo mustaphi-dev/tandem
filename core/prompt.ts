@@ -1,3 +1,4 @@
+import { referenceText } from './attachments.ts'
 import type { Session, Turn, Agent, Generation } from './types.ts'
 export const BUDGET = 24000
 export const instruction = {
@@ -19,7 +20,10 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
   const quote = messages.find((m) => m.id === session.quoteId)
   const request = kind === 'reply' ? messages.findLast((m) => m.author === 'You') : undefined
   const label = (turn: Turn) =>
-    turn.author + (turn.manual ? ' (imported)' : turn.author === 'You' || turn.live ? '' : ' (simulated)')
+    turn.author +
+    (turn.manual ? ' (imported)' : turn.author === 'You' || turn.live ? '' : ' (simulated)')
+  const turnText = (turn: Turn) => [turn.text, ...(turn.attachments || []).map(referenceText)].join('\n')
+  const attached = (request?.attachments || []).map(referenceText)
   const range = messages
     .slice(kind === 'synthesis' ? previous?.at || 0 : 0)
     .filter((m) => !m.error && m !== quote && m !== request)
@@ -41,15 +45,20 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
     ['Brief', context.brief, 3500],
     ['Audience', context.audience, 450],
     ['Constraints', context.constraints, 1200],
-    ['Quoted turn', quote ? label(quote) + ' — ' + quote.text : '', 2300],
+    ['Quoted turn', quote ? label(quote) + ' — ' + turnText(quote) : '', 2300],
     ['Previous draft', previous?.text || '', kind === 'synthesis' ? 10000 : 4800],
     ['Current request', request?.request || request?.text || '', 4500],
+    ...attached.map((text): [string, string, number] => [
+      'Attached reference',
+      text,
+      Math.floor(9000 / attached.length),
+    ]),
   ]
   // Reserve a minimum for recent turns. Donate unused space to oversized source fields.
   const reserve = range.length
     ? Math.min(
         6500,
-        range.reduce((n, m) => n + m.text.length + 100, 0),
+        range.reduce((n, m) => n + turnText(m).length + 100, 0),
       )
     : 0
   const room = BUDGET - instruction[kind].length - 450 - reserve
@@ -57,6 +66,17 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
   const total = want.reduce((a, b) => a + b, 0)
   const sizes = want.map((n) => Math.floor(n * Math.min(1, room / (total || 1))))
   let extra = room - sizes.reduce((a, b) => a + b, 0)
+  // Share the remaining space between files before giving it to long fields.
+  let pending = attached.map((_, i) => 9 + i).filter((i) => fields[i][1].length > sizes[i])
+  while (extra && pending.length) {
+    const share = Math.ceil(extra / pending.length)
+    for (const i of pending) {
+      const add = Math.min(extra, share, fields[i][1].length - sizes[i])
+      sizes[i] += add
+      extra -= add
+    }
+    pending = pending.filter((i) => fields[i][1].length > sizes[i])
+  }
   for (const i of [8, 7, 3, 6, 5, 4]) {
     const add = Math.min(extra, fields[i][1].length - sizes[i])
     sizes[i] += add
@@ -80,7 +100,7 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
       lines.length < 2 ? 6000 : lines.length < 6 ? 1500 : 360,
     )
     if (limit < 12) break
-    const line = prefix + crop(m.text, limit)
+    const line = prefix + crop(turnText(m), limit)
     lines.unshift(line)
     remaining -= line.length + 2
   }

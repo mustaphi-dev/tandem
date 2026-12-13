@@ -1,0 +1,123 @@
+import type { Attachment, Session, Turn } from './types.ts'
+import { imageSource } from './images.ts'
+
+export const maxAttachments = 6
+export const maxText = 50000
+export const textTypes = '.txt,.md,.markdown,.csv,.tsv,.json,.log,.xml,.yaml,.yml,.js,.ts,.py,.css,.html'
+const key = () => crypto.randomUUID().replaceAll('-', '').slice(0, 16)
+
+export function linkAttachment(value: string): Attachment {
+  let url: URL
+  try {
+    url = new URL(value.trim())
+  } catch {
+    throw Error('Enter a full web address.')
+  }
+  if (
+    !['https:', 'http:'].includes(url.protocol) ||
+    url.username ||
+    url.password ||
+    url.href.length > 2048
+  )
+    throw Error('Use an HTTP or HTTPS link without login details.')
+  return { kind: 'link', name: url.hostname.replace(/^www\./, ''), id: key(), url: url.href }
+}
+
+// CSV and tab-separated values, including quotes, escaped quotes and CRLF.
+// Keep the source table for the model. Chart only the first numeric series.
+export function chartData(text: string) {
+  const rows: string[][] = []
+  const delimiter = text.split(/\r?\n/, 1)[0].includes('\t') ? '\t' : ','
+  let cell = '',
+    row: string[] = [],
+    quoted = false
+  for (let i = 0; i <= text.length; i++) {
+    const c = text[i] ?? '\n'
+    if (c === '"' && (quoted || !cell)) {
+      if (quoted && text[i + 1] === '"') {
+        cell += '"'
+        i++
+      } else quoted = !quoted
+    } else if (!quoted && (c === delimiter || c === '\n' || c === '\r')) {
+      row.push(cell.trim())
+      cell = ''
+      if (c !== delimiter) {
+        if (row.some(Boolean)) rows.push(row)
+        row = []
+      }
+    } else cell += c
+  }
+  const numeric = (v: string) => !!v && Number.isFinite(Number(v))
+  if (quoted || !rows.length || rows.some((row) => !row[0] || row.length < 2))
+    throw Error('Choose a CSV or TSV with labels and values in two columns.')
+  const header = !numeric(rows[0][1]) ? rows.shift() : undefined
+  if (!rows.length || rows.some((r) => !numeric(r[1])))
+    throw Error('The second column must contain numbers.')
+  if (rows.length > 1000) throw Error('Choose a chart with up to 1,000 rows.')
+  return {
+    label: header?.[1] || 'Value',
+    points: rows.map((r) => ({ label: r[0], value: Number(r[1]) })),
+  }
+}
+
+export function textAttachment(name: string, text: string, chart = false): Attachment {
+  if (text.length > maxText) throw Error('Choose a text file under 50,000 characters.')
+  if (!text.trim() || text.includes('\0')) throw Error('Choose a non-empty UTF-8 text file.')
+  if (chart) chartData(text)
+  return { id: key(), name: name.slice(0, 150), kind: chart ? 'chart' : 'file', text }
+}
+
+export async function readAttachment(file: File, chart: boolean, encode: (f: File) => Promise<string>) {
+  if (!chart && file.type.startsWith('image/')) {
+    const data = await encode(file)
+    const item: Attachment = { kind: 'image', id: key(), name: file.name.slice(0, 150) || 'Photo' }
+    return { item, data }
+  }
+  if (
+    !(chart ? ['.csv', '.tsv'] : textTypes.split(',')).some((ext) =>
+      file.name.toLowerCase().endsWith(ext),
+    )
+  )
+    throw Error(
+      chart ? 'Choose a CSV or TSV file.' : 'Choose a PNG, JPEG, WebP, text, code or data file.',
+    )
+  if (file.size > maxText * 4) throw Error('Choose a text file under 50,000 characters.')
+  let text: string
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
+  } catch {
+    throw Error('This file must be UTF-8 text.')
+  }
+  return { item: textAttachment(file.name, text, chart), data: undefined }
+}
+
+export function imageInputs(s: Session, turn?: Turn) {
+  const images = turn?.attachments?.filter((a) => a.kind === 'image')
+  if (!images?.length) return
+  return images.map(({ id }) => {
+    const source = imageSource(s, id)
+    if (!source) throw Error('A photo is unavailable. Please attach it again.')
+    return source
+  })
+}
+
+export function referenceText(item: Attachment) {
+  if (item.kind === 'image') return '[Image: ' + item.name + ']'
+  if (item.kind === 'link') return '[Link reference only] ' + item.url
+  return '[' + (item.kind === 'chart' ? 'Chart data' : 'File') + ': ' + item.name + ']\n' + item.text
+}
+
+// Drafts and Markdown exports can use session images directly. Keep attached
+// code and notes literal even if they contain a Markdown fence themselves.
+export function turnMarkdown(turn: Turn) {
+  const files = turn.attachments?.map((item) => {
+    const label = item.name.replace(/[\[\]\\\r\n]/g, ' ')
+    if (item.kind === 'image') return '![' + label + '](images/' + item.id + ')'
+    if (item.kind === 'link') return '<' + item.url + '>'
+    const fence = String.fromCharCode(96).repeat(
+      Math.max(2, ...(item.text.match(/\x60+/g) || []).map((s) => s.length)) + 1,
+    )
+    return label + '\n\n' + fence + '\n' + item.text + '\n' + fence
+  })
+  return [turn.text, ...(files || [])].filter(Boolean).join('\n\n')
+}

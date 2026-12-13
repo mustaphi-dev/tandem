@@ -138,3 +138,25 @@ for (const status of [401, 402, 429])
     assert.ok(await loadKey(db, owner, 'home', secret))
     assert.equal(calls.length, 1)
   })
+
+test('the proxy passes validated images with the prompt and rejects remote or excessive inputs', async (t) => {
+  const { post, authorize, calls } = setup(t)
+  await authorize('work')
+  const body = { accountId: 'work', model: 'google/gemini-test', prompt: 'Describe the image.' }
+  const image =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/abYAAAAASUVORK5CYII='
+  const result = await post('reply', { ...body, images: [image] })
+  assert.equal(result.status, 200)
+  assert.deepEqual(calls[0].body.messages[0].content, [
+    { type: 'text', text: body.prompt },
+    { type: 'image_url', image_url: { url: image } },
+  ])
+  for (const images of [
+    ['data:image/png;base64,YWJj'],
+    ['https://example.org/cat.png'],
+    Array(7).fill(image),
+  ]) {
+    assert.equal((await post('reply', { ...body, images })).status, 400)
+  }
+  assert.equal(calls.length, 1)
+})

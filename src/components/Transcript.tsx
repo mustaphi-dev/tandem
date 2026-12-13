@@ -7,6 +7,7 @@ import type { Turn } from '../../core/types.ts'
 import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
 import { Button } from './ui/button'
+import { AttachmentList } from './Attachments'
 import { MessageMenu } from './MessageMenu'
 const Message = memo(function Message({
   turn: m,
@@ -69,6 +70,7 @@ const Message = memo(function Message({
             {m.note}
           </div>
         )}
+        <AttachmentList items={m.attachments} session={store.session} />
         {m.text && (
           <div className="prose">
             <Markdown text={m.text} />
