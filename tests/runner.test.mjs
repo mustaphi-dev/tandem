@@ -1,13 +1,14 @@
+import { pairedSession } from './example-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { blank, add, snapshot, consolidate } from '../src/workspace.js'
+import { add, snapshot, consolidate } from '../src/workspace.js'
 import { runRound, recipients, synthesize } from '../core/runner.ts'
 import { buildPrompt, BUDGET, rate } from '../core/prompt.ts'
 import { simulateSpeaker } from '../core/simulation.ts'
 import { readStream } from '../src/openrouter.ts'
 const signal = new AbortController().signal
 function round() {
-  const s = blank()
+  const s = pairedSession()
   s.team[0].accountId = 'home'
   s.team.push({ family: 'Gemini', handle: 'Gemini', accountId: 'work' })
   s.roles.Gemini = { name: 'Editor', task: 'Summarize the proposals.' }

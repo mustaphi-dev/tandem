@@ -1,3 +1,4 @@
+import { exampleData } from './example-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateRawSync, crc32 } from 'node:zlib'
@@ -10,7 +11,7 @@ import {
   selectedStats,
   exportTranscript,
 } from '../src/imports/session.js'
-import { exampleData, latest, dirty, consolidate, manualPrompt } from '../src/workspace.js'
+import { latest, dirty, consolidate, manualPrompt } from '../src/workspace.js'
 
 const one = (text, file) => parseTranscript(text, file).chats[0]
 const pairs = (chat) => chat.messages.map((m) => [m.author, m.text])

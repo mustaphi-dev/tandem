@@ -5,11 +5,11 @@
 .directory #sidebar [data-act=integrations] svg{color:inherit}
 .directory #sidebar .session.selected:not(:hover){background:none}
 .directory #sidebar .session.selected button{color:#494955;font-weight:470}
-.hub-nav,.hub-heading,.hub-tabs,.hub-tools,.section-top,.team-entry,.account-row,.detail-title,.live-hint,.account-links{display:flex;align-items:center;gap:14px}
+.hub-nav,.hub-heading,.hub-tabs,.hub-tools,.section-top,.team-entry,.account-row,.detail-title,.account-links{display:flex;align-items:center;gap:14px}
 .hub-nav,.hub-heading,.hub-tools,.section-top{justify-content:space-between}
 .hub-nav{height:var(--head);border-bottom:1px solid var(--stroke);padding:0 calc(var(--pad) - 10px)}
 .hub-nav .back-session{min-width:0;font-weight:540}
-.hub-nav .basic:last-child{flex-shrink:0}
+.hub-nav .basic{max-width:100%}
 .hub-view{width:100%;max-width:1240px;margin-inline:auto;padding:clamp(32px,4.5cqw,58px) clamp(24px,5cqw,62px) 60px}
 .hub-heading h1{font-size:clamp(1.8rem,3.8cqw,2.25rem);line-height:1.25;letter-spacing:-.055em;font-weight:665;outline:0}
 .hub-heading .primary{font-size:.9rem;height:41px}
@@ -68,9 +68,9 @@
 .profile-form input,.profile-form select,.connect-form input{height:43px;font-size:.94rem}
 .handle-field{margin-top:7px}
 .handle-field input{margin-top:0;padding-left:33px}
-.live-hint,.account-links{gap:5px;color:var(--muted);margin-top:27px;font-size:.89rem;flex-wrap:wrap}
-.live-hint .icon{margin-right:3px}
-.live-hint button,.account-links a{color:var(--accent);font-weight:510}
+.account-links{gap:5px;color:var(--muted);margin-top:27px;font-size:.89rem;flex-wrap:wrap}
+.model-paths{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}
+.account-links a{color:var(--accent);font-weight:510}
 .accounts .account-hint{margin-top:21px;max-width:62ch}
 .accounts .account-links{gap:24px;margin-top:12px}
 .account-links a{text-decoration:none;display:flex;gap:5px;align-items:center}

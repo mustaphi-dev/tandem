@@ -3,16 +3,6 @@ import {compact} from '../workspace.js';
 import {linkInfo} from './sources.js';
 import {markDuplicates,reviewRows,selectedStats,suggestedTitle,maxMessages,maxCharacters} from './session.js';
 
-const sample=`# Planning a group trip
-
-You: What should our trip planner do before anyone books a ticket?
-
-ChatGPT: Give everyone a vote on the destination and dates. Let the organiser set a deadline.
-
-You: How do we handle a tie?
-
-Claude: Collect each person’s second choice and use it to break ties. Show the result before moving to the itinerary.`;
-
 const tabs=[['paste','ClipboardPaste','Paste'],['file','FileText','File'],['link','Link2','Link']];
 const countLabel=n=>n.toLocaleString('en-GB')+(n===1?' message':' messages');
 const prettyTime=t=>new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -29,7 +19,7 @@ export function openImporter({icon,active,available=active.team,preferNew,commit
   const $=selector=>dialog.querySelector(selector);
   const field=(label,id,options,selected)=>`<label>${label}<span class="select">
     <select id="${id}">${options.map(([key,value])=>`<option value="${esc(key)}" ${selected===key?'selected':''}>${esc(value)}</option>`).join('')}</select>${icon('ChevronDown',16)}</span></label>`;
-  let tab='paste',stage='source',paste='',example=false,file=null,url='',sharedText='',worker=null;
+  let tab='paste',stage='source',paste='',file=null,url='',sharedText='',worker=null;
   let choices=[],query='',rows=[],chat=null,source={},newSession=preferNew,title='',page=0,excluded=0;
   const perPage=24;
   const close=()=>dialog.close();
@@ -64,7 +54,7 @@ export function openImporter({icon,active,available=active.team,preferNew,commit
   function sourceView(){
     stopWorker();stage='source';choices=[];excluded=0;query='';rows=[];chat=null;source={};
     const body=tab==='paste'?`<div class="labels"><label for="import-text">Conversation or single reply</label>
-      <button type="button" class="example" id="example">Try example</button></div>
+      </div>
       <textarea id="import-text" aria-label="Conversation or single reply" rows="7" placeholder="Paste a reply or a whole conversation…">${esc(paste)}</textarea>`:
       tab==='file'?`<input type="file" id="upload-chat" accept="${fileTypes}" hidden>
       <button type="button" class="drop" id="choose-file"></button>
@@ -85,10 +75,7 @@ export function openImporter({icon,active,available=active.team,preferNew,commit
     }
     if(tab==='paste'){
       const text=$('#import-text');
-      const changed=()=>{paste=text.value;$('#example').hidden=!!paste.trim();fail('');};
-      text.oninput=()=>{example=false;changed();};
-      $('#example').onclick=()=>{text.value=sample;example=true;changed();text.focus();text.scrollTop=0;};
-      changed();
+      text.oninput=()=>{paste=text.value;fail('');};
     }else if(tab==='file'){
       const upload=$('#upload-chat'),zone=$('#choose-file');
       const showFile=()=>{
@@ -153,8 +140,8 @@ export function openImporter({icon,active,available=active.team,preferNew,commit
         source={kind:'file',label:compact(file.name,95)};
         request={type:'file',file};
       }else{
-        if(!paste.trim())throw new Error('Paste your conversation or choose Try example.');
-        source={kind:'paste',label:example?'Example conversation':'Pasted text'};
+        if(!paste.trim())throw new Error('Paste a conversation or reply.');
+        source={kind:'paste',label:'Pasted text'};
         request={type:'paste',text:paste};
       }
       fail('');busy(true);
@@ -169,7 +156,6 @@ export function openImporter({icon,active,available=active.team,preferNew,commit
           chat=data.chat;
           const fallback=source.kind==='share'?linkInfo(source.url).provider:'Assistant';
           rows=reviewRows(chat,fallback);
-          if(example&&source.kind==='paste')for(const row of rows)row.simulated=row.author!=='You';
           title=suggestedTitle(chat);
           newSession=preferNew||rows.length>1;
           page=0;

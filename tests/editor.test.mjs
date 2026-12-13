@@ -1,6 +1,7 @@
+import { exampleData } from './example-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { exampleData, freshSession, add, latest, dirty } from '../src/workspace.js'
+import { freshSession, add, latest, dirty } from '../src/workspace.js'
 import { beginEdit, commitDraft } from '../src/editor.ts'
 test('long edits create one version and preserve the earlier draft', () => {
   const s = exampleData().sessions[0],

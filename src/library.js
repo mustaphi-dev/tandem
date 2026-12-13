@@ -1,5 +1,4 @@
 import {
-  addMember,
   all,
   catalogue,
   definition,
@@ -7,38 +6,21 @@ import {
   memberNames,
   migrate,
   namedModels,
-  nextHandle,
   replaceMention,
   withoutMentions,
 } from './models.ts'
-import { role } from './workspace.js'
 import { accountModels, connected } from './openrouter.ts'
 
-const key = (name) => name.toLowerCase()
 const same = (a, b) => a.family === b.family && a.accountId === b.accountId && a.modelId === b.modelId
-const defaultRole = (a) => role(definition(a.family)?.role || 'Researcher')
-
 export function prepareWorkspace(db) {
   db.accounts ??= []
   for (const s of db.sessions) {
     migrate(s)
     s.target = all
   }
-  if (!db.library) migrateLibrary(db)
+  // Only explicit profile saves grant access. Past speakers are historical data.
+  db.library ??= { team: [], roles: {} }
   for (const session of db.sessions) reconcileSession(session, db.library)
-}
-
-function migrateLibrary(db) {
-  const library = (db.library = { team: [], roles: {} })
-  for (const session of db.sessions) {
-    for (const agent of session.team) {
-      const found = library.team.find((a) => key(a.handle) === key(agent.handle))
-      if (found && same(agent, found)) continue
-      const handle = found ? nextHandle(library, agent.handle) : agent.handle
-      // Session-specific instructions belong only to their original session.
-      addMember(library, { ...agent, handle }, defaultRole(agent))
-    }
-  }
 }
 
 // A live profile needs both its own account and the exact saved variant.

@@ -7,7 +7,7 @@ import {
   Plug,
   Copy,
   X,
-  FileInput,
+  Layers,
   FlaskConical,
   ExternalLink,
 } from 'lucide-react'
@@ -28,7 +28,10 @@ export function Integrations({ store }: { store: Store }) {
   const [tab, setTab] = useState(setup?.status === 'signin' ? 'Accounts' : 'Explore')
   const [search, setSearch] = useState(''),
     [limit, setLimit] = useState(36)
-  const [source, setSource] = useState(setup?.agent.accountId || '')
+  const online = accounts.filter((a) => connected(a.id))
+  const [source, setSource] = useState(setup ? setup.agent.accountId || '' : online[0]?.id || '')
+  const [testing, setTesting] = useState(false)
+  const [familyFilter, setFamilyFilter] = useState('')
   const [detail, setDetail] = useState<Model | undefined>(
     setup?.status === 'configure' ? catalogue.find((a) => a.family === setup.agent.family) : undefined,
   )
@@ -37,7 +40,6 @@ export function Integrations({ store }: { store: Store }) {
   const [selecting, setSelecting] = useState(!!setup)
   const account = (id?: string) => accounts.find((a) => a.id === id)
   const active = source && connected(source) ? source : ''
-  const online = accounts.filter((a) => connected(a.id))
   const choices: Model[] = active ? accountModels(active) : catalogue
   const filtered = choices.filter((a) =>
     [label(a), a.family, a.provider, 'modelId' in a && a.modelId].some(
@@ -55,15 +57,30 @@ export function Integrations({ store }: { store: Store }) {
   function change(t: string) {
     setTab(t)
     setDetail(undefined)
+    setTesting(false)
+    setFamilyFilter('')
     setSearch('')
     setLimit(36)
     setSelecting(false)
     setError('')
     page.current?.scrollTo(0, 0)
   }
-  function browse(id: string) {
+  function browse(id: string, family = '') {
     change('Explore')
     setSource(id)
+    if (family) {
+      setSearch(family)
+      setSelecting(!!setup && setup.agent.family === family)
+    }
+  }
+  function chooseAccount(family: string) {
+    if (online.length) {
+      const target = online.find((a) => accountModels(a.id).some((m) => m.family === family)) || online[0]
+      browse(target.id, family)
+    } else {
+      change('Accounts')
+      setFamilyFilter(family)
+    }
   }
   async function authorize(a: Account) {
     if (pending) return
@@ -79,7 +96,7 @@ export function Integrations({ store }: { store: Store }) {
         store.configured(setup.agent.handle, setup)
         return
       }
-      browse(a.id)
+      browse(a.id, familyFilter)
       store.toast('Connected ' + a.name)
     } catch (e) {
       setError((e as Error).message)
@@ -141,11 +158,12 @@ export function Integrations({ store }: { store: Store }) {
     )
   }
   function save(fields: FormData) {
-    if (!detail) return
+    if (!detail || (!('modelId' in detail) && !testing)) return
     const handle = String(fields.get('handle')).trim()
     const agent: Agent = { handle, family: detail.family }
     if ('modelId' in detail) {
-      if (!active) return setError('Sign in to this account again.')
+      if (!active || !accountModels(active).some((m) => m.modelId === detail.modelId))
+        return setError('Sign in to this account again.')
       Object.assign(agent, {
         accountId: active,
         modelId: detail.modelId,
@@ -173,15 +191,11 @@ export function Integrations({ store }: { store: Store }) {
           <ChevronLeft size={17} />
           <span className="truncate">{store.session.title}</span>
         </Button>
-        <Button variant="ghost" onClick={() => store.importChat()}>
-          <FileInput size={17} />
-          Import conversation
-        </Button>
       </header>
       <div className="hub-view">
         <div className="hub-heading">
           <h1>Integrations</h1>
-          {tab !== 'Accounts' && (
+          {tab !== 'Accounts' && !detail && (
             <Button onClick={() => change('Accounts')}>
               <Plug size={16} />
               Connect account
@@ -192,9 +206,7 @@ export function Integrations({ store }: { store: Store }) {
           {['Explore', 'team', 'Accounts'].map((t) => (
             <button key={t} disabled={!!pending} aria-pressed={t === tab} onClick={() => change(t)}>
               {t === 'team' ? (
-                <>
-                  My models <span>{memberNames(library).length}</span>
-                </>
+                <>My models {library.team.length > 0 && <span>{memberNames(library).length}</span>}</>
               ) : (
                 t
               )}
@@ -214,30 +226,33 @@ export function Integrations({ store }: { store: Store }) {
                   onChange={(e) => setSearch(e.target.value)}
                 />
               </label>
-              <label className="catalog-source">
-                <FlaskConical size={16} className="icon" />
-                <select
-                  aria-label="Model source"
-                  value={active}
-                  onChange={(e) =>
-                    e.target.value === 'connect' ? change('Accounts') : browse(e.target.value)
-                  }
-                >
-                  <option value="">Simulated</option>
-                  {online.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      Live · {a.name}
-                    </option>
-                  ))}
-                  <option value="connect">Connect account…</option>
-                </select>
-                <ChevronDown size={15} className="icon" />
-              </label>
+              {!!online.length && (
+                <label className="catalog-source">
+                  <Layers size={16} className="icon" />
+                  <select
+                    aria-label="Model source"
+                    value={active}
+                    onChange={(e) =>
+                      e.target.value === 'connect' ? change('Accounts') : browse(e.target.value)
+                    }
+                  >
+                    <option value="">All providers</option>
+                    {online.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        Live · {a.name}
+                      </option>
+                    ))}
+                    <option value="connect">Connect account…</option>
+                  </select>
+                  <ChevronDown size={15} className="icon" />
+                </label>
+              )}
             </div>
             <div className="catalog-grid">
               {filtered.slice(0, limit).map((m) => {
-                const added = matches(m).length > 0
+                const added = matches(m).some((a) => profileStatus(a) === 'ready')
                 function view() {
+                  setTesting(false)
                   setDetail(m)
                   page.current?.scrollTo(0, 0)
                 }
@@ -255,8 +270,14 @@ export function Integrations({ store }: { store: Store }) {
                     >
                       {added ? (
                         <>
-                          <Check size={15} />
-                          Added
+                          {active ? (
+                            <>
+                              <Check size={15} />
+                              Added
+                            </>
+                          ) : (
+                            'Simulated'
+                          )}
                         </>
                       ) : (
                         'Configure'
@@ -285,60 +306,63 @@ export function Integrations({ store }: { store: Store }) {
               <div>
                 <h2>{label(detail)}</h2>
                 <p>
-                  {detail.provider} · {active ? 'Live with ' + account(active)?.name : 'Simulated'}
+                  {detail.provider}
+                  {active ? ' · Live with ' + account(active)?.name : testing ? ' · Simulated' : ''}
                 </p>
               </div>
             </div>
             {'pricing' in detail && <p>{rate(detail.pricing)}</p>}
             {matches(detail).map(row)}
-            <form
-              className="profile-form"
-              onSubmit={(e) => {
-                e.preventDefault()
-                save(new FormData(e.currentTarget))
-              }}
-            >
-              <label>
-                Mention name
-                <div className="handle-field">
-                  <span>@</span>
-                  <input
-                    name="handle"
-                    maxLength={24}
-                    required
-                    defaultValue={nextHandle(library, detail.family, account(active)?.name || '')}
-                  />
-                </div>
-              </label>
-              <label>
-                Role
-                <span className="select">
-                  <select name="role" defaultValue={detail.role}>
-                    {Object.keys(roles).map((r) => (
-                      <option key={r}>{r}</option>
-                    ))}
-                  </select>
-                  <ChevronDown size={16} />
-                </span>
-              </label>
-              <Button type="submit">{selecting ? 'Save and select' : 'Add to My models'}</Button>
-            </form>
-            {!active && (
-              <div className="live-hint">
-                <Plug size={16} />
-                <span>For live replies, </span>
-                <button onClick={() => change('Accounts')}>connect an account</button>
+            {!('modelId' in detail) && !testing ? (
+              <div className="model-paths">
+                <Button onClick={() => chooseAccount(detail.family)}>
+                  <Plug size={16} />
+                  {online.length ? 'Browse live models' : 'Connect account'}
+                </Button>
+                <Button variant="ghost" onClick={() => setTesting(true)}>
+                  <FlaskConical size={16} />
+                  Test with simulated replies
+                </Button>
               </div>
+            ) : (
+              <form
+                className="profile-form"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  save(new FormData(e.currentTarget))
+                }}
+              >
+                <label>
+                  Mention name
+                  <div className="handle-field">
+                    <span>@</span>
+                    <input
+                      name="handle"
+                      maxLength={24}
+                      required
+                      defaultValue={nextHandle(library, detail.family, account(active)?.name || '')}
+                    />
+                  </div>
+                </label>
+                <label>
+                  Role
+                  <span className="select">
+                    <select name="role" defaultValue={detail.role}>
+                      {Object.keys(roles).map((r) => (
+                        <option key={r}>{r}</option>
+                      ))}
+                    </select>
+                    <ChevronDown size={16} />
+                  </span>
+                </label>
+                <Button type="submit">{selecting ? 'Save and select' : 'Add to My models'}</Button>
+              </form>
             )}
           </div>
         )}
         {tab === 'team' && (
           <div className="hub-section">
-            <div className="section-top">
-              <h2>My models</h2>
-            </div>
             {library.team.map(row)}
-            {!library.team.length && <p>No saved models yet.</p>}
             <Button variant="ghost" className="add-another accent" onClick={() => change('Explore')}>
               Add models
             </Button>

@@ -30,14 +30,17 @@ export const catalogue = [
 ].map(([family, provider, role, slug, alias]) => ({ family, provider, role, slug, alias }))
 const definitions = new Map(catalogue.map((x) => [x.family, x]))
 export const definition = (family: string) => definitions.get(family)
-export const defaults = ['GPT', 'Claude']
 export const all = 'all'
 export const memberNames = (s: Team) => s.team.map((item) => item.handle)
 export const member = (s: Team, handle?: string) => s.team.find((item) => item.handle === handle)
-export const initialTeam = () => defaults.map((family) => ({ family, handle: family }))
 
 export function migrate(s: Team) {
-  if (!Array.isArray(s.team)) s.team = initialTeam()
+  // Legacy sessions identified their speakers by role. prepareWorkspace also
+  // checks these names against this user's explicitly configured profiles.
+  if (!Array.isArray(s.team))
+    s.team = catalogue
+      .filter(({ family }) => Object.hasOwn(s.roles || {}, family))
+      .map(({ family }) => ({ family, handle: family }))
   if (!member(s, s.lead)) s.lead = s.team[0]?.handle || ''
   if (!member(s, s.target)) s.target = all
   return s

@@ -14,7 +14,6 @@ import {
   ChevronDown,
   Settings,
   Menu,
-  FlaskConical,
 } from 'lucide-react'
 import { Store } from './store.ts'
 import { openWorkspace } from './storage.ts'
@@ -38,7 +37,7 @@ import './integrations.css'
 import './team.css'
 import './react.css'
 function Sidebar({ store }: { store: Store }) {
-  const { db } = store
+  const { db, history } = store
   return (
     <aside id="sidebar" aria-label="Session history">
       <div className="brand">
@@ -70,37 +69,28 @@ function Sidebar({ store }: { store: Store }) {
         </button>
       </div>
       <div id="history">
-        <h2>Sessions</h2>
-        {db.sessions
-          .slice()
-          .sort((a, b) => b.updated - a.updated)
-          .map((s) => (
-            <div className={'session' + (s === store.session ? ' selected' : '')} key={s.id}>
-              <button
-                onClick={() => store.use(s)}
-                title={s.title}
-                aria-label={s.title === 'New session' ? 'Resume untitled session' : s.title}
-              >
-                <MessageSquare size={16} />
-                <span className="truncate">{s.title}</span>
-              </button>
-              <IconButton
-                label={'Options for ' + s.title}
-                onClick={() => {
-                  store.use(s)
-                  store.show('session')
-                }}
-              >
-                <Ellipsis size={17} />
-              </IconButton>
-            </div>
-          ))}
-        {store.legacy && (
-          <button className="navitem accent" onClick={() => store.show('migrate')}>
-            <FileInput size={16} />
-            Import old workspace
-          </button>
-        )}
+        {!!history.length && <h2>Sessions</h2>}
+        {history.map((s) => (
+          <div className={'session' + (s === store.session ? ' selected' : '')} key={s.id}>
+            <button
+              onClick={() => store.use(s)}
+              title={s.title}
+              aria-label={s.title === 'New session' ? 'Resume untitled session' : s.title}
+            >
+              <MessageSquare size={16} />
+              <span className="truncate">{s.title}</span>
+            </button>
+            <IconButton
+              label={'Options for ' + s.title}
+              onClick={() => {
+                store.use(s)
+                store.show('session')
+              }}
+            >
+              <Ellipsis size={17} />
+            </IconButton>
+          </div>
+        ))}
       </div>
       <div className="bottomnav">
         <button className="navitem" data-act="integrations" onClick={() => store.navigate(true)}>
@@ -128,14 +118,7 @@ function Sidebar({ store }: { store: Store }) {
 function App({ store }: { store: Store }) {
   useSyncExternalStore(store.subscribe, store.getSnapshot)
   const { session: s } = store
-  const live = s.team.filter((a) => a.accountId).length
-  const status = !s.team.length
-    ? 'No models'
-    : !live
-      ? 'Simulated'
-      : live === s.team.length
-        ? 'Live'
-        : 'Mixed'
+  const empty = !s.messages.length
   useLayoutEffect(() => {
     const el = (key: string) => document.getElementById(key)!
     splitController({
@@ -158,7 +141,7 @@ function App({ store }: { store: Store }) {
       store.refresh()
     }
     small.onchange = () => {
-      store.right = !small.matches
+      store.right = !small.matches && store.hasDraft
       store.expanded = false
       store.refresh()
     }
@@ -192,6 +175,7 @@ function App({ store }: { store: Store }) {
     if (location.hash) document.title = (store.directory ? 'Integrations' : s.title) + ' · Tandem'
   }, [s.title, store.directory])
   const layout = [
+    empty ? 'first-turn' : '',
     store.left ? 'show-side' : 'collapsed',
     store.right ? 'doc-tab' : 'hide-doc',
     store.expanded ? 'expanded' : '',
@@ -216,11 +200,6 @@ function App({ store }: { store: Store }) {
             <ChevronDown size={16} />
           </button>
           <div className="top-actions">
-            <button className="sim" onClick={() => store.navigate(true)}>
-              {live ? <Plug size={15} /> : <FlaskConical size={15} />}
-              {status}
-            </button>
-            <i className="separator" />
             <button
               className="context"
               aria-label="Edit shared context"
@@ -230,29 +209,32 @@ function App({ store }: { store: Store }) {
               <span>Shared context</span>
             </button>
             <button
-              className={'paneltoggle basic' + (store.right ? '' : ' off')}
+              className={'paneltoggle basic' + (store.right || empty ? '' : ' off')}
+              title={store.right ? 'Hide synthesis' : 'Show synthesis'}
               aria-label={store.right ? 'Hide synthesis' : 'Show synthesis'}
               onClick={() => store.toggle('right')}
             >
               <PanelRight size={17} />
-              {!store.right && 'Show synthesis'}
+              {!empty && !store.right && 'Show synthesis'}
             </button>
           </div>
         </header>
-        <div id="mobile-tabs">
-          {['Conversation', 'Synthesis'].map((label, i) => (
-            <button
-              key={label}
-              className={store.right === !!i ? 'active' : ''}
-              onClick={() => {
-                store.right = !!i
-                store.refresh()
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        {!empty && (
+          <div id="mobile-tabs">
+            {['Conversation', 'Synthesis'].map((label, i) => (
+              <button
+                key={label}
+                className={store.right === !!i ? 'active' : ''}
+                onClick={() => {
+                  store.right = !!i
+                  store.refresh()
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="panes">
           <section id="conversation" aria-label="Conversation">
             <Transcript key={s.id} store={store} />

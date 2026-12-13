@@ -10,8 +10,8 @@
 .importer .labels,.export-guides,.source-summary,.review-tools,.review-by,#pages,.import-private{display:flex;align-items:center;gap:9px}
 .importer .labels{justify-content:space-between}
 .importer .labels strong,.review-tools strong{font-size:.93rem;font-weight:600}
-.importer .example,.importer .labels a,.export-guides a{color:#6746df;font-size:.84rem;font-weight:530;text-decoration:none}
-.importer .example:hover,.importer a:hover{text-decoration:underline;background:none}
+.importer .labels a,.export-guides a{color:#6746df;font-size:.84rem;font-weight:530;text-decoration:none}
+.importer a:hover{text-decoration:underline;background:none}
 .importer .support,.importer .import-private,.import-status,.export-guides{font-size:.8375rem;line-height:1.52;color:#6c6b79}
 .source-content .support{margin-top:9px}
 #import-text{margin-top:10px;resize:vertical;min-height:115px;line-height:1.55;padding:13px 14px}
@@ -85,7 +85,6 @@
  .importer .modal-body>*+*{margin-top:14px}
  .importer .labels{flex-wrap:wrap}
  .importer .labels label,.importer .labels strong{font-size:.83rem}
- .importer .example{font-size:.81rem}
  .review-by select,.destination :is(input,select){font-size:1rem}
  #import-text{height:22dvh}
 }

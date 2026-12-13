@@ -1,17 +1,8 @@
+import { greeting } from '../session.ts'
 import { memo, useLayoutEffect, useRef } from 'react'
 import { Markdown } from './Markdown.ts'
 export { Markdown } from './Markdown.ts'
-import {
-  Ellipsis,
-  FileText,
-  CornerDownRight,
-  Plug,
-  SlidersHorizontal,
-  ChevronDown,
-  Workflow,
-  BookOpen,
-  UsersRound,
-} from 'lucide-react'
+import { Ellipsis, CornerDownRight, SlidersHorizontal, ChevronDown, Workflow, BookOpen } from 'lucide-react'
 import type { Turn } from '../../core/types.ts'
 import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
@@ -108,24 +99,27 @@ export function Transcript({ store }: { store: Store }) {
   }, [s.messages.length, pending.map((item) => item.text.length).join(',')])
   return (
     <>
-      <div className="toolbar" id="tools">
-        <button className="mode" onClick={() => store.show('mode')}>
-          <Workflow className="accent" size={18} />
-          {s.mode}
-          <ChevronDown size={15} />
-        </button>
-        <Button
-          variant="ghost"
-          onClick={() => {
-            store.activeRole = s.lead
-            store.show('roles')
-          }}
-          disabled={!s.team.length}
-        >
-          <SlidersHorizontal size={16} />
-          Model roles
-        </Button>
-      </div>
+      {(s.messages.length > 0 || s.team.length > 0) && (
+        <div className="toolbar" id="tools">
+          <button className="mode" onClick={() => store.show('mode')}>
+            <Workflow className="accent" size={18} />
+            {s.mode}
+            <ChevronDown size={15} />
+          </button>
+          {!!s.team.length && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                store.activeRole = s.lead
+                store.show('roles')
+              }}
+            >
+              <SlidersHorizontal size={16} />
+              Model roles
+            </Button>
+          )}
+        </div>
+      )}
       <div
         id="feed"
         ref={feed}
@@ -137,64 +131,21 @@ export function Transcript({ store }: { store: Store }) {
       >
         {!s.messages.length ? (
           <div className="intro">
-            {s.team.length > 0 && (
-              <span className="duo">
-                {s.team.slice(0, 4).map((a) => (
-                  <Avatar family={a.family} key={a.handle} />
-                ))}
-              </span>
+            <h1>
+              <img src="/assets/mark.svg" alt="" />
+              <span>{greeting(store.db.name, new Date().getHours())}</span>
+            </h1>
+            {s.context.brief && !s.input && (
+              <button
+                className="basic brief-start"
+                onClick={() => {
+                  store.input('Use the shared brief to create a ' + s.context.format.toLowerCase() + '.')
+                  store.send()
+                }}
+              >
+                <BookOpen size={16} /> Start from brief
+              </button>
             )}
-            <h1>{s.context.brief ? 'Your brief is ready' : 'What are we working on?'}</h1>
-            <p>
-              {s.context.brief ||
-                (!store.pool.team.length
-                  ? 'Connect a model or try the example with simulated replies.'
-                  : 'Choose models below or mention them with @.')}
-            </p>
-            <div className="starters">
-              {s.context.brief ? (
-                <>
-                  <Button variant="outline" onClick={() => store.show('context')}>
-                    <BookOpen size={16} />
-                    Edit brief
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      store.input(
-                        'Use the shared brief to create a ' + s.context.format.toLowerCase() + '.',
-                      )
-                      store.send()
-                    }}
-                  >
-                    Start round
-                  </Button>
-                </>
-              ) : (
-                <>
-                  {!store.pool.team.length ? (
-                    <Button onClick={() => store.navigate(true)}>
-                      <Plug size={16} />
-                      Set up models
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        store.picker = ''
-                        store.refresh()
-                      }}
-                    >
-                      <UsersRound size={16} />
-                      Choose models
-                    </Button>
-                  )}
-                  <Button variant="outline" onClick={store.example}>
-                    <FileText size={16} />
-                    Load example
-                  </Button>
-                </>
-              )}
-            </div>
           </div>
         ) : (
           <div className="stream">

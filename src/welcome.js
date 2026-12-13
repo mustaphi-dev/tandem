@@ -1,3 +1,4 @@
+import {modelMark} from './marks.ts';
 import {companions} from './companions.js';
 
 // The landing page and workspace share the same live session, even on Back.
@@ -21,7 +22,7 @@ export function mountWelcome({enter,open,begin,home,title}){
         <form class="idea-box">
           <textarea aria-label="Your idea" rows="2" maxlength="25000" placeholder="What should we work on together?"></textarea>
           <div class="idea-controls">
-            <span class="partners">Choose models next</span>
+            <span class="partners" aria-label="Available model families" role="group"></span>
             <button class="start-session" type="submit">Start session</button>
           </div>
         </form>
@@ -29,6 +30,13 @@ export function mountWelcome({enter,open,begin,home,title}){
       <div class="scene">${companions}</div>
       <button type="button" class="motion"></button>
     </div>`;
+  for(const family of ['GPT','Claude','Gemini','Grok','DeepSeek']){
+    const logo = new Image(24,24);
+    logo.src=modelMark(family);
+    logo.alt=family;
+    logo.title=family;
+    $('.partners').append(logo);
+  }
   const idea=$('textarea'),form=$('form'),scene=$('.scene'),speech=$('.speech');
   const motion=$('.motion');
   const eyes=[...scene.querySelectorAll('.pal')];

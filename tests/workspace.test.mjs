@@ -1,19 +1,8 @@
+import { exampleData, pairedSession, models, other } from './example-fixture.mjs'
 import { sample } from './round-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  exampleData,
-  blank,
-  add,
-  snapshot,
-  latest,
-  dirty,
-  consolidate,
-  manualPrompt,
-  models,
-  modes,
-  other,
-} from '../src/workspace.js'
+import { add, snapshot, latest, dirty, consolidate, manualPrompt, modes } from '../src/workspace.js'
 
 const user = 'Design a football app for scouting academies.'
 async function run(s, prompt = user, reply = null) {
@@ -26,7 +15,7 @@ async function run(s, prompt = user, reply = null) {
 for (const mode in modes)
   for (const lead of models) {
     test(mode + ' led by ' + lead, async () => {
-      const s = blank()
+      const s = pairedSession()
       s.mode = mode
       s.lead = lead
       s.context.audience = 'Coaches'
@@ -45,7 +34,7 @@ for (const mode in modes)
     })
   }
 test('Edits survive new input, and old versions remain immutable', async () => {
-  const s = blank()
+  const s = pairedSession()
   await run(s)
   snapshot(s, consolidate(s) + '\nPilot in Sunderland.', 'Edited')
   assert.equal(dirty(s), false)

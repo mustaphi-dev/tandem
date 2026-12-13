@@ -50,7 +50,9 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
             account(agent),
             agent.name,
           ]
-        : ['Simulated', pool.roles[handle]?.name || definition(family)?.provider]
+        : setup
+          ? [definition(family)?.provider]
+          : ['Simulated', pool.roles[handle]?.name]
     )
       .filter(Boolean)
       .join(' · ')
@@ -128,9 +130,11 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
       <div className="team-picker">
         <div className="pick-head">
           <strong>Session models</strong>
-          <span className="pick-count" aria-live="polite">
-            {names.length}
-          </span>
+          {!!names.length && (
+            <span className="pick-count" aria-live="polite">
+              {names.length}
+            </span>
+          )}
           <button disabled={!names.length} onClick={() => store.choose([])}>
             Clear
           </button>
@@ -179,10 +183,38 @@ export function Composer({ store }: { store: Store }) {
     unknown.length && !range
       ? 'Check mention'
       : !keys.length
-        ? 'Select models'
+        ? 'Models'
         : keys.length === 1
           ? keys[0]
           : keys.length + ' models'
+  const composer = useRef<HTMLDivElement>(null)
+  const menuOpen = store.picker !== null || !!range
+  useLayoutEffect(() => {
+    const host = composer.current
+    if (!host || !menuOpen) return
+    const fit = () => {
+      const box = host.getBoundingClientRect()
+      const screen = window.visualViewport
+      const top = screen?.offsetTop || 0
+      const height = screen?.height || window.innerHeight
+      const above = box.top - top - 12
+      const below = height + top - box.bottom - 12
+      const room = Math.max(above, below)
+      host.dataset.placement = room < 234 ? 'sheet' : below > above ? 'below' : 'above'
+      host.style.setProperty('--menu-space', Math.floor(room < 234 ? height - 26 : room) + 'px')
+      host.style.setProperty('--menu-floor', Math.max(0, window.innerHeight - height - top) + 12 + 'px')
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(host)
+    window.visualViewport?.addEventListener('resize', fit)
+    window.visualViewport?.addEventListener('scroll', fit)
+    return () => {
+      observer.disconnect()
+      window.visualViewport?.removeEventListener('resize', fit)
+      window.visualViewport?.removeEventListener('scroll', fit)
+    }
+  }, [menuOpen, store.picker !== null, store.right, s.team.length > 0, s.messages.length > 0])
   const quote = s.messages.find((m) => s.quoteId === m.id)
   const close = () => {
     store.picker = null
@@ -220,7 +252,7 @@ export function Composer({ store }: { store: Store }) {
     document.getElementById('suggest-' + index)?.scrollIntoView({ block: 'nearest' })
   }, [index, range])
   return (
-    <div id="composer">
+    <div id="composer" ref={composer}>
       {store.picker !== null && <Picker store={store} close={close} />}
       {range && store.picker === null && (
         <div
@@ -289,11 +321,7 @@ export function Composer({ store }: { store: Store }) {
           aria-autocomplete="list"
           aria-expanded={!!range}
           aria-activedescendant={range ? 'suggest-' + index : undefined}
-          placeholder={
-            s.team.length === 1
-              ? 'Message ' + s.team[0].handle + '…'
-              : 'Write a message or type @ to mention…'
-          }
+          placeholder={s.team.length === 1 ? 'Message ' + s.team[0].handle + '…' : 'Message Tandem…'}
           maxLength={25000}
           value={s.input}
           onBlur={() => setRange(null)}

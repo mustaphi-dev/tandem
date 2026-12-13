@@ -25,9 +25,9 @@ The last command runs the built client and Hono API on [localhost](http://127.0.
 
 ## Get started
 
-1. A new workspace opens empty. Choose **Load example** for the Roam brief and simulated replies, or go to **Integrations**.
+1. A new account starts with no saved models or conversations. Open **Integrations** to configure a model.
 2. For live models, choose **Accounts → Connect with OpenRouter**. Name the account and approve access on OpenRouter. Review the suggested $1 key limit and one-day expiry there. API usage is billed separately from chat subscriptions. Direct provider logins are not supported.
-3. Choose an account in **Explore**, choose a model, and save its mention name and default role. Use distinct handles for personal and work accounts. The **Simulated** catalogue works without API access and generates labeled local examples.
+3. Choose an account in **Explore**, choose a model, and save its mention name and default role. Use distinct handles for personal and work accounts. To try a model without API access, open its provider, choose **Test with simulated replies** and save a test profile. Only saved profiles appear in mentions.
 4. Pick one or more saved models below the composer or type `@`. Named mentions attach configured models to the session and address only those models for that turn. `@all` reaches everyone in the session. A missing or disconnected model must be configured or reconnected before it can reply.
 5. Use **Model roles** to set responsibilities and speaking order. Save the brief under **Shared context**. The first message only supplies a session title. Co-create, Handoff and Critique run sequentially. Parallel gives everyone the same starting transcript. A failed reply is marked in place and excluded from later prompts.
 6. **Create synthesis → Write draft** asks a selected model to edit the last version using the brief and new contributions. **Compile takeaways** produces a local draft without a model call. Use the pencil to edit or preview Markdown and version history to restore a previous draft.
@@ -38,7 +38,7 @@ Use Command on macOS or Control elsewhere with Shift and **1** for the sidebar, 
 
 The private hosted app uses the signed-in site identity. Each user has separate sessions, messages, versions and provider credentials. Writes are debounced per record, with append-only turns and versions. Each transaction checks a revision. If two tabs change the same session, download the unsynced copy before reloading. There is no automatic merge or real-time shared editing.
 
-**Settings → Download workspace** exports a JSON snapshot of the current workspace including draft text, conversation history, versions, account labels and model profiles. It excludes keys and sign-in challenges. Treat the download as private. **Import old workspace** appears when this browser has data from the previous version. It copies those sessions into the private database and leaves the browser copy intact. Reconnect earlier live accounts. The separate conversation importer accepts transcripts and supported exports, not whole workspace backups.
+**Settings → Download workspace** exports a JSON snapshot of the current workspace including draft text, conversation history, versions, account labels and model profiles. It excludes keys and sign-in challenges. Treat the download as private. The separate conversation importer accepts transcripts and supported exports, not whole workspace backups.
 
 For live requests, the confirmation dialog shows input length and available per-token rates. A later speaker's prompt can grow as earlier speakers finish. Tandem limits each prompt to 24,000 UTF-16 code units. The model, prompt and authorization are sent to OpenRouter. Review any sensitive material before confirming. Simulated replies use local templates. Sessions are saved to the server in either mode.
 

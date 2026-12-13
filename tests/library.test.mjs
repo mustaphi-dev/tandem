@@ -1,8 +1,9 @@
+import { exampleData, pairedSession } from './example-fixture.mjs'
 import { recipients } from '../core/runner.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { addMember, memberNames, removeMember, route, candidates } from '../src/models.ts'
-import { add, blank, freshSession, exampleData, role, manualPrompt } from '../src/workspace.js'
+import { add, freshSession, role, manualPrompt } from '../src/workspace.js'
 import {
   prepareWorkspace,
   availableModels,
@@ -18,9 +19,12 @@ import { panelShortcut, panelKeys, panelState } from '../src/shortcuts.js'
 import { helpRows } from '../src/panels.js'
 
 function fixture() {
-  const original = blank(),
+  const original = pairedSession(),
     fresh = freshSession()
-  const db = { sessions: [original, fresh] }
+  const db = {
+    sessions: [original, fresh],
+    library: structuredClone({ team: original.team, roles: original.roles }),
+  }
   prepareWorkspace(db)
   const library = db.library
   addMember(library, { family: 'Gemini', handle: 'Gemini' }, role('Researcher'))
@@ -33,7 +37,6 @@ test('adding to Integrations does not attach or expose another session’s instr
   assert.deepEqual(memberNames(library), ['GPT', 'Claude', 'Gemini'])
   assert.deepEqual(memberNames(fresh), [])
   original.roles.Claude.task = 'Classified edits'
-  delete db.library
   prepareWorkspace(db)
   assert.notEqual(db.library.roles.Claude.task, original.roles.Claude.task)
   assert.equal(original.roles.Claude.task, 'Classified edits')

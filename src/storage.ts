@@ -11,14 +11,6 @@ type RecordData = {
   versions: Version[]
 }
 type Cursor = { revision: string; messages: number; versions: number }
-export function localCopy(): Workspace | null {
-  try {
-    const raw = localStorage.getItem('tandem.workspace.v1')
-    const db = raw && JSON.parse(raw)
-    if (db && db.sessions?.length && !localStorage.getItem('tandem.migrated')) return db
-  } catch {}
-  return null
-}
 export async function openWorkspace() {
   const { display, records }: { display: string; records: RecordData[] } = await (
     await request('workspace')

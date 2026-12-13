@@ -1,4 +1,5 @@
-import {freshSession,compact,id,titleFrom,models} from '../workspace.js';
+import {definition} from '../models.ts';
+import {freshSession,compact,id,titleFrom} from '../workspace.js';
 import {speaker} from './parse.ts';
 
 // Long exports can be filtered in the review. Apply the budgets to what
@@ -58,7 +59,7 @@ export function makeSession({target,title,rows,source}){
     if(!m.text.trim()||!m.author.trim())throw new Error('Each selected message needs a speaker and text.');
     const author=speaker(m.author,m.author);
     session.messages.push({id:id(),author,text:m.text.trim(),manual:true,importId:batch,
-      role:m.model||(!models.includes(author)?author:'Imported reply'),originalModel:m.model||'',
+      role:m.model||(!definition(author)?author:'Imported reply'),originalModel:m.model||'',
       time:m.time??time,hasOriginalTime:m.time!=null,simulated:!!m.simulated});
   }
   session.updated=time;

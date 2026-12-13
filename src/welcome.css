@@ -28,11 +28,8 @@
 .idea-box textarea{padding:0 4px 0 2px;margin:0;font-size:1.125rem;line-height:1.48;letter-spacing:-.021em;background:transparent;border:0;outline:none;box-shadow:none;resize:none;scrollbar-width:thin}
 .idea-box textarea::placeholder{color:#767982;opacity:1}
 .idea-controls{justify-content:space-between;gap:6px;margin-top:17px}
-.partners{gap:9px;font-size:.875rem;letter-spacing:-.018em}
-.partners .duo .avatar{width:27px;height:27px}
-.partners strong{font-weight:550}
-.partners>span:last-child{color:#676a75;font-size:.8rem}
-.partners>span:last-child::before{content:'·';margin-right:9px}
+.partners{gap:clamp(8px,1.2vw,14px);padding-inline:2px}
+.partners img{width:clamp(19px,4.8vw,24px);height:auto;aspect-ratio:1;object-fit:contain}
 .start-session{padding:0 21px;background:var(--night);color:white;min-height:42px;border-radius:24px;font-weight:570;box-shadow:0 2px 4px #111b2a20}
 .start-session:hover:not(:disabled){background:#353e4c;color:white}
 .motion{width:38px;height:38px;border-radius:50%;position:absolute;bottom:max(24px,env(safe-area-inset-bottom));right:clamp(20px,2.4vw,48px)}
@@ -97,10 +94,6 @@
  .idea-box textarea{font-size:1rem}
  .idea-controls{margin-top:17px}
  .partners{gap:7px}
- .partners strong{display:none}
- .partners .duo .avatar{width:25px;height:25px}
- .partners>span:last-child::before{content:none}
- .partners>span:last-child{font-size:.78rem}
  .start-session{min-height:40px;padding:0 16px;font-size:.87rem}
  .scene{width:min(93%,60cqh);bottom:8.5cqh}
  .motion{bottom:max(14px,env(safe-area-inset-bottom));right:16px;width:34px;height:34px}

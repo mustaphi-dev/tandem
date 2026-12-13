@@ -1,3 +1,4 @@
+import { pairedSession } from './example-fixture.mjs'
 import { sample } from './round-fixture.mjs'
 import { recipients } from '../core/runner.ts'
 import test from 'node:test'
@@ -14,12 +15,12 @@ import {
   replaceMention,
   route,
 } from '../src/models.ts'
-import { add, blank, consolidate, manualPrompt, modes, role } from '../src/workspace.js'
+import { add, consolidate, manualPrompt, modes, role } from '../src/workspace.js'
 import { makeSession, exportTranscript } from '../src/imports/session.js'
 import { parseTranscript } from '../src/imports/parse.ts'
 
 function team() {
-  const s = blank()
+  const s = pairedSession()
   addMember(s, { family: 'Gemini', handle: 'Gemini' }, role('Researcher'))
   s.lead = 'Gemini'
   return s
@@ -27,7 +28,7 @@ function team() {
 const authors = (messages) => messages.map((m) => m.author)
 
 test('an existing two-model session retains its roles, lead and history', () => {
-  const s = blank()
+  const s = pairedSession()
   const before = add(s, 'You', 'Our original idea')
   delete s.team
   s.target = 'Both models'
@@ -119,14 +120,9 @@ test('removal keeps contributions and resets invalid lead/target, including sing
   assert.throws(() => recipients(s, 'Continue'), /Choose a model/)
 })
 
-test('explicit copies retain roles while imported sessions start without participants', () => {
+test('imported sessions start without participants', () => {
   const s = team()
   add(s, 'Gemini', 'Interview ten people.')
-  const fresh = blank(s)
-  assert.equal(fresh.lead, 'Gemini')
-  assert.equal(fresh.messages.length, 0)
-  fresh.roles.Gemini.task = 'Do something different.'
-  assert.notEqual(s.roles.Gemini.task, fresh.roles.Gemini.task)
   const rows = parseTranscript(exportTranscript(s)).chats[0].messages.map((m) => ({ ...m, chosen: true }))
   const imported = makeSession({ title: 'Research', rows, source: { kind: 'file' } })
   assert.deepEqual(memberNames(imported), [])
@@ -151,7 +147,7 @@ for (const mode of Object.keys(modes)) {
 }
 
 test('the complete directory can collaborate without GPT or Claude', async () => {
-  const s = blank()
+  const s = pairedSession()
   for (const { family, role: job } of catalogue.slice(2))
     addMember(s, { family, handle: family }, role(job))
   removeMember(s, 'GPT')

@@ -1,20 +1,20 @@
+import { isUntouched } from './session.ts'
 import type { Agent, Session, Turn, Workspace, Version } from '../core/types.ts'
 import { runRound, recipients, synthesize, type Step } from '../core/runner.ts'
 import { simulateSpeaker, simulatedDraft } from '../core/simulation.ts'
 import { buildPrompt, rate } from '../core/prompt.ts'
-import { freshSession, exampleData, snapshot, titleFrom, role, consolidate } from './workspace.js'
+import { freshSession, snapshot, titleFrom, consolidate } from './workspace.js'
 import {
   availableModels,
   selectConfigured,
   reconcileSession,
-  prepareWorkspace,
   attachNamed,
   isReady,
   selectModels,
 } from './library.js'
-import { member, addMember, route, memberNames, type Range } from './models.ts'
+import { route, type Range } from './models.ts'
 import { accountModels, complete } from './openrouter.ts'
-import { createWriter, localCopy, openWorkspace } from './storage.ts'
+import { createWriter, openWorkspace } from './storage.ts'
 import { panelState } from './shortcuts.js'
 import { openImporter } from './imports/dialog.js'
 import { makeSession } from './imports/session.js'
@@ -34,7 +34,6 @@ export type Modal =
   | 'delete'
   | 'mode'
   | 'importInfo'
-  | 'migrate'
 export type Confirmation = {
   action: () => void
   kind: 'reply' | 'synthesis'
@@ -71,7 +70,7 @@ export class Store {
     this.listeners.forEach((fn) => fn())
   }
   left = !compact()
-  right = !mobile()
+  right = false
   expanded = false
   directory = location.hash === '#integrations'
   modal: Modal | null = null
@@ -84,7 +83,6 @@ export class Store {
   activeRole = ''
   picker: string | null = null
   pendingMention?: Setup['mention']
-  legacy = localCopy()
   run?: {
     id: string
     controller: AbortController
@@ -94,6 +92,7 @@ export class Store {
   }
   constructor(boot: Bootstrap) {
     this.db = boot.db
+    this.right = !mobile() && this.hasDraft
     this.writer = createWriter(boot.records, (msg) => {
       if (msg !== this.error) {
         this.error = msg
@@ -115,6 +114,12 @@ export class Store {
   }
   get session() {
     return this.db.sessions.find((s) => s.id === this.db.active)!
+  }
+  get history() {
+    return this.db.sessions.filter((s) => !isUntouched(s)).sort((a, b) => b.updated - a.updated)
+  }
+  get hasDraft() {
+    return this.session.workingDraft !== undefined || this.session.versions.length > 0
   }
   get pool() {
     return availableModels(this.session, this.db.library) as {
@@ -170,27 +175,16 @@ export class Store {
     this.refresh()
   }
   use = (s: Session) => {
+    const switching = s.id !== this.db.active
     this.db.active = s.id
     sessionStorage.setItem('tandem.active', s.id)
     this.expanded = false
-    if (mobile()) this.right = false
+    if (switching || mobile() || isUntouched(s)) this.right = !mobile() && this.hasDraft
     this.navigate(false)
     requestAnimationFrame(() => document.getElementById('input')?.focus({ preventScroll: true }))
   }
   create = (text = '') => {
-    let s = this.db.sessions.find(
-      (s) =>
-        s.title === 'New session' &&
-        !s.input &&
-        !s.messages.length &&
-        !s.versions.length &&
-        !s.workingDraft &&
-        !s.team.length &&
-        !s.context.brief &&
-        !s.context.constraints &&
-        !s.context.audience &&
-        s.mode === 'Co-create',
-    )
+    let s = this.db.sessions.find(isUntouched)
     if (!s) {
       s = freshSession()
       this.db.sessions.unshift(s)
@@ -200,41 +194,6 @@ export class Store {
       this.input(text)
       this.send()
     }
-  }
-  example = () => {
-    const existing = this.db.sessions.find((s) => s.cover)
-    if (existing) return this.use(existing)
-    const demo = exampleData().sessions[0] as Session
-    for (const m of demo.team) {
-      if (!member(this.db.library, m.handle)) addMember(this.db.library, m, role(demo.roles[m.handle].name))
-    }
-    reconcileSession(demo, this.db.library)
-    this.db.sessions.unshift(demo)
-    this.settings()
-    this.save(demo)
-    this.use(demo)
-  }
-  migrate = () => {
-    if (!this.legacy) return
-    const old = this.legacy
-    prepareWorkspace(old)
-    for (const account of old.accounts)
-      if (!this.db.accounts.some((a) => a.id === account.id)) this.db.accounts.push(account)
-    for (const m of old.library.team)
-      if (!member(this.db.library, m.handle)) addMember(this.db.library, m, old.library.roles[m.handle])
-    for (const s of old.sessions) {
-      if (this.db.sessions.some((t) => t.id === s.id)) continue
-      reconcileSession(s, this.db.library)
-      this.db.sessions.push(s)
-      this.writer.session(s)
-    }
-    this.settings()
-    void this.writer.flush().then(() => {
-      if (this.error) return
-      localStorage.setItem('tandem.migrated', 'true')
-      this.legacy = null
-      this.use(this.db.sessions.find((s) => s.id === old.active) || this.session)
-    })
   }
   backup = () =>
     download(

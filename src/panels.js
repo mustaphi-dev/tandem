@@ -11,11 +11,7 @@ export function helpRows(enter, modifier) {
   ]
   const guide = [
     ['SlidersHorizontal', 'Model roles', 'Choose who starts and what each model does.'],
-    [
-      'AtSign',
-      'Session models',
-      'Choose models below your message or type @name. @all reaches this session.',
-    ],
+    ['AtSign', 'Session models', 'Use @name for one model or @all for the session.'],
     ['MessagesSquare', 'Feedback', 'Use a reply’s ••• menu to ask for a critique.'],
     ['FilePenLine', 'Synthesis', 'Collect replies, edit the draft and save a version.'],
   ]

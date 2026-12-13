@@ -35,7 +35,6 @@ const titles = {
   help: 'Help & shortcuts',
   delete: 'Delete session?',
   importInfo: 'Import details',
-  migrate: 'Bring in previous sessions?',
 }
 export function Dialogs({ store }: { store: Store }) {
   const { modal, db, session: s, message: m, confirmation: c } = store,
@@ -130,7 +129,9 @@ export function Dialogs({ store }: { store: Store }) {
         if (!jobs[who])
           return (
             <div className="modal-body">
-              <p>Choose models in the session picker.</p>
+              <Button variant="outline" onClick={() => store.navigate(true)}>
+                Integrations
+              </Button>
             </div>
           )
         const job = jobs[who],
@@ -223,7 +224,7 @@ export function Dialogs({ store }: { store: Store }) {
               onChange={(e) => setQuery(e.target.value)}
             />
             <div>
-              {db.sessions
+              {store.history
                 .filter((a) =>
                   [a.title, a.context.brief, ...a.messages.map((m) => m.text)].some((t) =>
                     t.toLowerCase().includes(query.toLowerCase()),
@@ -316,11 +317,6 @@ export function Dialogs({ store }: { store: Store }) {
               <Download size={16} />
               Download workspace
             </Button>
-            {store.legacy && (
-              <button type="button" className="option" onClick={() => store.show('migrate')}>
-                Import old workspace
-              </button>
-            )}
             <a
               className="option"
               href="/signout-with-chatgpt?return_to=/"
@@ -337,15 +333,6 @@ export function Dialogs({ store }: { store: Store }) {
             store.settings()
             close()
           },
-        )
-      case 'migrate':
-        return finish(
-          <p>
-            Copy this browser’s previous sessions, profiles and drafts to your private Tandem database. The
-            original copy stays on this device.
-          </p>,
-          'Import sessions',
-          store.migrate,
         )
       case 'message':
         return (
