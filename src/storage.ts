@@ -1,7 +1,14 @@
 import { request, refreshAccount } from './openrouter.ts'
-import type { Settings, Session, Workspace, Turn, Version } from '../core/types.ts'
+import {
+  builtin,
+  type Settings,
+  type Session,
+  type Workspace,
+  type Turn,
+  type Version,
+} from '../core/types.ts'
 import { preferences, newSession, isUntouched, applyDefaults } from './session.ts'
-import { prepareWorkspace } from './library.js'
+import { prepareWorkspace, seedLibrary } from './library.js'
 
 type RecordData = {
   id: string
@@ -28,13 +35,14 @@ export async function openWorkspace() {
   const current = sessionStorage.getItem('tandem.active')
   const db: Workspace = {
     library: settings?.library || { team: [], roles: {} },
-    accounts: settings?.accounts || [],
+    accounts: [builtin, ...(settings?.accounts || []).filter((a) => a.id !== builtin.id)],
     name: settings?.name || display,
     ...prefs,
     sessions,
     active: sessions.find((s) => s.id === current)?.id || sessions[0].id,
   }
   await Promise.allSettled(db.accounts.map((a) => refreshAccount(a.id)))
+  seedLibrary(db.library)
   prepareWorkspace(db)
   for (const s of sessions) if (isUntouched(s)) applyDefaults(s, prefs.defaults)
   return { db, records, hosted }

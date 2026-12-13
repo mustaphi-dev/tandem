@@ -1,4 +1,5 @@
 import {
+  addMember,
   all,
   catalogue,
   removeMember,
@@ -10,6 +11,25 @@ import {
   withoutMentions,
 } from './models.ts'
 import { accountModels, connected } from './openrouter.ts'
+import { builtin } from '../core/types.ts'
+import { role } from './workspace.js'
+
+// A new workspace starts with a small team on the included models.
+const starters = [
+  ['GPT', 'openai/gpt-oss-120b', 'Product strategist'],
+  ['DeepSeek', 'deepseek/deepseek-v3.2', 'Critic'],
+  ['Mistral', 'mistralai/mistral-large-3', 'Editor'],
+]
+export function seedLibrary(library) {
+  if (library.seeded || !connected(builtin.id)) return
+  library.seeded = true
+  for (const [handle, modelId, job] of starters) {
+    const variant = accountModels(builtin.id).find((m) => m.modelId === modelId)
+    if (!variant || library.team.some((a) => a.handle.toLowerCase() === handle.toLowerCase())) continue
+    const { family, name, pricing } = variant
+    addMember(library, { handle, family, accountId: builtin.id, modelId, name, pricing }, role(job))
+  }
+}
 
 const same = (a, b) => a.family === b.family && a.accountId === b.accountId && a.modelId === b.modelId
 export function prepareWorkspace(db) {
@@ -35,7 +55,9 @@ export function prepareWorkspace(db) {
 export function profileStatus(agent) {
   if (!agent.accountId || !agent.modelId) return 'unavailable'
   if (!connected(agent.accountId)) return 'signin'
-  return accountModels(agent.accountId).some((m) => m.modelId === agent.modelId) ? 'ready' : 'unavailable'
+  return accountModels(agent.accountId).some((m) => m.modelId === agent.modelId)
+    ? 'ready'
+    : 'unavailable'
 }
 export function isReady(agent, library) {
   if (!agent) return false
@@ -65,7 +87,8 @@ export function availableModels(session, library) {
   }
   const configured = new Set(library.team.filter((a) => a.accountId).map((a) => a.family))
   for (const { family } of catalogue) {
-    if (!configured.has(family)) pool.setup.push({ agent: { family, handle: family }, status: 'configure' })
+    if (!configured.has(family))
+      pool.setup.push({ agent: { family, handle: family }, status: 'configure' })
   }
   return pool
 }

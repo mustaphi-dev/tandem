@@ -68,6 +68,8 @@ export type Session = Team & {
   draftBase?: { at: number; context: string }
 }
 export type Account = { id: string; name: string }
+// The models every user gets without connecting an account of their own.
+export const builtin = { id: 'tandem', name: 'Tandem' }
 export type SessionDefaults = { mode: string; format: string }
 export type Preferences = {
   timestamps: boolean
@@ -75,7 +77,7 @@ export type Preferences = {
   defaults: SessionDefaults
 }
 export type Settings = Preferences & {
-  library: Team & { retired?: { agent: Agent; job: Role }[] }
+  library: Team & { retired?: { agent: Agent; job: Role }[]; seeded?: boolean }
   accounts: Account[]
   name: string
 }

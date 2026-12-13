@@ -11,7 +11,7 @@ npm ci
 aws amplifygen3 local run
 ```
 
-`local run` starts the local backend (Postgres, sign-in and the Data API) in Docker, applies `migrations/` and starts the Vite dev server on [localhost:5173](http://localhost:5173/). The dev server mounts the API under `/api` and stores the OpenRouter encryption key under `.local/`.
+`local run` starts the local backend (Postgres, sign-in and the Data API) in Docker, applies `migrations/` and starts the Vite dev server on [localhost:5173](http://localhost:5173/). The dev server mounts the API under `/api`. Replies use Amazon Bedrock with your AWS CLI sign-in (`aws login`), in `BEDROCK_REGION` or `us-east-1`.
 
 ```sh
 npm run typecheck
@@ -25,10 +25,10 @@ The tests run the migrations against an in-process Postgres (PGlite) and mock pr
 
 Create an account with your email and a password of at least 10 characters, or sign in from the landing page. **Forgot password?** emails a one-hour reset link. An idea typed on the landing page before signing in opens as your first session.
 
-1. A new account starts with no saved models or conversations. Open **Integrations** to configure a model.
-2. For live models, choose **Accounts → Connect with OpenRouter**. Name the account and approve access on OpenRouter. Review the suggested $1 key limit and one-day expiry there. API usage is billed separately from chat subscriptions. Direct provider logins are not supported.
-3. Choose an account in **Explore**, choose a model, and save its mention name and default role. Use distinct handles for personal and work accounts. Only saved models from connected accounts appear in mentions. Earlier simulated replies keep their labels in history.
-4. Pick one or more saved models below the composer or type `@`. Named mentions attach configured models to the session and address only those models for that turn. `@all` reaches everyone in the session. A missing or disconnected model must be configured or reconnected before it can reply.
+1. A new account starts with three included models in **My models**: @GPT (GPT-OSS 120B, product strategist), @DeepSeek (DeepSeek V3.2, critic) and @Mistral (Mistral Large 3, editor). Send a message and all three take part. There is nothing to connect or pay for.
+2. **Integrations → Explore** lists every included model: GPT-OSS, DeepSeek, Mistral Large and Pixtral, Amazon Nova, Qwen3, Kimi and MiniMax. Nova, Pixtral and Qwen3 VL read photos. Choose a model, then save its mention name and default role.
+3. Pick saved models below the composer or type `@`. Named mentions attach configured models to the session and address only those models for that turn. `@all` reaches everyone in the session.
+4. Included models share a daily allowance of 300,000 tokens per person, shown under **Settings → Included models today**. It resets at midnight UTC.
 5. Use **Model roles** to set responsibilities and speaking order. Save the brief under **Shared context**. The first message only supplies a session title. Co-create, Handoff and Critique run sequentially. Parallel gives everyone the same starting transcript. A failed reply is marked in place and excluded from later prompts.
 6. **Create synthesis** combines takeaways locally. **Update synthesis** adds new takeaways and changes to the brief, keeping earlier edits. The arrow beside the button lets you choose a model to write a draft or rebuild from the conversation. Use the pencil to edit or preview Markdown and version history to restore a previous draft.
 
@@ -42,18 +42,19 @@ Use Command on macOS or Control elsewhere with Shift and **1** for the sidebar, 
 
 The API verifies the Amplify sign-in JWT on every request and scopes all data to that user. Each user has separate sessions, messages, versions and provider credentials. Image requests from the page carry the same short-lived token in a cookie limited to `/api` and to reads. Writes are debounced per record, with append-only turns and versions. Each transaction checks a revision. If two tabs change the same session, download the unsynced copy before reloading. There is no automatic merge or real-time shared editing.
 
-Open **Settings** from the sidebar to edit your name, chat text size and timestamps. Enter sends a message and Shift+Enter adds a line. Choose a default collaboration mode and synthesis format for new sessions. Use **Model accounts** to manage connections and **Sign out** to end the session on this device.
+Open **Settings** from the sidebar to edit your name, chat text size and timestamps. Enter sends a message and Shift+Enter adds a line. Choose a default collaboration mode and synthesis format for new sessions. Use **Sign out** to end the session on this device.
 
 **Settings → Download workspace** exports a JSON snapshot of the current workspace including draft text, conversation history, versions, account labels and model profiles. It excludes keys and sign-in challenges. Treat the download as private. The separate conversation importer accepts transcripts and supported exports, not whole workspace backups.
 
-For live requests, the confirmation dialog shows input length and available per-token rates. A later speaker's prompt can grow as earlier speakers finish. Tandem limits each prompt to 24,000 UTF-16 code units. The model, prompt and authorization are sent to OpenRouter. Review any sensitive material before confirming. Sessions are saved to the server.
+Tandem limits each prompt to 24,000 UTF-16 code units. Prompts and photos for included models go to Amazon Bedrock in the deployment's AWS account. Bedrock does not store them or use them for training. Sessions are saved to the server.
 
 ## Implementation and hosting
 
 - `core/` contains the TypeScript runner, test-only simulation adapter and prompt budget. The runner has no React dependency.
 - `src/` contains the React and Vite client, Radix dialog and button primitives, Lucide controls, LobeHub model logos, CodeMirror editor, Markdown rendering and transcript importer.
-- `server/` contains the Hono API, Drizzle queries, OAuth PKCE flow and the Node entry point. `migrations/` contains the ordered Postgres migrations. The tables live in a private `tandem` schema that only the API server reaches, through `@aws-amplifygen3/db-js`.
-- The app deploys to AWS Amplify Gen 3 with `aws amplifygen3 deploy`. `amplify.jsonc` builds with the Node.js adapter: requests under `/api` run `build/server/node.js` and everything else is served from `build/client`. OpenRouter accounts need a stable, randomly generated 32-byte base64 secret named `TANDEM_KEY` in the environment's variables. Replacing the key requires reauthorizing accounts.
-- OpenRouter redirects to `/api/oauth/callback` on the same origin. A five-minute, one-use challenge binds the callback to the owner and account. The server exchanges the code and stores the issued key encrypted with AES-GCM. Only the account ID returns to the app. Disconnect removes the local encrypted credential. Revoke the issued key in OpenRouter to disable it at the provider.
+- `server/` contains the Hono API, Drizzle queries, the Bedrock catalogue and streaming relay (`bedrock.ts`), the OpenRouter OAuth flow and the Node entry point. `migrations/` contains the ordered Postgres migrations. The tables live in a private `tandem` schema that only the API server reaches, through `@aws-amplifygen3/db-js`.
+- The app deploys to AWS Amplify Gen 3 with `aws amplifygen3 deploy`. `amplify.jsonc` builds with the Node.js adapter: requests under `/api` run `build/server/node.js` and everything else is served from `build/client`. Connect Bedrock once with `aws amplifygen3 integration connect bedrock --name models --app tandem --env preview --env production`. Without `--arn` it covers every model in the catalogue and sets `BEDROCK_REGION`.
+- `TANDEM_MODELS` (comma-separated catalogue IDs) changes the included models. For example, add `anthropic/claude-sonnet-5.5` or `openai/gpt-5.5` once Bedrock grants them to the account. Call a new model once in the Bedrock console first, since Marketplace models subscribe on their first call. `TANDEM_DAILY_TOKENS` (default 300,000) sets the per-person allowance and `TANDEM_GLOBAL_DAILY_TOKENS` (default 6,000,000) caps all users together.
+- For development, personal OpenRouter accounts remain available under **Integrations → Accounts**. That tab appears in the dev server or after `localStorage.setItem('tandem.dev', '1')`. Deployed, it needs a stable, randomly generated 32-byte base64 secret named `TANDEM_KEY`. OpenRouter redirects to `/api/oauth/callback`, where a one-use challenge binds the callback to the owner. The issued key is stored encrypted with AES-GCM.
 
-The app currently supports private individual workspaces. The provider must still authorize each live account. A passing test run does not validate a specific account's billing, model access or live authorization.
+The app currently supports private individual workspaces.

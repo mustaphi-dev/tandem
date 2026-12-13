@@ -7,6 +7,10 @@ import { z } from 'zod'
 import { patchSchema, readWorkspace, writeRecord, type Database } from './database.ts'
 import { start, finish, loadKey, unlink } from './oauth.ts'
 import { BUDGET } from '../core/prompt.ts'
+import { model, modelList, record, relay, usage } from './bedrock.ts'
+import { builtin as included } from '../core/types.ts'
+// Replies on the included account run on this deployment's Bedrock access within a daily allowance.
+const builtin = included.id
 export type Runtime = { db: Database; owner: string; secret: string; display: string; hosted?: boolean }
 const identifier = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/)
 export const api = new Hono<{ Bindings: Runtime }>().basePath('/api')
@@ -35,6 +39,10 @@ api.get('/workspace', async (c) =>
     records: await readWorkspace(c.env.db, c.env.owner),
   }),
 )
+api.get('/usage', async (c) => {
+  const { used, limit } = await usage(c.env.db, c.env.owner)
+  return c.json({ used, limit })
+})
 api.get('/images/:session/:id', async (c) => {
   const { session, id } = c.req.param()
   if (!identifier.safeParse(session).success || !imageKey.test(id)) return c.notFound()
@@ -60,7 +68,8 @@ api.put('/records/:id', async (c) => {
 })
 api.post('/oauth/start', async (c) => {
   const id = identifier.safeParse((await c.req.json()).id)
-  if (!id.success || !c.env.secret) return c.json({ error: 'Sign-in unavailable.' }, 503)
+  if (!id.success || id.data === builtin || !c.env.secret)
+    return c.json({ error: 'Sign-in unavailable.' }, 503)
   return c.json({ url: await start(c.env.db, c.env.owner, id.data, new URL(c.req.url).origin) })
 })
 api.get('/oauth/callback', async (c) => {
@@ -94,6 +103,33 @@ for (const kind of ['reply', 'synthesis', 'models']) {
     if (!identifier.safeParse(input.accountId).success || (!models && !request.success))
       return c.json({ error: 'Invalid model or prompt size.' }, 400)
     const { db, owner, secret } = c.env
+    if (input.accountId === builtin) {
+      if (models) return c.json({ data: modelList() })
+      const languageModel = model(input.model)
+      if (!languageModel) return c.json({ error: 'This model is no longer included.' }, 400)
+      if ((await usage(db, owner)).remaining <= 0)
+        return c.json(
+          { error: 'You’ve used today’s included model allowance. It resets at midnight UTC.' },
+          429,
+        )
+      return new Response(
+        relay(
+          languageModel,
+          request.data!.prompt,
+          request.data!.images,
+          kind === 'reply' ? 3000 : 8000,
+          AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(120000)]),
+          (tokens) => record(db, owner, tokens),
+        ),
+        {
+          headers: {
+            'Content-Type': 'text/event-stream',
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        },
+      )
+    }
     const key = await loadKey(db, owner, input.accountId, secret)
     if (!key) return c.json({ error: 'Sign in to OpenRouter.' }, 401)
     let result

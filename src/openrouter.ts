@@ -8,6 +8,9 @@ export type Variant = ReturnType<typeof liveModels>[number]
 const catalogues = new Map<string, Variant[]>()
 export const connected = (id: string) => catalogues.has(id)
 export const accountModels = (id: string) => catalogues.get(id) || []
+// Personal OpenRouter accounts are a development tool. Set localStorage tandem.dev=1 to show them.
+export const developer = () =>
+  !!import.meta.env?.DEV || globalThis.localStorage?.getItem('tandem.dev') === '1'
 export async function request(
   path: string,
   body?: unknown,

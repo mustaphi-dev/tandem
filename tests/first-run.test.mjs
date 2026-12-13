@@ -3,13 +3,16 @@ import assert from 'node:assert/strict'
 import { openWorkspace } from '../src/storage.ts'
 import { greeting, isUntouched } from '../src/session.ts'
 import { freshSession, add, role } from '../src/workspace.js'
-import { addMember, candidates } from '../src/models.ts'
+import { addMember, candidates, memberNames } from '../src/models.ts'
+import { modelList } from '../server/bedrock.ts'
 import { availableModels, prepareWorkspace } from '../src/library.js'
 
-test('a fresh login has no history, selected team or configured profiles', async (t) => {
-  t.mock.method(globalThis, 'fetch', async (path) => {
-    assert.equal(path, '/api/workspace')
-    return Response.json({ display: 'Jordan Chen', records: [] })
+function freshLogin(t, models) {
+  t.mock.method(globalThis, 'fetch', async (path, init) => {
+    if (path === '/api/workspace') return Response.json({ display: 'Jordan Chen', records: [] })
+    assert.equal(path, '/api/models')
+    assert.equal(JSON.parse(init.body).accountId, 'tandem')
+    return models ? Response.json({ data: models }) : Response.json({ error: 'Down' }, { status: 502 })
   })
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
   Object.defineProperty(globalThis, 'sessionStorage', {
@@ -20,19 +23,35 @@ test('a fresh login has no history, selected team or configured profiles', async
     if (previous) Object.defineProperty(globalThis, 'sessionStorage', previous)
     else delete globalThis.sessionStorage
   })
+}
+
+// Runs first: the model catalogue is kept in memory for the rest of the file.
+test('starter models are not seeded while the included models are unreachable', async (t) => {
+  freshLogin(t)
   const { db } = await openWorkspace()
-  assert.deepEqual(db.accounts, [])
   assert.deepEqual(db.library.team, [])
+  assert.ok(!db.library.seeded)
+  const pool = availableModels(db.sessions[0], db.library)
+  assert.ok(pool.setup.length > 0 && pool.setup.every((item) => item.status === 'configure'))
+})
+
+test('a fresh login starts with included models ready but nothing selected', async (t) => {
+  freshLogin(t, modelList())
+  const { db } = await openWorkspace()
+  assert.deepEqual(db.accounts, [{ id: 'tandem', name: 'Tandem' }])
+  assert.deepEqual(memberNames(db.library), ['GPT', 'DeepSeek', 'Mistral'])
+  assert.ok(db.library.seeded)
   assert.equal(db.sessions.length, 1)
   const [s] = db.sessions
   assert.ok(isUntouched(s))
   assert.deepEqual(s.team, [])
   assert.equal(s.context.brief, '')
   const pool = availableModels(s, db.library)
-  assert.equal(pool.team.length, 0)
-  assert.ok(pool.setup.length > 0 && pool.setup.every((item) => item.status === 'configure'))
-  assert.deepEqual(candidates(pool, 'gpt'), [])
-  assert.deepEqual((await openWorkspace()).db.library.team, [])
+  assert.deepEqual(memberNames(pool), ['GPT', 'DeepSeek', 'Mistral'])
+  assert.deepEqual(
+    candidates(pool, 'gpt').map((c) => c.handle),
+    ['GPT'],
+  )
 })
 
 test('history and earlier sign-ins cannot register profiles for a new owner', () => {

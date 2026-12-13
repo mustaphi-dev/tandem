@@ -1,6 +1,14 @@
 import { exportImages, portableMarkdown } from './images.ts'
 import { isUntouched, newSession, applyDefaults } from './session.ts'
-import type { Agent, Session, Turn, Workspace, Version, Preferences } from '../core/types.ts'
+import {
+  builtin,
+  type Agent,
+  type Session,
+  type Turn,
+  type Workspace,
+  type Version,
+  type Preferences,
+} from '../core/types.ts'
 import { runRound, recipients, synthesize, type Step } from '../core/runner.ts'
 import { buildPrompt, rate } from '../core/prompt.ts'
 import { titleFrom } from './workspace.js'
@@ -302,7 +310,7 @@ export class Store {
     const files = kind === 'reply' ? s.messages.at(-1)?.attachments : undefined
     let shortened = false
     const rows = agents
-      .filter((a) => a.accountId)
+      .filter((a) => a.accountId && a.accountId !== builtin.id)
       .map((a) => {
         const prompt = buildPrompt(s, a, kind)
         if (files?.some((item) => 'text' in item && !prompt.includes(item.text))) shortened = true
@@ -334,6 +342,14 @@ export class Store {
     if ((!s.input.trim() && !s.attachments?.length) || this.run) return
     if (reconcileSession(s, this.db.library)) this.save()
     this.input(s.input)
+    // A first message without a chosen team goes to the ready models in My models.
+    if (!s.team.length && this.pool.team.length)
+      selectModels(
+        s,
+        this.pool,
+        this.pool.team.slice(0, 3).map((a) => a.handle),
+        { keepDraft: true },
+      )
     const result = route({ ...s, setup: this.pool.setup }, s.input)
     if (result.unknown.length || !result.keys.length) {
       this.picker = result.unknown[0] || ''
