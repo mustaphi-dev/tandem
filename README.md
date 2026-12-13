@@ -4,24 +4,22 @@ A private workspace for one person to work with multiple AI models. Start a sess
 
 ## Run locally
 
-Use Node.js 24 and npm. Run these commands from the repository root.
+Use Node.js 24, npm, Docker and the AWS CLI with the Amplify Gen 3 commands. Run these commands from the repository root.
 
 ```sh
 npm ci
-npm run dev
+aws amplifygen3 local run
 ```
 
-Open the URL printed by Vite. The local server uses a single development identity and creates a SQLite database and an encryption key under `.local/`. Keep both files private and together. Keep this server on loopback. It has no user login.
+`local run` starts the local backend (Postgres, sign-in and the Data API) in Docker, applies `migrations/` and starts the Vite dev server on [localhost:5173](http://localhost:5173/). The dev server mounts the API under `/api` and stores the OpenRouter encryption key under `.local/`.
 
 ```sh
 npm run typecheck
 npm test
 npm run build
-npm run test:worker
-npm start
 ```
 
-The last command runs the built client and Hono API on [localhost](http://127.0.0.1:3000/). The tests use temporary databases and mocked provider responses. The Worker smoke test runs the built bundle against an in-memory SQLite adapter.
+The tests run the migrations against an in-process Postgres (PGlite) and mock provider responses. `npm run build` writes the client to `build/client` and the API server to `build/server/node.js`.
 
 ## Get started
 
@@ -52,9 +50,8 @@ For live requests, the confirmation dialog shows input length and available per-
 
 - `core/` contains the TypeScript runner, test-only simulation adapter and prompt budget. The runner has no React dependency.
 - `src/` contains the React and Vite client, Radix dialog and button primitives, Lucide controls, LobeHub model logos, CodeMirror editor, Markdown rendering and transcript importer.
-- `server/` contains the Hono API, Drizzle queries, OAuth PKCE flow, Node adapter and private Worker entry point. `drizzle/` contains ordered SQLite migrations.
-- `npm run build` produces `build/client` for Node and a self-contained Worker under `dist/server`. The hosted deployment binds D1 as `DB` and uses a stable, randomly generated 32-byte base64 secret named `TANDEM_KEY`. Keep that value in the host's secret store. Replacing the key requires reauthorizing accounts unless existing credentials are re-encrypted.
-- The Worker relies on the private host to authenticate requests, strip untrusted identity headers and supply `oai-authenticated-user-id`. Use a trusted authentication gateway before deploying elsewhere. Apply the migrations before serving requests. The hosted API rejects anonymous requests.
+- `server/` contains the Hono API, Drizzle queries, OAuth PKCE flow and the Node entry point. `migrations/` contains the ordered Postgres migrations. The tables live in a private `tandem` schema that only the API server reaches, through `@aws-amplifygen3/db-js`.
+- The app deploys to AWS Amplify Gen 3 with `aws amplifygen3 deploy`. `amplify.jsonc` builds with the Node.js adapter: requests under `/api` run `build/server/node.js` and everything else is served from `build/client`. OpenRouter accounts need a stable, randomly generated 32-byte base64 secret named `TANDEM_KEY` in the environment's variables. Replacing the key requires reauthorizing accounts.
 - OpenRouter redirects to `/api/oauth/callback` on the same origin. A five-minute, one-use challenge binds the callback to the owner and account. The server exchanges the code and stores the issued key encrypted with AES-GCM. Only the account ID returns to the app. Disconnect removes the local encrypted credential. Revoke the issued key in OpenRouter to disable it at the provider.
 
 The app currently supports private individual workspaces. The provider must still authorize each live account. A passing test run does not validate a specific account's billing, model access or live authorization.

@@ -36,7 +36,7 @@ api.get('/images/:session/:id', async (c) => {
   const { session, id } = c.req.param()
   if (!identifier.safeParse(session).success || !imageKey.test(id)) return c.notFound()
   const [[row]] = await c.env.db.atomic([
-    sql`select data from draft_images where owner=${c.env.owner} and session=${session} and id=${id}`,
+    sql`select data from tandem.draft_images where owner=${c.env.owner} and session=${session} and id=${id}`,
   ])
   const data = String(row?.data || '')
   const mime = imageMime(data)

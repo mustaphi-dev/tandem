@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { sqlite } from '../server/local.ts'
+import { memoryDatabase } from '../server/memory.ts'
 import { api } from '../server/api.ts'
 import { openWorkspace, createWriter } from '../src/storage.ts'
 import { isUntouched, newSession, preferences } from '../src/session.ts'
@@ -10,7 +10,7 @@ import { runRound } from '../core/runner.ts'
 import { exampleData, pairedSession } from './example-fixture.mjs'
 
 test('preferences persist per owner, apply to new sessions, and leave existing work intact', async (t) => {
-  const runtime = { owner: 'account-a', display: 'Original', db: sqlite(), secret: '', hosted: true }
+  const runtime = { owner: 'account-a', display: 'Original', db: await memoryDatabase(), secret: '', hosted: true }
   t.mock.method(globalThis, 'fetch', (path, init) => api.request(path, init, runtime))
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
   Object.defineProperty(globalThis, 'sessionStorage', {

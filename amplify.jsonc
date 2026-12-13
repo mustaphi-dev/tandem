@@ -1,0 +1,22 @@
+{
+  "name": "tandem",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    "install": "npm ci",
+    // Requests under /api go to the Node server; everything else is the Vite build.
+    "build": "npx @aws-amplifygen3/adapter-nodejs build --entrypoint build/server/node.js --route /api --static-dir build/client",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "appName": "Tandem",
+      "emailAndPassword": {
+        "enabled": true,
+        "minPasswordLength": 10
+      }
+    }
+  }
+}

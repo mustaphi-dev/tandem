@@ -11,7 +11,7 @@ import { beginEdit, discardDraft, commitDraft } from '../src/editor.ts'
 import { savedCover, imageSource, imageMime } from '../core/images.ts'
 import { portableMarkdown } from '../src/images.ts'
 import { createWriter } from '../src/storage.ts'
-import { sqlite } from '../server/local.ts'
+import { memoryDatabase } from '../server/memory.ts'
 import { api } from '../server/api.ts'
 
 const id = 'f7a33abd01342afe'
@@ -99,7 +99,7 @@ test('cover-only changes version correctly, cancel and restore keep the original
 })
 
 test('attachments persist once, are private per session and owner, and follow deletion and stale-write guards', async (t) => {
-  const runtime = { owner: 'user-a', display: 'A', db: sqlite(), secret: '' }
+  const runtime = { owner: 'user-a', display: 'A', db: await memoryDatabase(), secret: '' }
   const log = []
   t.mock.method(globalThis, 'fetch', async (path, init) => {
     if (init.body) log.push(JSON.parse(init.body))

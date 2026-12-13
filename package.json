@@ -8,13 +8,13 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/worker.mjs",
-    "start": "node server/node.ts",
+    "build": "vite build && vite build --ssr server/node.ts --outDir build/server --emptyOutDir",
+    "start": "node build/server/node.js",
     "typecheck": "tsc --noEmit",
-    "test:worker": "node --test scripts/check-worker.mjs",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
+    "@aws-amplifygen3/db-js": "^1.0.0",
     "@codemirror/commands": "^6.8.1",
     "@codemirror/lang-markdown": "^6.3.4",
     "@codemirror/state": "^6.5.2",
@@ -28,6 +28,7 @@
     "drizzle-orm": "^0.45.4",
     "hono": "^4.10.0",
     "lucide-react": "^0.577.0",
+    "pg": "^8.23.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-markdown": "^10.1.0",
@@ -36,12 +37,12 @@
     "zod": "^4.1.0"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20260401.0",
+    "@electric-sql/pglite": "^0.6.3",
     "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@types/three": "0.180.0",
-    "esbuild": "^0.27.0",
     "prettier": "^3.6.2",
     "typescript": "~5.9.3",
     "vite": "^7.3.0"
