@@ -14,22 +14,24 @@ test('Each provider can hand off the current role without sending a request', ()
       addMember(session, { handle: family, family }, { name: 'Editor', task: 'Review for ' + family })
     assert.ok(manualPrompt(session, family).includes(session.roles[family].task))
   }
-  assert.match(JSON.stringify(helpRows(true, 'Ctrl').guide), /@all/)
+  assert.match(JSON.stringify(helpRows('Ctrl').guide), /@all/)
 })
 
-test('Shortcuts use the current Send with Enter preference and platform modifier', () => {
+test('Enter sends, Shift+Enter inserts a line, and save uses the platform modifier', () => {
   for (const modifier of ['Ctrl', '⌘']) {
-    for (const enter of [true, false]) {
-      const { keys } = helpRows(enter, modifier)
-      assert.deepEqual(
-        keys.find((k) => k[0] === 'Send message').slice(1),
-        enter ? ['Enter'] : [modifier, 'Enter'],
-      )
-      assert.deepEqual(
-        keys.find((k) => k[0] === 'Save synthesis'),
-        ['Save synthesis', modifier, 'S'],
-      )
-    }
+    const { keys } = helpRows(modifier)
+    assert.deepEqual(
+      keys.find(([label]) => label === 'Send message'),
+      ['Send message', 'Enter'],
+    )
+    assert.deepEqual(
+      keys.find(([label]) => label === 'New line'),
+      ['New line', 'Shift', 'Enter'],
+    )
+    assert.deepEqual(
+      keys.find(([label]) => label === 'Save synthesis'),
+      ['Save synthesis', modifier, 'S'],
+    )
   }
 })
 

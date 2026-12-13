@@ -26,12 +26,15 @@ test('production assets, private identity and D1 session writes work together', 
   assert.ok(js)
   assert.match((await call(js)).headers.get('content-type'), /javascript/)
   const bundle = await (await call(js)).text()
-  assert.ok(!/Test with simulated replies|I’d start here\.|simulatedDraft/.test(bundle))
+  assert.ok(!/Send with Enter|Test with simulated replies|I’d start here\.|simulatedDraft/.test(bundle))
   assert.equal((await call('/api/workspace')).status, 401)
   const path = '/api/records/one'
+  const imageId = '7ace16631afc1234'
+  const cover = readFileSync('public/assets/roam.webp')
   const body = JSON.stringify({
     revision: '',
-    metadata: { title: 'First session' },
+    metadata: { title: 'First session', images: { [imageId]: '' } },
+    uploads: { [imageId]: 'data:image/webp;base64,' + cover.toString('base64') },
     messages: [{ id: 'a', author: 'You', text: 'Hello' }],
     versions: [{ number: 1, text: '# Draft', time: 42, tag: 'Manual' }],
   })
@@ -42,5 +45,15 @@ test('production assets, private identity and D1 session writes work together', 
   assert.equal(hosted, true)
   assert.equal(records[0].messages[0].text, 'Hello')
   assert.equal(records[0].versions[0].text, '# Draft')
+  const imageUrl = '/api/images/one/' + imageId
+  const stored = await call(imageUrl, { headers })
+  assert.equal(stored.headers.get('Content-Type'), 'image/webp')
+  assert.equal(stored.headers.get('Cache-Control'), 'no-store')
+  assert.deepEqual(Buffer.from(await stored.arrayBuffer()), cover)
+  assert.equal((await call(imageUrl)).status, 401)
+  assert.equal(
+    (await call(imageUrl, { headers: { ...headers, 'oai-authenticated-user-id': 'other' } })).status,
+    404,
+  )
   sqlite.close()
 })

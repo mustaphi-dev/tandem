@@ -1,3 +1,4 @@
+import { exportImages, portableMarkdown } from './images.ts'
 import { isUntouched, newSession, applyDefaults } from './session.ts'
 import type { Agent, Session, Turn, Workspace, Version, Preferences } from '../core/types.ts'
 import { runRound, recipients, synthesize, type Step } from '../core/runner.ts'
@@ -218,11 +219,27 @@ export class Store {
       this.send()
     }
   }
-  backup = () =>
-    download(
-      { format: 'tandem-workspace-v2', exported: new Date().toISOString(), ...this.db },
-      'tandem-workspace.json',
-    )
+  backup = async () => {
+    try {
+      const db = structuredClone(this.db)
+      for (const s of db.sessions) if (s.images) s.images = await exportImages(s)
+      download(
+        { format: 'tandem-workspace-v2', exported: new Date().toISOString(), ...db },
+        'tandem-workspace.json',
+      )
+    } catch (e) {
+      this.toast((e as Error).message)
+    }
+  }
+  markdown = async (s: Session, intro = '') => {
+    const v = s.versions.at(-1)
+    try {
+      const draft = v ? await portableMarkdown(s, v) : ''
+      download(intro + draft, s.title + '.md')
+    } catch (e) {
+      this.toast((e as Error).message)
+    }
+  }
   importChat = (preferNew = false) => {
     this.show(null)
     if (compact()) this.left = false

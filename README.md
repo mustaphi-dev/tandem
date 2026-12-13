@@ -32,13 +32,17 @@ The last command runs the built client and Hono API on [localhost](http://127.0.
 5. Use **Model roles** to set responsibilities and speaking order. Save the brief under **Shared context**. The first message only supplies a session title. Co-create, Handoff and Critique run sequentially. Parallel gives everyone the same starting transcript. A failed reply is marked in place and excluded from later prompts.
 6. **Create synthesis** combines takeaways locally. **Update synthesis** adds new takeaways and changes to the brief, keeping earlier edits. The arrow beside the button lets you choose a model to write a draft or rebuild from the conversation. Use the pencil to edit or preview Markdown and version history to restore a previous draft.
 
+In **Synthesis → Edit**, select text and use the formatting bar. Bold and italic also support Cmd/Ctrl+B and Cmd/Ctrl+I. **Insert image** places an image at the cursor. Click an inline image to edit its Markdown or delete it. **Add cover** places a wide image above the title. You can also paste or drop an inline image. PNG, JPEG and WebP files up to 15 MB are resized and re-encoded before storage. Preview checks the layout and Save changes creates a version.
+
+Uploaded files are private to the session owner. Markdown downloads embed images and workspace backups include uploaded files. Model prompts can include the image description and relative Markdown reference. They do not include the uploaded bytes.
+
 Use Command on macOS or Control elsewhere with Shift and **1** for the sidebar, **2** for synthesis or **0** for both. Command or Control with **K** opens and focuses session search. Press it again to close search. Command or Control with **S** saves an open draft.
 
 ## Storage and privacy
 
 The private hosted app uses the signed-in site identity. Each user has separate sessions, messages, versions and provider credentials. Writes are debounced per record, with append-only turns and versions. Each transaction checks a revision. If two tabs change the same session, download the unsynced copy before reloading. There is no automatic merge or real-time shared editing.
 
-Open **Settings** from the sidebar to edit your name, chat text size, timestamps and Enter key behavior. Choose a default collaboration mode and synthesis format for new sessions. Use **Model accounts** to manage connections.
+Open **Settings** from the sidebar to edit your name, chat text size and timestamps. Enter sends a message and Shift+Enter adds a line. Choose a default collaboration mode and synthesis format for new sessions. Use **Model accounts** to manage connections.
 
 **Settings → Download workspace** exports a JSON snapshot of the current workspace including draft text, conversation history, versions, account labels and model profiles. It excludes keys and sign-in challenges. Treat the download as private. The separate conversation importer accepts transcripts and supported exports, not whole workspace backups.
 

@@ -1,0 +1,39 @@
+import type { Session, Version } from './types.ts'
+
+export const imageKey = /^[a-f0-9]{16}$/
+export const imageLimit = 600_000
+// Only accept our re-encoded raster files, never HTML, SVG or a remote URL.
+export function imageMime(value: string) {
+  if (value.length > imageLimit) return
+  const parts = /^data:image\/(webp|png);base64,([a-zA-Z0-9+/]+={0,2})$/.exec(value)
+  if (!parts || parts[2].length % 4) return
+  const header = atob(parts[2].slice(0, 24))
+  if (parts[1] === 'webp' && header.startsWith('RIFF') && header.slice(8, 12) === 'WEBP')
+    return 'image/webp'
+  if (parts[1] === 'png' && header.startsWith('\x89PNG\r\n\x1a\n')) return 'image/png'
+}
+export function imageId(src: string) {
+  return /^images\/([a-f0-9]{16})$/.exec(src)?.[1]
+}
+export function imageSource(s: Session, id: string) {
+  if (!imageKey.test(id) || !s.images || !Object.hasOwn(s.images, id)) return
+  const data = s.images[id]
+  if (data) return imageMime(data) ? data : undefined
+  return '/api/images/' + encodeURIComponent(s.id) + '/' + id
+}
+export const savedCover = (s: Session, v = s.versions.at(-1)) => v?.cover ?? !!s.cover
+export function coverSource(s: Session, cover: Version['cover']) {
+  return cover === true ? '/assets/roam.webp' : cover ? imageSource(s, cover) : undefined
+}
+
+// Keep files referenced by any saved version, including versions before a restore.
+// A draft retains all of its uploads until editing ends, so Undo can recover them.
+export function pruneImages(s: Session) {
+  if (!s.images || s.workingDraft !== undefined) return
+  const used = new Set<string>()
+  for (const v of s.versions) {
+    if (typeof v.cover === 'string') used.add(v.cover)
+    for (const match of v.text.matchAll(/images\/([a-f0-9]{16})/g)) used.add(match[1])
+  }
+  for (const id of Object.keys(s.images)) if (!used.has(id)) delete s.images[id]
+}

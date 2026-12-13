@@ -62,11 +62,12 @@ export function snapshot(
   s,
   text,
   tag,
-  base = { at: s.messages.length, context: JSON.stringify(s.context) },
+  base = { at: s.messages.length, context: JSON.stringify(s.context), cover: latest(s)?.cover ?? !!s.cover },
 ) {
   const v = {
     text: text.trim(),
     tag,
+    cover: base.cover ?? !!s.cover,
     at: base.at,
     context: base.context,
     number: s.versions.length + 1,

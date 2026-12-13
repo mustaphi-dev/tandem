@@ -358,7 +358,7 @@ export function Composer({ store }: { store: Store }) {
                 return
               }
             }
-            if (e.key === 'Enter' && !e.shiftKey && (store.db.enter || e.metaKey || e.ctrlKey)) {
+            if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault()
               setRange(null)
               store.send()

@@ -1,3 +1,4 @@
+import { savedCover, pruneImages } from '../core/images.ts'
 import { consolidate, dirty, snapshot } from './workspace.js'
 import type { Session } from '../core/types.ts'
 const combined = 'Combined takeaways'
@@ -25,7 +26,11 @@ export function combineTakeaways(s: Session, rebuild = false) {
   // Consecutive brief-only updates replace the last generated brief in the new
   // version. Never step past a manual edit, model draft, or new conversation.
   if (!rebuild && versions.at(-1)?.context !== JSON.stringify(s.context)) {
-    while (end > 1 && versions[end - 1].tag === combined && versions[end - 1].at === versions[end - 2].at)
+    while (
+      end > 1 &&
+      versions[end - 1].tag === combined &&
+      versions[end - 1].at === versions[end - 2].at
+    )
       end--
   }
   const source = end === versions.length ? s : { ...s, versions: versions.slice(0, end) }
@@ -39,19 +44,27 @@ export function commitDraft(s: Session) {
   const text = s.workingDraft?.trim()
   if (!text) return false
   const v = s.versions.at(-1)
-  if (text !== v?.text)
-    snapshot(
-      s,
-      text,
-      'Manual edit',
-      s.draftBase ?? { at: v?.at ?? s.messages.length, context: v?.context ?? JSON.stringify(s.context) },
-    )
+  const cover = s.draftCover ?? savedCover(s)
+  if (text !== v?.text || cover !== savedCover(s))
+    snapshot(s, text, 'Manual edit', {
+      ...(s.draftBase ?? {
+        at: v?.at ?? s.messages.length,
+        context: v?.context ?? JSON.stringify(s.context),
+      }),
+      cover,
+    })
+  discardDraft(s)
+  return true
+}
+export function discardDraft(s: Session) {
   delete s.workingDraft
   delete s.draftBase
-  return true
+  delete s.draftCover
+  pruneImages(s)
 }
 export function beginEdit(s: Session) {
   const v = s.versions.at(-1)
+  s.draftCover = savedCover(s)
   s.draftBase = { at: v?.at ?? s.messages.length, context: v?.context ?? JSON.stringify(s.context) }
   s.workingDraft = v?.text ?? '# ' + (s.title === 'New session' ? s.context.format : s.title) + '\n\n'
 }

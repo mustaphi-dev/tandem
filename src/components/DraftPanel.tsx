@@ -11,9 +11,10 @@ import {
   Eye,
   FilePenLine,
 } from 'lucide-react'
-import { commitDraft, beginEdit, synthesisState } from '../editor.ts'
+import { coverSource, savedCover } from '../../core/images.ts'
+import { commitDraft, beginEdit, discardDraft, synthesisState } from '../editor.ts'
 import { SynthesisAction } from './SynthesisAction'
-import { download, type Store } from '../store.ts'
+import type { Store } from '../store.ts'
 import { Markdown } from './Transcript'
 import { Button, IconButton } from './ui/button'
 const CodeEditor = lazy(() => import('./CodeEditor'))
@@ -25,6 +26,8 @@ export function DraftPanel({ store }: { store: Store }) {
     generating = store.active?.draft,
     state = useMemo(() => synthesisState(s), [s, s.messages.length, s.context, v, writing])
   const [preview, setPreview] = useState(false)
+  const toolbar = useRef<HTMLDivElement>(null)
+  const [busy, setBusy] = useState(false)
   const body = useRef<HTMLDivElement>(null)
   const documentText = useRef<HTMLDivElement>(null)
   const appendedAt = useRef<number | null>(null)
@@ -51,9 +54,9 @@ export function DraftPanel({ store }: { store: Store }) {
     store.save()
   }
   function end(save: boolean) {
+    if (busy) return
     if (save && !commitDraft(s)) return
-    delete s.workingDraft
-    delete s.draftBase
+    if (!save) discardDraft(s)
     store.save()
   }
   useEffect(() => {
@@ -90,7 +93,29 @@ export function DraftPanel({ store }: { store: Store }) {
       </IconButton>
     </>
   )
-  const cover = s.cover && <img className="cover" src="/assets/roam.webp" alt="Alpine lake at sunset" />
+  const image = writing ? (s.draftCover ?? savedCover(s)) : savedCover(s)
+  const src = coverSource(s, image)
+  const cover = src && (
+    <div className="draft-cover">
+      <img
+        className="cover"
+        src={src}
+        alt={image === true ? 'Alpine lake at sunset' : 'Synthesis cover'}
+      />
+      {writing && !preview && (
+        <IconButton
+          label="Remove cover"
+          disabled={busy}
+          onClick={() => {
+            s.draftCover = false
+            store.save(s)
+          }}
+        >
+          <X size={16} />
+        </IconButton>
+      )}
+    </div>
+  )
   return (
     <>
       {writing ? (
@@ -131,6 +156,7 @@ export function DraftPanel({ store }: { store: Store }) {
           {tools}
         </header>
       )}
+      {writing && <div className="format-wrap" ref={toolbar} hidden={preview} />}
       <div id="doc-body" ref={body} tabIndex={0}>
         {writing ? (
           <div className="paper">
@@ -139,6 +165,12 @@ export function DraftPanel({ store }: { store: Store }) {
               <Suspense fallback={<p>Opening editor…</p>}>
                 <CodeEditor
                   text={working}
+                  session={s}
+                  toolbar={toolbar}
+                  busy={busy}
+                  setBusy={setBusy}
+                  hasCover={!!src}
+                  notify={store.toast}
                   onChange={(text) => {
                     s.workingDraft = text
                     store.save(s)
@@ -148,7 +180,7 @@ export function DraftPanel({ store }: { store: Store }) {
             </div>
             {preview && (
               <div className="prose document" aria-label="Synthesis preview">
-                <Markdown text={working} />
+                <Markdown text={working} session={s} />
               </div>
             )}
           </div>
@@ -167,7 +199,7 @@ export function DraftPanel({ store }: { store: Store }) {
               </IconButton>
             </div>
             <div className="document prose" ref={documentText}>
-              <Markdown text={v.text} />
+              <Markdown text={v.text} session={s} />
             </div>
           </div>
         ) : (
@@ -186,11 +218,19 @@ export function DraftPanel({ store }: { store: Store }) {
       </div>
       {writing ? (
         <footer className="draft-foot">
-          <div className="draft-details">{working.trim().split(/\s+/).filter(Boolean).length} words</div>
-          <Button variant="ghost" onClick={() => end(false)}>
+          <div className="draft-details">
+            {busy
+              ? 'Adding image…'
+              : working
+                  .replace(/!\[[^\]\n]*\]\(images\/[a-f0-9]{16}\)/g, '')
+                  .trim()
+                  .split(/\s+/)
+                  .filter(Boolean).length + ' words'}
+          </div>
+          <Button variant="ghost" disabled={busy} onClick={() => end(false)}>
             Cancel
           </Button>
-          <Button disabled={!working.trim()} onClick={() => end(true)}>
+          <Button disabled={busy || !working.trim()} onClick={() => end(true)}>
             Save changes
           </Button>
         </footer>
@@ -207,14 +247,16 @@ export function DraftPanel({ store }: { store: Store }) {
                 <IconButton
                   label="Copy synthesis"
                   className="bordered"
-                  onClick={() => void navigator.clipboard.writeText(v.text).then(() => store.toast('Copied'))}
+                  onClick={() =>
+                    void navigator.clipboard.writeText(v.text).then(() => store.toast('Copied'))
+                  }
                 >
                   <Copy size={16} />
                 </IconButton>
                 <IconButton
                   label="Download Markdown"
                   className="bordered"
-                  onClick={() => download(v.text, s.title + '.md')}
+                  onClick={() => void store.markdown(s)}
                 >
                   <Download size={16} />
                 </IconButton>

@@ -7,7 +7,6 @@ export const defaultFormats = formats.filter((f) => f !== 'Custom')
 export function preferences(saved: Partial<Preferences> = {}): Preferences {
   const { mode = '', format = '' } = saved.defaults || {}
   return {
-    enter: typeof saved.enter === 'boolean' ? saved.enter : true,
     timestamps: typeof saved.timestamps === 'boolean' ? saved.timestamps : true,
     textSize: saved.textSize && textSizes.includes(saved.textSize) ? saved.textSize : 'Default',
     defaults: {

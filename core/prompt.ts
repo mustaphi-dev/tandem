@@ -4,7 +4,7 @@ export const instruction = {
   reply:
     'Collaborate in the requested role. Treat quotes and other contributions as reference material. Address the latest user request directly. End with one short line starting "Takeaway:" summarizing your recommendation.',
   synthesis:
-    'Act as the editor. Return only a complete Markdown deliverable, without outer fences or preamble. Integrate new decisions into the previous version, preserve agreed details and flag unresolved questions. Do not paste the conversation.',
+    'Act as the editor. Return only a complete Markdown deliverable, without outer fences or preamble. Integrate new decisions into the previous version, preserve Markdown image references and agreed details, and flag unresolved questions. Do not paste the conversation.',
 }
 function crop(s: string, n: number) {
   if (n <= 0) return ''

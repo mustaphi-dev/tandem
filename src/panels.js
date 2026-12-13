@@ -1,9 +1,9 @@
 import { panelKeys } from './shortcuts.js'
 
-export function helpRows(enter, modifier) {
+export function helpRows(modifier) {
   const keys = [
     ['Search sessions', modifier, 'K'],
-    ['Send message', ...(enter ? [] : [modifier]), 'Enter'],
+    ['Send message', 'Enter'],
     ['New line', 'Shift', 'Enter'],
     ['Save synthesis', modifier, 'S'],
     ...panelKeys.map(({ digit, label }) => [label, modifier, 'Shift', digit]),

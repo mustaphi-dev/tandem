@@ -133,7 +133,6 @@ function App({ store }: { store: Store }) {
       onResize: () => {},
     })
     mountWelcome({
-      enter: () => store.db.enter,
       title: () => store.pageTitle + ' · Tandem',
       home: () => store.show(null),
       open: store.openRoute,

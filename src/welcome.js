@@ -2,7 +2,7 @@ import {modelMark} from './marks.ts';
 import {companions} from './companions.js';
 
 // The landing page and workspace share the same live session, even on Back.
-export function mountWelcome({enter,open,begin,home,title}){
+export function mountWelcome({open,begin,home,title}){
   const page=document.getElementById('welcome');
   const workspace=document.getElementById('workspace');
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -126,10 +126,8 @@ export function mountWelcome({enter,open,begin,home,title}){
   };
   idea.onkeydown=event=>{
     if(event.key!=='Enter'||event.shiftKey||event.isComposing)return;
-    if(enter()||event.metaKey||event.ctrlKey){
-      event.preventDefault();
-      form.requestSubmit();
-    }
+    event.preventDefault();
+    form.requestSubmit();
   };
   render();
   return {goHome,goToWorkspace};

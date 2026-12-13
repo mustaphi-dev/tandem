@@ -57,3 +57,23 @@
  .draft-source label{margin-inline:auto}
  .view-switch button{padding-block:6px}
 }
+
+/* A single formatting row remains within reach, independently of document scroll. */
+.format-wrap{flex:none;min-width:0;border-bottom:1px solid var(--stroke)}
+.format-bar{display:flex;align-items:center;gap:2px;min-height:48px;max-width:840px;margin:auto;padding:6px 12px}
+.format-bar button{height:32px;flex:0 0 32px;gap:4px;border-radius:7px;color:#535361}
+.format-bar .style-picker{flex-basis:46px;font-size:.94rem;letter-spacing:-.04em}
+.format-bar button:hover:not(:disabled),.format-bar button[data-state=open]{background:#f1effa;color:#6244d5}
+.format-bar svg{width:17px;height:17px;stroke-width:1.9}
+.format-bar .style-picker svg{width:13px}
+.format-bar>span{width:1px;height:17px;background:#dedee7;flex:none;margin-inline:5px}
+.format-menu{width:184px}
+.draft-cover{position:relative}
+.draft-cover button{position:absolute;top:10px;right:10px;background:#fffffff0;box-shadow:0 1px 5px #21212a20;color:#353542;border-radius:50%}
+.draft-image{display:block;max-width:100%;height:auto;border-radius:10px;margin:12px auto;object-fit:contain}
+.cm-editor .image-block{display:block;width:100%;background:transparent;padding-block:4px;cursor:text}
+.cm-editor .image-block .draft-image{margin-block:0}
+.cm-editor .image-block:hover:not(:disabled){background:transparent}
+.cm-editor .image-block:hover img{outline:2px solid #b5a2ff}
+.format-bar button:disabled{opacity:.35}
+@media(max-height:600px){.format-bar{min-height:38px;padding-block:3px}}

@@ -54,16 +54,26 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
       queue.delete(id)
       const cursor = cursors.get(id) || { revision: '', messages: 0, versions: 0 }
       const { messages = [], versions = [], ...metadata } = (value || {}) as Partial<Session>
+      const images = metadata.images
+      const uploads = images
+        ? Object.fromEntries(Object.entries(images).filter(([, data]) => data))
+        : undefined
+      if (images) metadata.images = Object.fromEntries(Object.keys(images).map((id) => [id, '']))
       const next = { revision: '', messages: messages.length, versions: versions.length }
       const body = {
         revision: cursor.revision,
         metadata: value ? metadata : null,
+        uploads,
         messages: messages.slice(cursor.messages),
         versions: versions.slice(cursor.versions),
       }
       try {
         const result = await request('records/' + id, body, undefined, 'PUT')
         next.revision = (await result.json()).revision
+        if (images && uploads)
+          for (const key of Object.keys(uploads)) {
+            if (images[key] === uploads[key]) images[key] = ''
+          }
         cursors.set(id, next)
       } catch (e) {
         if (!queue.has(id)) queue.set(id, value)

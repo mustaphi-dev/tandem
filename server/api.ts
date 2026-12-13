@@ -1,3 +1,5 @@
+import { sql } from 'drizzle-orm'
+import { imageKey, imageMime } from '../core/images.ts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
@@ -29,6 +31,20 @@ api.get('/workspace', async (c) =>
     records: await readWorkspace(c.env.db, c.env.owner),
   }),
 )
+api.get('/images/:session/:id', async (c) => {
+  const { session, id } = c.req.param()
+  if (!identifier.safeParse(session).success || !imageKey.test(id)) return c.notFound()
+  const [[row]] = await c.env.db.atomic([
+    sql`select data from draft_images where owner=${c.env.owner} and session=${session} and id=${id}`,
+  ])
+  const data = String(row?.data || '')
+  const mime = imageMime(data)
+  if (!mime) return c.notFound()
+  c.header('Content-Type', mime)
+  c.header('X-Content-Type-Options', 'nosniff')
+  c.header('Cross-Origin-Resource-Policy', 'same-origin')
+  return c.body(Uint8Array.from(atob(data.slice(data.indexOf(',') + 1)), (char) => char.charCodeAt(0)))
+})
 api.put('/records/:id', async (c) => {
   const patch = patchSchema.safeParse(await c.req.json())
   const id = identifier.safeParse(c.req.param('id'))

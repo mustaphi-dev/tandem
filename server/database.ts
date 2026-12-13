@@ -2,6 +2,7 @@ import { drizzle, type RemoteCallback } from 'drizzle-orm/sqlite-proxy'
 import { sqliteTable, text, integer, SQLiteSyncDialect } from 'drizzle-orm/sqlite-core'
 import { eq, and, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
+import { imageKey, imageMime } from '../core/images.ts'
 const owner = () => text('owner').notNull()
 const sessions = sqliteTable('sessions', {
   owner: owner(),
@@ -34,12 +35,23 @@ export type Database = ReturnType<typeof database>
 export const patchSchema = z.object({
   revision: z.string().max(64),
   metadata: z.record(z.string(), z.unknown()).nullable(),
+  uploads: z
+    .record(
+      z.string().regex(imageKey),
+      z.string().refine((value) => !!imageMime(value)),
+    )
+    .optional(),
   messages: z
     .array(z.object({ id: z.string(), author: z.string(), text: z.string() }).passthrough())
     .max(5000),
   versions: z.array(
     z
-      .object({ number: z.number().int().positive(), tag: z.string(), time: z.number(), text: z.string() })
+      .object({
+        number: z.number().int().positive(),
+        tag: z.string(),
+        time: z.number(),
+        text: z.string(),
+      })
       .passthrough(),
   ),
 })
@@ -66,11 +78,25 @@ export async function writeRecord(db: Database, user: string, id: string, patch:
   const guard = sql`exists (select 1 from sessions where ${match})`
   const queries: SQL[] = [first.getSQL()]
   if (!metadata) {
-    for (const table of ['turns', 'versions'])
+    for (const table of ['turns', 'versions', 'draft_images'])
       queries.push(
         sql`delete from ${sql.identifier(table)} where owner=${user} and session=${id} and ${guard}`,
       )
   } else {
+    // A file and the draft that references it commit under the same revision guard.
+    const images = patch.metadata?.images
+    if (images && typeof images === 'object') {
+      const keep = JSON.stringify(Object.keys(images))
+      queries.push(
+        sql`delete from draft_images where owner=${user} and session=${id} and id not in (select value from json_each(${keep})) and ${guard}`,
+      )
+      for (const [key, data] of Object.entries(patch.uploads || {})) {
+        if (Object.hasOwn(images, key))
+          queries.push(
+            sql`insert into draft_images(owner,session,id,data) select ${user},${id},${key},${data} where ${guard} on conflict do nothing`,
+          )
+      }
+    }
     // json_each keeps bulk imports within SQLite's bound parameter limit.
     for (const part of chunks(patch.messages))
       queries.push(
@@ -118,6 +144,7 @@ export async function readWorkspace(db: Database, user: string) {
     ]),
   )
   for (const row of turns) entries.get(String(row.session))?.messages.push(JSON.parse(String(row.body)))
-  for (const row of versions) entries.get(String(row.session))?.versions.push(JSON.parse(String(row.body)))
+  for (const row of versions)
+    entries.get(String(row.session))?.versions.push(JSON.parse(String(row.body)))
   return [...entries.values()]
 }

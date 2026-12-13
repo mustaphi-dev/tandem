@@ -69,7 +69,6 @@ export function exampleData() {
     library: { team: [], roles: {} },
     active: s.id,
     accounts: [],
-    enter: true,
     name: 'Example',
   }
 }

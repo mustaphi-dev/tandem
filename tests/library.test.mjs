@@ -176,7 +176,7 @@ test('shortcuts are discoverable and work with Command or Control, including shi
     ['⌘', 'metaKey'],
     ['Ctrl', 'ctrlKey'],
   ]) {
-    const { keys } = helpRows(true, modifier)
+    const { keys } = helpRows(modifier)
     for (const { label, digit, panel } of panelKeys) {
       const event = { [prop]: true, shiftKey: true, code: 'Digit' + digit }
       assert.equal(panelShortcut(event), panel)

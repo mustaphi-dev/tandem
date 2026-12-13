@@ -3,7 +3,6 @@ import {
   ChevronDown,
   ChevronLeft,
   Clock3,
-  CornerDownLeft,
   Download,
   FileText,
   LogOut,
@@ -177,13 +176,6 @@ export function SettingsPage({ store }: { store: Store }) {
               label="Show timestamps"
               checked={db.timestamps}
               change={(timestamps) => void preferences({ timestamps })}
-            />
-          </Row>
-          <Row icon={<CornerDownLeft />} label="Send with Enter">
-            <Toggle
-              label="Send with Enter"
-              checked={db.enter}
-              change={(enter) => void preferences({ enter })}
             />
           </Row>
         </section>

@@ -95,6 +95,7 @@ export async function synthesize(
     at: session.messages.length,
     context: JSON.stringify(session.context),
     number: (previous?.number || 0) + 1,
+    cover: previous?.cover ?? !!session.cover,
   }
   let text = ''
   for await (const chunk of stream({

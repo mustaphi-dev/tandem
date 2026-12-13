@@ -29,7 +29,10 @@ export type Turn = {
   recipients?: string[]
   section?: number
 }
+// true identifies the original bundled cover. Uploaded covers use an image ID.
+export type Cover = boolean | string
 export type Version = {
+  cover?: Cover
   text: string
   number: number
   tag: string
@@ -51,6 +54,9 @@ export type Session = Team & {
   versions: Version[]
   quoteId?: string
   cover?: boolean
+  draftCover?: Cover
+  // Values contain pending uploads only. Saved files use an empty string and load on demand.
+  images?: Record<string, string>
   imports?: Record<string, { label: string; url?: string }>
   workingDraft?: string
   draftBase?: { at: number; context: string }
@@ -58,7 +64,6 @@ export type Session = Team & {
 export type Account = { id: string; name: string }
 export type SessionDefaults = { mode: string; format: string }
 export type Preferences = {
-  enter: boolean
   timestamps: boolean
   textSize: 'Small' | 'Default' | 'Large'
   defaults: SessionDefaults

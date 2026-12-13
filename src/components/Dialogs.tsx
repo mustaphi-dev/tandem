@@ -1,3 +1,4 @@
+import { savedCover, coverSource } from '../../core/images.ts'
 import { useRef, useState, type ReactNode } from 'react'
 import { BookOpen, Check, ChevronDown, ChevronRight, Download, Trash2 } from 'lucide-react'
 import { Dialog } from './ui/dialog'
@@ -62,7 +63,11 @@ export function Dialogs({ store }: { store: Store }) {
       </span>
     </label>
   )
-  const finish = (children: ReactNode, label: string, submit: (data: Record<string, string>) => void) => (
+  const finish = (
+    children: ReactNode,
+    label: string,
+    submit: (data: Record<string, string>) => void,
+  ) => (
     <form
       onSubmit={(e) => {
         e.preventDefault()
@@ -234,7 +239,8 @@ export function Dialogs({ store }: { store: Store }) {
                 type="button"
                 className="option"
                 onClick={() =>
-                  download(
+                  store.markdown(
+                    s,
                     [
                       '# ' + s.title,
                       '## Shared context',
@@ -251,9 +257,8 @@ export function Dialogs({ store }: { store: Store }) {
                           (m.error || m.text),
                       ),
                       '## Synthesis',
-                      latest?.text,
+                      '',
                     ].join('\n\n'),
-                    s.title + '.md',
                   )
                 }
               >
@@ -302,14 +307,22 @@ export function Dialogs({ store }: { store: Store }) {
                   <small>{new Date(v.time).toLocaleDateString()}</small>
                 </summary>
                 <div className="prose">
-                  <Markdown text={v.text} />
+                  {savedCover(s, v) && (
+                    <img
+                      loading="lazy"
+                      className="cover"
+                      src={coverSource(s, savedCover(s, v))}
+                      alt="Cover"
+                    />
+                  )}
+                  <Markdown text={v.text} session={s} />
                 </div>
                 {v !== latest && (
                   <Button
                     variant="outline"
                     disabled={!!store.active}
                     onClick={() => {
-                      snapshot(s, v.text, 'Restored v' + v.number, v)
+                      snapshot(s, v.text, 'Restored v' + v.number, { ...v, cover: savedCover(s, v) })
                       save()
                     }}
                   >
@@ -346,7 +359,7 @@ export function Dialogs({ store }: { store: Store }) {
         )
       case 'help': {
         const key = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
-        const rows = helpRows(db.enter, key)
+        const rows = helpRows(key)
         return (
           <div className="modal-body">
             <div className="panel-tabs">
