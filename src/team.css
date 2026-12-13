@@ -1,8 +1,10 @@
 #composer .writebar{gap:6px}
 .writebar .target{min-width:0;max-width:calc(100% - 88px)}
 .target.unresolved{color:#b83346}
-.target .duo .avatar.vendor,.option .duo .avatar.vendor{background:white;border-radius:50%;box-shadow:0 0 0 1.5px white}
-.duo>.avatar:nth-child(n+2){margin-left:-5px}
+.target .duo>.avatar:only-child{box-shadow:0 0 0 1.5px white}
+.target .duo>.avatar:not(:only-child){width:26px;height:26px}
+.target .duo>.avatar:not(:only-child) img{width:17px;height:17px}
+.duo>.avatar+.avatar{margin-left:-6px}
 .message .role{background:#f2effc;color:#615287}
 .message .role.GPT{color:#087c64;background:#e4f6ef}
 .message .role.Claude{color:#b9512d;background:#fff0e9}
@@ -51,7 +53,7 @@
  #tools .basic{font-size:.82rem}
  #tools .mode{font-size:.87rem}
 }
-.writebar .target{font-weight:530;font-size:.875rem;min-height:32px}
+.writebar .target{font-weight:530;font-size:.875rem;min-height:32px;padding-block:5px}
 #pop:has(.team-picker){border-radius:16px;padding:0;overflow:hidden}
 .team-picker{display:flex;flex-direction:column;max-height:calc(100dvh - 32px)}
 .pick-head,.pick-foot,.pick-filter,.pick-row>button:first-child{display:flex;align-items:center;gap:9px}

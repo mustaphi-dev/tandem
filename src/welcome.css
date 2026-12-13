@@ -31,12 +31,9 @@
 .partners{padding-inline:2px;isolation:isolate}
 .partners img{
   display:block;width:34px;height:34px;object-fit:contain;
-  padding:6px;border-radius:50%;background:#fff;
-  box-shadow:0 0 0 1px #25203912,0 1px 4px #21184014;
+  padding:6px;
 }
 .partners img+img{margin-left:-8px}
-.partners img:nth-child(2){background:#fff6ef}
-.partners img:nth-child(3){background:#f2f6ff}
 .start-session{padding:0 21px;background:var(--night);color:white;min-height:42px;border-radius:24px;font-weight:570;box-shadow:0 2px 4px #111b2a20}
 .start-session:hover:not(:disabled){background:#353e4c;color:white}
 .motion{width:38px;height:38px;border-radius:50%;position:absolute;bottom:max(24px,env(safe-area-inset-bottom));right:clamp(20px,2.4vw,48px)}
