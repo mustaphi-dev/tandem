@@ -20,7 +20,7 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
   const quote = messages.find((m) => m.id === session.quoteId)
   const request = kind === 'reply' ? messages.findLast((m) => m.author === 'You') : undefined
   const label = (turn: Turn) =>
-    turn.author +
+    (turn.author === 'You' && turn.by ? turn.by : turn.author) +
     (turn.manual ? ' (imported)' : turn.author === 'You' || turn.live ? '' : ' (simulated)')
   const turnText = (turn: Turn) => [turn.text, ...(turn.attachments || []).map(referenceText)].join('\n')
   const attached = (request?.attachments || []).map(referenceText)

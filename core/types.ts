@@ -33,6 +33,9 @@ export type Turn = {
   replyTo?: string
   recipients?: string[]
   section?: number
+  // Who wrote a message in a shared session.
+  by?: string
+  byId?: string
 }
 // true identifies the original bundled cover. Uploaded covers use an image ID.
 export type Cover = boolean | string
@@ -70,6 +73,10 @@ export type Session = Team & {
   // A model draft waiting for review against the latest version, one decision per change.
   proposal?: Version
   decisions?: (boolean | null)[]
+  // The owner shared this session, or this is someone else's session you joined.
+  shared?: boolean
+  guest?: { owner: string; name: string }
+  members?: string[]
 }
 export type Account = { id: string; name: string }
 // The models every user gets without connecting an account of their own.
@@ -85,7 +92,7 @@ export type Settings = Preferences & {
   accounts: Account[]
   name: string
 }
-export type Workspace = Settings & { sessions: Session[]; active: string }
+export type Workspace = Settings & { sessions: Session[]; active: string; user: string }
 export type Generation = 'reply' | 'synthesis'
 export type Call = {
   images?: string[]

@@ -198,9 +198,11 @@ export function DraftPanel({ store }: { store: Store }) {
             {cover}
             <div className="doc-title">
               <small>{v.tag}</small>
-              <IconButton label="Edit synthesis" onClick={edit}>
-                <Pencil size={17} />
-              </IconButton>
+              {!s.guest && (
+                <IconButton label="Edit synthesis" onClick={edit}>
+                  <Pencil size={17} />
+                </IconButton>
+              )}
             </div>
             <Disagreements store={store} items={v.disagreements} />
             <div className="document prose" ref={documentText}>
@@ -213,11 +215,17 @@ export function DraftPanel({ store }: { store: Store }) {
               <FilePenLine size={26} />
             </span>
             <h3>Your shared draft</h3>
-            {state === 'create' && <p>Use the conversation or write your own draft.</p>}
-            <Button variant="ghost" onClick={edit}>
-              <Pencil size={15} />
-              Start writing
-            </Button>
+            {s.guest ? (
+              <p>{s.guest.name} hasn’t saved a draft yet.</p>
+            ) : (
+              <>
+                {state === 'create' && <p>Use the conversation or write your own draft.</p>}
+                <Button variant="ghost" onClick={edit}>
+                  <Pencil size={15} />
+                  Start writing
+                </Button>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -256,7 +264,7 @@ export function DraftPanel({ store }: { store: Store }) {
             {generating !== undefined ? (
               <Button onClick={store.stop}>Stop writing</Button>
             ) : (
-              <SynthesisAction store={store} state={state} combine={combine} />
+              !s.guest && <SynthesisAction store={store} state={state} combine={combine} />
             )}
             {v && (
               <>

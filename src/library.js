@@ -61,6 +61,8 @@ export function profileStatus(agent) {
 }
 export function isReady(agent, library) {
   if (!agent) return false
+  // Everyone has the included models, so they also work in sessions shared by others.
+  if (agent.accountId === builtin.id) return profileStatus(agent) === 'ready'
   const saved = member(library, agent.handle)
   return !!saved && same(agent, saved) && profileStatus(saved) === 'ready'
 }

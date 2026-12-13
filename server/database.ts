@@ -78,7 +78,7 @@ export async function writeRecord(db: Database, user: string, id: string, patch:
   const guard = sql`exists (select 1 from ${sessions} where ${match})`
   const queries: SQL[] = [first.getSQL()]
   if (!metadata) {
-    for (const table of ['turns', 'versions', 'draft_images'])
+    for (const table of ['turns', 'versions', 'draft_images', 'invites', 'members'])
       queries.push(
         sql`delete from ${sql.raw('tandem.' + table)} where owner=${user} and session=${id} and ${guard}`,
       )

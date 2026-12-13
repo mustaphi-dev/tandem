@@ -18,7 +18,9 @@ export function AuthPage({ token, onSignedIn }: { token?: string | null; onSigne
   const [view, setView] = useState<View>(token ? 'reset' : 'signin')
   const [status, setStatus] = useState({ text: '', ok: false })
   const [busy, setBusy] = useState(false)
-  const [title, line, action] = copy[view]
+  const [title, intro, action] = copy[view]
+  const invited = !!sessionStorage.getItem('tandem.join') && (view === 'signin' || view === 'signup')
+  const line = invited ? 'You’ve been invited to a shared session. ' + action + ' to join.' : intro
   function go(next: View) {
     setView(next)
     setStatus({ text: '', ok: false })

@@ -6,6 +6,16 @@ import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { patchSchema, readWorkspace, writeRecord, type Database } from './database.ts'
 import { start, finish, loadKey, unlink } from './oauth.ts'
+import {
+  access,
+  appendTurns,
+  invite,
+  join,
+  leave,
+  memberships,
+  readShared,
+  stopSharing,
+} from './sharing.ts'
 import { BUDGET } from '../core/prompt.ts'
 import { model, modelList, record, relay, usage } from './bedrock.ts'
 import { builtin as included } from '../core/types.ts'
@@ -13,6 +23,14 @@ import { builtin as included } from '../core/types.ts'
 const builtin = included.id
 export type Runtime = { db: Database; owner: string; secret: string; display: string; hosted?: boolean }
 const identifier = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/)
+// Collaborators' turns render in the owner's workspace, so they must have the shape the transcript expects.
+const sharedTurns = z
+  .array(
+    z
+      .object({ id: z.string().max(80), author: z.string().max(80), text: z.string(), time: z.number() })
+      .passthrough(),
+  )
+  .max(100)
 export const api = new Hono<{ Bindings: Runtime }>().basePath('/api')
 api.use('*', async (c, next) => {
   c.header('Cache-Control', 'no-store')
@@ -30,13 +48,15 @@ api.use('*', async (c, next) => {
     return c.json({ error: 'Invalid origin.' }, 403)
   await next()
 })
-api.use('*', bodyLimit({ maxSize: 8 * 1024 * 1024 }))
+api.on(['POST', 'PUT'], '*', bodyLimit({ maxSize: 8 * 1024 * 1024 }))
 api.onError((e, c) => c.json({ error: 'The request could not be completed. Please retry.' }, 500))
 api.get('/workspace', async (c) =>
   c.json({
     display: c.env.display,
+    user: c.env.owner,
     hosted: !!c.env.hosted,
     records: await readWorkspace(c.env.db, c.env.owner),
+    memberships: await memberships(c.env.db, c.env.owner),
   }),
 )
 api.get('/usage', async (c) => {
@@ -65,6 +85,54 @@ api.put('/records/:id', async (c) => {
   return revision
     ? c.json({ revision })
     : c.json({ error: 'Edited in another tab. Download your copy before reloading.' }, 409)
+})
+api.post('/sessions/:id/invite', async (c) => {
+  const id = identifier.safeParse(c.req.param('id'))
+  const name = displayName(c.env.display).parse((await c.req.json()).name)
+  const token = id.success && (await invite(c.env.db, c.env.owner, id.data, name))
+  return token ? c.json({ token }) : c.json({ error: 'Save the session before sharing it.' }, 404)
+})
+api.delete('/sessions/:id/invite', async (c) => {
+  await stopSharing(c.env.db, c.env.owner, c.req.param('id'))
+  return c.json({ shared: false })
+})
+api.post('/join', async (c) => {
+  const input = await c.req.json()
+  const token = z
+    .string()
+    .regex(/^[\w-]{16,64}$/)
+    .safeParse(input.token)
+  const name = displayName(c.env.display).parse(input.name)
+  const joined = token.success && (await join(c.env.db, c.env.owner, name, token.data))
+  return joined ? c.json(joined) : c.json({ error: 'This invite link is no longer active.' }, 404)
+})
+const displayName = (fallback: string) => z.string().trim().min(1).max(80).catch(fallback)
+const shared = (c: { req: { param: (key: string) => string } }) => {
+  const owner = identifier.safeParse(c.req.param('owner')),
+    id = identifier.safeParse(c.req.param('id'))
+  return owner.success && id.success ? { owner: owner.data, id: id.data } : null
+}
+api.get('/shared/:owner/:id', async (c) => {
+  const key = shared(c)
+  const after = Math.max(0, Number(c.req.query('after')) || 0)
+  const data = key && (await readShared(c.env.db, key.owner, key.id, c.env.owner, after))
+  return data ? c.json(data) : c.json({ error: 'You no longer have access to this session.' }, 404)
+})
+api.post('/shared/:owner/:id/turns', async (c) => {
+  const key = shared(c)
+  const input = await c.req.json()
+  const body = sharedTurns.safeParse(input.messages)
+  const name = displayName(c.env.display).parse(input.name)
+  if (!key || !body.success) return c.json({ error: 'Unsupported message.' }, 400)
+  if (!(await access(c.env.db, key.owner, key.id, c.env.owner)))
+    return c.json({ error: 'You no longer have access to this session.' }, 404)
+  await appendTurns(c.env.db, key.owner, key.id, c.env.owner, name, body.data)
+  return c.json({ saved: true })
+})
+api.delete('/shared/:owner/:id/member', async (c) => {
+  const key = shared(c)
+  if (key) await leave(c.env.db, key.owner, key.id, c.env.owner)
+  return c.json({ left: true })
 })
 api.post('/oauth/start', async (c) => {
   const id = identifier.safeParse((await c.req.json()).id)
