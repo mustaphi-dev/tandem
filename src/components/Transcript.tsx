@@ -1,5 +1,5 @@
 import { greeting } from '../session.ts'
-import { memo, useLayoutEffect, useRef } from 'react'
+import { memo, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { Markdown } from './Markdown.ts'
 export { Markdown } from './Markdown.ts'
 import { CornerDownRight, SlidersHorizontal, ChevronDown, Workflow, BookOpen } from 'lucide-react'
@@ -87,6 +87,41 @@ const Message = memo(function Message({
     </article>
   )
 })
+function LiveReply({
+  store,
+  index,
+  follow,
+}: {
+  store: Store
+  index: number
+  follow: { current: boolean }
+}) {
+  const text = useSyncExternalStore(store.watchStream, () => store.active?.steps.get(index)?.text ?? '')
+  const agent = store.active?.steps.get(index)?.agent
+  useLayoutEffect(() => {
+    const el = document.getElementById('feed')
+    if (el && follow.current) el.scrollTop = el.scrollHeight
+  }, [text, follow])
+  if (!agent) return null
+  return (
+    <article className="message streaming">
+      <Avatar family={agent.family} />
+      <div className="message-content">
+        <div className="typing" role="status">
+          {agent.handle} · Live{' '}
+          <span>
+            <i />
+            <i />
+            <i />
+          </span>
+        </div>
+        <div className="prose" aria-live="off">
+          {text}
+        </div>
+      </div>
+    </article>
+  )
+}
 export function Transcript({ store }: { store: Store }) {
   const s = store.session,
     feed = useRef<HTMLDivElement>(null),
@@ -169,23 +204,8 @@ export function Transcript({ store }: { store: Store }) {
                 )
               })}
             </div>
-            {pending.map(({ agent, text }) => (
-              <article key={agent.handle} className="message streaming">
-                <Avatar family={agent.family} />
-                <div className="message-content">
-                  <div className="typing" role="status">
-                    {agent.handle} · Live{' '}
-                    <span>
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                  </div>
-                  <div className="prose" aria-live="off">
-                    <Markdown text={text} session={s} />
-                  </div>
-                </div>
-              </article>
+            {pending.map(({ agent, index }) => (
+              <LiveReply key={agent.handle} store={store} index={index} follow={follow} />
             ))}
           </div>
         )}

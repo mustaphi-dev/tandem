@@ -208,6 +208,8 @@ for (const kind of ['reply', 'synthesis', 'models']) {
           { error: 'You’ve used today’s included model allowance. It resets at midnight UTC.' },
           429,
         )
+      c.header('Cache-Control', 'no-cache, no-store, no-transform')
+      c.header('X-Accel-Buffering', 'no')
       return new Response(
         relay(
           languageModel,
@@ -220,7 +222,8 @@ for (const kind of ['reply', 'synthesis', 'models']) {
         {
           headers: {
             'Content-Type': 'text/event-stream',
-            'Cache-Control': 'no-store',
+            'Cache-Control': 'no-cache, no-transform',
+            'X-Accel-Buffering': 'no',
             'X-Content-Type-Options': 'nosniff',
           },
         },
@@ -276,10 +279,15 @@ for (const kind of ['reply', 'synthesis', 'models']) {
         result.status === 401 ? 401 : 502,
       )
     }
+    if (!models) {
+      c.header('Cache-Control', 'no-cache, no-store, no-transform')
+      c.header('X-Accel-Buffering', 'no')
+    }
     return new Response(result.body, {
       headers: {
         'Content-Type': models ? 'application/json' : 'text/event-stream',
-        'Cache-Control': 'no-store',
+        'Cache-Control': models ? 'no-store' : 'no-cache, no-transform',
+        'X-Accel-Buffering': 'no',
         'X-Content-Type-Options': 'nosniff',
       },
     })

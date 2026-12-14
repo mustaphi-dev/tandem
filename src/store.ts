@@ -59,6 +59,7 @@ export class Store {
   db: Workspace
   writer: ReturnType<typeof createWriter>
   listeners = new Set<() => void>()
+  private streamListeners = new Set<() => void>()
   version = 0
   getSnapshot = () => this.version
   subscribe = (fn: () => void) => {
@@ -67,9 +68,19 @@ export class Store {
       this.listeners.delete(fn)
     }
   }
+  // Token paints stay off the workspace snapshot so the rest of the page does not re-render.
+  watchStream = (fn: () => void) => {
+    this.streamListeners.add(fn)
+    return () => {
+      this.streamListeners.delete(fn)
+    }
+  }
   refresh = () => {
     this.version++
     this.listeners.forEach((fn) => fn())
+  }
+  private paintStream = () => {
+    this.streamListeners.forEach((fn) => fn())
   }
   left = !compact()
   right = false
@@ -513,12 +524,14 @@ export class Store {
             s.updated = Date.now()
             this.save(s)
           } else {
+            const started = !run.steps.has(event.index)
             run.steps.set(event.index, event)
-            // One paint per frame. A token-by-token refresh repaints the whole page.
+            // The first piece mounts the live bubble. Later pieces paint only that text.
+            if (started) this.refresh()
             if (run.frame) return
             run.frame = requestAnimationFrame(() => {
               run.frame = 0
-              if (this.run === run) this.refresh()
+              if (this.run === run) this.paintStream()
             })
           }
         },
