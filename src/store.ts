@@ -10,7 +10,7 @@ import {
   type Version,
   type Preferences,
 } from '../core/types.ts'
-import { runRound, recipients, synthesize, type Step } from '../core/runner.ts'
+import { runRound, synthesize, type Step } from '../core/runner.ts'
 import { buildPrompt, rate } from '../core/prompt.ts'
 import { titleFrom } from './workspace.js'
 import { combineTakeaways } from './editor.ts'
@@ -23,7 +23,7 @@ import {
   isReady,
   selectModels,
 } from './library.js'
-import { route, type Range } from './models.ts'
+import { member, route, type Range } from './models.ts'
 import { accountModels, complete, request, supportsImages } from './openrouter.ts'
 import { createWriter, guestFields, openWorkspace, sharedPath, type SharedData } from './storage.ts'
 import { panelState } from './shortcuts.js'
@@ -431,6 +431,7 @@ export class Store {
     if (reconcileSession(s, this.db.library)) this.save()
     this.input(s.input)
     // A first message without a chosen team goes to the ready models in My models.
+    const opening = !s.messages.length && !s.team.length && !!this.pool.team.length
     if (!s.team.length && this.pool.team.length)
       selectModels(
         s,
@@ -438,14 +439,18 @@ export class Store {
         this.pool.team.slice(0, 3).map((a) => a.handle),
         { keepDraft: true },
       )
-    const result = route({ ...s, setup: this.pool.setup }, s.input)
+    const result = route({ ...s, setup: this.pool.setup }, s.input, opening)
     if (result.unknown.length || !result.keys.length) {
       this.picker = result.unknown[0] || ''
       this.refresh()
       return
     }
     if (!result.prompt && !s.attachments?.length) return this.toast('Add a message after the mention.')
-    const agents = recipients(s, s.input)
+    const agents = result.keys.map((name) => {
+      const agent = member(s, name)
+      if (!agent) throw new Error('Model unavailable.')
+      return agent
+    })
     if (s.attachments?.some((item) => item.kind === 'image')) {
       const unsupported = agents.filter((a) => !supportsImages(a))
       if (unsupported.length) {

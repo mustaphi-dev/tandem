@@ -15,7 +15,7 @@ import {
   replaceMention,
   route,
 } from '../src/models.ts'
-import { add, consolidate, manualPrompt, modes, role } from '../src/workspace.js'
+import { add, consolidate, freshSession, manualPrompt, modes, role } from '../src/workspace.js'
 import { makeSession, exportTranscript } from '../src/imports/session.js'
 import { parseTranscript } from '../src/imports/parse.ts'
 
@@ -26,6 +26,16 @@ function team() {
   return s
 }
 const authors = (messages) => messages.map((m) => m.author)
+
+test('a new session’s first message reaches every selected model, and a later one stays with the lead', () => {
+  const s = freshSession()
+  s.team = ['DeepSeek', 'GPT', 'Mistral'].map((handle) => ({ handle, family: handle }))
+  s.lead = 'GPT'
+  const text = 'hello, i wanna discuss a problem idea'
+  assert.deepEqual(route(s, text, true).keys, ['GPT', 'DeepSeek', 'Mistral'])
+  assert.deepEqual(route(s, '@DeepSeek ' + text, true).keys, ['DeepSeek'])
+  assert.deepEqual(route(s, text).keys, ['GPT'])
+})
 
 test('an existing two-model session retains its roles, lead and history', () => {
   const s = pairedSession()
