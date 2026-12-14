@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { Check, MessageSquareText, X } from 'lucide-react'
 import { changes, compare } from '../../core/review.ts'
+import { tidyMarkdown } from '../draft-markdown.ts'
 import type { Session } from '../../core/types.ts'
 import type { Store } from '../store.ts'
 import { Markdown } from './Transcript'
@@ -52,17 +53,9 @@ export function Review({ store }: { store: Store }) {
           <strong>
             {total} {total === 1 ? 'change' : 'changes'}
           </strong>{' '}
-          from {s.proposal!.tag.replace(/^Synthesis · /, '')}. Accept or reject each one, then save
-          version {s.proposal!.number}.
+          from {s.proposal!.tag.replace(/^Synthesis · /, '')}. Choose each change, or
+          use the buttons below for all of them.
         </p>
-        <div>
-          <Button variant="ghost" onClick={() => store.decideAll(true)}>
-            Accept all
-          </Button>
-          <Button variant="ghost" onClick={() => store.decideAll(false)}>
-            Reject all
-          </Button>
-        </div>
       </div>
       <Disagreements store={store} items={s.proposal!.disagreements} />
       <div className="document prose">
@@ -70,33 +63,34 @@ export function Review({ store }: { store: Store }) {
           if ('same' in hunk)
             return (
               <div className="unchanged" key={i}>
-                <Markdown text={hunk.same.join('\n\n')} session={s} />
+                <Markdown text={tidyMarkdown(hunk.same.join('\n\n'))} session={s} />
               </div>
             )
-          const n = ++index,
-            accepted = s.decisions?.[n] !== false
+          const n = ++index
+          const decision = s.decisions?.[n]
+          const state = decision === true ? 'accepted' : decision === false ? 'rejected' : 'pending'
           return (
             <section
               key={i}
-              className={'change ' + (accepted ? 'accepted' : 'rejected')}
+              className={'change ' + state}
               aria-label={'Change ' + (n + 1) + ' of ' + total}
             >
               {hunk.removed.length > 0 && (
                 <div className="removed" aria-label="Removed">
-                  <Markdown text={hunk.removed.join('\n\n')} session={s} />
+                  <Markdown text={tidyMarkdown(hunk.removed.join('\n\n'))} session={s} />
                 </div>
               )}
               {hunk.added.length > 0 && (
                 <div className="added" aria-label="Added">
-                  <Markdown text={hunk.added.join('\n\n')} session={s} />
+                  <Markdown text={tidyMarkdown(hunk.added.join('\n\n'))} session={s} />
                 </div>
               )}
               <div className="change-actions" role="group" aria-label={'Change ' + (n + 1)}>
-                <button aria-pressed={accepted} onClick={() => store.decide(n, true)}>
+                <button aria-pressed={decision === true} onClick={() => store.decide(n, true)}>
                   <Check size={14} />
                   Accept
                 </button>
-                <button aria-pressed={!accepted} onClick={() => store.decide(n, false)}>
+                <button aria-pressed={decision === false} onClick={() => store.decide(n, false)}>
                   <X size={14} />
                   Reject
                 </button>

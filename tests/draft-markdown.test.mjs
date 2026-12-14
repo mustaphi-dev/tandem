@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { displayMarkdown, storedMarkdown } from '../src/draft-markdown.ts'
+import { displayMarkdown, storedMarkdown, tidyMarkdown } from '../src/draft-markdown.ts'
 
 test('image ids survive a trip through the visual editor', () => {
   const urls = new Map()
@@ -11,4 +11,27 @@ test('image ids survive a trip through the visual editor', () => {
   )
   assert.equal(shown, 'Before\n\n![Lake](blob:local/abcdef0123456789)\n\nAfter')
   assert.equal(storedMarkdown(shown, urls), 'Before\n\n![Lake](images/abcdef0123456789)\n\nAfter')
+})
+
+test('markup leftovers are removed before the draft is shown', () => {
+  assert.equal(tidyMarkdown('- Regional hotspot theft rates \\\n- Next\n'), '- Regional hotspot theft rates \n- Next\n')
+  assert.equal(tidyMarkdown('Checklist.<br>• Real-time alerts.'), 'Checklist.\n• Real-time alerts.')
+  const cell = tidyMarkdown('| For Students | For staff |\n| --- | --- |\n| • One-stop checklist. • Real-time alerts. | • Support. • Updates. |')
+  assert.match(cell, /• One-stop checklist\.<br>• Real-time alerts\./)
+  const table = tidyMarkdown('- Claim ratio | Mustapha | 1 week\n- Dexory | Ops | 2 weeks')
+  assert.match(table, /^\| Claim ratio \| Mustapha \| 1 week \|/)
+  assert.doesNotMatch(table, /<br>/)
+  const broken = tidyMarkdown(
+    [
+      '|----------|----------|--------------------|',
+      '| **University International Offices** | Content provider | Aligns with their mandate to',
+      'ensure compliant student settlement. |',
+      '',
+      '| Stakeholder | Role in App | Reason to Participate |',
+      '| --- | --- | --- |',
+    ].join('\n'),
+  )
+  assert.match(broken, /^\| Stakeholder \| Role in App \| Reason to Participate \|/)
+  assert.match(broken, /mandate to ensure compliant student settlement/)
+  assert.doesNotMatch(broken, /\|----------\|/)
 })

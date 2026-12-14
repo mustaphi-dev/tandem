@@ -1,6 +1,38 @@
 .share {
   position: relative;
 }
+.share-faces {
+  display: flex;
+  align-items: center;
+}
+.share-face {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: #efeafc;
+  color: #5b3cc4;
+  border: 2px solid var(--paper);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.share-face:first-child {
+  margin-left: 0;
+}
+.share-face.more {
+  background: var(--hover);
+  color: var(--muted);
+}
+#sidebar .navitem svg.lucide,
+#sidebar .session svg.lucide,
+#sidebar .me svg.lucide {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
 .share-panel {
   position: absolute;
   top: calc(100% + 8px);

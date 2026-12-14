@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { BlockNoteView } from '@blocknote/mantine'
-import { useCreateBlockNote } from '@blocknote/react'
+import { SuggestionMenuController, useCreateBlockNote } from '@blocknote/react'
+import { flip, offset, shift, size } from '@floating-ui/react'
 import { PanelTop } from 'lucide-react'
 import type { Session } from '../../core/types.ts'
 import { imageSource } from '../../core/images.ts'
 import { encodeImage, fileTypes } from '../images.ts'
-import { displayMarkdown, storedMarkdown } from '../draft-markdown.ts'
+import { displayMarkdown, markdownToHtml, storedMarkdown, tidyMarkdown } from '../draft-markdown.ts'
 import '@blocknote/core/fonts/inter.css'
 import '@blocknote/mantine/style.css'
 
@@ -86,7 +87,9 @@ export default function CodeEditor({
 
   function load(markdown: string) {
     loading.current = true
-    const blocks = editor.tryParseMarkdownToBlocks(displayMarkdown(markdown, resolve, urls.current))
+    const blocks = editor.tryParseHTMLToBlocks(
+      markdownToHtml(displayMarkdown(tidyMarkdown(markdown), resolve, urls.current)),
+    )
     if (blocks.length) editor.replaceBlocks(editor.document, blocks)
     emitted.current = markdown
     loading.current = false
@@ -159,11 +162,12 @@ export default function CodeEditor({
         theme={dark ? 'dark' : 'light'}
         formattingToolbar
         linkToolbar
-        slashMenu
+        slashMenu={false}
         sideMenu
         filePanel
         tableHandles
         emojiPicker={false}
+        portalElements={{ slashMenu: null, formattingToolbar: null, linkToolbar: null }}
         aria-label="Draft"
         onChange={() => {
           if (loading.current) return
@@ -172,7 +176,31 @@ export default function CodeEditor({
           emitted.current = next
           onChange(next)
         }}
-      />
+      >
+        <SuggestionMenuController
+          triggerCharacter="/"
+          portalElement={document.body}
+          shouldOpen={(state) => !state.selection.$from.parent.type.isInGroup('tableContent')}
+          floatingUIOptions={{
+            useFloatingOptions: {
+              placement: 'bottom-start',
+              middleware: [
+                offset(8),
+                flip({ padding: 12, fallbackStrategy: 'bestFit' }),
+                shift({ padding: 12 }),
+                size({
+                  padding: 12,
+                  rootBoundary: 'viewport',
+                  apply({ availableHeight, elements }) {
+                    const height = Math.min(420, Math.max(availableHeight, 280))
+                    elements.floating.style.maxHeight = height + 'px'
+                  },
+                }),
+              ],
+            },
+          }}
+        />
+      </BlockNoteView>
     </>
   )
 }

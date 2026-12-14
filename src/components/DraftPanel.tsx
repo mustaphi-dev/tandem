@@ -12,6 +12,7 @@ import {
   FilePenLine,
 } from 'lucide-react'
 import { coverSource, savedCover } from '../../core/images.ts'
+import { tidyMarkdown } from '../draft-markdown.ts'
 import { commitDraft, beginEdit, discardDraft, synthesisState } from '../editor.ts'
 import { SynthesisAction } from './SynthesisAction'
 import { Disagreements, Review, useReview } from './Review'
@@ -182,7 +183,7 @@ export function DraftPanel({ store }: { store: Store }) {
             </div>
             {preview && (
               <div className="prose document" aria-label="Synthesis preview">
-                <Markdown text={working} session={s} />
+                <Markdown text={tidyMarkdown(working)} session={s} />
               </div>
             )}
           </div>
@@ -206,7 +207,7 @@ export function DraftPanel({ store }: { store: Store }) {
             </div>
             <Disagreements store={store} items={v.disagreements} />
             <div className="document prose" ref={documentText}>
-              <Markdown text={v.text} session={s} />
+              <Markdown text={tidyMarkdown(v.text)} session={s} />
             </div>
           </div>
         ) : (
@@ -256,13 +257,12 @@ export function DraftPanel({ store }: { store: Store }) {
       ) : s.proposal ? (
         <footer className="draft-foot">
           <div className="draft-details">
-            {review.total - (s.decisions || []).filter((d) => d === false).length} of {review.total}{' '}
-            accepted
+            {review.total} {review.total === 1 ? 'change' : 'changes'}
           </div>
-          <Button variant="ghost" onClick={() => store.closeReview(false)}>
-            Discard
+          <Button variant="ghost" onClick={() => store.decideAll(false)}>
+            Reject all
           </Button>
-          <Button onClick={() => store.closeReview(true)}>Save version</Button>
+          <Button onClick={() => store.decideAll(true)}>Accept all</Button>
         </footer>
       ) : state === 'create' || state === 'update' || state === 'current' ? (
         <footer className="doc-foot">

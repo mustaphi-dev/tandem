@@ -609,16 +609,29 @@ export class Store {
   }
   decide = (index: number, accepted: boolean | null) => {
     const s = this.session
-    if (!s.proposal) return
-    s.decisions = Object.assign([...(s.decisions || [])], { [index]: accepted })
-    this.save(s)
+    const v = s.versions.at(-1)
+    if (!s.proposal || !v || accepted === null) return
+    const total = changes(compare(v.text, s.proposal.text))
+    const decisions = Array.from({ length: total }, (_, i) =>
+      i === index ? accepted : (s.decisions?.[i] ?? null),
+    )
+    s.decisions = decisions
+    if (decisions.every((choice) => choice === true || choice === false)) this.closeReview(true)
+    else this.save(s)
   }
   decideAll = (accepted: boolean) => {
     const s = this.session
+    if (!s.proposal) return
+    if (!accepted) {
+      delete s.proposal
+      delete s.decisions
+      this.save(s)
+      return
+    }
     const v = s.versions.at(-1)
-    if (!s.proposal || !v) return
-    s.decisions = Array(changes(compare(v.text, s.proposal.text))).fill(accepted)
-    this.save(s)
+    if (!v) return
+    s.decisions = Array(changes(compare(v.text, s.proposal.text))).fill(true)
+    this.closeReview(true)
   }
   closeReview = (keep: boolean) => {
     const s = this.session,

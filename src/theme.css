@@ -228,6 +228,25 @@
   color: #f0a8a8;
 }
 [data-theme='dark'] .option.chosen,
+[data-theme='dark'] .prose .ping,
+[data-theme='dark'] .prose .command-chip {
+  background: #2a2444;
+  color: #d7ccff;
+}
+[data-theme='dark'] .change .removed {
+  background: #3a2428;
+  border-color: #a85a5a;
+  color: #f6e4e4;
+}
+[data-theme='dark'] .change .added {
+  background: #173226;
+  border-color: #3f8f62;
+  color: #e7f6ec;
+}
+[data-theme='dark'] .change :is(.removed, .added) .prose,
+[data-theme='dark'] .change :is(.removed, .added) .prose strong {
+  color: inherit;
+}
 [data-theme='dark'] #mentions button[aria-selected='true'] {
   background: var(--lav);
   color: #c4b6ff;

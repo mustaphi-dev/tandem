@@ -35,12 +35,13 @@
 }
 .size-sample {
   margin: 0 0 8px 30px;
+  font-size: 14px;
 }
 .size-sample.size-Small {
-  font-size: 0.91rem;
+  font-size: 13px;
 }
 .size-sample.size-Large {
-  font-size: 1.125rem;
+  font-size: 16px;
 }
 .usage-chart {
   margin: 8px 0 0;
@@ -83,9 +84,9 @@
   border-bottom: 1px solid var(--stroke);
 }
 .settings-profile .avatar {
-  width: 48px;
-  height: 48px;
-  font-size: 1.04rem;
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
   font-weight: 600;
 }
 .settings-profile div {
@@ -223,18 +224,19 @@
   margin-left: 4px;
 }
 #workspace[data-text-size='Small'] :is(#feed, #synthesis) .prose,
-#workspace[data-text-size='Small'] #draft-text {
-  font-size: 0.91rem;
+#workspace[data-text-size='Small'] .bn-editor,
+#workspace[data-text-size='Small'] #input {
+  font-size: 13px;
 }
 #workspace[data-text-size='Large'] :is(#feed, #synthesis) .prose,
-#workspace[data-text-size='Large'] #draft-text {
-  font-size: 1.125rem;
-}
+#workspace[data-text-size='Large'] .bn-editor,
 #workspace[data-text-size='Large'] #input {
-  font-size: 1.125rem;
+  font-size: 16px;
 }
-#workspace[data-text-size='Small'] #input {
-  font-size: max(16px, 0.91rem);
+@media (pointer: coarse) {
+  #workspace #input {
+    font-size: 16px;
+  }
 }
 @container (max-width:540px) {
   #settings .hub-view {

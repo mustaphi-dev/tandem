@@ -5,6 +5,17 @@ import { accessOf } from '../session.ts'
 import type { Store } from '../store.ts'
 import './session-menu.css'
 
+function initials(name: string) {
+  return (
+    name
+      .split(/\s+/)
+      .map((part) => part[0] || '')
+      .slice(0, 2)
+      .join('')
+      .toUpperCase() || '?'
+  )
+}
+
 export function ShareMenu({ store }: { store: Store }) {
   const s = store.session
   const access = accessOf(s)
@@ -27,23 +38,38 @@ export function ShareMenu({ store }: { store: Store }) {
     document.addEventListener('pointerdown', dismiss)
     return () => document.removeEventListener('pointerdown', dismiss)
   }, [open])
+  const people = s.members || []
   const label = s.guest
     ? access === 'edit'
       ? 'Editing'
       : 'Viewing'
-    : s.members?.length
-      ? 'Shared · ' + s.members.length
+    : people.length
+      ? people
+          .slice(0, 3)
+          .map((person) => person.name)
+          .join(', ')
       : 'Share'
   return (
     <div className="share" ref={panel}>
       <button
         className="context"
         aria-expanded={open}
-        aria-label="Sharing"
+        aria-label={people.length ? 'Sharing, ' + label : 'Sharing'}
         onClick={() => setOpen((value) => !value)}
       >
-        <Users size={16} />
-        <span>{label}</span>
+        {people.length ? (
+          <span className="share-faces">
+            {people.slice(0, 3).map((person) => (
+              <span className="share-face" key={person.id} title={person.name}>
+                {initials(person.name)}
+              </span>
+            ))}
+            {people.length > 3 && <span className="share-face more">+{people.length - 3}</span>}
+          </span>
+        ) : (
+          <Users size={16} />
+        )}
+        {!people.length && <span>{label}</span>}
       </button>
       {open && (
         <div className="share-panel" role="dialog" aria-label="Sharing">
