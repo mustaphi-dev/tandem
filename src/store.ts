@@ -430,8 +430,7 @@ export class Store {
     if ((!s.input.trim() && !s.attachments?.length) || this.run) return
     if (reconcileSession(s, this.db.library)) this.save()
     this.input(s.input)
-    // A first message without a chosen team goes to the ready models in My models.
-    const opening = !s.messages.length && !s.team.length && !!this.pool.team.length
+    // A message without a chosen team goes to the ready models in My models.
     if (!s.team.length && this.pool.team.length)
       selectModels(
         s,
@@ -439,29 +438,34 @@ export class Store {
         this.pool.team.slice(0, 3).map((a) => a.handle),
         { keepDraft: true },
       )
-    const result = route({ ...s, setup: this.pool.setup }, s.input, opening)
+    const result = route({ ...s, setup: this.pool.setup }, s.input)
     if (result.unknown.length || !result.keys.length) {
       this.picker = result.unknown[0] || ''
       this.refresh()
       return
     }
     if (!result.prompt && !s.attachments?.length) return this.toast('Add a message after the mention.')
-    const agents = result.keys.map((name) => {
+    let agents = result.keys.map((name) => {
       const agent = member(s, name)
       if (!agent) throw new Error('Model unavailable.')
       return agent
     })
     if (s.attachments?.some((item) => item.kind === 'image')) {
-      const unsupported = agents.filter((a) => !supportsImages(a))
-      if (unsupported.length) {
+      const skipped = agents.filter((a) => !supportsImages(a))
+      agents = agents.filter((a) => supportsImages(a))
+      if (!agents.length) {
         this.toast(
-          unsupported.map((a) => '@' + a.handle).join(', ') +
-            ' can’t read photos. Choose a vision model.',
+          skipped.map((a) => '@' + a.handle).join(', ') + ' can’t read photos. Choose a vision model.',
         )
         this.picker = ''
         this.refresh()
         return
       }
+      if (skipped.length)
+        this.toast(
+          skipped.map((a) => '@' + a.handle).join(', ') +
+            ' can’t read photos, so they skip this message.',
+        )
     }
     const user: Turn = {
       attachments: s.attachments,
@@ -471,7 +475,7 @@ export class Store {
       text: s.input.trim(),
       request: result.prompt || 'Review the attached material.',
       replyTo: s.quoteId,
-      recipients: result.keys,
+      recipients: agents.map((a) => a.handle),
       ...((s.guest || s.shared) && { by: this.db.name, byId: this.db.user }),
     }
     const view = { ...s, messages: [...s.messages, user], input: '' }

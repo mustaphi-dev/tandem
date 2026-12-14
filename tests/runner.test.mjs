@@ -44,11 +44,11 @@ test('a mixed round streams real text before later speakers read it and extracts
   assert.equal(s.context.brief, '')
   assert.equal(s.messages.length, 1)
 })
-test('a bare message goes to the lead and the prompt uses the person’s first name', () => {
+test('a bare message reaches every selected model and the prompt uses the person’s first name', () => {
   const s = round()
   assert.deepEqual(
     recipients(s, 'hello').map((a) => a.handle),
-    ['GPT'],
+    ['GPT', 'Claude', 'Gemini'],
   )
   const prompt = buildPrompt(s, s.team[0], 'reply', 'Ada')
   assert.match(prompt, /The person is Ada/)

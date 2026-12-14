@@ -14,7 +14,7 @@ export function helpRows(modifier) {
     [
       'AtSign',
       'Session models',
-      'The first message goes to every selected model. Later, no @ goes to the first to respond. Use @name or @all to choose.',
+      'A message with no @ goes to every selected model, lead first. Use @name for one model or @all for the session.',
     ],
     ['MessagesSquare', 'Feedback', 'Use a reply’s ••• menu to ask for a critique.'],
     ['FilePenLine', 'Synthesis', 'Collect replies, edit the draft and save a version.'],

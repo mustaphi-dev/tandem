@@ -20,7 +20,12 @@ import { helpRows } from '../src/panels.js'
 
 // Exercise real account and variant checks against a test-only provider catalogue.
 const accountId = 'fixture'
-const variants = { GPT: 'openai/gpt', Claude: 'anthropic/claude', Gemini: 'google/gemini', Grok: 'x-ai/grok' }
+const variants = {
+  GPT: 'openai/gpt',
+  Claude: 'anthropic/claude',
+  Gemini: 'google/gemini',
+  Grok: 'x-ai/grok',
+}
 const profile = (family, handle = family) => ({ family, handle, accountId, modelId: variants[family] })
 test.before(async () => {
   const fetch = test.mock.method(globalThis, 'fetch', async () =>
@@ -95,7 +100,7 @@ test('typed names attach independently of the default audience, @all stays local
     ['GPT'],
   )
   assert.deepEqual(route(fresh, '@all answer').keys, ['Claude', 'Gemini', 'GPT'])
-  assert.deepEqual(route(fresh, 'again').keys, ['Claude'])
+  assert.deepEqual(route(fresh, 'again').keys, ['Claude', 'Gemini', 'GPT'])
   assert.deepEqual(memberNames(library), ['GPT', 'Claude', 'Gemini'])
 })
 

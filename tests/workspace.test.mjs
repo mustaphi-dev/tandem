@@ -22,7 +22,7 @@ for (const mode in modes)
       const list = await run(s)
       assert.deepEqual(
         list.map((m) => m.author),
-        [lead],
+        [lead, ...models.filter((name) => name !== lead)],
       )
       assert.match(list[0].text, /Coaches/)
       const draft = consolidate(s)
