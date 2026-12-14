@@ -265,7 +265,11 @@ export function SettingsPage({ store }: { store: Store }) {
               <ChevronDown size={16} />
             </span>
           </Row>
-          <Row icon={<Workflow />} label="Collaboration mode">
+          <Row
+            icon={<Workflow />}
+            label="Collaboration mode"
+            hint="Used when a message does not start with /."
+          >
             {select('mode', 'Collaboration mode', Object.keys(modes))}
           </Row>
           <Row icon={<FileText />} label="Synthesis format">

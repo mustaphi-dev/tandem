@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { memoryDatabase } from '../server/memory.ts'
 import { api } from '../server/api.ts'
 import { openWorkspace, createWriter } from '../src/storage.ts'
-import { isUntouched, newSession, preferences } from '../src/session.ts'
+import { isUntouched, newSession, orderedSessions, preferences } from '../src/session.ts'
 import { availableModels, prepareWorkspace, isReady } from '../src/library.js'
 import { candidates, route } from '../src/models.ts'
 import { runRound } from '../core/runner.ts'
@@ -43,6 +43,7 @@ test('preferences persist per owner, apply to new sessions, and leave existing w
     defaults: { ...defaults, lead: '' },
     timestamps: false,
     textSize: 'Large',
+    pins: [],
   })
   assert.deepEqual(loaded.db.sessions[0], existing)
   const s = newSession(loaded.db.defaults)
@@ -58,6 +59,27 @@ test('preferences persist per owner, apply to new sessions, and leave existing w
   assert.ok(isUntouched(second.db.sessions[0]))
 })
 
+test('pinned chats stay above the rest without changing their order', () => {
+  const older = { title: 'Older', updated: 1, messages: [{}], pinned: true }
+  const newer = { title: 'Newer', updated: 3, messages: [{}] }
+  const middle = { title: 'Middle', updated: 2, messages: [{}], pinned: true }
+  const blank = {
+    title: 'New session',
+    updated: 9,
+    messages: [],
+    input: '',
+    attachments: [],
+    versions: [],
+    team: [],
+    context: { brief: '', constraints: '', audience: '', format: 'Product brief' },
+    mode: 'Co-create',
+  }
+  assert.deepEqual(
+    orderedSessions([newer, older, blank, middle]).map((s) => s.title),
+    ['Middle', 'Older', 'Newer'],
+  )
+})
+
 test('old settings and malformed preferences fall back independently', () => {
   assert.deepEqual(
     preferences({
@@ -70,6 +92,7 @@ test('old settings and malformed preferences fall back independently', () => {
       textSize: 'Default',
       timestamps: true,
       defaults: { mode: 'Co-create', format: 'Product brief', lead: '' },
+      pins: [],
     },
   )
 })

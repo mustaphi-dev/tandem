@@ -72,10 +72,18 @@ function Sidebar({ store }: { store: Store }) {
         </button>
       </div>
       <div id="history">
-        {!!history.length && <h2>Sessions</h2>}
-        {history.map((s) => (
-          <SessionMenu key={s.id} store={store} session={s} sidebar />
-        ))}
+        {history.some((s) => s.pinned) && <h2>Pinned</h2>}
+        {history
+          .filter((s) => s.pinned)
+          .map((s) => (
+            <SessionMenu key={s.id} store={store} session={s} sidebar />
+          ))}
+        {history.some((s) => !s.pinned) && <h2>Sessions</h2>}
+        {history
+          .filter((s) => !s.pinned)
+          .map((s) => (
+            <SessionMenu key={s.id} store={store} session={s} sidebar />
+          ))}
       </div>
       <div className="bottomnav">
         <button

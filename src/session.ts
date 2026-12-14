@@ -15,6 +15,9 @@ export function preferences(saved: Partial<Preferences> = {}): Preferences {
       format: defaultFormats.includes(format) ? format : 'Product brief',
       lead: /^[a-z][\w-]{0,23}$/i.test(lead) ? lead : '',
     },
+    pins: Array.isArray(saved.pins)
+      ? saved.pins.filter((id) => typeof id === 'string' && id.length < 200).slice(0, 200)
+      : [],
   }
 }
 
@@ -31,6 +34,11 @@ export function newSession(defaults: SessionDefaults) {
 }
 
 // An untouched composer is a place to start, not a history entry.
+export function orderedSessions(sessions: Session[]) {
+  return sessions
+    .filter((s) => !isUntouched(s))
+    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updated - a.updated)
+}
 export function isUntouched(s: Session) {
   return (
     !s.guest &&

@@ -53,6 +53,7 @@ export type Session = Team & {
   id: string
   title: string
   mode: string
+  pinned?: boolean
   initialDefaults?: SessionDefaults
   updated: number
   input: string
@@ -86,6 +87,7 @@ export type Preferences = {
   timestamps: boolean
   textSize: 'Small' | 'Default' | 'Large'
   defaults: SessionDefaults
+  pins: string[]
 }
 export type Settings = Preferences & {
   library: Team & { retired?: { agent: Agent; job: Role }[]; seeded?: boolean }

@@ -42,6 +42,7 @@ kbd{font:500 .78rem Inter,sans-serif;color:#797985;border:1px solid #dedee6;bord
 #history h2:first-child{margin-top:18px}
 .session{border-radius:9px;margin:2px 0}
 .session>button:first-child{flex:auto;overflow:hidden;padding-right:3px;font-size:.89rem}
+.session .pin-mark{margin-left:auto;flex:none;opacity:1}
 .session .iconbtn{margin-right:5px;height:28px;width:27px;opacity:0}
 .session:hover,.session:focus-within{background:#efeff5}
 .session.selected{background:#ede9ff}

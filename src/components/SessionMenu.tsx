@@ -10,6 +10,7 @@ import {
   LogOut,
   MessageSquare,
   Pencil,
+  Pin,
   Trash2,
   Users,
 } from 'lucide-react'
@@ -112,6 +113,7 @@ export function SessionMenu({ store, session, sidebar }: Props) {
       >
         {session.guest || session.shared ? <Users size={16} /> : <MessageSquare size={16} />}
         <span className="truncate">{title}</span>
+        {session.pinned && <Pin size={14} className="pin-mark" />}
       </button>
       {menu}
     </div>
@@ -147,6 +149,9 @@ function SessionActions({ store, session, onRename }: Props & { onRename: () => 
     )
   return (
     <>
+      <Menu.Item onSelect={() => store.pin(session)}>
+        <Pin /> {session.pinned ? 'Unpin' : 'Pin'}
+      </Menu.Item>
       {!session.guest && (
         <Menu.Item onSelect={onRename}>
           <Pencil /> Rename

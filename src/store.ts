@@ -1,6 +1,6 @@
 import { exportImages, portableMarkdown } from './images.ts'
 import { accessToken } from './account.ts'
-import { isUntouched, newSession, applyDefaults } from './session.ts'
+import { isUntouched, newSession, applyDefaults, orderedSessions } from './session.ts'
 import {
   builtin,
   type Agent,
@@ -12,7 +12,7 @@ import {
 } from '../core/types.ts'
 import { runRound, synthesize, type Step } from '../core/runner.ts'
 import { buildPrompt, rate } from '../core/prompt.ts'
-import { titleFrom } from './workspace.js'
+import { readCommand, titleFrom } from './workspace.js'
 import { combineTakeaways } from './editor.ts'
 import { apply, changes, compare } from '../core/review.ts'
 import {
@@ -147,7 +147,21 @@ export class Store {
     return this.db.sessions.find((s) => s.id === this.db.active)!
   }
   get history() {
-    return this.db.sessions.filter((s) => !isUntouched(s)).sort((a, b) => b.updated - a.updated)
+    return orderedSessions(this.db.sessions)
+  }
+  pin = (s: Session) => {
+    s.pinned = !s.pinned
+    if (s.guest) {
+      const key = s.guest.owner + '/' + s.id
+      const pins = new Set(this.db.pins)
+      if (s.pinned) pins.add(key)
+      else pins.delete(key)
+      this.db.pins = [...pins]
+      this.writer.settings(this.db)
+      this.refresh()
+      return
+    }
+    this.save(s)
   }
   get hasDraft() {
     return this.session.workingDraft !== undefined || this.session.versions.length > 0
@@ -449,7 +463,10 @@ export class Store {
       if (first) s.lead = first
       selectModels(s, this.pool, ordered.slice(0, 3), { keepDraft: true })
     }
-    const result = route({ ...s, setup: this.pool.setup }, s.input)
+    const asked = readCommand(s.input.trim(), s.mode)
+    if (asked.command && !asked.body && !s.attachments?.length)
+      return this.toast('Add a message after /' + asked.mode + '.')
+    const result = route({ ...s, setup: this.pool.setup }, asked.command ? asked.body : s.input)
     if (result.unknown.length || !result.keys.length) {
       this.picker = result.unknown[0] || ''
       this.refresh()
@@ -489,7 +506,7 @@ export class Store {
       recipients: agents.map((a) => a.handle),
       ...((s.guest || s.shared) && { by: this.db.name, byId: this.db.user }),
     }
-    const view = { ...s, messages: [...s.messages, user], input: '' }
+    const view = { ...s, mode: asked.mode, messages: [...s.messages, user], input: '' }
     this.confirm(view, agents, 'reply', () => void this.begin(s, view, user, agents))
   }
   begin = async (s: Session, view: Session, user: Turn, agents: Agent[]) => {

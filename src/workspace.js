@@ -11,6 +11,50 @@ export const modes = {
   Critique: ['ScanEye', 'Draft a proposal, challenge it and address the main risk.'],
   Handoff: ['GitMerge', 'Pass each contribution to the next model.'],
 }
+const commandNames = {
+  cocreate: 'Co-create',
+  create: 'Co-create',
+  together: 'Co-create',
+  parallel: 'Parallel',
+  split: 'Parallel',
+  critique: 'Critique',
+  review: 'Critique',
+  handoff: 'Handoff',
+  hand: 'Handoff',
+}
+const commandKey = (word) =>
+  String(word)
+    .toLowerCase()
+    .replace(/[^a-z]/g, '')
+export function commandMode(word) {
+  return commandNames[commandKey(word)] || ''
+}
+// A leading /command applies to that message. Anything else keeps the session default.
+export function readCommand(text, fallback = 'Co-create') {
+  const match = /^\s*\/([^\s]+)(?:\s+([\s\S]*))?$/.exec(String(text))
+  const mode = match && commandMode(match[1])
+  if (!mode) return { mode: fallback, body: String(text).trim(), command: false }
+  return { mode, body: (match[2] || '').trim(), command: true }
+}
+export function commandRange(text, caret) {
+  const lead = /^\s*\//.exec(text)
+  if (!lead || caret < lead[0].length - 1) return null
+  const start = lead[0].length - 1
+  const word = /^[^\s]*/.exec(text.slice(start + 1))[0]
+  const end = start + 1 + word.length
+  if (caret > end) return null
+  return { start, end, query: commandKey(word) }
+}
+export function commandChoices(query) {
+  return Object.entries(modes)
+    .filter(
+      ([name]) =>
+        !query ||
+        commandKey(name).startsWith(query) ||
+        Object.entries(commandNames).some(([key, value]) => value === name && key.startsWith(query)),
+    )
+    .map(([name, row]) => ({ name, description: row[1] }))
+}
 export const roles = {
   'Product strategist': 'Prioritise features, set the scope and define success.',
   'UX designer': 'Design the user journey and remove friction.',
@@ -62,7 +106,11 @@ export function snapshot(
   s,
   text,
   tag,
-  base = { at: s.messages.length, context: JSON.stringify(s.context), cover: latest(s)?.cover ?? !!s.cover },
+  base = {
+    at: s.messages.length,
+    context: JSON.stringify(s.context),
+    cover: latest(s)?.cover ?? !!s.cover,
+  },
 ) {
   const v = {
     text: text.trim(),
@@ -338,7 +386,13 @@ export function exampleReply(s, a, prompt, quote, peer) {
   const kit =
     raw === ideas.at(-1)
       ? match(
-          (quote?.text || '') + ' ' + brief + ' ' + s.title + ' ' + (imported?.text || '').slice(0, 2000),
+          (quote?.text || '') +
+            ' ' +
+            brief +
+            ' ' +
+            s.title +
+            ' ' +
+            (imported?.text || '').slice(0, 2000),
         )
       : raw
   const [, core, refine, test] = kit
@@ -375,7 +429,8 @@ export function exampleReply(s, a, prompt, quote, peer) {
   const candidates = challenges.filter(([re]) => re.test(prior))
   const [, risk, fix] =
     candidates.find(([, risk]) => !s.messages.some((m) => m.text.includes(risk))) || candidates[0]
-  const constraint = constraints && round === 1 ? '\n\n**Scope check**\n' + compact(constraints, 150) : ''
+  const constraint =
+    constraints && round === 1 ? '\n\n**Scope check**\n' + compact(constraints, 150) : ''
   const intro = audience ? 'For **' + compact(audience, 70) + '**, I’d start here.' : ''
   const review =
     (peer && s.mode === 'Critique') ||
@@ -405,7 +460,9 @@ export function consolidate(s, extend = true) {
     .filter((m) => m.author !== 'You' && !m.error)
     .sort((a, b) => (a.section ?? 1) - (b.section ?? 1))
   const choices = [
-    ...new Set(contributions.flatMap((m) => [m.takeaway || takeaway(m.text), m.safeguard]).filter(Boolean)),
+    ...new Set(
+      contributions.flatMap((m) => [m.takeaway || takeaway(m.text), m.safeguard]).filter(Boolean),
+    ),
   ].filter((t) => !v || !v.text.includes(t))
   const items = v
     ? [v.text]
@@ -428,7 +485,8 @@ export function consolidate(s, extend = true) {
     ].filter(Boolean)
     if (lines.length) items.push((v ? '## Revised brief' : '## Scope') + '\n' + lines.join('\n'))
   }
-  if (req.length) items.push('## New direction\n' + req.map((m) => '- ' + (m.request || m.text)).join('\n'))
+  if (req.length)
+    items.push('## New direction\n' + req.map((m) => '- ' + (m.request || m.text)).join('\n'))
   const labels = {
     'Action plan': ['First steps', 'Delivery', 'Milestone check'],
     'Decision memo': ['Recommendation', 'Trade-offs', 'Decision criteria'],
@@ -451,7 +509,10 @@ export function consolidate(s, extend = true) {
       sections.forEach((list, i) => {
         if (list.length)
           items.push(
-            '## ' + labels[i] + '\n' + (list.length === 1 ? list[0] : list.map((c) => '- ' + c).join('\n')),
+            '## ' +
+              labels[i] +
+              '\n' +
+              (list.length === 1 ? list[0] : list.map((c) => '- ' + c).join('\n')),
           )
       })
     }

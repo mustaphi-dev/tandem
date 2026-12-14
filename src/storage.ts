@@ -83,6 +83,8 @@ export async function openWorkspace() {
     }),
   )
   for (const result of joined) if (result.status === 'fulfilled') sessions.push(result.value)
+  for (const s of sessions)
+    if (s.guest && prefs.pins.includes(s.guest.owner + '/' + s.id)) s.pinned = true
   const current = sessionStorage.getItem('tandem.active')
   const db: Workspace = {
     library: settings?.library || { team: [], roles: {} },

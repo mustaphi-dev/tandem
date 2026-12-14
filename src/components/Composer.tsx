@@ -13,6 +13,7 @@ import {
 } from '../models.ts'
 import type { Store, Setup } from '../store.ts'
 import { supportsImages } from '../openrouter.ts'
+import { commandChoices, commandRange } from '../workspace.js'
 import { AttachmentList, AttachmentMenu, useAttachments } from './Attachments'
 import { Avatar } from './Avatar'
 import { IconButton } from './ui/button'
@@ -179,7 +180,9 @@ export function Composer({ store }: { store: Store }) {
   const uploads = useAttachments(store)
   const [dragging, setDragging] = useState(false)
   const [range, setRange] = useState<Range | null>(null),
+    [slash, setSlash] = useState<Range | null>(null),
     [index, setIndex] = useState(0)
+  const slashItems = slash ? commandChoices(slash.query) : []
   const items = range
     ? candidates(pool, range.query).filter((a) => a.handle !== 'all' || s.team.length)
     : []
@@ -193,7 +196,7 @@ export function Composer({ store }: { store: Store }) {
           ? keys[0]
           : keys.length + ' models'
   const composer = useRef<HTMLDivElement>(null)
-  const menuOpen = store.picker !== null || !!range
+  const menuOpen = store.picker !== null || !!range || !!slash
   useLayoutEffect(() => {
     const host = composer.current
     if (!host || !menuOpen) return
@@ -227,11 +230,38 @@ export function Composer({ store }: { store: Store }) {
     input.current?.focus()
   }
   function display(el: HTMLTextAreaElement) {
+    const collapsed = el.selectionEnd === el.selectionStart
+    const command = collapsed ? commandRange(el.value, el.selectionStart) : null
+    if (command) {
+      setSlash(command)
+      setRange(null)
+      setIndex(0)
+      return
+    }
+    setSlash(null)
     const token = mentionRange(el.value, el.selectionStart)
-    setRange(el.selectionEnd === el.selectionStart ? token : null)
+    setRange(collapsed ? token : null)
     setIndex(0)
   }
+  function chooseSlash(i: number) {
+    const choice = slashItems[i]
+    if (!slash || !choice) return
+    const value =
+      s.input.slice(0, slash.start) +
+      '/' +
+      choice.name +
+      ' ' +
+      s.input.slice(slash.end).replace(/^\s*/, '')
+    const caret = slash.start + choice.name.length + 2
+    setSlash(null)
+    store.input(value, caret)
+    requestAnimationFrame(() => {
+      input.current?.focus()
+      input.current?.setSelectionRange(caret, caret)
+    })
+  }
   function choose(i: number) {
+    if (slash) return chooseSlash(i)
     setRange(null)
     if (!range) return
     if (!items[i]) {
@@ -254,11 +284,34 @@ export function Composer({ store }: { store: Store }) {
   }, [s.input, store.right, store.left, store.directory])
   useLayoutEffect(() => {
     document.getElementById('suggest-' + index)?.scrollIntoView({ block: 'nearest' })
-  }, [index, range])
+  }, [index, range, slash])
   return (
     <div id="composer" ref={composer}>
       {store.picker !== null && <Picker store={store} close={close} />}
-      {range && store.picker === null && (
+      {slash && store.picker === null && !!slashItems.length && (
+        <div
+          id="mentions"
+          className="commands"
+          role="listbox"
+          aria-label="How this message runs"
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          {slashItems.map((item, i) => (
+            <button
+              key={item.name}
+              tabIndex={-1}
+              role="option"
+              id={'suggest-' + i}
+              aria-selected={index === i}
+              onClick={() => chooseSlash(i)}
+            >
+              <strong>/{item.name}</strong>
+              <span className="command-note">{item.description}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {range && !slash && store.picker === null && (
         <div
           id="mentions"
           role="listbox"
@@ -343,12 +396,19 @@ export function Composer({ store }: { store: Store }) {
           aria-label="Message"
           aria-controls="mentions"
           aria-autocomplete="list"
-          aria-expanded={!!range}
-          aria-activedescendant={range ? 'suggest-' + index : undefined}
-          placeholder={s.team.length === 1 ? 'Message ' + s.team[0].handle + '…' : 'Message Tandem…'}
+          aria-expanded={!!range || !!slash}
+          aria-activedescendant={range || slash ? 'suggest-' + index : undefined}
+          placeholder={
+            s.team.length === 1
+              ? 'Message ' + s.team[0].handle + ', or / to choose how…'
+              : 'Message Tandem, or / to choose how…'
+          }
           maxLength={25000}
           value={s.input}
-          onBlur={() => setRange(null)}
+          onBlur={() => {
+            setRange(null)
+            setSlash(null)
+          }}
           onClick={(e) => display(e.currentTarget)}
           onChange={(e) => {
             store.input(e.target.value, e.target.selectionStart)
@@ -356,16 +416,17 @@ export function Composer({ store }: { store: Store }) {
           }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return
-            if (range) {
+            if (range || (slash && slashItems.length)) {
               if (e.key === 'Escape') {
                 e.preventDefault()
                 e.stopPropagation()
                 setRange(null)
+                setSlash(null)
                 return
               }
               if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 e.preventDefault()
-                const n = items.length || 1
+                const n = (slash ? slashItems.length : items.length) || 1
                 setIndex((index + n + (e.key === 'ArrowDown' ? 1 : -1)) % n)
                 return
               }
