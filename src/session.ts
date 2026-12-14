@@ -3,6 +3,7 @@ import type { Session, SessionDefaults, Preferences } from '../core/types.ts'
 import { formats, modes, freshSession } from './workspace.js'
 
 export const textSizes = ['Small', 'Default', 'Large'] as const
+export const themes = ['Light', 'Dark', 'System'] as const
 export const defaultFormats = formats.filter((f) => f !== 'Custom')
 
 export function preferences(saved: Partial<Preferences> = {}): Preferences {
@@ -10,6 +11,7 @@ export function preferences(saved: Partial<Preferences> = {}): Preferences {
   return {
     timestamps: typeof saved.timestamps === 'boolean' ? saved.timestamps : true,
     textSize: saved.textSize && textSizes.includes(saved.textSize) ? saved.textSize : 'Default',
+    theme: saved.theme && themes.includes(saved.theme) ? saved.theme : 'System',
     defaults: {
       mode: Object.hasOwn(modes, mode) ? mode : 'Co-create',
       format: defaultFormats.includes(format) ? format : 'Product brief',

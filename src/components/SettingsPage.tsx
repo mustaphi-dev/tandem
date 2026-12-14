@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import {
   ChevronDown,
   ChevronLeft,
@@ -8,6 +9,7 @@ import {
   Gauge,
   LogOut,
   Menu,
+  Moon,
   Pencil,
   Plug,
   Type,
@@ -18,7 +20,7 @@ import { connected, developer, request } from '../openrouter.ts'
 import { currentUser, signOut } from '../account.ts'
 import { isReady } from '../library.js'
 import { member } from '../models.ts'
-import { defaultFormats, textSizes } from '../session.ts'
+import { defaultFormats, textSizes, themes } from '../session.ts'
 import type { Store } from '../store.ts'
 import { builtin } from '../../core/types.ts'
 import { Avatar } from './Avatar'
@@ -135,23 +137,50 @@ function Profile({ store }: { store: Store }) {
 }
 
 type UsageDay = { day: string; tokens: number }
+function formatTokens(value: number) {
+  const n = Number(value)
+  if (n >= 1000) return Math.round(n / 1000) + 'k'
+  return String(n)
+}
+function formatDay(iso: string) {
+  return new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}
 function UsageChart({ days }: { days: UsageDay[] }) {
-  const peak = Math.max(1, ...days.map((day) => day.tokens))
+  const data = days.map((day) => ({ label: formatDay(day.day), tokens: day.tokens }))
   return (
     <figure className="usage-chart">
-      <figcaption>Last 14 days, every included model together</figcaption>
-      <div className="usage-bars">
-        {days.map((day) => (
-          <div key={day.day} className="usage-col">
-            <span
-              style={{
-                height: Math.max(day.tokens ? 4 : 2, Math.round((day.tokens / peak) * 96)) + 'px',
-              }}
-              title={day.day + ': ' + day.tokens.toLocaleString() + ' tokens'}
+      <figcaption>Last 30 days, all included models</figcaption>
+      <div className="usage-plot">
+        <ResponsiveContainer width="100%" height={200}>
+          <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="28%">
+            <CartesianGrid vertical={false} stroke="var(--chart-line)" />
+            <XAxis
+              dataKey="label"
+              interval={4}
+              tick={{ fill: 'var(--muted)', fontSize: 12 }}
+              axisLine={false}
+              tickLine={false}
             />
-            <small>{day.day.slice(8)}</small>
-          </div>
-        ))}
+            <YAxis
+              width={44}
+              tickFormatter={formatTokens}
+              tick={{ fill: 'var(--muted)', fontSize: 12 }}
+              axisLine={false}
+              tickLine={false}
+            />
+            <Tooltip
+              cursor={{ fill: 'transparent' }}
+              contentStyle={{
+                background: 'var(--paper)',
+                border: '1px solid var(--stroke)',
+                borderRadius: 8,
+                color: 'var(--ink)',
+              }}
+              formatter={(value) => [Number(value).toLocaleString() + ' tokens', 'Included models']}
+            />
+            <Bar dataKey="tokens" fill="#3b82f6" maxBarSize={22} />
+          </BarChart>
+        </ResponsiveContainer>
       </div>
     </figure>
   )
@@ -210,6 +239,19 @@ export function SettingsPage({ store }: { store: Store }) {
         <Profile store={store} />
         <section>
           <h2>Reading</h2>
+          <Row icon={<Moon />} label="Appearance">
+            <div className="text-sizes themes" role="group" aria-label="Appearance">
+              {themes.map((theme) => (
+                <button
+                  key={theme}
+                  aria-pressed={db.theme === theme}
+                  onClick={() => void preferences({ theme })}
+                >
+                  {theme}
+                </button>
+              ))}
+            </div>
+          </Row>
           <Row icon={<Type />} label="Text size" hint="Conversation and synthesis">
             <div className="text-sizes" role="group" aria-label="Text size">
               {textSizes.map((size) => (

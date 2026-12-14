@@ -1,8 +1,8 @@
 @font-face{font-family:Inter;src:url('/assets/inter.woff2') format('woff2');font-style:normal;font-weight:100 900;font-display:swap}
-:root{font-family:Inter,system-ui,sans-serif;color:#21212a;--muted:#71717f;--ink:#202028;--stroke:#e7e7ee;--bg:#f8f8fb;--hover:#f1f1f6;--accent:#6846e9;--lav:#efebff;--pad:clamp(24px,2.7vw,52px);--inset:clamp(20px,1.85vw,33px);--head:72px;--bar:62px;-webkit-font-smoothing:antialiased;font-synthesis:none}
+:root{font-family:Inter,system-ui,sans-serif;color:#21212a;--muted:#71717f;--ink:#202028;--stroke:#e7e7ee;--bg:#f8f8fb;--paper:#fff;--chart-line:#e6e6ee;--hover:#f1f1f6;--accent:#6846e9;--lav:#efebff;--pad:clamp(24px,2.7vw,52px);--inset:clamp(20px,1.85vw,33px);--head:72px;--bar:62px;-webkit-font-smoothing:antialiased;font-synthesis:none}
 *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#d7d6e0 transparent}
 body,h1,h2,h3,p,ul{margin:0}
-body{background:white;height:100dvh;overflow:hidden;letter-spacing:-.012em}
+body{background:var(--paper);height:100dvh;overflow:hidden;letter-spacing:-.012em}
 button,input,select,textarea{font:inherit;letter-spacing:inherit;color:inherit}
 button{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap;border:none;padding:0;background:transparent;font-size:.875rem;font-weight:520;border-radius:8px;transition:background .14s,color .14s,box-shadow .14s}
 button:hover:not(:disabled),button.opened{background:var(--hover);color:var(--ink)}
@@ -62,9 +62,11 @@ kbd{font:500 .78rem Inter,sans-serif;color:#797985;border:1px solid #dedee6;bord
 .avatar.Claude svg{width:78%;height:78%}
 .duo{display:inline-flex;align-items:center;flex-shrink:0}
 .partners>img,.target .duo>.avatar:not(:only-child){
-  background:#fafafa;
   border-radius:50%;
+  box-shadow:inset 0 0 0 1.5px color-mix(in srgb, currentColor 42%, transparent);
 }
+.idea-box .partners>img{background:#fff;box-shadow:inset 0 0 0 1.5px #d0d0da}
+.target .duo>.avatar:not(:only-child){background:var(--paper)}
 #topbar{height:var(--head);flex-shrink:0;border-bottom:1px solid var(--stroke);padding:0 var(--inset) 0 var(--pad);gap:15px}
 .title{font-size:1.18rem;letter-spacing:-.035em;font-weight:625;padding:7px 9px;margin-left:-9px;min-width:0;gap:10px}
 .title svg{color:#72727e}
@@ -164,7 +166,7 @@ kbd{font:500 .78rem Inter,sans-serif;color:#797985;border:1px solid #dedee6;bord
 hr{border:0;border-top:1px solid var(--stroke);margin:5px 0}
 dialog{padding:0;border-radius:19px;width:500px;max-width:calc(100vw - 26px);max-height:92dvh;overflow:hidden;margin:auto}
 dialog.wide{width:640px}
-dialog::backdrop{background:#15142b56;backdrop-filter:blur(3px)}
+dialog::backdrop{background:rgb(18 16 32 / 0.28)}
 dialog form{display:flex;flex-direction:column;max-height:calc(92dvh - 2px)}
 .modal-head{flex-shrink:0;padding:19px 18px 14px 24px}
 .modal-head h2{font-size:1.18rem}

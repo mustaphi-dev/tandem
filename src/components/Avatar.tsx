@@ -3,7 +3,7 @@ import { modelMark } from '../marks.ts'
 export function Avatar({ family, name }: { family: string; name?: string }) {
   const user = family === 'You'
   return (
-    <span aria-hidden="true" className={'avatar ' + (user ? 'You' : 'vendor mark')}>
+    <span aria-hidden="true" className={'avatar ' + (user ? 'You' : 'vendor mark ' + family)}>
       {user ? (
         (name || 'You')
           .split(' ')

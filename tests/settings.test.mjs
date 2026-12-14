@@ -44,6 +44,7 @@ test('preferences persist per owner, apply to new sessions, and leave existing w
     timestamps: false,
     textSize: 'Large',
     pins: [],
+    theme: 'System',
   })
   assert.deepEqual(loaded.db.sessions[0], existing)
   const s = newSession(loaded.db.defaults)
@@ -93,6 +94,7 @@ test('old settings and malformed preferences fall back independently', () => {
       timestamps: true,
       defaults: { mode: 'Co-create', format: 'Product brief', lead: '' },
       pins: [],
+      theme: 'System',
     },
   )
 })

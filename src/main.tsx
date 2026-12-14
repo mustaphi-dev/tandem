@@ -39,6 +39,7 @@ import './panels.css'
 import './welcome.css'
 import './integrations.css'
 import './team.css'
+import './theme.css'
 import './react.css'
 function Sidebar({ store }: { store: Store }) {
   const { db, history } = store
@@ -113,7 +114,23 @@ function Sidebar({ store }: { store: Store }) {
     </aside>
   )
 }
+function useTheme(theme: 'Light' | 'Dark' | 'System') {
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    const apply = () => {
+      const dark =
+        theme === 'Dark' || (theme === 'System' && matchMedia('(prefers-color-scheme: dark)').matches)
+      root.dataset.theme = dark ? 'dark' : 'light'
+    }
+    apply()
+    if (theme !== 'System') return
+    const query = matchMedia('(prefers-color-scheme: dark)')
+    query.addEventListener('change', apply)
+    return () => query.removeEventListener('change', apply)
+  }, [theme])
+}
 function App({ store }: { store: Store }) {
+  useTheme(store.db.theme)
   useSyncExternalStore(store.subscribe, store.getSnapshot)
   const { session: s } = store
   const empty = !s.messages.length
@@ -358,4 +375,7 @@ async function start() {
     )
   }
 }
+document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches
+  ? 'dark'
+  : 'light'
 void start()

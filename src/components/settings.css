@@ -50,33 +50,9 @@
   color: #696977;
   margin-bottom: 10px;
 }
-.usage-bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  height: 120px;
-}
-.usage-col {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  height: 100%;
-  min-width: 0;
-}
-.usage-col span {
-  display: block;
+.usage-plot {
   width: 100%;
-  max-width: 28px;
-  border-radius: 4px 4px 1px 1px;
-  background: var(--ink);
-}
-.usage-col small {
-  font-size: 0.68rem;
-  color: #8a8a98;
-  font-variant-numeric: tabular-nums;
+  height: 200px;
 }
 #settings h2 {
   font-weight: 625;
@@ -158,6 +134,9 @@
   color: #737381;
 }
 #settings .select,
+.text-sizes.themes {
+  width: 248px;
+}
 .text-sizes {
   width: 204px;
   flex: none;

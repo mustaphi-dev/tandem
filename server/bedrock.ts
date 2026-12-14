@@ -70,7 +70,7 @@ export async function usage(db: Database, owner: string) {
 export async function usageHistory(db: Database, owner: string) {
   const [rows] = await db.atomic([
     sql`select to_char(d::date, 'YYYY-MM-DD') as day, coalesce(u.tokens, 0)::int as tokens
-        from generate_series(current_date - 13, current_date, interval '1 day') as d
+        from generate_series(current_date - 29, current_date, interval '1 day') as d
         left join tandem.usage u on u.owner=${owner} and u.day = d::date
         order by d`,
   ])

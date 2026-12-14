@@ -86,6 +86,7 @@ export type SessionDefaults = { mode: string; format: string; lead: string }
 export type Preferences = {
   timestamps: boolean
   textSize: 'Small' | 'Default' | 'Large'
+  theme: 'Light' | 'Dark' | 'System'
   defaults: SessionDefaults
   pins: string[]
 }
