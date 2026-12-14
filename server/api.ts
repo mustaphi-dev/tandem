@@ -8,13 +8,16 @@ import { z } from 'zod'
 import { patchSchema, readWorkspace, writeRecord, type Database } from './database.ts'
 import { start, finish, loadKey, unlink } from './oauth.ts'
 import {
-  access,
   appendTurns,
   invite,
+  inviteLink,
   join,
   leave,
   memberships,
   readShared,
+  removeMember,
+  saveDraft,
+  setRole,
   stopSharing,
 } from './sharing.ts'
 import { BUDGET } from '../core/prompt.ts'
@@ -114,11 +117,32 @@ api.put('/records/:id', async (c) => {
     ? c.json({ revision })
     : c.json({ error: 'Edited in another tab. Download your copy before reloading.' }, 409)
 })
+api.get('/sessions/:id/invite', async (c) => {
+  const id = identifier.safeParse(c.req.param('id'))
+  const role = id.success && (await inviteLink(c.env.db, c.env.owner, id.data))
+  return role ? c.json({ role }) : c.json({ shared: false })
+})
 api.post('/sessions/:id/invite', async (c) => {
   const id = identifier.safeParse(c.req.param('id'))
-  const name = displayName(c.env.display).parse((await c.req.json()).name)
-  const token = id.success && (await invite(c.env.db, c.env.owner, id.data, name))
-  return token ? c.json({ token }) : c.json({ error: 'Save the session before sharing it.' }, 404)
+  const input = await c.req.json()
+  const name = displayName(c.env.display).parse(input.name)
+  const role = input.role === 'view' ? 'view' : 'edit'
+  const token = id.success && (await invite(c.env.db, c.env.owner, id.data, name, role))
+  return token ? c.json({ token, role }) : c.json({ error: 'Save the session before sharing it.' }, 404)
+})
+api.put('/sessions/:id/members/:member', async (c) => {
+  const id = identifier.safeParse(c.req.param('id'))
+  const member = identifier.safeParse(c.req.param('member'))
+  const role = (await c.req.json()).role === 'view' ? 'view' : 'edit'
+  const updated =
+    id.success && member.success && (await setRole(c.env.db, c.env.owner, id.data, member.data, role))
+  return updated ? c.json({ role }) : c.json({ error: 'That person is not in this session.' }, 404)
+})
+api.delete('/sessions/:id/members/:member', async (c) => {
+  const id = identifier.safeParse(c.req.param('id'))
+  const member = identifier.safeParse(c.req.param('member'))
+  if (id.success && member.success) await removeMember(c.env.db, c.env.owner, id.data, member.data)
+  return c.json({ removed: true })
 })
 api.delete('/sessions/:id/invite', async (c) => {
   await stopSharing(c.env.db, c.env.owner, c.req.param('id'))
@@ -152,9 +176,44 @@ api.post('/shared/:owner/:id/turns', async (c) => {
   const body = sharedTurns.safeParse(input.messages)
   const name = displayName(c.env.display).parse(input.name)
   if (!key || !body.success) return c.json({ error: 'Unsupported message.' }, 400)
-  if (!(await access(c.env.db, key.owner, key.id, c.env.owner)))
-    return c.json({ error: 'You no longer have access to this session.' }, 404)
-  await appendTurns(c.env.db, key.owner, key.id, c.env.owner, name, body.data)
+  const saved = await appendTurns(c.env.db, key.owner, key.id, c.env.owner, name, body.data)
+  if (saved === 'view') return c.json({ error: 'You can view this session.' }, 403)
+  if (saved == null) return c.json({ error: 'You no longer have access to this session.' }, 404)
+  return c.json({ saved: true })
+})
+const draftFields = z.object({
+  context: z
+    .object({
+      brief: z.string().max(8000),
+      audience: z.string().max(2000),
+      constraints: z.string().max(4000),
+      format: z.string().max(80),
+    })
+    .optional(),
+  workingDraft: z.string().max(200000).nullable().optional(),
+  proposal: z.record(z.string(), z.unknown()).nullable().optional(),
+  decisions: z.array(z.boolean().nullable()).max(500).optional(),
+  versions: z
+    .array(
+      z
+        .object({
+          number: z.number().int().positive(),
+          tag: z.string().max(120),
+          time: z.number(),
+          text: z.string().max(200000),
+        })
+        .passthrough(),
+    )
+    .max(20)
+    .optional(),
+})
+api.post('/shared/:owner/:id/draft', async (c) => {
+  const key = shared(c)
+  const patch = draftFields.safeParse(await c.req.json().catch(() => null))
+  if (!key || !patch.success) return c.json({ error: 'Unsupported draft.' }, 400)
+  const saved = await saveDraft(c.env.db, key.owner, key.id, c.env.owner, patch.data)
+  if (saved === 'forbidden') return c.json({ error: 'You can view this session.' }, 403)
+  if (saved == null) return c.json({ error: 'You no longer have access to this session.' }, 404)
   return c.json({ saved: true })
 })
 api.delete('/shared/:owner/:id/member', async (c) => {

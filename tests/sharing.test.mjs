@@ -28,8 +28,11 @@ async function setup() {
   assert.equal(saved.status, 200)
   return { db, ada, bea, cal, turn, revision: (await saved.json()).revision }
 }
-async function share(env, session = 's1') {
-  const response = await call(env, 'POST', 'sessions/' + session + '/invite', { name: 'Ada Lovelace' })
+async function share(env, session = 's1', role = 'edit') {
+  const response = await call(env, 'POST', 'sessions/' + session + '/invite', {
+    name: 'Ada Lovelace',
+    role,
+  })
   return response.status === 200 ? (await response.json()).token : null
 }
 
@@ -48,11 +51,14 @@ test('an invite link lets another account read the session and see who is in it'
     ['t1'],
   )
   assert.deepEqual(view.versions[0].text, 'v1')
-  assert.deepEqual(view.members, ['Bea Smith'])
+  assert.deepEqual(view.members, [{ id: 'bea', name: 'Bea Smith', role: 'edit' }])
+  assert.equal(view.role, 'edit')
   assert.equal((await call(cal, 'GET', 'shared/ada/s1')).status, 404)
   const workspace = await (await call(bea, 'GET', 'workspace')).json()
   assert.equal(workspace.user, 'bea')
-  assert.deepEqual(workspace.memberships, [{ owner: 'ada', session: 's1', name: 'Ada Lovelace' }])
+  assert.deepEqual(workspace.memberships, [
+    { owner: 'ada', session: 's1', name: 'Ada Lovelace', role: 'edit' },
+  ])
   assert.equal((await call(bea, 'POST', 'join', { token: 'x'.repeat(24) })).status, 404)
 })
 
@@ -92,6 +98,42 @@ test('members append turns under their own name without disturbing the owner’s
     ['t1', 't2', 't3', 't4'],
   )
   assert.equal(all.metadata.title, 'Launch plan v2')
+})
+
+test('one link switches between view and edit without replacing people', async () => {
+  const { ada, bea, cal, turn } = await setup()
+  const token = await share(ada, 's1', 'view')
+  assert.equal(await share(ada, 's1', 'edit'), token)
+  assert.equal(await share(ada, 's1', 'view'), token)
+  assert.equal((await (await call(ada, 'GET', 'sessions/s1/invite')).json()).role, 'view')
+  await call(bea, 'POST', 'join', { token, name: 'Bea' })
+  assert.equal(
+    (await call(bea, 'POST', 'shared/ada/s1/turns', { name: 'Bea', messages: [turn('t2')] })).status,
+    403,
+  )
+  assert.equal((await (await call(bea, 'GET', 'shared/ada/s1')).json()).role, 'view')
+  await share(ada, 's1', 'edit')
+  await call(cal, 'POST', 'join', { token, name: 'Cal' })
+  assert.equal(
+    (await call(cal, 'POST', 'shared/ada/s1/turns', { name: 'Cal', messages: [turn('t3')] })).status,
+    200,
+  )
+  const drafted = await call(cal, 'POST', 'shared/ada/s1/draft', {
+    context: { brief: 'Porch theft', audience: 'Households', constraints: '', format: 'Product brief' },
+    versions: [{ number: 2, tag: 'Note', time: 2, text: 'Add a lock.' }],
+  })
+  assert.equal(drafted.status, 200)
+  const seen = await (await call(ada, 'GET', 'shared/ada/s1')).json()
+  assert.equal(seen.metadata.context.brief, 'Porch theft')
+  assert.equal(seen.versions.length, 2)
+  await call(bea, 'POST', 'join', { token, name: 'Bea' })
+  assert.equal((await (await call(bea, 'GET', 'shared/ada/s1')).json()).role, 'edit')
+  await share(ada, 's1', 'view')
+  await call(bea, 'POST', 'join', { token, name: 'Bea' })
+  assert.equal((await (await call(bea, 'GET', 'shared/ada/s1')).json()).role, 'edit')
+  assert.equal((await call(ada, 'PUT', 'sessions/s1/members/bea', { role: 'view' })).status, 200)
+  assert.equal((await (await call(bea, 'GET', 'shared/ada/s1')).json()).role, 'view')
+  assert.equal((await call(bea, 'POST', 'shared/ada/s1/draft', { workingDraft: 'Nope' })).status, 403)
 })
 
 test('stopping, leaving or deleting ends access', async () => {

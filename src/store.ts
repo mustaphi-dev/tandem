@@ -1,6 +1,6 @@
 import { exportImages, portableMarkdown } from './images.ts'
 import { accessToken } from './account.ts'
-import { isUntouched, newSession, applyDefaults, orderedSessions } from './session.ts'
+import { accessOf, isUntouched, newSession, applyDefaults, orderedSessions } from './session.ts'
 import {
   builtin,
   type Agent,
@@ -25,7 +25,7 @@ import {
 } from './library.js'
 import { member, route, type Range } from './models.ts'
 import { accountModels, complete, request, supportsImages } from './openrouter.ts'
-import { createWriter, guestFields, openWorkspace, sharedPath, type SharedData } from './storage.ts'
+import { applyShared, createWriter, openWorkspace, sharedPath, type SharedData } from './storage.ts'
 import { panelState } from './shortcuts.js'
 import { openImporter } from './imports/dialog.js'
 import { makeSession } from './imports/session.js'
@@ -244,23 +244,55 @@ export class Store {
     this.expanded = false
     if (switching || mobile() || isUntouched(s)) this.right = !mobile() && this.hasDraft
   }
-  share = async (s: Session) => {
+  share = async (s: Session, role: 'view' | 'edit', copy = false) => {
     try {
       await this.writer.flush()
       const response = await request('sessions/' + encodeURIComponent(s.id) + '/invite', {
         name: this.db.name,
+        role,
       })
       const link = location.origin + '/#join=' + (await response.json()).token
       if (!s.shared) {
         s.shared = true
         this.save(s)
       }
+      const access = role === 'view' ? 'view' : 'edit'
+      if (!copy) return
       try {
         await navigator.clipboard.writeText(link)
-        this.toast('Invite link copied. Anyone with a Tandem account can join.')
+        this.toast('Link copied. Anyone with the link can ' + access + '.')
       } catch {
-        this.toast('Invite link: ' + link)
+        this.toast('Link: ' + link)
       }
+    } catch (e) {
+      this.toast((e as Error).message)
+    }
+  }
+  setAccess = async (s: Session, member: string, role: 'view' | 'edit') => {
+    try {
+      await request(
+        'sessions/' + encodeURIComponent(s.id) + '/members/' + encodeURIComponent(member),
+        { role },
+        undefined,
+        'PUT',
+      )
+      const person = s.members?.find((item) => item.id === member)
+      if (person) person.role = role
+      this.refresh()
+    } catch (e) {
+      this.toast((e as Error).message)
+    }
+  }
+  removeAccess = async (s: Session, member: string) => {
+    try {
+      await request(
+        'sessions/' + encodeURIComponent(s.id) + '/members/' + encodeURIComponent(member),
+        undefined,
+        undefined,
+        'DELETE',
+      )
+      s.members = s.members?.filter((item) => item.id !== member)
+      this.refresh()
     } catch (e) {
       this.toast((e as Error).message)
     }
@@ -302,10 +334,7 @@ export class Store {
         s.updated = Date.now()
         this.writer.seen(s.id, s.messages.length)
       }
-      if (s.guest) {
-        const { title, context, mode, cover, members } = guestFields(data)
-        Object.assign(s, { title, context, mode, cover, members, versions: data.versions })
-      } else s.members = data.members
+      applyShared(s, data)
       this.refresh()
     } catch {
       // A missed poll is retried on the next tick.
@@ -452,6 +481,8 @@ export class Store {
   }
   send = () => {
     const s = this.session
+    if (accessOf(s) === 'view')
+      return this.toast('You can view this session. Ask the owner for edit access.')
     if ((!s.input.trim() && !s.attachments?.length) || this.run) return
     if (reconcileSession(s, this.db.library)) this.save()
     this.input(s.input)

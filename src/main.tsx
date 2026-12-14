@@ -11,8 +11,8 @@ import {
   Search,
   Settings,
   Menu,
-  Users,
 } from 'lucide-react'
+import { accessOf } from './session.ts'
 import { Store } from './store.ts'
 import { openWorkspace } from './storage.ts'
 import { accessToken, currentUser, signOut } from './account.ts'
@@ -27,6 +27,7 @@ import { DraftPanel } from './components/DraftPanel'
 import { Integrations } from './components/Integrations'
 import { SettingsPage } from './components/SettingsPage'
 import { SessionMenu } from './components/SessionMenu'
+import { ShareMenu } from './components/ShareMenu'
 import { Dialogs } from './components/Dialogs'
 import { Avatar } from './components/Avatar'
 import { Button, IconButton } from './components/ui/button'
@@ -217,21 +218,9 @@ function App({ store }: { store: Store }) {
             <Menu size={19} />
           </IconButton>
           <SessionMenu key={s.id} store={store} session={s} />
-          {(s.guest || s.shared) && (
-            <span
-              className="shared-pill"
-              title={s.members?.length ? 'With ' + s.members.join(', ') : ''}
-            >
-              <Users size={14} />
-              {s.guest
-                ? 'Shared by ' + s.guest.name
-                : s.members?.length
-                  ? 'Shared with ' + s.members.length + (s.members.length === 1 ? ' person' : ' people')
-                  : 'Shared'}
-            </span>
-          )}
           <div className="top-actions">
-            {!s.guest && (
+            <ShareMenu store={store} />
+            {accessOf(s) !== 'view' && (
               <button
                 className="context"
                 aria-label="Edit shared context"

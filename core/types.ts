@@ -76,8 +76,8 @@ export type Session = Team & {
   decisions?: (boolean | null)[]
   // The owner shared this session, or this is someone else's session you joined.
   shared?: boolean
-  guest?: { owner: string; name: string }
-  members?: string[]
+  guest?: { owner: string; name: string; role: 'view' | 'edit' }
+  members?: { id: string; name: string; role: 'view' | 'edit' }[]
 }
 export type Account = { id: string; name: string }
 // The models every user gets without connecting an account of their own.

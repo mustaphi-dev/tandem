@@ -18,34 +18,34 @@ type RecordData = {
   versions: Version[]
 }
 type Cursor = { revision: string; messages: number; versions: number }
-type Membership = { owner: string; session: string; name: string }
+type Membership = { owner: string; session: string; name: string; role?: string }
 export type SharedData = {
   metadata: Partial<Session>
   messages: Turn[]
   versions: Version[]
-  members: string[]
+  members: { id: string; name: string; role: 'view' | 'edit' }[]
+  role?: 'owner' | 'view' | 'edit' | null
   total: number
 }
 export const sharedPath = (owner: string, id: string) =>
   'shared/' + encodeURIComponent(owner) + '/' + encodeURIComponent(id)
 // The owner's composer, pending edits and sharing state stay private to the owner.
-export function guestFields({ metadata, members }: SharedData) {
-  const {
-    input,
-    attachments,
-    quoteId,
-    workingDraft,
-    draftBase,
-    draftCover,
-    proposal,
-    decisions,
-    shared,
-    images,
-    inactive,
-    initialDefaults,
-    ...rest
-  } = metadata as Session & { inactive?: unknown }
+export function guestFields({ metadata, members, role }: SharedData) {
+  const hidden = ['input', 'attachments', 'quoteId', 'images', 'inactive', 'initialDefaults', 'shared']
+  if (role !== 'edit') hidden.push('workingDraft', 'draftBase', 'draftCover', 'proposal', 'decisions')
+  const source = metadata as Session & Record<string, unknown>
+  const rest = Object.fromEntries(Object.entries(source).filter(([key]) => !hidden.includes(key)))
   return { ...rest, members }
+}
+export function applyShared(s: Session, data: SharedData) {
+  const known = new Set(s.versions.map((version) => version.number))
+  for (const version of data.versions) if (!known.has(version.number)) s.versions.push(version)
+  s.versions.sort((a, b) => a.number - b.number)
+  s.members = data.members
+  if (s.guest && (data.role === 'view' || data.role === 'edit')) s.guest.role = data.role
+  if (!s.workingDraft && !s.proposal && data.metadata.context)
+    s.context = { ...s.context, ...data.metadata.context }
+  if (s.guest && !s.workingDraft && data.metadata.title) s.title = String(data.metadata.title)
 }
 export async function openWorkspace() {
   const {
@@ -76,7 +76,7 @@ export async function openWorkspace() {
         input: '',
         messages: data.messages,
         versions: data.versions,
-        guest: { owner: m.owner, name: m.name },
+        guest: { owner: m.owner, name: m.name, role: m.role === 'view' ? 'view' : 'edit' },
       } as Session
       records.push({ id: s.id, revision: '', metadata: {}, messages: s.messages, versions: s.versions })
       return s
@@ -117,14 +117,21 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
       const cursor = cursors.get(id) || { revision: '', messages: 0, versions: 0 }
       const { messages = [], versions = [], ...metadata } = (value || {}) as Partial<Session>
       if (metadata.guest) {
+        if (metadata.guest.role === 'view') continue
         const fresh = messages.slice(cursor.messages)
-        if (!fresh.length) continue
+        const path = sharedPath(metadata.guest.owner, id)
         try {
-          await request(sharedPath(metadata.guest.owner, id) + '/turns', {
-            messages: fresh,
-            name: guestName,
+          if (fresh.length) {
+            await request(path + '/turns', { messages: fresh, name: guestName })
+            cursor.messages = messages.length
+          }
+          await request(path + '/draft', {
+            context: metadata.context,
+            ...(metadata.workingDraft ? { workingDraft: metadata.workingDraft } : {}),
+            ...(metadata.proposal ? { proposal: metadata.proposal, decisions: metadata.decisions } : {}),
+            versions: versions.slice(cursor.versions),
           })
-          cursors.set(id, { ...cursor, messages: messages.length })
+          cursors.set(id, { ...cursor, messages: messages.length, versions: versions.length })
         } catch (e) {
           if (!queue.has(id)) queue.set(id, value)
           report((e as Error).message)

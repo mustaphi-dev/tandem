@@ -5,8 +5,6 @@ import {
   ChevronDown,
   Download,
   Ellipsis,
-  Link2,
-  Link2Off,
   LogOut,
   MessageSquare,
   Pencil,
@@ -14,7 +12,6 @@ import {
   Trash2,
   Users,
 } from 'lucide-react'
-import { isUntouched } from '../session.ts'
 import type { Session } from '../../core/types.ts'
 import { exportTranscript } from '../imports/session.js'
 import { sessionMarkdown } from '../session.ts'
@@ -155,16 +152,6 @@ function SessionActions({ store, session, onRename }: Props & { onRename: () => 
       {!session.guest && (
         <Menu.Item onSelect={onRename}>
           <Pencil /> Rename
-        </Menu.Item>
-      )}
-      {!session.guest && !isUntouched(session) && (
-        <Menu.Item onSelect={() => void store.share(session)}>
-          <Link2 /> Copy invite link
-        </Menu.Item>
-      )}
-      {session.shared && (
-        <Menu.Item onSelect={() => void store.stopSharing(session)}>
-          <Link2Off /> Stop sharing
         </Menu.Item>
       )}
       <Menu.Item onSelect={() => download(exportTranscript(session), session.title + '.json')}>

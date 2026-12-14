@@ -398,10 +398,13 @@ export function Composer({ store }: { store: Store }) {
           aria-autocomplete="list"
           aria-expanded={!!range || !!slash}
           aria-activedescendant={range || slash ? 'suggest-' + index : undefined}
+          disabled={s.guest?.role === 'view'}
           placeholder={
-            s.team.length === 1
-              ? 'Message ' + s.team[0].handle + ', or / to choose how…'
-              : 'Message Tandem, or / to choose how…'
+            s.guest?.role === 'view'
+              ? 'You can view this session'
+              : s.team.length === 1
+                ? 'Message ' + s.team[0].handle + ', or / to choose how…'
+                : 'Message Tandem, or / to choose how…'
           }
           maxLength={25000}
           value={s.input}

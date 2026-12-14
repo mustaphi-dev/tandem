@@ -1,3 +1,85 @@
+.share {
+  position: relative;
+}
+.share-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 8;
+  width: min(340px, calc(100vw - 32px));
+  padding: 12px;
+  border-radius: 14px;
+  background: white;
+  border: 1px solid var(--stroke);
+  box-shadow: 0 12px 40px #2321391a;
+}
+.share-panel p {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+.share-roles {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #f2f2f6;
+}
+.share-roles button {
+  flex: 1;
+  height: 32px;
+  border-radius: 8px;
+  color: #656571;
+}
+.share-roles button[aria-pressed='true'] {
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 1px 3px #1d19311c;
+}
+.share-panel > button,
+.share-panel li button {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 36px;
+  padding: 0 8px;
+  gap: 8px;
+}
+.share-panel ul {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--stroke);
+}
+.share-panel li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+.share-panel li span {
+  flex: 1;
+  min-width: 0;
+}
+.share-panel select {
+  appearance: auto;
+  height: 32px;
+  min-width: 7.2rem;
+  padding: 0 8px;
+  font-size: 0.82rem;
+  background: white;
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+}
+.share-panel li button {
+  width: auto;
+  color: #b13447;
+}
+.share-panel .stop-sharing {
+  color: #b13447;
+  margin-top: 8px;
+}
 .session-menu {
   width: min(239px, calc(100vw - 20px));
 }

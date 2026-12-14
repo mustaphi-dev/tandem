@@ -34,6 +34,10 @@ export function newSession(defaults: SessionDefaults) {
 }
 
 // An untouched composer is a place to start, not a history entry.
+export function accessOf(s: Session) {
+  if (!s.guest) return 'owner' as const
+  return s.guest.role === 'view' ? ('view' as const) : ('edit' as const)
+}
 export function orderedSessions(sessions: Session[]) {
   return sessions
     .filter((s) => !isUntouched(s))
