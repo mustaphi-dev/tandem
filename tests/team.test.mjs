@@ -15,7 +15,7 @@ import {
   replaceMention,
   route,
 } from '../src/models.ts'
-import { add, consolidate, manualPrompt, modes, role } from '../src/workspace.js'
+import { add, consolidate, freshSession, manualPrompt, modes, role } from '../src/workspace.js'
 import { makeSession, exportTranscript } from '../src/imports/session.js'
 import { parseTranscript } from '../src/imports/parse.ts'
 
@@ -27,6 +27,21 @@ function team() {
 }
 const authors = (messages) => messages.map((m) => m.author)
 
+test('a message with no @ reaches every selected model, lead first, on the first turn and the next', () => {
+  const s = freshSession()
+  s.team = ['DeepSeek', 'GPT', 'Mistral'].map((handle) => ({ handle, family: handle }))
+  s.lead = 'GPT'
+  const text = 'hello, i wanna discuss a problem idea'
+  assert.deepEqual(route(s, text).keys, ['GPT', 'DeepSeek', 'Mistral'])
+  add(s, 'You', text)
+  add(s, 'GPT', 'What is the problem?')
+  assert.deepEqual(route(s, 'it is about parcel theft').keys, ['GPT', 'DeepSeek', 'Mistral'])
+  assert.deepEqual(route(s, '@DeepSeek only you').keys, ['DeepSeek'])
+  s.target = 'Mistral'
+  assert.deepEqual(route(s, 'just you').keys, ['Mistral'])
+  assert.deepEqual(route(s, '@all back to the session').keys, ['GPT', 'DeepSeek', 'Mistral'])
+})
+
 test('an existing two-model session retains its roles, lead and history', () => {
   const s = pairedSession()
   const before = add(s, 'You', 'Our original idea')
@@ -35,7 +50,7 @@ test('an existing two-model session retains its roles, lead and history', () => 
   s.roles.GPT.task = 'Plan a study'
   s.lead = 'Claude'
   migrate(s)
-  assert.deepEqual(route(s, 'Begin').keys, ['Claude'])
+  assert.deepEqual(route(s, 'Begin').keys, ['Claude', 'GPT'])
   assert.equal(s.roles.GPT.task, 'Plan a study')
   assert.equal(s.messages[0], before)
   s.target = 'Claude'
@@ -107,7 +122,7 @@ test('removal keeps contributions and resets invalid lead/target, including sing
   const reply = add(s, 'Gemini', 'Schedule an interview.')
   s.target = 'Gemini'
   removeMember(s, 'Gemini')
-  assert.deepEqual(route(s, 'Continue').keys, ['GPT'])
+  assert.deepEqual(route(s, 'Continue').keys, ['GPT', 'Claude'])
   assert.equal(s.messages[0], reply)
   assert.equal(s.roles.Gemini, undefined)
   removeMember(s, 'GPT')
@@ -123,7 +138,10 @@ test('removal keeps contributions and resets invalid lead/target, including sing
 test('imported sessions start without participants', () => {
   const s = team()
   add(s, 'Gemini', 'Interview ten people.')
-  const rows = parseTranscript(exportTranscript(s)).chats[0].messages.map((m) => ({ ...m, chosen: true }))
+  const rows = parseTranscript(exportTranscript(s)).chats[0].messages.map((m) => ({
+    ...m,
+    chosen: true,
+  }))
   const imported = makeSession({ title: 'Research', rows, source: { kind: 'file' } })
   assert.deepEqual(memberNames(imported), [])
   assert.equal(imported.messages[0].author, 'Gemini')

@@ -155,13 +155,12 @@ export function route(s: Pool, text: string) {
   })
     .replace(/^[\s,:;]+/, '')
     .trim()
-  // No @ means the lead speaks. @all is how the rest of the session joins.
+  // No @ reaches every selected model, lead first, including follow-ups.
+  // A target that names one model narrows that message. @name and @all still choose.
   const everyone = tags.has(all)
-  const keys = everyone
-    ? [s.lead, ...memberNames(s).filter((n) => n !== s.lead)].filter((x): x is string => !!x)
-    : tags.size
-      ? [...tags]
-      : [member(s, s.target) ? s.target! : s.lead].filter((x): x is string => !!x)
+  const session = [s.lead, ...memberNames(s).filter((n) => n !== s.lead)].filter((x): x is string => !!x)
+  const addressed = member(s, s.target)
+  const keys = !everyone && tags.size ? [...tags] : !everyone && addressed ? [addressed.handle] : session
   return {
     keys,
     unknown: [...unknown],

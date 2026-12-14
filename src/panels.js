@@ -11,7 +11,11 @@ export function helpRows(modifier) {
   ]
   const guide = [
     ['SlidersHorizontal', 'Model roles', 'Choose who starts and what each model does.'],
-    ['AtSign', 'Session models', 'A message with no @ goes to the first to respond. Use @name for one model or @all for the session.'],
+    [
+      'AtSign',
+      'Session models',
+      'A message with no @ goes to every selected model, lead first. Use @name for one model or @all for the session.',
+    ],
     ['MessagesSquare', 'Feedback', 'Use a reply’s ••• menu to ask for a critique.'],
     ['FilePenLine', 'Synthesis', 'Collect replies, edit the draft and save a version.'],
   ]

@@ -10,7 +10,7 @@ import {
   type Version,
   type Preferences,
 } from '../core/types.ts'
-import { runRound, recipients, synthesize, type Step } from '../core/runner.ts'
+import { runRound, synthesize, type Step } from '../core/runner.ts'
 import { buildPrompt, rate } from '../core/prompt.ts'
 import { titleFrom } from './workspace.js'
 import { combineTakeaways } from './editor.ts'
@@ -23,7 +23,7 @@ import {
   isReady,
   selectModels,
 } from './library.js'
-import { route, type Range } from './models.ts'
+import { member, route, type Range } from './models.ts'
 import { accountModels, complete, request, supportsImages } from './openrouter.ts'
 import { createWriter, guestFields, openWorkspace, sharedPath, type SharedData } from './storage.ts'
 import { panelState } from './shortcuts.js'
@@ -430,7 +430,7 @@ export class Store {
     if ((!s.input.trim() && !s.attachments?.length) || this.run) return
     if (reconcileSession(s, this.db.library)) this.save()
     this.input(s.input)
-    // A first message without a chosen team goes to the ready models in My models.
+    // A message without a chosen team goes to the ready models in My models.
     if (!s.team.length && this.pool.team.length)
       selectModels(
         s,
@@ -445,18 +445,27 @@ export class Store {
       return
     }
     if (!result.prompt && !s.attachments?.length) return this.toast('Add a message after the mention.')
-    const agents = recipients(s, s.input)
+    let agents = result.keys.map((name) => {
+      const agent = member(s, name)
+      if (!agent) throw new Error('Model unavailable.')
+      return agent
+    })
     if (s.attachments?.some((item) => item.kind === 'image')) {
-      const unsupported = agents.filter((a) => !supportsImages(a))
-      if (unsupported.length) {
+      const skipped = agents.filter((a) => !supportsImages(a))
+      agents = agents.filter((a) => supportsImages(a))
+      if (!agents.length) {
         this.toast(
-          unsupported.map((a) => '@' + a.handle).join(', ') +
-            ' can’t read photos. Choose a vision model.',
+          skipped.map((a) => '@' + a.handle).join(', ') + ' can’t read photos. Choose a vision model.',
         )
         this.picker = ''
         this.refresh()
         return
       }
+      if (skipped.length)
+        this.toast(
+          skipped.map((a) => '@' + a.handle).join(', ') +
+            ' can’t read photos, so they skip this message.',
+        )
     }
     const user: Turn = {
       attachments: s.attachments,
@@ -466,7 +475,7 @@ export class Store {
       text: s.input.trim(),
       request: result.prompt || 'Review the attached material.',
       replyTo: s.quoteId,
-      recipients: result.keys,
+      recipients: agents.map((a) => a.handle),
       ...((s.guest || s.shared) && { by: this.db.name, byId: this.db.user }),
     }
     const view = { ...s, messages: [...s.messages, user], input: '' }
