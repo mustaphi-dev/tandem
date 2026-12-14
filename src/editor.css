@@ -76,4 +76,21 @@
 .cm-editor .image-block:hover:not(:disabled){background:transparent}
 .cm-editor .image-block:hover img{outline:2px solid #b5a2ff}
 .format-bar button:disabled{opacity:.35}
+.cover-action{height:36px;margin-left:auto;color:var(--muted)}
+.bn-root{--bn-font-family:Inter,system-ui,sans-serif}
+.paper .bn-container,.paper .bn-editor{background:transparent}
+[data-theme='dark'] .bn-root{
+  --bn-colors-editor-text:var(--ink);
+  --bn-colors-editor-background:transparent;
+  --bn-colors-menu-text:var(--ink);
+  --bn-colors-menu-background:var(--paper);
+  --bn-colors-tooltip-text:var(--ink);
+  --bn-colors-tooltip-background:#16161c;
+  --bn-colors-hovered-text:var(--ink);
+  --bn-colors-hovered-background:var(--hover);
+  --bn-colors-selected-text:var(--ink);
+  --bn-colors-selected-background:#2a2444;
+  --bn-colors-border:var(--stroke);
+  --bn-colors-side-menu:var(--muted);
+}
 @media(max-height:600px){.format-bar{min-height:38px;padding-block:3px}}
