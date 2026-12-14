@@ -66,6 +66,7 @@ export function splitDisagreements(text: string) {
   const match = /(?:^|\n)#{1,4}\s*(?:Open\s+)?Disagreements\s*:?\s*\n([\s\S]*)$/i.exec(text)
   if (!match) return { text, disagreements: [] }
   const disagreements = match[1]
+    .replace(/(?:^|\n)\s*(?:---|\*\*\*|___)\s*$/g, '')
     .split(/\n(?=\s*(?:[-*+]|\d+[.)])\s)/)
     .map((item) =>
       item

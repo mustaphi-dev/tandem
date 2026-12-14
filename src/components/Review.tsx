@@ -13,15 +13,20 @@ export function Disagreements({ store, items }: { store: Store; items?: string[]
     <aside className="disagreements" aria-label="Open disagreements">
       <h3>Open disagreements</h3>
       <ul>
-        {items.map((item) => (
-          <li key={item}>
-            <span>{item}</span>
-            <Button variant="ghost" disabled={!!store.run} onClick={() => store.discuss(item)}>
-              <MessageSquareText size={15} />
-              Ask the team
-            </Button>
-          </li>
-        ))}
+        {items.map((item) => {
+          const body = item.replace(/\s*(?:-\s*){3,}$/, '').trim()
+          return (
+            <li key={item}>
+              <div className="prose">
+                <Markdown text={body} />
+              </div>
+              <Button variant="ghost" disabled={!!store.run} onClick={() => store.discuss(body)}>
+                <MessageSquareText size={15} />
+                Ask the team
+              </Button>
+            </li>
+          )
+        })}
       </ul>
     </aside>
   )

@@ -6,13 +6,14 @@ export const textSizes = ['Small', 'Default', 'Large'] as const
 export const defaultFormats = formats.filter((f) => f !== 'Custom')
 
 export function preferences(saved: Partial<Preferences> = {}): Preferences {
-  const { mode = '', format = '' } = saved.defaults || {}
+  const { mode = '', format = '', lead = '' } = saved.defaults || {}
   return {
     timestamps: typeof saved.timestamps === 'boolean' ? saved.timestamps : true,
     textSize: saved.textSize && textSizes.includes(saved.textSize) ? saved.textSize : 'Default',
     defaults: {
       mode: Object.hasOwn(modes, mode) ? mode : 'Co-create',
       format: defaultFormats.includes(format) ? format : 'Product brief',
+      lead: /^[a-z][\w-]{0,23}$/i.test(lead) ? lead : '',
     },
   }
 }
@@ -22,6 +23,7 @@ export function applyDefaults(s: Session, defaults: SessionDefaults) {
   s.initialDefaults = { ...defaults }
   s.mode = defaults.mode
   s.context.format = defaults.format
+  if (defaults.lead) s.lead = defaults.lead
   return s
 }
 export function newSession(defaults: SessionDefaults) {

@@ -17,6 +17,67 @@
 .settings-page #sidebar .me svg {
   color: var(--accent);
 }
+.pref-label small,
+.usage-note,
+.size-sample {
+  display: block;
+  color: #696977;
+  font-size: 0.84rem;
+  font-weight: 430;
+  line-height: 1.4;
+}
+.pref-label small {
+  margin-top: 2px;
+}
+.usage-note {
+  margin: 4px 0 8px;
+  max-width: 46rem;
+}
+.size-sample {
+  margin: 0 0 8px 30px;
+}
+.size-sample.size-Small {
+  font-size: 0.91rem;
+}
+.size-sample.size-Large {
+  font-size: 1.125rem;
+}
+.usage-chart {
+  margin: 8px 0 0;
+}
+.usage-chart figcaption {
+  font-size: 0.84rem;
+  color: #696977;
+  margin-bottom: 10px;
+}
+.usage-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 120px;
+}
+.usage-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  height: 100%;
+  min-width: 0;
+}
+.usage-col span {
+  display: block;
+  width: 100%;
+  max-width: 28px;
+  border-radius: 4px 4px 1px 1px;
+  background: var(--ink);
+}
+.usage-col small {
+  font-size: 0.68rem;
+  color: #8a8a98;
+  font-variant-numeric: tabular-nums;
+}
 #settings h2 {
   font-weight: 625;
   font-size: 1.08rem;
@@ -182,10 +243,12 @@
   font-weight: 450;
   margin-left: 4px;
 }
-#workspace[data-text-size='Small'] #feed .prose {
+#workspace[data-text-size='Small'] :is(#feed, #synthesis) .prose,
+#workspace[data-text-size='Small'] #draft-text {
   font-size: 0.91rem;
 }
-#workspace[data-text-size='Large'] #feed .prose {
+#workspace[data-text-size='Large'] :is(#feed, #synthesis) .prose,
+#workspace[data-text-size='Large'] #draft-text {
   font-size: 1.125rem;
 }
 #workspace[data-text-size='Large'] #input {

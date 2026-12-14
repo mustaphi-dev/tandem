@@ -66,6 +66,19 @@ export async function usage(db: Database, owner: string) {
   const used = Number(mine.used)
   return { used, limit: user, remaining: Math.min(user - used, everyone - Number(all.used)) }
 }
+// One shared total for every included model. The table has no per-model column.
+export async function usageHistory(db: Database, owner: string) {
+  const [rows] = await db.atomic([
+    sql`select to_char(d::date, 'YYYY-MM-DD') as day, coalesce(u.tokens, 0)::int as tokens
+        from generate_series(current_date - 13, current_date, interval '1 day') as d
+        left join tandem.usage u on u.owner=${owner} and u.day = d::date
+        order by d`,
+  ])
+  return (rows as { day: string; tokens: number }[]).map((row) => ({
+    day: String(row.day).slice(0, 10),
+    tokens: Number(row.tokens),
+  }))
+}
 export async function record(db: Database, owner: string, tokens: number) {
   await db.atomic([
     sql`insert into tandem.usage(owner,day,tokens) values (${owner},current_date,${Math.ceil(tokens)}) on conflict (owner,day) do update set tokens=tandem.usage.tokens+excluded.tokens`,

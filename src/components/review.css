@@ -101,6 +101,15 @@
 .disagreements li + li {
   border-top: 1px solid #f1dfbd;
 }
+.disagreements .prose {
+  flex: 1;
+  min-width: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+.disagreements .prose p {
+  margin: 0;
+}
 .disagreements .basic {
   flex: none;
   gap: 5px;

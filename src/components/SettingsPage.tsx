@@ -16,6 +16,8 @@ import {
 import { modes } from '../workspace.js'
 import { connected, developer, request } from '../openrouter.ts'
 import { currentUser, signOut } from '../account.ts'
+import { isReady } from '../library.js'
+import { member } from '../models.ts'
 import { defaultFormats, textSizes } from '../session.ts'
 import type { Store } from '../store.ts'
 import { builtin } from '../../core/types.ts'
@@ -23,12 +25,25 @@ import { Avatar } from './Avatar'
 import { Button, IconButton } from './ui/button'
 import './settings.css'
 
-function Row({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+function Row({
+  icon,
+  label,
+  hint,
+  children,
+}: {
+  icon: ReactNode
+  label: string
+  hint?: string
+  children: ReactNode
+}) {
   return (
     <div className="preference">
       <span className="pref-label">
         {icon}
-        {label}
+        <span>
+          {label}
+          {hint && <small>{hint}</small>}
+        </span>
       </span>
       {children}
     </div>
@@ -119,10 +134,33 @@ function Profile({ store }: { store: Store }) {
   )
 }
 
+type UsageDay = { day: string; tokens: number }
+function UsageChart({ days }: { days: UsageDay[] }) {
+  const peak = Math.max(1, ...days.map((day) => day.tokens))
+  return (
+    <figure className="usage-chart">
+      <figcaption>Last 14 days, every included model together</figcaption>
+      <div className="usage-bars">
+        {days.map((day) => (
+          <div key={day.day} className="usage-col">
+            <span
+              style={{
+                height: Math.max(day.tokens ? 4 : 2, Math.round((day.tokens / peak) * 96)) + 'px',
+              }}
+              title={day.day + ': ' + day.tokens.toLocaleString() + ' tokens'}
+            />
+            <small>{day.day.slice(8)}</small>
+          </div>
+        ))}
+      </div>
+    </figure>
+  )
+}
 export function SettingsPage({ store }: { store: Store }) {
   const { db, preferences } = store
   const count = db.accounts.filter((a) => connected(a.id) && a.id !== builtin.id).length
-  const [allowance, setAllowance] = useState('')
+  const leads = db.library.team.filter((agent) => isReady(agent, db.library))
+  const [allowance, setAllowance] = useState<{ used: number; limit: number; days: UsageDay[] }>()
   const [email, setEmail] = useState('')
   useEffect(() => {
     void currentUser().then(
@@ -131,11 +169,7 @@ export function SettingsPage({ store }: { store: Store }) {
     )
     void request('usage')
       .then((response) => response.json())
-      .then(
-        ({ used, limit }: { used: number; limit: number }) =>
-          setAllowance(used.toLocaleString() + ' of ' + limit.toLocaleString() + ' tokens'),
-        () => {},
-      )
+      .then(setAllowance, () => {})
   }, [])
   function select(key: 'mode' | 'format', label: string, options: string[]) {
     return (
@@ -175,9 +209,9 @@ export function SettingsPage({ store }: { store: Store }) {
         </div>
         <Profile store={store} />
         <section>
-          <h2>Chat</h2>
-          <Row icon={<Type />} label="Text size">
-            <div className="text-sizes" role="group" aria-label="Chat text size">
+          <h2>Reading</h2>
+          <Row icon={<Type />} label="Text size" hint="Conversation and synthesis">
+            <div className="text-sizes" role="group" aria-label="Text size">
               {textSizes.map((size) => (
                 <button
                   key={size}
@@ -189,6 +223,9 @@ export function SettingsPage({ store }: { store: Store }) {
               ))}
             </div>
           </Row>
+          <p className={'size-sample size-' + db.textSize}>
+            The conversation and the synthesis use this size.
+          </p>
           <Row icon={<Clock3 />} label="Show timestamps">
             <Toggle
               label="Show timestamps"
@@ -199,6 +236,35 @@ export function SettingsPage({ store }: { store: Store }) {
         </section>
         <section>
           <h2>New sessions</h2>
+          <Row
+            icon={<Workflow />}
+            label="First to respond"
+            hint="Speaks first. Later models follow in order."
+          >
+            <span className="select">
+              <select
+                aria-label="First to respond"
+                value={leads.some((agent) => agent.handle === db.defaults.lead) ? db.defaults.lead : ''}
+                onChange={(e) => {
+                  const lead = e.target.value
+                  const session = store.session
+                  if (lead && member(session, lead)) {
+                    session.lead = lead
+                    store.save(session)
+                  }
+                  void preferences({ defaults: { ...db.defaults, lead } })
+                }}
+              >
+                <option value="">First selected model</option>
+                {leads.map((agent) => (
+                  <option key={agent.handle} value={agent.handle}>
+                    {agent.handle}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={16} />
+            </span>
+          </Row>
           <Row icon={<Workflow />} label="Collaboration mode">
             {select('mode', 'Collaboration mode', Object.keys(modes))}
           </Row>
@@ -207,12 +273,27 @@ export function SettingsPage({ store }: { store: Store }) {
           </Row>
         </section>
         <section>
-          <h2>Account &amp; data</h2>
-          <Row icon={<Gauge />} label="Included models today">
+          <h2>Included models</h2>
+          <p className="usage-note">
+            GPT, DeepSeek, Mistral and the other included models share one daily total. It is not the
+            usage of a single model.
+          </p>
+          <Row icon={<Gauge />} label="Today">
             <div className="account-action">
-              <span>{allowance}</span>
+              <span>
+                {allowance
+                  ? allowance.used.toLocaleString() +
+                    ' of ' +
+                    allowance.limit.toLocaleString() +
+                    ' tokens'
+                  : 'Loading…'}
+              </span>
             </div>
           </Row>
+          {allowance && <UsageChart days={allowance.days} />}
+        </section>
+        <section>
+          <h2>Account &amp; data</h2>
           {developer() && (
             <Row icon={<Plug />} label="Model accounts">
               <div className="account-action">

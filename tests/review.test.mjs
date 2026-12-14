@@ -46,6 +46,12 @@ test('the disagreements section is split off the draft', () => {
     disagreements: [],
   })
   assert.deepEqual(splitDisagreements('Doc only.'), { text: 'Doc only.', disagreements: [] })
+  assert.deepEqual(
+    splitDisagreements(
+      'Doc.\n\n## Disagreements\n\n- **Focus** – *Ada* wants density.\n- **KPI** – keep the rate.\n\n---',
+    ).disagreements,
+    ['**Focus** – *Ada* wants density.', '**KPI** – keep the rate.'],
+  )
 })
 
 test('the editor is asked for disagreements and they are stored with the version', async () => {

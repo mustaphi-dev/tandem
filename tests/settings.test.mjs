@@ -10,7 +10,13 @@ import { runRound } from '../core/runner.ts'
 import { exampleData, pairedSession } from './example-fixture.mjs'
 
 test('preferences persist per owner, apply to new sessions, and leave existing work intact', async (t) => {
-  const runtime = { owner: 'account-a', display: 'Original', db: await memoryDatabase(), secret: '', hosted: true }
+  const runtime = {
+    owner: 'account-a',
+    display: 'Original',
+    db: await memoryDatabase(),
+    secret: '',
+    hosted: true,
+  }
   t.mock.method(globalThis, 'fetch', (path, init) => api.request(path, init, runtime))
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
   Object.defineProperty(globalThis, 'sessionStorage', {
@@ -34,7 +40,7 @@ test('preferences persist per owner, apply to new sessions, and leave existing w
   assert.equal(loaded.hosted, true)
   assert.equal(loaded.db.name, 'Edited')
   assert.deepEqual(preferences(loaded.db), {
-    defaults,
+    defaults: { ...defaults, lead: '' },
     timestamps: false,
     textSize: 'Large',
   })
@@ -63,7 +69,7 @@ test('old settings and malformed preferences fall back independently', () => {
     {
       textSize: 'Default',
       timestamps: true,
-      defaults: { mode: 'Co-create', format: 'Product brief' },
+      defaults: { mode: 'Co-create', format: 'Product brief', lead: '' },
     },
   )
 })

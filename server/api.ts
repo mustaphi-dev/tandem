@@ -18,7 +18,7 @@ import {
   stopSharing,
 } from './sharing.ts'
 import { BUDGET } from '../core/prompt.ts'
-import { model, modelList, record, relay, usage } from './bedrock.ts'
+import { model, modelList, record, relay, usage, usageHistory } from './bedrock.ts'
 import { builtin as included } from '../core/types.ts'
 // Replies on the included account run on this deployment's Bedrock access within a daily allowance.
 const builtin = included.id
@@ -71,7 +71,7 @@ api.get('/workspace', async (c) =>
 )
 api.get('/usage', async (c) => {
   const { used, limit } = await usage(c.env.db, c.env.owner)
-  return c.json({ used, limit })
+  return c.json({ used, limit, scope: 'included', days: await usageHistory(c.env.db, c.env.owner) })
 })
 api.post('/drive', async (c) => {
   const input = z

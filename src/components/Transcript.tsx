@@ -116,7 +116,7 @@ function LiveReply({
           </span>
         </div>
         <div className="prose" aria-live="off">
-          {text}
+          <Markdown text={text} session={store.session} />
         </div>
       </div>
     </article>

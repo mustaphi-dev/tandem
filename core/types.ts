@@ -81,7 +81,7 @@ export type Session = Team & {
 export type Account = { id: string; name: string }
 // The models every user gets without connecting an account of their own.
 export const builtin = { id: 'tandem', name: 'Tandem' }
-export type SessionDefaults = { mode: string; format: string }
+export type SessionDefaults = { mode: string; format: string; lead: string }
 export type Preferences = {
   timestamps: boolean
   textSize: 'Small' | 'Default' | 'Large'
