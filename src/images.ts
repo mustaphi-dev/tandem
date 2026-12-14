@@ -1,10 +1,11 @@
+import { maxImageBytes } from '../core/attachments.ts'
 import { imageLimit, imageSource, savedCover, coverSource } from '../core/images.ts'
 import type { Session, Version } from '../core/types.ts'
 
 export const fileTypes = 'image/png,image/jpeg,image/webp'
 export async function encodeImage(file: File) {
   if (!fileTypes.split(',').includes(file.type)) throw Error('Choose a PNG, JPEG or WebP image.')
-  if (file.size > 15 * 1024 * 1024) throw Error('Choose an image under 15 MB.')
+  if (file.size > maxImageBytes) throw Error('Choose an image under 15 MB.')
   const source = URL.createObjectURL(file)
   const image = new Image()
   try {

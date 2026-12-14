@@ -348,14 +348,12 @@ export class Store {
       this.toast((e as Error).message)
     }
   }
-  importChat = (preferNew = false, host?: HTMLElement, dismiss?: () => void) => {
+  importChat = (preferNew = false) => {
     this.show(null)
     if (compact()) this.left = false
     const active = this.session
-    return openImporter({
+    openImporter({
       active,
-      host,
-      dismiss,
       available: this.pool.team,
       preferNew,
       icon: (name: string, size = 18) =>

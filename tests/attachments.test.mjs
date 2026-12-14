@@ -37,9 +37,11 @@ test('URL attachments are web references without embedded credentials', () => {
     assert.throws(() => linkAttachment(invalid))
   }
 })
-test('chart imports preserve source data and support quoted labels, TSV and signed series', async () => {
+test('regular uploads preview tabular data when possible and retain other tables as files', async () => {
   const source = 'Month,Sales,Teams\r\n"July, UK",45,1\r\n"Aug ""A""",-8,2\r\n'
-  const { item } = await readAttachment(new File([source], 'sales.CSV'), true)
+  const { item } = await readAttachment(new File([source], 'sales.CSV'), async () => {
+    throw Error('Not an image')
+  })
   assert.equal(item.kind, 'chart')
   assert.equal(item.text, source)
   assert.deepEqual(chartData(item.text), {
@@ -54,11 +56,14 @@ test('chart imports preserve source data and support quoted labels, TSV and sign
     [0, 4],
   )
   for (const bad of ['header,abc', '"open,4', 'jan,2\nfeb,N/A', 'A,2\nB', 'a,3\n'.repeat(1001)]) {
-    assert.throws(() => textAttachment('data.csv', bad, true))
+    assert.throws(() => chartData(bad))
+    const file = textAttachment('data.csv', bad)
+    assert.equal(file.kind, 'file')
+    assert.equal(file.text, bad)
   }
 })
 test('files must be supported, nonempty and bounded, and photos pass through the raster encoder', async () => {
-  const { item } = await readAttachment(new File(['Notes'], 'plan.md'), false)
+  const { item } = await readAttachment(new File(['Notes'], 'plan.md'))
   assert.equal(item.text, 'Notes')
   for (const f of [
     new File([''], 'empty.md'),
@@ -67,11 +72,10 @@ test('files must be supported, nonempty and bounded, and photos pass through the
     new File(['bin'], 'binary.exe'),
     new File([Uint8Array.of(255)], 'bad.txt'),
   ]) {
-    await assert.rejects(readAttachment(f, false))
+    await assert.rejects(readAttachment(f))
   }
   const { item: image, data } = await readAttachment(
     new File(['raw'], 'test.png', { type: 'image/png' }),
-    false,
     async () => png,
   )
   assert.equal(image.kind, 'image')

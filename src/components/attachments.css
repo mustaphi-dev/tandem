@@ -3,7 +3,6 @@
   inset: auto;
   margin: 0;
   box-sizing: border-box;
-  width: 354px;
   padding: 0;
   background: #fff;
   color: var(--ink);
@@ -49,35 +48,6 @@
 .attachment-flyout header button:last-child {
   margin-left: auto;
 }
-.attachment-flyout form:not(.inline-import form) {
-  padding: 0 14px 13px;
-}
-.attachment-flyout :is(input, textarea) {
-  margin: 0;
-  font-size: 0.92rem;
-  line-height: 1.5;
-}
-.attachment-flyout textarea {
-  max-height: 29dvh;
-  resize: none;
-}
-.attachment-flyout footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 12px;
-}
-.attachment-flyout footer small {
-  margin-right: auto;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-.attachment-flyout button.primary,
-.attachment-flyout button.bordered {
-  height: 34px;
-  font-size: 0.85rem;
-}
 .attachment-flyout.panel-actions {
   padding: 6px;
 }
@@ -85,13 +55,13 @@
   width: 100%;
   display: flex;
   justify-content: flex-start;
-  min-height: 41px;
+  min-height: 44px;
   border-radius: 11px;
   font-size: 0.91rem;
   font-weight: 485;
   letter-spacing: -0.018em;
   gap: 9px;
-  padding: 8px 11px;
+  padding: 8px 12px;
   outline: none;
 }
 .attach-options button:is(:hover, :focus-visible) {
@@ -104,20 +74,8 @@
   color: #51515e;
   margin-right: 2px;
 }
-.attach-options button:nth-child(2) > svg:first-child {
-  color: #7e61df;
-}
-.attach-options button:nth-child(4) > svg:first-child {
-  color: #357fcb;
-}
-.attach-options button:nth-child(5) > svg:first-child {
-  color: #159475;
-}
-.attach-options button:nth-child(6) > svg:first-child {
-  color: #b87830;
-}
-.attach-options button:nth-child(7) > svg:first-child {
-  color: #7353df;
+.attach-options button > svg.workspace-icon:first-child {
+  color: #7854e4;
 }
 .attach-options small {
   font-size: 0.825rem;
@@ -146,23 +104,10 @@
     system-ui;
   border-radius: 6px;
 }
-.attach-options hr {
-  border: 0;
-  border-top: 1px solid var(--stroke);
-  margin: 5px 8px;
-}
 .writebar .add[aria-expanded='true'] {
   background: #eeedf3;
   color: var(--ink);
   border-color: transparent;
-}
-.attachment-flyout .chart-upload {
-  width: 100%;
-  border: 1px dashed #c8c1e3;
-  border-radius: 10px;
-  height: 47px;
-  margin-bottom: 10px;
-  color: #6242cc;
 }
 .attachment-error {
   margin: 0 14px 13px;
@@ -335,9 +280,43 @@
 .previous-files {
   padding: 0 10px 10px;
 }
+.attachment-flyout input {
+  margin: 0;
+  font-size: 0.92rem;
+}
 .previous-files input {
   margin-bottom: 7px;
 }
+.drive-import {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 0 14px 14px;
+}
+.drive-import input {
+  flex: 1;
+  min-width: 0;
+}
+.drive-import .primary {
+  height: 40px;
+  padding: 0 15px;
+  font-size: 0.9rem;
+}
+.drive-import p {
+  margin: 0;
+  width: 100%;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.48;
+}
+.drive-import [role='alert'] {
+  color: #b42334;
+}
+.drive-import a {
+  font-weight: 500;
+}
+
 .previous-files button {
   display: flex;
   width: 100%;
@@ -367,56 +346,8 @@
 .cost-files {
   overflow-wrap: anywhere;
 }
-.attachment-flyout.panel-chat {
-  width: 434px;
-}
-.inline-import :is(.modal-head, .import-private, .export-guides, .labels:has(label[for='import-text'])) {
-  display: none;
-}
-.inline-import .modal-body {
-  overflow: visible;
-  padding: 0 13px 12px;
-}
-.inline-import .modal-body > * + * {
-  margin-top: 10px;
-}
-.inline-import .modal-body :is(p, small) {
-  font-size: 0.8rem;
-}
-.inline-import .import-tabs button {
-  padding: 6px 5px;
-  font-size: 0.84rem;
-}
-.inline-import #import-text {
-  margin: 0;
-  min-height: 65px;
-  height: clamp(70px, 12dvh, 125px);
-  font-size: 0.89rem;
-  padding: 9px;
-}
-.inline-import .drop {
-  padding: 12px;
-}
-.inline-import .drop > span {
-  display: none;
-}
-.inline-import .modal-footer {
-  padding: 9px 13px;
-  position: sticky;
-  bottom: 0;
-  background: #fff;
-}
-.inline-import .review-by time {
-  display: none;
-}
-.inline-import .review-by {
-  flex-wrap: wrap;
-}
 @media (pointer: coarse) {
-  .attach-options button {
-    min-height: 44px;
-  }
-  .attachment-flyout :is(input, textarea) {
+  .attachment-flyout input {
     font-size: 1rem;
   }
 }

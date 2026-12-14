@@ -10,24 +10,22 @@ const sizeLabel=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(
 
 const fileTypes='.md,.markdown,.txt,.json,.zip';
 
-export function openImporter({icon,active,available=active.team,preferNew,commit,host,dismiss}){
+export function openImporter({icon,active,available=active.team,preferNew,commit}){
   const roles=['You',...available.map(m=>m.handle)];
-  const dialog=host||document.createElement('dialog');
-  if(!host) {
-    dialog.className='wide importer';
-    dialog.setAttribute('aria-labelledby','import-title');
-    document.body.append(dialog);
-  }
+  const dialog=document.createElement('dialog');
+  dialog.className='wide importer';
+  dialog.setAttribute('aria-labelledby','import-title');
+  document.body.append(dialog);
   const $=selector=>dialog.querySelector(selector);
   const field=(label,id,options,selected)=>`<label>${label}<span class="select">
     <select id="${id}">${options.map(([key,value])=>`<option value="${esc(key)}" ${selected===key?'selected':''}>${esc(value)}</option>`).join('')}</select>${icon('ChevronDown',16)}</span></label>`;
   let tab='paste',stage='source',paste='',file=null,url='',sharedText='',worker=null;
   let choices=[],query='',rows=[],chat=null,source={},newSession=preferNew,title='',page=0,excluded=0;
   const perPage=24;
-  const close=()=>host?dismiss():dialog.close();
+  const close=()=>dialog.close();
   const stopWorker=()=>{worker?.terminate();worker=null;};
-  if(!host)dialog.addEventListener('close',()=>{stopWorker();dialog.remove();},{once:true});
-  if(!host)dialog.addEventListener('click',e=>{
+  dialog.addEventListener('close',()=>{stopWorker();dialog.remove();},{once:true});
+  dialog.addEventListener('click',e=>{
     if(e.target!==dialog)return;
     const b=dialog.getBoundingClientRect();
     if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)close();
@@ -49,11 +47,7 @@ export function openImporter({icon,active,available=active.team,preferNew,commit
     $('#exit-import').onclick=close;
     $('#import-back').onclick=back||close;
     $('form').onsubmit=e=>{e.preventDefault();if(action&&!$('#import-submit')?.disabled)action();};
-    if(host){
-      const field=$('#import-text, #import-url, #find-chat, #choose-file, #import-destination');
-      field?.focus({preventScroll:true});
-      host.parentElement.scrollTop=0;
-    }else if(!dialog.open)dialog.showModal();
+    if(!dialog.open)dialog.showModal();
     else $('#exit-import').focus({preventScroll:true});
     $('.modal-body').scrollTop=0;
   }
@@ -154,7 +148,7 @@ export function openImporter({icon,active,available=active.team,preferNew,commit
       stopWorker();
       worker=new Worker(new URL('./reader.js',import.meta.url),{type:'module'});
       worker.onmessage=({data})=>{
-        if(host?!host.isConnected:!dialog.open)return;
+        if(!dialog.open)return;
         if(data.error){busy(false);fail(data.error);return;}
         if(data.skipped!=null)excluded=data.skipped;
         if(data.choices){choices=data.choices;chooseChat();return;}
@@ -326,5 +320,4 @@ export function openImporter({icon,active,available=active.team,preferNew,commit
     }catch(error){fail(error.message);}
   }
   sourceView();
-  return stopWorker;
 }

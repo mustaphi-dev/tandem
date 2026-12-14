@@ -3,6 +3,7 @@ import { imageSource } from './images.ts'
 
 export const maxAttachments = 6
 export const maxText = 50000
+export const maxImageBytes = 15 * 1024 * 1024
 export const textTypes = '.txt,.md,.markdown,.csv,.tsv,.json,.log,.xml,.yaml,.yml,.js,.ts,.py,.css,.html'
 const key = () => crypto.randomUUID().replaceAll('-', '').slice(0, 16)
 
@@ -60,27 +61,30 @@ export function chartData(text: string) {
   }
 }
 
-export function textAttachment(name: string, text: string, chart = false): Attachment {
+export function textAttachment(name: string, text: string): Attachment {
   if (text.length > maxText) throw Error('Choose a text file under 50,000 characters.')
   if (!text.trim() || text.includes('\0')) throw Error('Choose a non-empty UTF-8 text file.')
-  if (chart) chartData(text)
+  // A useful preview is optional. Preserve arbitrary tabular data as a file.
+  let chart = false
+  if (/\.(csv|tsv)$/i.test(name)) {
+    try {
+      chartData(text)
+      chart = true
+    } catch {
+      // Some tables have no numeric series, or too many rows to plot.
+    }
+  }
   return { id: key(), name: name.slice(0, 150), kind: chart ? 'chart' : 'file', text }
 }
 
-export async function readAttachment(file: File, chart: boolean, encode: (f: File) => Promise<string>) {
-  if (!chart && file.type.startsWith('image/')) {
+export async function readAttachment(file: File, encode: (f: File) => Promise<string>) {
+  if (file.type.startsWith('image/')) {
     const data = await encode(file)
     const item: Attachment = { kind: 'image', id: key(), name: file.name.slice(0, 150) || 'Photo' }
     return { item, data }
   }
-  if (
-    !(chart ? ['.csv', '.tsv'] : textTypes.split(',')).some((ext) =>
-      file.name.toLowerCase().endsWith(ext),
-    )
-  )
-    throw Error(
-      chart ? 'Choose a CSV or TSV file.' : 'Choose a PNG, JPEG, WebP, text, code or data file.',
-    )
+  if (!textTypes.split(',').some((ext) => file.name.toLowerCase().endsWith(ext)))
+    throw Error('Choose a PNG, JPEG, WebP, text, code or data file.')
   if (file.size > maxText * 4) throw Error('Choose a text file under 50,000 characters.')
   let text: string
   try {
@@ -88,7 +92,7 @@ export async function readAttachment(file: File, chart: boolean, encode: (f: Fil
   } catch {
     throw Error('This file must be UTF-8 text.')
   }
-  return { item: textAttachment(file.name, text, chart), data: undefined }
+  return { item: textAttachment(file.name, text), data: undefined }
 }
 
 export function imageInputs(s: Session, turn?: Turn) {

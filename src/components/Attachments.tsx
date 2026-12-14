@@ -11,8 +11,6 @@ import {
   ArrowLeft,
   ChartNoAxesColumn,
   ChevronRight,
-  ClipboardPaste,
-  FileInput,
   FileText,
   FolderOpen,
   Link2,
@@ -22,24 +20,18 @@ import {
   LoaderCircle,
 } from 'lucide-react'
 import type { Attachment, Session } from '../../core/types.ts'
-import {
-  chartData,
-  linkAttachment,
-  textAttachment,
-  textTypes,
-  maxAttachments,
-  readAttachment,
-} from '../../core/attachments.ts'
+import { chartData, textTypes, maxAttachments, readAttachment } from '../../core/attachments.ts'
 import { imageSource, pruneImages } from '../../core/images.ts'
 import { encodeImage, fileTypes, portable } from '../images.ts'
 import type { Store } from '../store.ts'
+import { DriveImport, DriveLogo } from './DriveImport'
 import { IconButton } from './ui/button'
 import './attachments.css'
 
 const osKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'
 const inputFocus = () => document.getElementById('input')?.focus({ preventScroll: true })
 type Props = { store: Store }
-type Panel = 'actions' | 'link' | 'paste' | 'chat' | 'workspace' | 'chart'
+type Panel = 'actions' | 'workspace' | 'drive'
 
 // A native, non-modal popover escapes the scroll containers of the panels.
 // Align with the entire composer, even when the text or attachments wrap.
@@ -47,6 +39,7 @@ function useAnchor(
   ref: RefObject<HTMLDivElement | null>,
   anchor: RefObject<HTMLElement | null>,
   open: boolean,
+  matchComposer = false,
 ) {
   useLayoutEffect(() => {
     const popup = ref.current,
@@ -65,8 +58,15 @@ function useAnchor(
       const flip = above < 155 && below > above
       const available = flip ? below : above
       const style = popup!.style
-      style.maxWidth = Math.max(0, width - 24) + 'px'
-      style.left = Math.max(left + 12, Math.min(box.left, left + width - popup!.offsetWidth - 12)) + 'px'
+      if (matchComposer) {
+        // Match both border edges, including fractional pixels in a resized split view.
+        style.width = box.width + 'px'
+        style.left = box.left + 'px'
+      } else {
+        style.maxWidth = Math.max(0, width - 24) + 'px'
+        style.left =
+          Math.max(left + 12, Math.min(box.left, left + width - popup!.offsetWidth - 12)) + 'px'
+      }
       style.top = flip ? box.bottom + 8 + 'px' : 'auto'
       style.bottom = flip ? 'auto' : window.innerHeight - box.top + 8 + 'px'
       style.maxHeight = Math.max(88, available) + 'px'
@@ -84,7 +84,7 @@ function useAnchor(
       screen?.removeEventListener('resize', position)
       screen?.removeEventListener('scroll', position)
     }
-  }, [ref, anchor, open])
+  }, [ref, anchor, open, matchComposer])
 }
 
 function Chart({ text }: { text: string }) {
@@ -254,7 +254,7 @@ export function useAttachments(store: Store) {
     store.save(s)
     inputFocus()
   }
-  async function upload(files: File[], chart = false) {
+  async function upload(files: File[]) {
     if (!files.length || running.current) return
     if (files.length + (s.attachments?.length || 0) > maxAttachments)
       return store.toast('Attach up to ' + maxAttachments + ' items per message.')
@@ -262,7 +262,7 @@ export function useAttachments(store: Store) {
     setBusy(true)
     try {
       const ready = []
-      for (const file of files) ready.push(await readAttachment(file, chart, encodeImage))
+      for (const file of files) ready.push(await readAttachment(file, encodeImage))
       for (const { item, data } of ready) add(item, data)
       if (store.session === s && !store.directory) inputFocus()
     } catch (e) {
@@ -273,12 +273,6 @@ export function useAttachments(store: Store) {
     }
   }
   return { busy, upload, remove, add }
-}
-
-function ChatImport({ store, dismiss }: Props & { dismiss: () => void }) {
-  const host = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => store.importChat(false, host.current!, dismiss), [store])
-  return <div className="importer inline-import" ref={host} />
 }
 
 function PreviousFiles({ store, choose }: Props & { choose: (s: Session, item: Attachment) => void }) {
@@ -326,13 +320,12 @@ export function AttachmentMenu({
 }: Props & { uploads: ReturnType<typeof useAttachments> }) {
   const trigger = useRef<HTMLButtonElement>(null),
     popup = useRef<HTMLDivElement>(null)
-  const fileInput = useRef<HTMLInputElement>(null),
-    chartInput = useRef<HTMLInputElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
   const [panel, setPanel] = useState<Panel | null>(null),
     [error, setError] = useState('')
   const id = useId()
   const active = panel !== null
-  useAnchor(popup, trigger, active)
+  useAnchor(popup, trigger, active, true)
   const close = () => setPanel(null)
   function done() {
     close()
@@ -342,10 +335,9 @@ export function AttachmentMenu({
     setError('')
     setPanel(next)
   }
-  function pick(chart = false) {
+  function pick() {
     close()
-    const field = chart ? chartInput : fileInput
-    field.current?.click()
+    fileInput.current?.click()
   }
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
@@ -378,8 +370,7 @@ export function AttachmentMenu({
     const el = popup.current
     if (!el || !panel) return
     el.scrollTop = 0
-    if (panel !== 'chat')
-      el.querySelector<HTMLElement>('[role="menuitem"],input,textarea')?.focus({ preventScroll: true })
+    el.querySelector<HTMLElement>('[role="menuitem"],input')?.focus({ preventScroll: true })
   }, [panel])
   useEffect(() => {
     const hide = () => close()
@@ -387,14 +378,7 @@ export function AttachmentMenu({
     if (store.directory || store.modal) hide()
     return () => window.removeEventListener('hashchange', hide)
   }, [store.directory, store.modal])
-  const title = {
-    paste: 'Paste text',
-    link: 'Add link',
-    workspace: 'Add from workspace',
-    chart: 'Import chart',
-    actions: 'Attachments',
-    chat: 'Import conversation',
-  }
+  const title = { workspace: 'Add from workspace', drive: 'Google Drive' }
   function option(label: string, icon: ReactNode, action: () => void, hint?: string, upload = false) {
     return (
       <button role="menuitem" onClick={action} tabIndex={-1} aria-label={label}>
@@ -416,17 +400,6 @@ export function AttachmentMenu({
         aria-label="Upload photos and files"
         onChange={(e) => {
           void uploads.upload(Array.from(e.target.files || []))
-          e.target.value = ''
-        }}
-      />
-      <input
-        hidden
-        ref={chartInput}
-        type="file"
-        accept=".csv,.tsv"
-        aria-label="Upload chart data"
-        onChange={(e) => {
-          void uploads.upload(Array.from(e.target.files || []), true)
           e.target.value = ''
         }}
       />
@@ -496,13 +469,11 @@ export function AttachmentMenu({
                 buttons[next].focus()
               }}
             >
-              {option('Add photos & files', <Paperclip />, () => pick(), undefined, true)}
-              {option('Add from workspace', <FolderOpen />, () => select('workspace'))}
-              <hr />
-              {option('Add link', <Link2 />, () => select('link'), 'URL reference')}
-              {option('Import chart', <ChartNoAxesColumn />, () => select('chart'), 'CSV or TSV')}
-              {option('Paste text', <ClipboardPaste />, () => select('paste'), 'Notes or code')}
-              {option('Import conversation', <FileInput />, () => select('chat'))}
+              {option('Add photos & files', <Paperclip />, pick, undefined, true)}
+              {option('Add from workspace', <FolderOpen className="workspace-icon" />, () =>
+                select('workspace'),
+              )}
+              {option('Google Drive', <DriveLogo />, () => select('drive'), 'Shared files')}
             </div>
           ) : (
             <>
@@ -515,9 +486,7 @@ export function AttachmentMenu({
                   <X size={16} />
                 </IconButton>
               </header>
-              {panel === 'chat' ? (
-                <ChatImport store={store} dismiss={done} />
-              ) : panel === 'workspace' ? (
+              {panel === 'workspace' ? (
                 <PreviousFiles
                   store={store}
                   choose={async (s, item) => {
@@ -535,63 +504,7 @@ export function AttachmentMenu({
                   }}
                 />
               ) : (
-                <form
-                  key={panel}
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    const value = String(new FormData(e.currentTarget).get('value') || '')
-                    try {
-                      uploads.add(
-                        panel === 'link'
-                          ? linkAttachment(value)
-                          : textAttachment(
-                              panel === 'chart' ? 'Chart.csv' : 'Pasted text.txt',
-                              value,
-                              panel === 'chart',
-                            ),
-                      )
-                      done()
-                    } catch (err) {
-                      setError((err as Error).message)
-                    }
-                  }}
-                >
-                  {panel === 'link' ? (
-                    <input
-                      type="url"
-                      required
-                      aria-label="Web address"
-                      name="value"
-                      placeholder="https://…"
-                      autoComplete="off"
-                      maxLength={2048}
-                    />
-                  ) : (
-                    <>
-                      {panel === 'chart' && (
-                        <button type="button" className="chart-upload" onClick={() => pick(true)}>
-                          <Paperclip size={16} />
-                          Choose CSV or TSV
-                        </button>
-                      )}
-                      <textarea
-                        rows={4}
-                        aria-label={panel === 'chart' ? 'Chart data' : 'Text to attach'}
-                        name="value"
-                        required
-                        placeholder={
-                          panel === 'chart'
-                            ? 'Or paste two columns\nMonth, Sales\nJan, 45\nFeb, 68'
-                            : 'Paste notes or code…'
-                        }
-                      />
-                    </>
-                  )}
-                  <footer>
-                    {panel === 'link' && <small>Shares the URL only.</small>}
-                    <button className="primary">Attach</button>
-                  </footer>
-                </form>
+                <DriveImport add={uploads.add} done={done} />
               )}
               {error && (
                 <p className="attachment-error" role="alert">
