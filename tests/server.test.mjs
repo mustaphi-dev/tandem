@@ -14,6 +14,34 @@ test('private records reject anonymous and cross-origin requests', async () => {
     { ...settings, db },
   )
   assert.equal(res.status, 403)
+  const proxied = await api.request(
+    'http://127.0.0.1:3000/api/records/s',
+    {
+      method: 'PUT',
+      headers: {
+        origin: 'https://preview.amplify.app',
+        'X-Tandem': '1',
+        'Sec-Fetch-Site': 'same-origin',
+        'Content-Type': 'application/json',
+      },
+      body: '{}',
+    },
+    { ...settings, db },
+  )
+  assert.notEqual(proxied.status, 403)
+  const cross = await api.request(
+    '/api/records/s',
+    {
+      method: 'PUT',
+      headers: {
+        origin: 'https://elsewhere.test',
+        'X-Tandem': '1',
+        'Sec-Fetch-Site': 'cross-site',
+      },
+    },
+    { ...settings, db },
+  )
+  assert.equal(cross.status, 403)
 })
 test('session and version writes are atomic, owner-scoped, and protected from stale tabs', async () => {
   const db = await memoryDatabase()

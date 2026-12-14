@@ -33,6 +33,20 @@ const sharedTurns = z
   )
   .max(100)
 export const api = new Hono<{ Bindings: Runtime }>().basePath('/api')
+// Amplify calls this process on an internal URL. The browser still sends the public origin
+// and marks the fetch same-origin, which a page on another site cannot forge.
+function rejectedOrigin(headers: Headers, method: string, url: string) {
+  if (method === 'GET') return false
+  const site = headers.get('Sec-Fetch-Site')
+  if (headers.get('X-Tandem') !== '1' || site === 'cross-site') return true
+  const origin = headers.get('origin')
+  if (!origin || site === 'same-origin' || site === 'none') return false
+  try {
+    return new URL(url).origin !== origin
+  } catch {
+    return true
+  }
+}
 api.use('*', async (c, next) => {
   c.header('Cache-Control', 'no-store')
   c.header('Referrer-Policy', 'no-referrer')
@@ -40,12 +54,7 @@ api.use('*', async (c, next) => {
     c.header('X-Tandem-Session', 'ended')
     return c.json({ error: 'Please sign in to Tandem.' }, 401)
   }
-  if (
-    c.req.method !== 'GET' &&
-    (c.req.header('X-Tandem') !== '1' ||
-      c.req.header('Sec-Fetch-Site') === 'cross-site' ||
-      (c.req.header('origin') && new URL(c.req.url).origin !== c.req.header('origin')))
-  )
+  if (rejectedOrigin(c.req.raw.headers, c.req.method, c.req.url))
     return c.json({ error: 'Invalid origin.' }, 403)
   await next()
 })

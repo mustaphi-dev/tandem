@@ -203,10 +203,9 @@ export function Composer({ store }: { store: Store }) {
       const top = screen?.offsetTop || 0
       const height = screen?.height || window.innerHeight
       const above = box.top - top - 12
-      const below = height + top - box.bottom - 12
-      const room = Math.max(above, below)
-      host.dataset.placement = room < 234 ? 'sheet' : below > above ? 'below' : 'above'
-      host.style.setProperty('--menu-space', Math.floor(room < 234 ? height - 26 : room) + 'px')
+      const tight = above < 234
+      host.dataset.placement = tight ? 'sheet' : 'above'
+      host.style.setProperty('--menu-space', Math.floor(tight ? height - 26 : above) + 'px')
       host.style.setProperty('--menu-floor', Math.max(0, window.innerHeight - height - top) + 12 + 'px')
     }
     fit()
