@@ -7,6 +7,7 @@ import { Avatar } from './Avatar'
 import { Markdown } from './Transcript'
 import type { Store } from '../store.ts'
 import { memberNames } from '../models.ts'
+import { accessOf } from '../session.ts'
 import { formats, modes, roles, snapshot, titleFrom } from '../workspace.js'
 import { helpRows } from '../panels.js'
 import { BUDGET } from '../../core/prompt.ts'
@@ -191,6 +192,8 @@ export function Dialogs({ store }: { store: Store }) {
               })
             )
               return store.toast('Complete each responsibility first.')
+            if (accessOf(s) === 'view')
+              return store.toast('You can view this session. Ask the owner for edit access.')
             s.roles = Object.fromEntries(
               names.map((n) => [
                 n,
@@ -198,6 +201,7 @@ export function Dialogs({ store }: { store: Store }) {
               ]),
             )
             s.lead = lead
+            store.writer.modelsChanged(s)
             save()
           },
         )

@@ -4,12 +4,14 @@ import { changes, compare } from '../../core/review.ts'
 import { tidyMarkdown } from '../draft-markdown.ts'
 import type { Session } from '../../core/types.ts'
 import type { Store } from '../store.ts'
+import { accessOf } from '../session.ts'
 import { Markdown } from './Transcript'
 import { Button } from './ui/button'
 import './review.css'
 
 export function Disagreements({ store, items }: { store: Store; items?: string[] }) {
   if (!items?.length) return null
+  const view = accessOf(store.session) === 'view'
   return (
     <aside className="disagreements" aria-label="Open disagreements">
       <h3>Open disagreements</h3>
@@ -21,7 +23,12 @@ export function Disagreements({ store, items }: { store: Store; items?: string[]
               <div className="prose">
                 <Markdown text={body} />
               </div>
-              <Button variant="ghost" disabled={!!store.run} onClick={() => store.discuss(body)}>
+              <Button
+                variant="ghost"
+                disabled={!!store.run || view}
+                title={view ? 'You can view this session' : 'Ask the selected models'}
+                onClick={() => store.discuss(body)}
+              >
                 <MessageSquareText size={15} />
                 Ask the team
               </Button>
@@ -44,6 +51,7 @@ export function useReview(s: Session) {
 
 export function Review({ store }: { store: Store }) {
   const s = store.session
+  const view = accessOf(s) === 'view'
   const { hunks, total } = useReview(s)
   let index = -1
   return (
@@ -86,11 +94,19 @@ export function Review({ store }: { store: Store }) {
                 </div>
               )}
               <div className="change-actions" role="group" aria-label={'Change ' + (n + 1)}>
-                <button aria-pressed={decision === true} onClick={() => store.decide(n, true)}>
+                <button
+                  aria-pressed={decision === true}
+                  disabled={view}
+                  onClick={() => store.decide(n, true)}
+                >
                   <Check size={14} />
                   Accept
                 </button>
-                <button aria-pressed={decision === false} onClick={() => store.decide(n, false)}>
+                <button
+                  aria-pressed={decision === false}
+                  disabled={view}
+                  onClick={() => store.decide(n, false)}
+                >
                   <X size={14} />
                   Reject
                 </button>

@@ -334,7 +334,7 @@ export class Store {
         s.updated = Date.now()
         this.writer.seen(s.id, s.messages.length)
       }
-      applyShared(s, data)
+      applyShared(s, data, { pending: this.writer.pending(), keepModels: this.writer.modelsPending(s) })
       this.refresh()
     } catch {
       // A missed poll is retried on the next tick.
@@ -429,19 +429,35 @@ export class Store {
       },
     })
   }
+  private viewOnly() {
+    if (accessOf(this.session) !== 'view') return false
+    this.toast('You can view this session. Ask the owner for edit access.')
+    return true
+  }
   input = (text: string, caret?: number) => {
     const s = this.session
+    if (accessOf(s) === 'view') return
     s.input = text
-    if (text.includes('@')) attachNamed(s, this.pool, caret)
+    if (text.includes('@')) {
+      try {
+        if (attachNamed(s, this.pool, caret)) this.writer.modelsChanged(s)
+      } catch (e) {
+        this.toast((e as Error).message)
+      }
+    }
     this.save()
   }
   choose = (handles: string[]) => {
+    if (this.viewOnly()) return
     selectModels(this.session, this.pool, handles)
+    this.writer.modelsChanged(this.session)
     this.save()
   }
   configured = (handle: string, setup?: Setup) => {
     if (setup) {
+      if (this.viewOnly()) return
       selectConfigured(this.session, this.db.library, { handle, mention: setup.mention })
+      this.writer.modelsChanged(this.session)
       this.save()
       this.use(this.session)
     }
@@ -481,8 +497,7 @@ export class Store {
   }
   send = () => {
     const s = this.session
-    if (accessOf(s) === 'view')
-      return this.toast('You can view this session. Ask the owner for edit access.')
+    if (this.viewOnly()) return
     if ((!s.input.trim() && !s.attachments?.length) || this.run) return
     if (reconcileSession(s, this.db.library)) this.save()
     this.input(s.input)
@@ -493,6 +508,7 @@ export class Store {
       const ordered = first ? [first, ...names.filter((name) => name !== first)] : names
       if (first) s.lead = first
       selectModels(s, this.pool, ordered.slice(0, 3), { keepDraft: true })
+      this.writer.modelsChanged(s)
     }
     const asked = readCommand(s.input.trim(), s.mode)
     if (asked.command && !asked.body && !s.attachments?.length)
@@ -608,6 +624,7 @@ export class Store {
     this.show(null)
   }
   decide = (index: number, accepted: boolean | null) => {
+    if (this.viewOnly()) return
     const s = this.session
     const v = s.versions.at(-1)
     if (!s.proposal || !v || accepted === null) return
@@ -620,6 +637,7 @@ export class Store {
     else this.save(s)
   }
   decideAll = (accepted: boolean) => {
+    if (this.viewOnly()) return
     const s = this.session
     if (!s.proposal) return
     if (!accepted) {
@@ -652,17 +670,20 @@ export class Store {
     })
   }
   discuss = (point: string) => {
+    if (this.viewOnly()) return
     this.input('@all Help us settle this open question: ' + point)
     if (mobile()) this.right = false
     this.refresh()
     requestAnimationFrame(() => document.getElementById('input')?.focus())
   }
   compile = (rebuild = false) => {
+    if (this.viewOnly()) return
     if (this.run || this.session.workingDraft !== undefined || this.session.proposal) return
     if (!combineTakeaways(this.session, rebuild)) return this.toast('No new takeaways')
     this.save()
   }
   synthesize = (a: Agent) => {
+    if (this.viewOnly()) return
     const s = this.session
     if (this.run || s.workingDraft !== undefined || s.proposal || !isReady(a, this.db.library)) return
     this.confirm(s, [a], 'synthesis', () => void this.writeDraft(s, a))

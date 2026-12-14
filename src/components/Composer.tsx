@@ -12,6 +12,7 @@ import {
   definition,
 } from '../models.ts'
 import type { Store, Setup } from '../store.ts'
+import { accessOf } from '../session.ts'
 import { supportsImages } from '../openrouter.ts'
 import { commandChoices, commandRange } from '../workspace.js'
 import { AttachmentList, AttachmentMenu, useAttachments } from './Attachments'
@@ -223,6 +224,7 @@ export function Composer({ store }: { store: Store }) {
     }
   }, [menuOpen, store.picker !== null, store.right, s.team.length > 0, s.messages.length > 0])
   const quote = s.messages.find((m) => s.quoteId === m.id)
+  const view = accessOf(s) === 'view'
   const close = () => {
     store.picker = null
     store.pendingMention = undefined
@@ -398,9 +400,9 @@ export function Composer({ store }: { store: Store }) {
           aria-autocomplete="list"
           aria-expanded={!!range || !!slash}
           aria-activedescendant={range || slash ? 'suggest-' + index : undefined}
-          disabled={s.guest?.role === 'view'}
+          disabled={view}
           placeholder={
-            s.guest?.role === 'view'
+            view
               ? 'You can view this session'
               : s.team.length === 1
                 ? 'Message ' + s.team[0].handle + ', or / to choose how…'
@@ -454,10 +456,12 @@ export function Composer({ store }: { store: Store }) {
               'Select models for this session' +
               (s.team.length ? ', ' + s.team.length + ' selected' : '')
             }
-            title={keys.join(', ')}
+            title={view ? 'You can view this session' : keys.join(', ')}
             aria-haspopup="dialog"
             aria-expanded={store.picker !== null}
+            disabled={view}
             onClick={() => {
+              if (view) return
               if (store.picker !== null) close()
               else {
                 store.picker = unknown[0] || ''

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import type { Turn } from '../../core/types.ts'
 import type { Store } from '../store.ts'
+import { accessOf } from '../session.ts'
 import { beginEdit } from '../editor.ts'
 import { Avatar } from './Avatar'
 import './message-menu.css'
@@ -72,6 +73,7 @@ export function MessageMenu({ store, turn }: Props) {
 function Actions({ store, turn, transferFocus }: Props & { transferFocus: () => void }) {
   useSyncExternalStore(store.subscribe, store.getSnapshot)
   const session = store.session
+  const view = accessOf(session) === 'view'
   const peers =
     turn.author === 'You' || turn.error
       ? []
@@ -150,7 +152,7 @@ function Actions({ store, turn, transferFocus }: Props & { transferFocus: () => 
   }
   return (
     <>
-      <Menu.Item onSelect={() => reply()}>
+      <Menu.Item disabled={view} onSelect={() => reply()}>
         <Reply />
         Reply
       </Menu.Item>
@@ -158,7 +160,10 @@ function Actions({ store, turn, transferFocus }: Props & { transferFocus: () => 
         <Copy />
         Copy message
       </Menu.Item>
-      <Menu.Item disabled={!!turn.error || store.active?.draft !== undefined} onSelect={addToDraft}>
+      <Menu.Item
+        disabled={view || !!turn.error || store.active?.draft !== undefined}
+        onSelect={addToDraft}
+      >
         <FilePlus2 />
         Add to synthesis
       </Menu.Item>
@@ -172,6 +177,7 @@ function Actions({ store, turn, transferFocus }: Props & { transferFocus: () => 
               <Menu.Item
                 key={task.label}
                 ref={previous.current === task ? focusTarget : undefined}
+                disabled={view}
                 aria-label={single ? task.label + ' · ' + single.handle : task.label}
                 onSelect={(e) => {
                   if (single) return reply(single.handle, task)

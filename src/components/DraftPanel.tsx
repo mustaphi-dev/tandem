@@ -253,10 +253,12 @@ export function DraftPanel({ store }: { store: Store }) {
           <div className="draft-details">
             {review.total} {review.total === 1 ? 'change' : 'changes'}
           </div>
-          <Button variant="ghost" onClick={() => store.decideAll(false)}>
+          <Button variant="ghost" disabled={s.guest?.role === 'view'} onClick={() => store.decideAll(false)}>
             Reject all
           </Button>
-          <Button onClick={() => store.decideAll(true)}>Accept all</Button>
+          <Button disabled={s.guest?.role === 'view'} onClick={() => store.decideAll(true)}>
+            Accept all
+          </Button>
         </footer>
       ) : state === 'create' || state === 'update' || state === 'current' ? (
         <footer className="doc-foot">

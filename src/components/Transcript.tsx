@@ -1,4 +1,4 @@
-import { greeting } from '../session.ts'
+import { accessOf, greeting } from '../session.ts'
 import { memo, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { Markdown } from './Markdown.ts'
 export { Markdown } from './Markdown.ts'
@@ -133,7 +133,7 @@ export function Transcript({ store }: { store: Store }) {
   }, [s.messages.length, pending.map((item) => item.text.length).join(',')])
   return (
     <>
-      {!!s.team.length && (
+      {accessOf(s) !== 'view' && !!s.team.length && (
         <div className="toolbar" id="tools">
           <Button
             variant="ghost"

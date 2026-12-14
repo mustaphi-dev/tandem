@@ -181,6 +181,23 @@ api.post('/shared/:owner/:id/turns', async (c) => {
   if (saved == null) return c.json({ error: 'You no longer have access to this session.' }, 404)
   return c.json({ saved: true })
 })
+const sharedHandle = z
+  .string()
+  .regex(/^[A-Za-z][\w-]{0,23}$/)
+  .refine((value) => !['__proto__', 'constructor', 'prototype'].includes(value))
+const sharedAgent = z.object({
+  family: z.string().min(1).max(40),
+  handle: sharedHandle,
+  accountId: z.string().max(80).optional(),
+  modelId: z.string().max(256).optional(),
+  name: z.string().max(160).optional(),
+  pricing: z
+    .object({
+      prompt: z.union([z.string().max(40), z.number()]).optional(),
+      completion: z.union([z.string().max(40), z.number()]).optional(),
+    })
+    .optional(),
+})
 const draftFields = z.object({
   context: z
     .object({
@@ -193,6 +210,11 @@ const draftFields = z.object({
   workingDraft: z.string().max(200000).nullable().optional(),
   proposal: z.record(z.string(), z.unknown()).nullable().optional(),
   decisions: z.array(z.boolean().nullable()).max(500).optional(),
+  team: z.array(sharedAgent).max(24).optional(),
+  roles: z
+    .record(z.string().max(40), z.object({ name: z.string().max(80), task: z.string().max(800) }))
+    .optional(),
+  lead: z.string().max(40).optional(),
   versions: z
     .array(
       z

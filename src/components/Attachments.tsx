@@ -353,6 +353,7 @@ export function AttachmentMenu({
         return
       if (
         !trigger.current?.offsetWidth ||
+        store.session.guest?.role === 'view' ||
         store.modal ||
         store.directory ||
         store.picker !== null ||
@@ -411,6 +412,7 @@ export function AttachmentMenu({
         aria-haspopup="menu"
         aria-controls={id}
         aria-expanded={active}
+        disabled={store.session.guest?.role === 'view'}
         ref={trigger}
         popoverTarget={id}
         onClick={(e) => {

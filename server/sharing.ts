@@ -111,6 +111,53 @@ export async function readShared(db: Database, owner: string, session: string, u
     total: Number(count.total),
   }
 }
+type DraftAgent = {
+  family: string
+  handle: string
+  accountId?: string
+  modelId?: string
+  name?: string
+  pricing?: { prompt?: string | number; completion?: string | number }
+}
+// Keep only the fields the picker understands. An editor can change the shared
+// selection; they cannot attach arbitrary metadata to a model.
+function cleanTeam(
+  team: DraftAgent[],
+  roles: Record<string, { name: string; task: string }> | undefined,
+  lead = '',
+) {
+  const seen = new Set<string>()
+  const agents = []
+  const jobs: Record<string, { name: string; task: string }> = {}
+  for (const agent of team) {
+    const key = agent.handle.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    const pricing = agent.pricing
+    agents.push({
+      family: agent.family,
+      handle: agent.handle,
+      ...(agent.accountId ? { accountId: agent.accountId } : {}),
+      ...(agent.modelId ? { modelId: agent.modelId } : {}),
+      ...(agent.name ? { name: agent.name } : {}),
+      ...(pricing && (pricing.prompt != null || pricing.completion != null)
+        ? {
+            pricing: {
+              ...(pricing.prompt != null ? { prompt: pricing.prompt } : {}),
+              ...(pricing.completion != null ? { completion: pricing.completion } : {}),
+            },
+          }
+        : {}),
+    })
+    const job = roles && Object.hasOwn(roles, agent.handle) ? roles[agent.handle] : undefined
+    jobs[agent.handle] = { name: job?.name || '', task: job?.task || '' }
+  }
+  return {
+    team: agents,
+    roles: jobs,
+    lead: agents.some((agent) => agent.handle === lead) ? lead : agents[0]?.handle || '',
+  }
+}
 export async function saveDraft(
   db: Database,
   owner: string,
@@ -122,6 +169,9 @@ export async function saveDraft(
     proposal?: unknown
     decisions?: unknown
     versions?: { number: number; tag: string; time: number; text: string }[]
+    team?: DraftAgent[]
+    roles?: Record<string, { name: string; task: string }>
+    lead?: string
   },
 ) {
   const role = await roleOf(db, owner, session, user)
@@ -132,11 +182,21 @@ export async function saveDraft(
   if (!row) return null
   const metadata = parse(row.metadata) as Record<string, unknown>
   if (patch.context) metadata.context = patch.context
-  if (patch.workingDraft) metadata.workingDraft = patch.workingDraft
+  if (typeof patch.workingDraft === 'string') metadata.workingDraft = patch.workingDraft
   else if (patch.workingDraft === null) delete metadata.workingDraft
   if (patch.proposal) metadata.proposal = patch.proposal
-  else if (patch.proposal === null) delete metadata.proposal
-  if (patch.decisions) metadata.decisions = patch.decisions
+  else if (patch.proposal === null) {
+    delete metadata.proposal
+    delete metadata.decisions
+  }
+  if (Array.isArray(patch.decisions) && patch.proposal) metadata.decisions = patch.decisions
+  if (Array.isArray(patch.team)) {
+    const models = cleanTeam(patch.team, patch.roles, patch.lead)
+    metadata.team = models.team
+    metadata.roles = models.roles
+    metadata.lead = models.lead
+    metadata.target = 'all'
+  }
   const queries = [
     sql`update tandem.sessions set metadata=${JSON.stringify(metadata)}, updated=${Date.now()}::bigint where owner=${owner} and id=${session}`,
   ]

@@ -136,6 +136,52 @@ test('one link switches between view and edit without replacing people', async (
   assert.equal((await call(bea, 'POST', 'shared/ada/s1/draft', { workingDraft: 'Nope' })).status, 403)
 })
 
+test('an editor can change the shared models and finish a review', async () => {
+  const { ada, bea, cal } = await setup()
+  await call(bea, 'POST', 'join', { token: await share(ada), name: 'Bea' })
+  await call(cal, 'POST', 'join', { token: await share(ada, 's1', 'view'), name: 'Cal' })
+  const drafted = await call(bea, 'POST', 'shared/ada/s1/draft', {
+    team: [
+      {
+        family: 'GPT',
+        handle: 'GPT',
+        accountId: 'tandem',
+        modelId: 'openai/gpt-oss-120b',
+        extra: 'nope',
+      },
+    ],
+    roles: { GPT: { name: 'Editor', task: 'Edit the draft' } },
+    lead: 'GPT',
+    proposal: { text: 'Maybe June.', tag: 'Synthesis', number: 2, time: 2, disagreements: ['Date'] },
+    decisions: [null],
+  })
+  assert.equal(drafted.status, 200)
+  let seen = await (await call(ada, 'GET', 'shared/ada/s1')).json()
+  assert.equal(seen.metadata.lead, 'GPT')
+  assert.equal(seen.metadata.target, 'all')
+  assert.equal(seen.metadata.team[0].modelId, 'openai/gpt-oss-120b')
+  assert.equal(seen.metadata.team[0].extra, undefined)
+  assert.equal(seen.metadata.roles.GPT.task, 'Edit the draft')
+  assert.deepEqual(seen.metadata.proposal.disagreements, ['Date'])
+  assert.equal(
+    (await call(bea, 'POST', 'shared/ada/s1/draft', { team: [{ family: 'GPT', handle: '__proto__' }] }))
+      .status,
+    400,
+  )
+  const cleared = await call(bea, 'POST', 'shared/ada/s1/draft', {
+    proposal: null,
+    context: { brief: 'Still here', audience: '', constraints: '', format: 'Product brief' },
+  })
+  assert.equal(cleared.status, 200)
+  seen = await (await call(ada, 'GET', 'shared/ada/s1')).json()
+  assert.equal(seen.metadata.proposal, undefined)
+  assert.equal(seen.metadata.decisions, undefined)
+  assert.equal(seen.metadata.lead, 'GPT')
+  assert.equal(seen.metadata.context.brief, 'Still here')
+  assert.equal((await call(cal, 'POST', 'shared/ada/s1/draft', { team: [], lead: '' })).status, 403)
+  assert.equal((await (await call(ada, 'GET', 'shared/ada/s1')).json()).metadata.lead, 'GPT')
+})
+
 test('stopping, leaving or deleting ends access', async () => {
   const { ada, bea, revision } = await setup()
   let token = await share(ada)
