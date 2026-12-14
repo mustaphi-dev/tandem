@@ -164,28 +164,22 @@ export function DraftPanel({ store }: { store: Store }) {
         {writing ? (
           <div className="paper">
             {cover}
-            <div hidden={preview}>
-              <Suspense fallback={<p>Opening editor…</p>}>
-                <CodeEditor
-                  text={working}
-                  session={s}
-                  toolbar={toolbar}
-                  busy={busy}
-                  setBusy={setBusy}
-                  hasCover={!!src}
-                  notify={store.toast}
-                  onChange={(text) => {
-                    s.workingDraft = text
-                    store.save(s)
-                  }}
-                />
-              </Suspense>
-            </div>
-            {preview && (
-              <div className="prose document" aria-label="Synthesis preview">
-                <Markdown text={tidyMarkdown(working)} session={s} />
-              </div>
-            )}
+            <Suspense fallback={<p>Opening editor…</p>}>
+              <CodeEditor
+                text={working}
+                session={s}
+                preview={preview}
+                toolbar={toolbar}
+                busy={busy}
+                setBusy={setBusy}
+                hasCover={!!src}
+                notify={store.toast}
+                onChange={(text) => {
+                  s.workingDraft = text
+                  store.save(s)
+                }}
+              />
+            </Suspense>
           </div>
         ) : s.proposal ? (
           <Review store={store} />

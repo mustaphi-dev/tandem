@@ -20,6 +20,7 @@ type Props = {
   busy: boolean
   setBusy: (value: boolean) => void
   notify: (message: string) => void
+  preview?: boolean
 }
 
 function dataUrlToBlob(dataUrl: string) {
@@ -40,6 +41,7 @@ export default function CodeEditor({
   busy,
   setBusy,
   notify,
+  preview = false,
 }: Props) {
   const sessionRef = useRef(session)
   sessionRef.current = session
@@ -132,6 +134,7 @@ export default function CodeEditor({
   return (
     <>
       {slot &&
+        !preview &&
         createPortal(
           <button
             type="button"
@@ -159,16 +162,17 @@ export default function CodeEditor({
       />
       <BlockNoteView
         editor={editor}
+        editable={!preview}
         theme={dark ? 'dark' : 'light'}
-        formattingToolbar
-        linkToolbar
+        formattingToolbar={!preview}
+        linkToolbar={!preview}
         slashMenu={false}
-        sideMenu
-        filePanel
-        tableHandles
+        sideMenu={!preview}
+        filePanel={!preview}
+        tableHandles={!preview}
         emojiPicker={false}
         portalElements={{ slashMenu: null, formattingToolbar: null, linkToolbar: null }}
-        aria-label="Draft"
+        aria-label={preview ? 'Synthesis preview' : 'Draft'}
         onChange={() => {
           if (loading.current) return
           const next = storedMarkdown(editor.blocksToMarkdownLossy(), urls.current)
@@ -177,7 +181,7 @@ export default function CodeEditor({
           onChange(next)
         }}
       >
-        <SuggestionMenuController
+        {!preview && <SuggestionMenuController
           triggerCharacter="/"
           portalElement={document.body}
           shouldOpen={(state) => !state.selection.$from.parent.type.isInGroup('tableContent')}
@@ -199,7 +203,7 @@ export default function CodeEditor({
               ],
             },
           }}
-        />
+        />}
       </BlockNoteView>
     </>
   )
