@@ -318,10 +318,6 @@
   background: #efedf6;
   color: #8d86a5;
 }
-#composer[data-placement='below'] :is(#pop, #mentions) {
-  bottom: auto;
-  top: calc(100% - 5px);
-}
 #composer .team-picker {
   max-height: var(--menu-space, 68dvh);
 }
