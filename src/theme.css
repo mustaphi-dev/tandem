@@ -2,12 +2,13 @@
   color-scheme: dark;
   --ink: #f2f2f2;
   --muted: #a3a3a3;
-  --stroke: #3f3f3f;
-  --bg: #2a2a2a;
-  --paper: #2a2a2a;
+  --stroke: #373737;
+  --bg: #151515;
+  --paper: #151515;
+  --field: #2a2a2a;
   --hover: #353535;
   --lav: #3a3a3a;
-  --chart-line: #3f3f3f;
+  --chart-line: #373737;
   color: var(--ink);
   scrollbar-color: #5a5a5a transparent;
 }
@@ -45,19 +46,19 @@
   :is(.navitem svg, .session svg, .title svg, #history h2, .by time, .option small, .modal-body p) {
   color: var(--muted);
 }
-[data-theme='dark'] :is(.writebox, #pop, #mentions, .share-panel, .action-menu) {
+[data-theme='dark'] :is(#pop, #mentions, .share-panel, .action-menu) {
   background: var(--paper);
   color: var(--ink);
   border-color: var(--stroke);
 }
-[data-theme='dark'] :is(input, textarea, select) {
-  background: var(--paper);
+[data-theme='dark'] :is(.writebox, input, textarea, select) {
+  background: var(--field);
   color: var(--ink);
   border-color: var(--stroke);
 }
 [data-theme='dark'] .pick-filter input,
 [data-theme='dark'] .pick-filter input:focus {
-  background: var(--paper);
+  background: var(--field);
   color: var(--ink);
   border-color: var(--stroke);
 }
