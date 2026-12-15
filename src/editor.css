@@ -83,6 +83,12 @@
 .prose td,.prose th{vertical-align:top}
 .prose td br{display:block;margin-top:.35em;content:''}
 .bn-suggestion-menu{min-width:280px;max-height:min(420px,70vh)!important}
+[data-theme='dark'] :is(.bn-suggestion-menu,.bn-toolbar,.bn-action-toolbar){
+  background-color:var(--paper);
+  color:var(--ink);
+  border:1px solid var(--stroke);
+  box-shadow:0 8px 24px #0006;
+}
 [data-theme='dark'] .bn-root{
   --bn-colors-editor-text:var(--ink);
   --bn-colors-editor-background:transparent;

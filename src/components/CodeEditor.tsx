@@ -11,6 +11,10 @@ import { displayMarkdown, markdownToHtml, storedMarkdown, tidyMarkdown } from '.
 import '@blocknote/core/fonts/inter.css'
 import '@blocknote/mantine/style.css'
 
+// Menus have to leave the scrolling pane. Portaling them straight to the page
+// drops BlockNote's theme, so in dark mode the document shows through.
+const editorPortals = { default: null }
+
 type Props = {
   text: string
   session: Session
@@ -171,7 +175,7 @@ export default function CodeEditor({
         filePanel={!preview}
         tableHandles={!preview}
         emojiPicker={false}
-        portalElements={{ slashMenu: null, formattingToolbar: null, linkToolbar: null }}
+        portalElements={editorPortals}
         aria-label={preview ? 'Synthesis preview' : 'Draft'}
         onChange={() => {
           if (loading.current) return
@@ -183,7 +187,6 @@ export default function CodeEditor({
       >
         {!preview && <SuggestionMenuController
           triggerCharacter="/"
-          portalElement={document.body}
           shouldOpen={(state) => !state.selection.$from.parent.type.isInGroup('tableContent')}
           floatingUIOptions={{
             useFloatingOptions: {
