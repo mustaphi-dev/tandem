@@ -54,21 +54,22 @@ test('a bare message reaches every selected model and the prompt uses the person
   assert.match(prompt, /The person is Ada/)
   assert.doesNotMatch(prompt, /@You/)
 })
-test('a reply can call one other model with @ and cannot call the same model twice', async () => {
+test('a mention inside a reply stays text and does not call another model', async () => {
   const s = round()
-  s.team[1].accountId = 'home'
+  const quoted = s.messages[0]
+  s.quoteId = quoted.id
   const result = await runRound(s, [s.team[0]], {
     signal,
-    live: async function* ({ agent }) {
-      yield agent.handle === 'GPT'
-        ? '@Claude what would you cut?\nTakeaway: Ask Claude.'
-        : '@GPT and @You, drop payments.\nTakeaway: Cut payments.'
+    live: async function* () {
+      yield '@Claude @all what would you cut?\nTakeaway: Ask Claude.'
     },
   })
   assert.deepEqual(
     result.map((m) => m.author),
-    ['GPT', 'Claude'],
+    ['GPT'],
   )
+  assert.equal(result[0].replyTo, quoted.id)
+  assert.equal(result[0].note, 'Replying to You')
 })
 test('one broken stream preserves partial output as an error and continues without sending it onward', async () => {
   const s = round()

@@ -9,22 +9,38 @@ import { Avatar } from './Avatar'
 import { Button } from './ui/button'
 import { AttachmentList } from './Attachments'
 import { MessageMenu } from './MessageMenu'
+function speaker(turn: Turn, store: Store) {
+  const guest = turn.author === 'You' && !!turn.byId && turn.byId !== store.db.user
+  return guest ? turn.by || 'Guest' : turn.author
+}
+function excerpt(text: string) {
+  const line = text.replace(/[#>*_`[\]]/g, '').replace(/\s+/g, ' ').trim()
+  if (!line) return ''
+  return line.length > 96 ? line.slice(0, 93).trimEnd() + '…' : line
+}
 const Message = memo(function Message({
   turn: m,
   store,
   name,
   label,
   timestamps,
+  replies,
+  onJump,
 }: {
   turn: Turn
   store: Store
   name: string
   label: string
   timestamps: boolean
+  replies: Turn[]
+  onJump: (id: string) => void
 }) {
   const mine = m.author === 'You'
+  const target = m.replyTo ? store.session.messages.find((item) => item.id === m.replyTo) : undefined
+  const snippet = target ? excerpt(target.text) : ''
+  const replyLabel = m.note || (target ? 'Replying to ' + speaker(target, store) : '')
   return (
-    <article className="message">
+    <article className="message" id={'turn-' + m.id}>
       <Avatar family={m.family || m.author} name={name} />
       <div className="message-content">
         <div className="by">
@@ -66,12 +82,19 @@ const Message = memo(function Message({
           )}
           <MessageMenu store={store} turn={m} />
         </div>
-        {m.note && (
-          <div className="note">
-            <CornerDownRight size={14} />
-            {m.note}
-          </div>
-        )}
+        {replyLabel &&
+          (target ? (
+            <button type="button" className="note" onClick={() => onJump(target.id)}>
+              <CornerDownRight size={14} />
+              <span>{replyLabel}</span>
+              {snippet && <span className="note-quote">{snippet}</span>}
+            </button>
+          ) : (
+            <div className="note">
+              <CornerDownRight size={14} />
+              {replyLabel}
+            </div>
+          ))}
         <AttachmentList items={m.attachments} session={store.session} />
         {m.text && (
           <div className="prose">
@@ -82,6 +105,11 @@ const Message = memo(function Message({
           <p className="error-turn" role="status">
             Reply failed · {m.error}
           </p>
+        )}
+        {replies.length > 0 && (
+          <button type="button" className="replies" onClick={() => onJump(replies[0].id)}>
+            {replies.length === 1 ? '1 reply' : replies.length + ' replies'}
+          </button>
         )}
       </div>
     </article>
@@ -131,6 +159,15 @@ export function Transcript({ store }: { store: Store }) {
     const el = feed.current!
     if (follow.current) el.scrollTop = el.scrollHeight
   }, [s.messages.length, pending.map((item) => item.text.length).join(',')])
+  function jump(id: string) {
+    const el = document.getElementById('turn-' + id)
+    if (!el) return
+    follow.current = false
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    el.classList.remove('turn-mark')
+    void el.offsetWidth
+    el.classList.add('turn-mark')
+  }
   return (
     <>
       {accessOf(s) !== 'view' && !!s.team.length && (
@@ -193,6 +230,8 @@ export function Transcript({ store }: { store: Store }) {
                     name={guest ? m.by || 'Guest' : store.db.name}
                     label={guest ? m.by || 'Guest' : m.author}
                     timestamps={store.db.timestamps}
+                    replies={s.messages.filter((item) => item.replyTo === m.id)}
+                    onJump={jump}
                   />
                 )
               })}

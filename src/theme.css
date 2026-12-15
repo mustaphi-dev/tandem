@@ -233,6 +233,12 @@
   background: #2a2444;
   color: #d7ccff;
 }
+[data-theme='dark'] .message-content {
+  --mark: #2a2444;
+}
+[data-theme='dark'] .note-quote {
+  color: #b7b3c9;
+}
 [data-theme='dark'] .change .removed {
   background: #3a2428;
   border-color: #a85a5a;
