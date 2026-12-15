@@ -108,7 +108,7 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
     if (signal.aborted) break
     const turn = await step(queue[i], i, from.get(queue[i].handle))
     turns.push(turn)
-    // A name or @Handle in a reply gives that model one turn. A person's name is not a model.
+    // @Handle in a reply gives that model one turn. A bare name does not.
     if (!turn?.text || turn.error) continue
     const spoken = [turn.text, turn.takeaway].filter(Boolean).join('\n')
     for (const name of mentionedModels(context, spoken)) {

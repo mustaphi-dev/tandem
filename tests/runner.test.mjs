@@ -44,21 +44,24 @@ test('a mixed round streams real text before later speakers read it and extracts
   assert.equal(s.context.brief, '')
   assert.equal(s.messages.length, 1)
 })
-test('a bare message reaches every selected model and the prompt uses the person’s first name', () => {
+test('a bare message reaches every selected model and the prompt keeps the person’s name out', () => {
   const s = round()
   assert.deepEqual(
     recipients(s, 'hello').map((a) => a.handle),
     ['GPT', 'Claude', 'Gemini'],
   )
+  add(s, 'GPT', 'Three levers: recommendations, pricing, and cross-sell.')
   const prompt = buildPrompt(s, s.team[0], 'reply', 'Ada')
-  assert.match(prompt, /The person is Ada/)
-  assert.match(prompt, /Speak about your own points as "I"/)
-  assert.match(prompt, /Naming one gives that model a turn/)
-  assert.match(prompt, /Do not greet the person by name/)
+  assert.match(prompt, /Lines marked I are your earlier replies/)
+  assert.match(prompt, /write @Handle/)
+  assert.match(prompt, /I —/)
+  assert.doesNotMatch(prompt, /The person is Ada/)
+  assert.doesNotMatch(prompt, /Ada/)
+  assert.doesNotMatch(prompt, /GPT —/)
   assert.doesNotMatch(prompt, /Address the person by the first name/)
   assert.doesNotMatch(prompt, /@You/)
 })
-test('a model naming another model gives that model one turn', async () => {
+test('a bare name stays talk, and @Handle gives that model one turn', async () => {
   const s = round()
   const quoted = s.messages[0]
   s.quoteId = quoted.id
@@ -66,24 +69,34 @@ test('a model naming another model gives that model one turn', async () => {
     recipients(s, 'ask Claude to look').map((a) => a.handle),
     ['GPT', 'Claude', 'Gemini'],
   )
-  const result = await runRound(s, [s.team[0]], {
+  const cited = await runRound(s, [s.team[0]], {
+    signal,
+    live: async function* () {
+      yield 'The three levers I highlighted still hold. Claude, what would you cut?\nTakeaway: Leave it open.'
+    },
+  })
+  assert.deepEqual(
+    cited.map((m) => m.author),
+    ['GPT'],
+  )
+  const asked = await runRound(s, [s.team[0]], {
     signal,
     live: async function* ({ agent, prompt }) {
-      if (agent.handle === 'GPT') yield 'Claude, what would you cut?\nTakeaway: Ask Claude.'
+      if (agent.handle === 'GPT') yield '@Claude what would you cut?\nTakeaway: Ask Claude.'
       else {
-        assert.match(prompt, /Claude, what would you cut/)
-        yield '@GPT and Ada, drop payments.\nTakeaway: Cut payments.'
+        assert.match(prompt, /@Claude what would you cut/)
+        yield 'Drop payments.\nTakeaway: Cut payments.'
       }
     },
   })
   assert.deepEqual(
-    result.map((m) => m.author),
+    asked.map((m) => m.author),
     ['GPT', 'Claude'],
   )
-  assert.equal(result[0].replyTo, quoted.id)
-  assert.equal(result[0].note, 'Replying to You')
-  assert.equal(result[1].replyTo, result[0].id)
-  assert.equal(result[1].note, 'Replying to GPT')
+  assert.equal(asked[0].replyTo, quoted.id)
+  assert.equal(asked[0].note, 'Replying to You')
+  assert.equal(asked[1].replyTo, asked[0].id)
+  assert.equal(asked[1].note, 'Replying to GPT')
 })
 test('an @ mention in a reply calls that model, and @all calls the rest once', async () => {
   const s = round()

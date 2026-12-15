@@ -3,7 +3,7 @@ import type { Session, Turn, Agent, Generation } from './types.ts'
 export const BUDGET = 24000
 export const instruction = {
   reply:
-    'Talk in the conversation and answer the latest request. If the idea is still vague and nobody has asked yet, ask one or two questions instead of drafting a template, table, or outline. When another model has already replied, add a different point instead of repeating their questions. The Format field is the later shared draft, not the shape of this reply. Refer to another model by name, without @. Naming one gives that model a turn, so do it only when you want their reply. Speak about your own points as "I", never by your model name. Do not greet the person by name. End with one short line starting "Takeaway:" summarizing your recommendation.',
+    'Talk in the conversation and answer the latest request. If the idea is still vague and nobody has asked yet, ask one or two questions instead of drafting a template, table, or outline. When another model has already replied, add a different point instead of repeating their questions. The Format field is the later shared draft, not the shape of this reply. The name in Role is you. Lines marked I are your earlier replies: speak about them as I, never by that name. Never write the person\'s name. To ask another model a question, write @Handle. That gives them a turn. A name without @ does not. End with one short line starting "Takeaway:" summarizing your recommendation.',
   synthesis:
     'Act as the editor. Return only a complete Markdown deliverable, without outer fences or preamble. Integrate new decisions into the previous version, preserve Markdown image references and agreed details, and flag unresolved questions. Do not paste the conversation. End with a section headed exactly "## Disagreements" listing, one bullet each, points where contributors still disagree and who holds each position, or "None".',
 }
@@ -14,14 +14,23 @@ function crop(s: string, n: number) {
   return s.slice(0, n - end - 3) + ' … ' + (end ? s.slice(-end) : '')
 }
 export function buildPrompt(session: Session, agent: Agent, kind: Generation = 'reply', person = '') {
+  // The name is accepted from the caller and kept out of the prompt, so a reply cannot echo it.
+  void person
   const { context, roles, mode, messages } = session,
     role = roles[agent.handle] || { name: '', task: '' },
     previous = session.versions.at(-1)
   const quote = messages.find((m) => m.id === session.quoteId)
   const request = kind === 'reply' ? messages.findLast((m) => m.author === 'You') : undefined
-  const label = (turn: Turn) =>
-    (turn.author === 'You' && turn.by ? turn.by : turn.author) +
-    (turn.manual ? ' (imported)' : turn.author === 'You' || turn.live ? '' : ' (simulated)')
+  const label = (turn: Turn) => {
+    const mine = kind === 'reply' && turn.author === agent.handle
+    const who = mine ? 'I' : turn.author === 'You' && turn.by ? turn.by : turn.author
+    const mark = turn.manual
+      ? ' (imported)'
+      : mine || turn.author === 'You' || turn.live
+        ? ''
+        : ' (simulated)'
+    return who + mark
+  }
   const turnText = (turn: Turn) => [turn.text, ...(turn.attachments || []).map(referenceText)].join('\n')
   const attached = (request?.attachments || []).map(referenceText)
   const range = messages
@@ -31,10 +40,7 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
     [
       'Role',
       [agent.handle, role.name, role.task].filter(Boolean).join(' · ') +
-        (kind === 'reply'
-          ? ' Apply this only as far as the conversation has gone.' +
-            (person ? ' The person is ' + person + '.' : '')
-          : ''),
+        (kind === 'reply' ? ' Apply this only as far as the conversation has gone.' : ''),
       1100,
     ],
     [
