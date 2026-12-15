@@ -52,6 +52,9 @@ test('a bare message reaches every selected model and the prompt uses the person
   )
   const prompt = buildPrompt(s, s.team[0], 'reply', 'Ada')
   assert.match(prompt, /The person is Ada/)
+  assert.match(prompt, /Speak about your own points as "I"/)
+  assert.match(prompt, /Do not greet the person by name/)
+  assert.doesNotMatch(prompt, /Address the person by the first name/)
   assert.doesNotMatch(prompt, /@You/)
 })
 test('a mention inside a reply stays text and does not call another model', async () => {

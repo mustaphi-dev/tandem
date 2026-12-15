@@ -3,7 +3,7 @@ import type { Session, Turn, Agent, Generation } from './types.ts'
 export const BUDGET = 24000
 export const instruction = {
   reply:
-    'Talk in the conversation and answer the latest request. If the idea is still vague and nobody has asked yet, ask one or two questions instead of drafting a template, table, or outline. When another model has already replied, add a different point instead of repeating their questions. The Format field is the later shared draft, not the shape of this reply. Refer to another model by name, without @. Address the person by the first name given with your role. End with one short line starting "Takeaway:" summarizing your recommendation.',
+    'Talk in the conversation and answer the latest request. If the idea is still vague and nobody has asked yet, ask one or two questions instead of drafting a template, table, or outline. When another model has already replied, add a different point instead of repeating their questions. The Format field is the later shared draft, not the shape of this reply. Refer to another model by name, without @. Speak about your own points as "I", never by your model name. Do not greet the person by name. End with one short line starting "Takeaway:" summarizing your recommendation.',
   synthesis:
     'Act as the editor. Return only a complete Markdown deliverable, without outer fences or preamble. Integrate new decisions into the previous version, preserve Markdown image references and agreed details, and flag unresolved questions. Do not paste the conversation. End with a section headed exactly "## Disagreements" listing, one bullet each, points where contributors still disagree and who holds each position, or "None".',
 }
