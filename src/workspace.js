@@ -11,6 +11,50 @@ export const modes = {
   Critique: ['ScanEye', 'Draft a proposal, challenge it and address the main risk.'],
   Handoff: ['GitMerge', 'Pass each contribution to the next model.'],
 }
+const commandNames = {
+  cocreate: 'Co-create',
+  create: 'Co-create',
+  together: 'Co-create',
+  parallel: 'Parallel',
+  split: 'Parallel',
+  critique: 'Critique',
+  review: 'Critique',
+  handoff: 'Handoff',
+  hand: 'Handoff',
+}
+const commandKey = (word) =>
+  String(word)
+    .toLowerCase()
+    .replace(/[^a-z]/g, '')
+export function commandMode(word) {
+  return commandNames[commandKey(word)] || ''
+}
+// A leading /command applies to that message. Anything else keeps the session default.
+export function readCommand(text, fallback = 'Co-create') {
+  const match = /^\s*\/([^\s]+)(?:\s+([\s\S]*))?$/.exec(String(text))
+  const mode = match && commandMode(match[1])
+  if (!mode) return { mode: fallback, body: String(text).trim(), command: false }
+  return { mode, body: (match[2] || '').trim(), command: true }
+}
+export function commandRange(text, caret) {
+  const lead = /^\s*\//.exec(text)
+  if (!lead || caret < lead[0].length - 1) return null
+  const start = lead[0].length - 1
+  const word = /^[^\s]*/.exec(text.slice(start + 1))[0]
+  const end = start + 1 + word.length
+  if (caret > end) return null
+  return { start, end, query: commandKey(word) }
+}
+export function commandChoices(query) {
+  return Object.entries(modes)
+    .filter(
+      ([name]) =>
+        !query ||
+        commandKey(name).startsWith(query) ||
+        Object.entries(commandNames).some(([key, value]) => value === name && key.startsWith(query)),
+    )
+    .map(([name, row]) => ({ name, description: row[1] }))
+}
 export const roles = {
   'Product strategist': 'Prioritise features, set the scope and define success.',
   'UX designer': 'Design the user journey and remove friction.',

@@ -23,12 +23,25 @@ import { Avatar } from './Avatar'
 import { Button, IconButton } from './ui/button'
 import './settings.css'
 
-function Row({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+function Row({
+  icon,
+  label,
+  hint,
+  children,
+}: {
+  icon: ReactNode
+  label: string
+  hint?: string
+  children: ReactNode
+}) {
   return (
     <div className="preference">
       <span className="pref-label">
         {icon}
-        {label}
+        <span>
+          {label}
+          {hint && <small>{hint}</small>}
+        </span>
       </span>
       {children}
     </div>
@@ -199,7 +212,7 @@ export function SettingsPage({ store }: { store: Store }) {
         </section>
         <section>
           <h2>New sessions</h2>
-          <Row icon={<Workflow />} label="Collaboration mode">
+          <Row icon={<Workflow />} label="Collaboration mode" hint="Used when a message does not start with /.">
             {select('mode', 'Collaboration mode', Object.keys(modes))}
           </Row>
           <Row icon={<FileText />} label="Synthesis format">

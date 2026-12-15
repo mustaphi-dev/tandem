@@ -2,7 +2,7 @@ import { greeting } from '../session.ts'
 import { memo, useLayoutEffect, useRef } from 'react'
 import { Markdown } from './Markdown.ts'
 export { Markdown } from './Markdown.ts'
-import { CornerDownRight, SlidersHorizontal, ChevronDown, Workflow, BookOpen } from 'lucide-react'
+import { CornerDownRight, SlidersHorizontal, BookOpen } from 'lucide-react'
 import type { Turn } from '../../core/types.ts'
 import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
@@ -98,25 +98,18 @@ export function Transcript({ store }: { store: Store }) {
   }, [s.messages.length, pending.map((item) => item.text.length).join(',')])
   return (
     <>
-      {(s.messages.length > 0 || s.team.length > 0) && (
+      {!!s.team.length && (
         <div className="toolbar" id="tools">
-          <button className="mode" onClick={() => store.show('mode')}>
-            <Workflow className="accent" size={18} />
-            {s.mode}
-            <ChevronDown size={15} />
-          </button>
-          {!!s.team.length && (
-            <Button
-              variant="ghost"
-              onClick={() => {
-                store.activeRole = s.lead
-                store.show('roles')
-              }}
-            >
-              <SlidersHorizontal size={16} />
-              Model roles
-            </Button>
-          )}
+          <Button
+            variant="ghost"
+            onClick={() => {
+              store.activeRole = s.lead
+              store.show('roles')
+            }}
+          >
+            <SlidersHorizontal size={16} />
+            Model roles
+          </Button>
         </div>
       )}
       <div
