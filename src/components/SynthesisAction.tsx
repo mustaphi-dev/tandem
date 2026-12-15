@@ -1,6 +1,5 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
-import { Check, ChevronUp, ListChecks, RefreshCw, Sparkles } from 'lucide-react'
-import { hasSource } from '../editor.ts'
+import { Check, ChevronUp, ListChecks, Sparkles } from 'lucide-react'
 import { isReady } from '../library.js'
 import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
@@ -10,7 +9,7 @@ import './message-menu.css'
 type Props = {
   store: Store
   state: 'create' | 'update' | 'current'
-  combine: (rebuild?: boolean) => void
+  combine: () => void
 }
 
 export function SynthesisAction({ store, state, combine }: Props) {
@@ -21,8 +20,7 @@ export function SynthesisAction({ store, state, combine }: Props) {
     .filter((agent) => isReady(agent, store.db.library))
     .sort((a, b) => Number(b.handle === s.lead) - Number(a.handle === s.lead))
   const writer = editors[0]
-  const canRebuild = !!s.versions.length && hasSource(s)
-  const more = editors.length > 0 || canRebuild
+  const more = editors.length > 0
   const title = current
     ? 'No new messages or changes to shared context'
     : writer
@@ -80,17 +78,11 @@ export function SynthesisAction({ store, state, combine }: Props) {
                   ))}
                 </Menu.Group>
               )}
-              {editors.length > 0 && (!current || canRebuild) && <Menu.Separator />}
+              {editors.length > 0 && !current && <Menu.Separator />}
               {editors.length > 0 && !current && (
                 <Menu.Item onSelect={() => combine()}>
                   <ListChecks />
                   Combine takeaways
-                </Menu.Item>
-              )}
-              {canRebuild && (
-                <Menu.Item onSelect={() => combine(true)}>
-                  <RefreshCw />
-                  Rebuild from chat
                 </Menu.Item>
               )}
             </Menu.Content>

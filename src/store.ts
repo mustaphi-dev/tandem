@@ -676,10 +676,10 @@ export class Store {
     this.refresh()
     requestAnimationFrame(() => document.getElementById('input')?.focus())
   }
-  compile = (rebuild = false) => {
+  compile = () => {
     if (this.viewOnly()) return
     if (this.run || this.session.workingDraft !== undefined || this.session.proposal) return
-    if (!combineTakeaways(this.session, rebuild)) return this.toast('No new takeaways')
+    if (!combineTakeaways(this.session)) return this.toast('No new takeaways')
     this.save()
   }
   synthesize = (a: Agent) => {

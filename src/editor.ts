@@ -17,22 +17,16 @@ export function synthesisState(s: Session) {
   return 'update'
 }
 
-// The main action only adds new material. Rebuilding is an explicit, separate choice.
-export function combineTakeaways(s: Session, rebuild = false) {
+// Adds takeaways that arrived after the saved draft. The previous wording stays.
+export function combineTakeaways(s: Session) {
   const state = synthesisState(s)
-  if (
-    state === 'editing' ||
-    state === 'reviewing' ||
-    state === 'empty' ||
-    (state === 'current' && !rebuild)
-  )
+  if (state === 'editing' || state === 'reviewing' || state === 'empty' || state === 'current')
     return false
-  if (rebuild && !hasSource(s)) return false
   const versions = s.versions
   let end = versions.length
   // Consecutive brief-only updates replace the last generated brief in the new
   // version. Never step past a manual edit, model draft, or new conversation.
-  if (!rebuild && versions.at(-1)?.context !== JSON.stringify(s.context)) {
+  if (versions.at(-1)?.context !== JSON.stringify(s.context)) {
     while (
       end > 1 &&
       versions[end - 1].tag === combined &&
@@ -41,9 +35,9 @@ export function combineTakeaways(s: Session, rebuild = false) {
       end--
   }
   const source = end === versions.length ? s : { ...s, versions: versions.slice(0, end) }
-  const text = consolidate(source, !rebuild).trim()
+  const text = consolidate(source).trim()
   if (!text || text === versions.at(-1)?.text) return false
-  snapshot(s, text, rebuild ? 'Rebuilt from chat' : combined)
+  snapshot(s, text, combined)
   return true
 }
 

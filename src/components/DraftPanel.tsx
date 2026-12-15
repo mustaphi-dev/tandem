@@ -34,13 +34,13 @@ export function DraftPanel({ store }: { store: Store }) {
   const body = useRef<HTMLDivElement>(null)
   const documentText = useRef<HTMLDivElement>(null)
   const appendedAt = useRef<number | null>(null)
-  function combine(rebuild = false) {
+  function combine() {
     // The existing Markdown blocks stay in place when we append takeaways.
-    appendedAt.current = rebuild ? 0 : (documentText.current?.childElementCount ?? 0)
-    store.compile(rebuild)
+    appendedAt.current = documentText.current?.childElementCount ?? 0
+    store.compile()
     const next = s.versions.at(-1)
     if (v === next) appendedAt.current = null
-    else if (!rebuild && v && !next?.text.startsWith(v.text)) appendedAt.current = -1
+    else if (v && !next?.text.startsWith(v.text)) appendedAt.current = -1
   }
   useLayoutEffect(() => {
     const index = appendedAt.current

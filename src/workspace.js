@@ -442,8 +442,8 @@ export function exampleReply(s, a, prompt, quote, peer) {
     peer && s.mode === 'Handoff' ? '\n\n**Acceptance check**\n' + (test === idea ? fix : test) : ''
   return { text: [intro, idea + constraint + handoff].filter(Boolean).join('\n\n'), takeaway: idea }
 }
-export function consolidate(s, extend = true) {
-  const v = extend && latest(s),
+export function consolidate(s) {
+  const v = latest(s),
     recent = s.messages.slice(v ? v.at : 0)
   const first = s.messages.find((m) => m.author === 'You'),
     { format, brief, audience, constraints } = s.context

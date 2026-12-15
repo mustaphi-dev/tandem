@@ -47,7 +47,6 @@ test('synthesis works without a model and only creates a version for new content
   assert.equal(combineTakeaways(s), true)
   assert.equal(synthesisState(s), 'current')
   assert.equal(combineTakeaways(s), false)
-  assert.equal(combineTakeaways(s, true), false)
   assert.equal(s.versions.length, 1)
   const first = structuredClone(latest(s))
   add(s, 'Claude', 'Start in one city.', { manual: true })
@@ -64,7 +63,7 @@ test('synthesis works without a model and only creates a version for new content
   assert.equal(s.versions.length, 3)
 })
 
-test('a local update respects unsaved edits and rebuilding preserves version history', () => {
+test('a local update keeps manual edits and new takeaways', () => {
   const s = freshSession()
   add(s, 'You', 'Set a launch date.')
   add(s, 'GPT', 'Launch on Monday.', { simulated: true })
@@ -74,19 +73,13 @@ test('a local update respects unsaved edits and rebuilding preserves version his
   add(s, 'Claude', 'Send an invite.', { live: true })
   assert.equal(synthesisState(s), 'editing')
   assert.equal(combineTakeaways(s), false)
-  assert.equal(combineTakeaways(s, true), false)
   assert.ok(commitDraft(s))
   assert.equal(synthesisState(s), 'update')
   assert.ok(combineTakeaways(s))
-  const appended = latest(s)
-  assert.match(appended.text, /Owner is Lee/)
-  assert.match(appended.text, /Send an invite/)
-  assert.ok(combineTakeaways(s, true))
-  assert.doesNotMatch(latest(s).text, /Owner is Lee/)
-  assert.match(latest(s).text, /Launch on Monday/)
+  assert.match(latest(s).text, /Owner is Lee/)
   assert.match(latest(s).text, /Send an invite/)
-  assert.equal(s.versions.at(-2), appended)
   assert.equal(synthesisState(s), 'current')
+  assert.equal(combineTakeaways(s), false)
 })
 
 test('editing the brief twice keeps a single revision and retains earlier versions', () => {
