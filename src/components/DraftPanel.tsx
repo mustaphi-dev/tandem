@@ -52,13 +52,14 @@ export function DraftPanel({ store }: { store: Store }) {
     else body.current?.scrollTo(0, 0)
   }, [v])
   function edit() {
+    if (store.viewOnly()) return
     beginEdit(s)
     setPreview(false)
     store.save()
   }
   function end(save: boolean) {
     if (busy) return
-    if (save && !commitDraft(s)) return
+    if (save && (store.viewOnly() || !commitDraft(s))) return
     if (!save) discardDraft(s)
     store.save()
   }
@@ -110,6 +111,7 @@ export function DraftPanel({ store }: { store: Store }) {
           label="Remove cover"
           disabled={busy}
           onClick={() => {
+            if (store.viewOnly()) return
             s.draftCover = false
             store.save(s)
           }}
@@ -175,6 +177,7 @@ export function DraftPanel({ store }: { store: Store }) {
                 hasCover={!!src}
                 notify={store.toast}
                 onChange={(text) => {
+                  if (s.guest?.role === 'view') return
                   s.workingDraft = text
                   store.save(s)
                 }}

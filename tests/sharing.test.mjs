@@ -136,6 +136,27 @@ test('one link switches between view and edit without replacing people', async (
   assert.equal((await call(bea, 'POST', 'shared/ada/s1/draft', { workingDraft: 'Nope' })).status, 403)
 })
 
+test('only the owner can restore a synthesis version', async () => {
+  const { ada, bea, cal } = await setup()
+  await call(bea, 'POST', 'join', { token: await share(ada), name: 'Bea' })
+  await call(cal, 'POST', 'join', { token: await share(ada, 's1', 'view'), name: 'Cal' })
+  const restored = { number: 2, tag: 'Restored v1', time: 2, text: 'Old draft' }
+  const editor = await call(bea, 'POST', 'shared/ada/s1/draft', { versions: [restored] })
+  assert.equal(editor.status, 403)
+  assert.match((await editor.json()).error, /Only the owner/)
+  assert.equal((await call(cal, 'POST', 'shared/ada/s1/draft', { versions: [restored] })).status, 403)
+  assert.equal((await (await call(ada, 'GET', 'shared/ada/s1')).json()).versions.length, 1)
+  const edited = await call(bea, 'POST', 'shared/ada/s1/draft', {
+    versions: [{ ...restored, tag: 'Manual edit' }],
+  })
+  assert.equal(edited.status, 200)
+  const seen = await (await call(ada, 'GET', 'shared/ada/s1')).json()
+  assert.deepEqual(
+    seen.versions.map((version) => version.tag),
+    ['Draft', 'Manual edit'],
+  )
+})
+
 test('an editor can change the shared models and finish a review', async () => {
   const { ada, bea, cal } = await setup()
   await call(bea, 'POST', 'join', { token: await share(ada), name: 'Bea' })

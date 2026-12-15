@@ -235,6 +235,7 @@ api.post('/shared/:owner/:id/draft', async (c) => {
   if (!key || !patch.success) return c.json({ error: 'Unsupported draft.' }, 400)
   const saved = await saveDraft(c.env.db, key.owner, key.id, c.env.owner, patch.data)
   if (saved === 'forbidden') return c.json({ error: 'You can view this session.' }, 403)
+  if (saved === 'restore') return c.json({ error: 'Only the owner can restore a version.' }, 403)
   if (saved == null) return c.json({ error: 'You no longer have access to this session.' }, 404)
   return c.json({ saved: true })
 })

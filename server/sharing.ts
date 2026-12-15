@@ -176,6 +176,9 @@ export async function saveDraft(
 ) {
   const role = await roleOf(db, owner, session, user)
   if (role !== 'edit' && role !== 'owner') return role ? 'forbidden' : null
+  // An editor can save the draft they are writing. Only the owner can put an older version back.
+  if (role !== 'owner' && (patch.versions || []).some((version) => /^Restored\b/i.test(version.tag)))
+    return 'restore'
   const [[row]] = await db.atomic([
     sql`select metadata from tandem.sessions where owner=${owner} and id=${session} and metadata is not null`,
   ])

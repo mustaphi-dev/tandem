@@ -96,7 +96,7 @@ function Actions({ store, turn, transferFocus }: Props & { transferFocus: () => 
     input?.focus()
   }
   function addToDraft() {
-    if (turn.error || store.active?.draft !== undefined) return
+    if (store.viewOnly() || turn.error || store.active?.draft !== undefined) return
     if (session.workingDraft === undefined) beginEdit(session)
     const draft = session.workingDraft || ''
     const gap = !draft || draft.endsWith('\n\n') ? '' : draft.endsWith('\n') ? '\n' : '\n\n'

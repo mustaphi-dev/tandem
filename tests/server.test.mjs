@@ -179,6 +179,55 @@ test('a shared model change and a finished review reach editors, and viewers sta
   applyShared(viewer, shared(models))
   assert.equal(viewer.lead, 'GPT')
   assert.equal(viewer.proposal, undefined)
+  viewer.versions.push({ number: 9, tag: 'Restored v1', text: 'local', time: 9, at: 0, context: '{}' })
+  viewer.workingDraft = 'notes'
+  applyShared(viewer, shared(models))
+  assert.equal(viewer.versions.length, 0)
+  assert.equal(viewer.workingDraft, undefined)
+  const invited = freshSession()
+  invited.guest = { owner: 'ada', name: 'Ada', role: 'edit' }
+  invited.versions = [
+    { number: 1, tag: 'Draft', text: 'v1', time: 1, at: 0, context: '{}' },
+    { number: 2, tag: 'Restored v1', text: 'old', time: 2, at: 0, context: '{}' },
+    { number: 3, tag: 'Manual edit', text: 'new', time: 3, at: 0, context: '{}' },
+  ]
+  applyShared(invited, {
+    ...shared({}),
+    versions: [{ number: 1, tag: 'Draft', text: 'v1', time: 1, at: 0, context: '{}' }],
+  })
+  assert.deepEqual(
+    invited.versions.map((version) => version.number),
+    [1, 3],
+  )
+})
+
+test('a guest save never uploads a restored version', async (t) => {
+  const bodies = []
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    bodies.push(JSON.parse(options.body))
+    return Response.json({ saved: true })
+  })
+  const writer = createWriter(
+    [{ id: 's1', revision: '', metadata: {}, messages: [], versions: [{ number: 1 }] }],
+    () => {},
+  )
+  const session = {
+    id: 's1',
+    guest: { owner: 'ada', name: 'Ada', role: 'edit' },
+    messages: [],
+    versions: [
+      { number: 1, tag: 'Draft', text: 'v1', time: 1 },
+      { number: 2, tag: 'Restored v1', text: 'old', time: 2 },
+      { number: 3, tag: 'Manual edit', text: 'new', time: 3 },
+    ],
+    context: { brief: 'Plan', audience: '', constraints: '', format: 'Product brief' },
+  }
+  writer.session(session)
+  await writer.flush()
+  assert.deepEqual(
+    bodies[0].versions.map((version) => version.tag),
+    ['Manual edit'],
+  )
 })
 
 test('two large imports round-trip outside localStorage', async () => {

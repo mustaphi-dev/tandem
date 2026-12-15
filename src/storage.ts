@@ -64,11 +64,29 @@ export function applyShared(
   data: SharedData,
   options: { pending?: boolean; keepModels?: boolean } = {},
 ) {
-  const known = new Set(s.versions.map((version) => version.number))
-  for (const version of data.versions) if (!known.has(version.number)) s.versions.push(version)
-  s.versions.sort((a, b) => a.number - b.number)
   s.members = data.members
   if (s.guest && (data.role === 'view' || data.role === 'edit')) s.guest.role = data.role
+  // A viewer cannot keep a draft or a version this tab invented. An editor can
+  // keep an unsaved edit, but a restore belongs to the owner and never lands.
+  const viewing = !!s.guest && s.guest.role === 'view'
+  if (viewing) {
+    s.versions = data.versions.slice().sort((a, b) => a.number - b.number)
+    delete s.workingDraft
+    delete s.draftBase
+    delete s.draftCover
+    delete s.proposal
+    delete s.decisions
+  } else {
+    if (s.guest)
+      s.versions = s.versions.filter(
+        (version) =>
+          data.versions.some((remote) => remote.number === version.number) ||
+          !/^Restored\b/i.test(version.tag),
+      )
+    const known = new Set(s.versions.map((version) => version.number))
+    for (const version of data.versions) if (!known.has(version.number)) s.versions.push(version)
+    s.versions.sort((a, b) => a.number - b.number)
+  }
   if (!s.workingDraft && !s.proposal && data.metadata.context)
     s.context = { ...s.context, ...data.metadata.context }
   if (s.guest && !s.workingDraft && data.metadata.title) s.title = String(data.metadata.title)
@@ -210,7 +228,9 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
         const shareModels = modelEdits.has(session)
         const draft: Record<string, unknown> = {
           context: metadata.context,
-          versions: versions.slice(cursor.versions),
+          versions: versions
+            .slice(cursor.versions)
+            .filter((version) => !/^Restored\b/i.test(version.tag || '')),
         }
         if (typeof metadata.workingDraft === 'string') draft.workingDraft = metadata.workingDraft
         else if (had.working) draft.workingDraft = null

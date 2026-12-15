@@ -8,7 +8,7 @@ import { Markdown } from './Transcript'
 import type { Store } from '../store.ts'
 import { memberNames } from '../models.ts'
 import { accessOf } from '../session.ts'
-import { formats, modes, roles, snapshot, titleFrom } from '../workspace.js'
+import { formats, modes, roles, titleFrom } from '../workspace.js'
 import { helpRows } from '../panels.js'
 import { BUDGET } from '../../core/prompt.ts'
 
@@ -102,6 +102,7 @@ export function Dialogs({ store }: { store: Store }) {
           </>,
           'Save context',
           ({ brief, audience, constraints, format }) => {
+            if (store.viewOnly()) return
             s.context = { brief, audience, constraints, format }
             if (s.title === 'New session' && brief) s.title = titleFrom(brief)
             save()
@@ -214,6 +215,7 @@ export function Dialogs({ store }: { store: Store }) {
                 className="option"
                 key={mode}
                 onClick={() => {
+                  if (store.viewOnly()) return
                   s.mode = mode
                   save()
                 }}
@@ -281,14 +283,11 @@ export function Dialogs({ store }: { store: Store }) {
                   )}
                   <Markdown text={v.text} session={s} />
                 </div>
-                {v !== latest && (
+                {v !== latest && accessOf(s) === 'owner' && (
                   <Button
                     variant="outline"
-                    disabled={!!store.active}
-                    onClick={() => {
-                      snapshot(s, v.text, 'Restored v' + v.number, { ...v, cover: savedCover(s, v) })
-                      save()
-                    }}
+                    disabled={!!store.active || s.workingDraft !== undefined || !!s.proposal}
+                    onClick={() => store.restore(v)}
                   >
                     Restore v{v.number}
                   </Button>

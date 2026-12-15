@@ -12,7 +12,8 @@ import {
 } from '../core/types.ts'
 import { runRound, synthesize, type Step } from '../core/runner.ts'
 import { buildPrompt, rate } from '../core/prompt.ts'
-import { readCommand, titleFrom } from './workspace.js'
+import { savedCover } from '../core/images.ts'
+import { readCommand, snapshot, titleFrom } from './workspace.js'
 import { combineTakeaways } from './editor.ts'
 import { apply, changes, compare } from '../core/review.ts'
 import {
@@ -429,7 +430,7 @@ export class Store {
       },
     })
   }
-  private viewOnly() {
+  viewOnly() {
     if (accessOf(this.session) !== 'view') return false
     this.toast('You can view this session. Ask the owner for edit access.')
     return true
@@ -617,7 +618,21 @@ export class Store {
     run.controller.abort()
     this.finish(run)
   }
+  restore = (version: Version) => {
+    const s = this.session
+    if (accessOf(s) !== 'owner') return this.toast('Only the owner can restore a version.')
+    if (this.active || s.workingDraft !== undefined || s.proposal)
+      return this.toast('Finish the open draft before restoring a version.')
+    if (version.number === s.versions.at(-1)?.number) return
+    snapshot(s, version.text, 'Restored v' + version.number, {
+      ...version,
+      cover: savedCover(s, version),
+    })
+    this.save(s)
+    this.show(null)
+  }
   publish = (s: Session, version: Version) => {
+    if (accessOf(s) === 'view') return this.toast('You can view this session. Ask the owner for edit access.')
     s.versions.push(version)
     s.updated = version.time
     this.save(s)
@@ -703,7 +718,7 @@ export class Store {
         run.draft = text
         this.refresh()
       })
-      if (run !== this.run) return
+      if (run !== this.run || accessOf(s) === 'view') return
       const previous = s.versions.at(-1)
       if (!previous || !changes(compare(previous.text, v.text))) return this.publish(s, v)
       // A rewrite of an existing draft waits for the user to accept or reject each change.
