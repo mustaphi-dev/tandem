@@ -54,12 +54,28 @@ test('a bare message reaches every selected model and the prompt keeps the perso
   const prompt = buildPrompt(s, s.team[0], 'reply', 'Ada')
   assert.match(prompt, /Lines marked I are your earlier replies/)
   assert.match(prompt, /write @Handle/)
+  assert.match(prompt, /Participants\nClaude, Gemini/)
   assert.match(prompt, /I —/)
   assert.doesNotMatch(prompt, /The person is Ada/)
   assert.doesNotMatch(prompt, /Ada/)
   assert.doesNotMatch(prompt, /GPT —/)
   assert.doesNotMatch(prompt, /Address the person by the first name/)
   assert.doesNotMatch(prompt, /@You/)
+})
+test('a reply prompt does not name a model that was never added', () => {
+  const s = round()
+  s.team = ['Mistral', 'GPT', 'DeepSeek'].map((handle) => ({ handle, family: handle }))
+  s.lead = 'Mistral'
+  s.roles = {
+    Mistral: { name: 'Editor', task: '' },
+    GPT: { name: 'Strategist', task: '' },
+    DeepSeek: { name: 'Critic', task: '' },
+  }
+  const prompt = buildPrompt(s, s.team[0], 'reply', 'Mustapha')
+  assert.match(prompt, /Participants\nGPT, DeepSeek/)
+  assert.match(prompt, /Do not name, quote, or @ anyone else/)
+  assert.doesNotMatch(prompt, /Claude/)
+  assert.doesNotMatch(prompt, /Mustapha/)
 })
 test('a bare name stays talk, and @Handle gives that model one turn', async () => {
   const s = round()
