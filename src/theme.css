@@ -242,9 +242,6 @@
 [data-theme='dark'] .message-content {
   --mark: var(--hover);
 }
-[data-theme='dark'] .note-quote {
-  color: var(--muted);
-}
 [data-theme='dark'] .change .removed {
   background: #3a2428;
   border-color: #a85a5a;

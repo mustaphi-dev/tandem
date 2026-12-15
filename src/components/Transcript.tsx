@@ -13,11 +13,6 @@ function speaker(turn: Turn, store: Store) {
   const guest = turn.author === 'You' && !!turn.byId && turn.byId !== store.db.user
   return guest ? turn.by || 'Guest' : turn.author
 }
-function excerpt(text: string) {
-  const line = text.replace(/[#>*_`[\]]/g, '').replace(/\s+/g, ' ').trim()
-  if (!line) return ''
-  return line.length > 96 ? line.slice(0, 93).trimEnd() + '…' : line
-}
 const Message = memo(function Message({
   turn: m,
   store,
@@ -37,7 +32,6 @@ const Message = memo(function Message({
 }) {
   const mine = m.author === 'You'
   const target = m.replyTo ? store.session.messages.find((item) => item.id === m.replyTo) : undefined
-  const snippet = target ? excerpt(target.text) : ''
   const replyLabel = m.note || (target ? 'Replying to ' + speaker(target, store) : '')
   return (
     <article className="message" id={'turn-' + m.id}>
@@ -87,7 +81,6 @@ const Message = memo(function Message({
             <button type="button" className="note" onClick={() => onJump(target.id)}>
               <CornerDownRight size={14} />
               <span>{replyLabel}</span>
-              {snippet && <span className="note-quote">{snippet}</span>}
             </button>
           ) : (
             <div className="note">

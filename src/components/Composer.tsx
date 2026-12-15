@@ -376,9 +376,7 @@ export function Composer({ store }: { store: Store }) {
         {quote && (
           <div className="quoting">
             <Reply size={16} />
-            <span className="truncate">
-              {quote.author} · {quote.text || quote.attachments?.[0]?.name}
-            </span>
+            <span className="truncate">Replying to {quote.author}</span>
             <IconButton
               label="Cancel reply"
               onClick={() => {
