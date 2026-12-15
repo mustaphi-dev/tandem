@@ -169,6 +169,36 @@ export function route(s: Pool, text: string) {
     everyone,
   }
 }
+function inCode(text: string, at: number) {
+  const code = [...text.matchAll(codeSample)]
+  let i = 0
+  while (i < code.length && at >= code[i].index! + code[i][0].length) i++
+  return i < code.length && at >= code[i].index!
+}
+// Names in a model's reply, in the order they appear. @all means the session.
+// A bare "all", a person's name, and a name inside code do not count.
+// This does not choose the recipients of a person's message.
+export function mentionedModels(s: Pool, text: string) {
+  const hits: { at: number; handle: string }[] = []
+  for (const match of text.matchAll(tagPattern)) {
+    const at = match.index! + match[1].length
+    if (inCode(text, at)) continue
+    const handle = resolve(s, match[2])
+    if (handle === all) return memberNames(s)
+    if (handle) hits.push({ at, handle })
+  }
+  for (const match of text.matchAll(/[A-Za-z][\w-]*/g)) {
+    const at = match.index!
+    if (inCode(text, at) || (at > 0 && text[at - 1] === '@')) continue
+    const handle = resolve(s, match[0])
+    if (handle && handle !== all) hits.push({ at, handle })
+  }
+  const seen = new Set<string>()
+  return hits
+    .sort((a, b) => a.at - b.at)
+    .filter((hit) => (seen.has(hit.handle) ? false : seen.add(hit.handle)))
+    .map((hit) => hit.handle)
+}
 export function namedModels(pool: Pool, text: string, caret?: number) {
   const handles = new Set<string>()
   const editing = caret == null ? null : mentionRange(text, caret)

@@ -53,26 +53,90 @@ test('a bare message reaches every selected model and the prompt uses the person
   const prompt = buildPrompt(s, s.team[0], 'reply', 'Ada')
   assert.match(prompt, /The person is Ada/)
   assert.match(prompt, /Speak about your own points as "I"/)
+  assert.match(prompt, /Naming one gives that model a turn/)
   assert.match(prompt, /Do not greet the person by name/)
   assert.doesNotMatch(prompt, /Address the person by the first name/)
   assert.doesNotMatch(prompt, /@You/)
 })
-test('a mention inside a reply stays text and does not call another model', async () => {
+test('a model naming another model gives that model one turn', async () => {
   const s = round()
   const quoted = s.messages[0]
   s.quoteId = quoted.id
+  assert.deepEqual(
+    recipients(s, 'ask Claude to look').map((a) => a.handle),
+    ['GPT', 'Claude', 'Gemini'],
+  )
+  const result = await runRound(s, [s.team[0]], {
+    signal,
+    live: async function* ({ agent, prompt }) {
+      if (agent.handle === 'GPT') yield 'Claude, what would you cut?\nTakeaway: Ask Claude.'
+      else {
+        assert.match(prompt, /Claude, what would you cut/)
+        yield '@GPT and Ada, drop payments.\nTakeaway: Cut payments.'
+      }
+    },
+  })
+  assert.deepEqual(
+    result.map((m) => m.author),
+    ['GPT', 'Claude'],
+  )
+  assert.equal(result[0].replyTo, quoted.id)
+  assert.equal(result[0].note, 'Replying to You')
+  assert.equal(result[1].replyTo, result[0].id)
+  assert.equal(result[1].note, 'Replying to GPT')
+})
+test('an @ mention in a reply calls that model, and @all calls the rest once', async () => {
+  const s = round()
+  const result = await runRound(s, [s.team[0]], {
+    signal,
+    live: async function* ({ agent }) {
+      yield agent.handle === 'GPT' ? '@all what would you cut?' : 'Done.\nTakeaway: Cut it.'
+    },
+  })
+  assert.deepEqual(
+    result.map((m) => m.author),
+    ['GPT', 'Claude', 'Gemini'],
+  )
+})
+test('a name in code, a person’s name, or a failed reply does not call another model', async () => {
+  const s = round()
+  const coded = await runRound(s, [s.team[0]], {
+    signal,
+    live: async function* () {
+      yield 'See `Claude` in\n```\n@Gemini\n```\nAsk Ada and all of the team.\nTakeaway: Leave it.'
+    },
+  })
+  assert.deepEqual(
+    coded.map((m) => m.author),
+    ['GPT'],
+  )
+  const failed = await runRound(s, [s.team[0]], {
+    signal,
+    live: async function* () {
+      yield 'Ask Claude'
+      throw Error('quota exhausted')
+    },
+  })
+  assert.deepEqual(
+    failed.map((m) => m.author),
+    ['GPT'],
+  )
+  assert.equal(failed[0].error, 'quota exhausted')
+})
+test('a parallel reply can name another model without giving them a turn', async () => {
+  const s = round()
+  s.mode = 'Parallel'
   const result = await runRound(s, [s.team[0]], {
     signal,
     live: async function* () {
-      yield '@Claude @all what would you cut?\nTakeaway: Ask Claude.'
+      yield 'Claude should look at this.\nTakeaway: Ask Claude.'
     },
   })
   assert.deepEqual(
     result.map((m) => m.author),
     ['GPT'],
   )
-  assert.equal(result[0].replyTo, quoted.id)
-  assert.equal(result[0].note, 'Replying to You')
+  assert.equal(result[0].note, 'Independent take')
 })
 test('one broken stream preserves partial output as an error and continues without sending it onward', async () => {
   const s = round()

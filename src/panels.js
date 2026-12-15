@@ -14,7 +14,7 @@ export function helpRows(modifier) {
     [
       'AtSign',
       'Session models',
-      'A message with no @ goes to every selected model, lead first. Use @name for one model or @all for the session.',
+      'A message with no @ goes to every selected model, lead first. Use @name for one model or @all for the session. When a model names another, that model gets a turn.',
     ],
     [
       'Slash',
