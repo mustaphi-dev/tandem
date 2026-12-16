@@ -70,6 +70,31 @@ test('a reply can call one other model with @ and cannot call the same model twi
     ['GPT', 'Claude'],
   )
 })
+test('a reply points at the message it answers without quoting the sentence', async () => {
+  const s = round()
+  const quoted = s.messages[0]
+  s.quoteId = quoted.id
+  const result = await runRound(s, [s.team[0]], {
+    signal,
+    live: async function* () {
+      yield 'Cut the payments step.\nTakeaway: Cut payments.'
+    },
+  })
+  assert.equal(result[0].replyTo, quoted.id)
+  assert.equal(result[0].note, 'Replying to You')
+  s.mode = 'Critique'
+  delete s.quoteId
+  s.messages.push(result[0])
+  const review = await runRound(s, [s.team[1]], {
+    signal,
+    simulate: async function* () {
+      yield 'The payments step is the weak part.\nTakeaway: Cut it.'
+    },
+  })
+  assert.equal(review[0].replyTo, result[0].id)
+  assert.match(review[0].note, /^Reviewing GPT$/)
+  assert.doesNotMatch(review[0].note, /payments/)
+})
 test('one broken stream preserves partial output as an error and continues without sending it onward', async () => {
   const s = round()
   const result = await runRound(s, s.team, {

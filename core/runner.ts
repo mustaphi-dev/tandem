@@ -45,16 +45,22 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
     const quote = view.messages.find((m) => m.id === view.quoteId)
     const previous = view.messages.at(-1)
     const peer = previous?.author !== 'You' ? previous : undefined
-    if (quote)
+    if (quote) {
+      turn.replyTo = quote.id
       turn.note =
         (/critique|review|challenge/i.test(
           view.messages.findLast((m) => m.author === 'You')?.request || '',
         )
           ? 'Reviewing '
           : 'Replying to ') + quote.author
-    else if (view.mode === 'Parallel') turn.note = 'Independent take'
-    else if (peer && view.mode === 'Critique') turn.note = 'Reviewing ' + peer.author
-    else if (peer && view.mode === 'Handoff') turn.note = 'Continuing ' + peer.author + '’s work'
+    } else if (view.mode === 'Parallel') turn.note = 'Independent take'
+    else if (peer && view.mode === 'Critique') {
+      turn.replyTo = peer.id
+      turn.note = 'Reviewing ' + peer.author
+    } else if (peer && view.mode === 'Handoff') {
+      turn.replyTo = peer.id
+      turn.note = 'Continuing ' + peer.author + '’s work'
+    }
     onStep?.({ agent, index, text })
     try {
       if (!agent.accountId && !options.simulate) throw new Error('Connect a model in Integrations.')
