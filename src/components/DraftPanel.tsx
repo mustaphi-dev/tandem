@@ -12,6 +12,7 @@ import {
   FilePenLine,
 } from 'lucide-react'
 import { coverSource, savedCover } from '../../core/images.ts'
+import { tidyMarkdown } from '../draft-markdown.ts'
 import { commitDraft, beginEdit, discardDraft, synthesisState } from '../editor.ts'
 import { SynthesisAction } from './SynthesisAction'
 import { Disagreements, Review, useReview } from './Review'
@@ -33,13 +34,13 @@ export function DraftPanel({ store }: { store: Store }) {
   const body = useRef<HTMLDivElement>(null)
   const documentText = useRef<HTMLDivElement>(null)
   const appendedAt = useRef<number | null>(null)
-  function combine(rebuild = false) {
+  function combine() {
     // The existing Markdown blocks stay in place when we append takeaways.
-    appendedAt.current = rebuild ? 0 : (documentText.current?.childElementCount ?? 0)
-    store.compile(rebuild)
+    appendedAt.current = documentText.current?.childElementCount ?? 0
+    store.compile()
     const next = s.versions.at(-1)
     if (v === next) appendedAt.current = null
-    else if (!rebuild && v && !next?.text.startsWith(v.text)) appendedAt.current = -1
+    else if (v && !next?.text.startsWith(v.text)) appendedAt.current = -1
   }
   useLayoutEffect(() => {
     const index = appendedAt.current
@@ -51,13 +52,14 @@ export function DraftPanel({ store }: { store: Store }) {
     else body.current?.scrollTo(0, 0)
   }, [v])
   function edit() {
+    if (store.viewOnly()) return
     beginEdit(s)
     setPreview(false)
     store.save()
   }
   function end(save: boolean) {
     if (busy) return
-    if (save && !commitDraft(s)) return
+    if (save && (store.viewOnly() || !commitDraft(s))) return
     if (!save) discardDraft(s)
     store.save()
   }
@@ -109,6 +111,7 @@ export function DraftPanel({ store }: { store: Store }) {
           label="Remove cover"
           disabled={busy}
           onClick={() => {
+            if (store.viewOnly()) return
             s.draftCover = false
             store.save(s)
           }}
@@ -163,28 +166,23 @@ export function DraftPanel({ store }: { store: Store }) {
         {writing ? (
           <div className="paper">
             {cover}
-            <div hidden={preview}>
-              <Suspense fallback={<p>Opening editor…</p>}>
-                <CodeEditor
-                  text={working}
-                  session={s}
-                  toolbar={toolbar}
-                  busy={busy}
-                  setBusy={setBusy}
-                  hasCover={!!src}
-                  notify={store.toast}
-                  onChange={(text) => {
-                    s.workingDraft = text
-                    store.save(s)
-                  }}
-                />
-              </Suspense>
-            </div>
-            {preview && (
-              <div className="prose document" aria-label="Synthesis preview">
-                <Markdown text={working} session={s} />
-              </div>
-            )}
+            <Suspense fallback={<p>Opening editor…</p>}>
+              <CodeEditor
+                text={working}
+                session={s}
+                preview={preview}
+                toolbar={toolbar}
+                busy={busy}
+                setBusy={setBusy}
+                hasCover={!!src}
+                notify={store.toast}
+                onChange={(text) => {
+                  if (s.guest?.role === 'view') return
+                  s.workingDraft = text
+                  store.save(s)
+                }}
+              />
+            </Suspense>
           </div>
         ) : s.proposal ? (
           <Review store={store} />
@@ -198,7 +196,7 @@ export function DraftPanel({ store }: { store: Store }) {
             {cover}
             <div className="doc-title">
               <small>{v.tag}</small>
-              {!s.guest && (
+              {s.guest?.role !== 'view' && (
                 <IconButton label="Edit synthesis" onClick={edit}>
                   <Pencil size={17} />
                 </IconButton>
@@ -206,7 +204,7 @@ export function DraftPanel({ store }: { store: Store }) {
             </div>
             <Disagreements store={store} items={v.disagreements} />
             <div className="document prose" ref={documentText}>
-              <Markdown text={v.text} session={s} />
+              <Markdown text={tidyMarkdown(v.text)} session={s} />
             </div>
           </div>
         ) : (
@@ -215,11 +213,17 @@ export function DraftPanel({ store }: { store: Store }) {
               <FilePenLine size={26} />
             </span>
             <h3>Your shared draft</h3>
-            {s.guest ? (
-              <p>{s.guest.name} hasn’t saved a draft yet.</p>
+            {s.guest?.role === 'view' ? (
+              <p>You can view this session.</p>
             ) : (
               <>
-                {state === 'create' && <p>Use the conversation or write your own draft.</p>}
+                {state === 'create' && (
+                  <p>
+                    {s.guest
+                      ? s.guest.name + ' hasn’t saved a draft yet.'
+                      : 'Use the conversation or write your own draft.'}
+                  </p>
+                )}
                 <Button variant="ghost" onClick={edit}>
                   <Pencil size={15} />
                   Start writing
@@ -250,13 +254,14 @@ export function DraftPanel({ store }: { store: Store }) {
       ) : s.proposal ? (
         <footer className="draft-foot">
           <div className="draft-details">
-            {review.total - (s.decisions || []).filter((d) => d === false).length} of {review.total}{' '}
-            accepted
+            {review.total} {review.total === 1 ? 'change' : 'changes'}
           </div>
-          <Button variant="ghost" onClick={() => store.closeReview(false)}>
-            Discard
+          <Button variant="ghost" disabled={s.guest?.role === 'view'} onClick={() => store.decideAll(false)}>
+            Reject all
           </Button>
-          <Button onClick={() => store.closeReview(true)}>Save version</Button>
+          <Button disabled={s.guest?.role === 'view'} onClick={() => store.decideAll(true)}>
+            Accept all
+          </Button>
         </footer>
       ) : state === 'create' || state === 'update' || state === 'current' ? (
         <footer className="doc-foot">
@@ -264,7 +269,9 @@ export function DraftPanel({ store }: { store: Store }) {
             {generating !== undefined ? (
               <Button onClick={store.stop}>Stop writing</Button>
             ) : (
-              !s.guest && <SynthesisAction store={store} state={state} combine={combine} />
+              s.guest?.role !== 'view' && (
+                <SynthesisAction store={store} state={state} combine={combine} />
+              )
             )}
             {v && (
               <>

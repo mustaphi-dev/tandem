@@ -1,9 +1,9 @@
 #composer .writebar{gap:6px}
 .writebar .target{min-width:0;max-width:calc(100% - 88px)}
 .target.unresolved{color:#b83346}
-.target .duo>.avatar:only-child{box-shadow:0 0 0 1.5px white}
-.target .duo>.avatar:not(:only-child){width:26px;height:26px}
-.target .duo>.avatar:not(:only-child) img{width:17px;height:17px}
+.target .duo>.avatar:only-child{box-shadow:0 0 0 1px color-mix(in srgb, currentColor 12%, transparent)}
+.target .duo>.avatar:not(:only-child){width:18px;height:18px}
+.target .duo>.avatar:not(:only-child) img{width:12px;height:12px}
 .duo>.avatar+.avatar{margin-left:-6px}
 .message .role{background:#f2effc;color:#615287}
 .message .role.GPT{color:#087c64;background:#e4f6ef}
@@ -11,12 +11,12 @@
 .by b{overflow-wrap:anywhere;min-width:0}
 .by .role{flex-shrink:0;white-space:nowrap;text-overflow:ellipsis}
 .mixed-mode,.simulated-flag{font-size:.76rem;color:#676575}
-.prose .ping{font-weight:560;background:#ececef;border-radius:4px;padding:0 .28em}
+.prose .ping,.prose .command-chip{font-weight:700;background:var(--lav);color:#5b3cc4;border-radius:5px;padding:0 .32em}
 #mentions{position:absolute;left:var(--pad);bottom:calc(100% - 2px);width:min(355px,calc(100% - var(--pad) * 2));padding:6px;z-index:3;border:1px solid var(--stroke);border-radius:15px;background:white;box-shadow:0 6px 24px #2419571a;max-height:min(355px,37dvh);overflow:auto;overscroll-behavior:contain}
 #mentions button{width:100%;justify-content:flex-start;min-height:45px;gap:10px;padding:7px 11px;line-height:1.35}
 #mentions button[aria-selected=true]{background:#f1edff;color:#5f3dd6}
 #mentions button:hover{background:#f5f4fa}
-#mentions .all-mark,#mentions .avatar{width:25px;height:25px;flex:none}
+#mentions .all-mark,#mentions .avatar{width:18px;height:18px;flex:none}
 #mentions .all-mark{background:var(--lav);display:grid;place-items:center;border-radius:50%;color:var(--accent)}
 #mentions strong{flex:none;max-width:58%;white-space:nowrap;font-weight:570;overflow:hidden;text-overflow:ellipsis}
 #mentions .truncate{color:var(--muted);font-size:.83rem;margin-left:auto;font-weight:430}
@@ -26,10 +26,15 @@
 #mentions.commands .command-note{color:var(--muted);font-size:.86rem;font-weight:430;white-space:normal;text-align:left;line-height:1.4}
 #composer[data-placement='sheet'] #mentions.commands{position:absolute;top:auto;bottom:calc(100% - 2px);left:var(--pad);right:var(--pad);width:auto;transform:none}
 #mentions .add-models{color:#6542d6;padding-left:15px;gap:14px}
+#mentions.commands{left:var(--pad);right:var(--pad);width:auto}
+#mentions.commands button{flex-direction:column;align-items:flex-start;white-space:normal;height:auto;min-height:54px;gap:2px}
+#mentions.commands strong{max-width:none}
+#mentions.commands .command-note{color:var(--muted);font-size:.86rem;font-weight:430;white-space:normal;text-align:left;line-height:1.4}
+#composer[data-placement='sheet'] #mentions.commands{position:absolute;top:auto;bottom:calc(100% - 2px);left:var(--pad);right:var(--pad);width:auto;transform:none}
 .model-selector{display:flex;align-items:center;gap:7px;overflow:auto;scrollbar-width:thin;padding:2px 1px 7px}
 .model-selector button{gap:6px;border:1px solid var(--stroke);height:37px;border-radius:11px;padding:0 11px 0 8px;font-size:.88rem;max-width:190px;flex:none}
 .model-selector button[aria-pressed=true]{border-color:#c1b1fb;color:#6041d7;background:#f3efff}
-.model-selector .avatar{width:23px;height:23px}
+.model-selector .avatar{width:16px;height:16px}
 .model-selector+div,.role-page{margin-top:10px}
 .role-page label+label,.role-page div:not([hidden])+label,.role-page div:not([hidden]){margin-top:15px}
 .role-page[hidden]{display:none}
@@ -76,7 +81,7 @@
 .pick-row{position:relative}
 .pick-row>button:first-child{width:100%;min-height:54px;justify-content:flex-start;text-align:left;padding:7px 11px;gap:12px;border-radius:10px}
 .pick-row button:focus-visible{outline-offset:-2px}
-.pick-row .avatar{width:28px;height:28px}
+.pick-row .avatar{width:20px;height:20px}
 .pick-name{display:grid;min-width:0;gap:3px;margin-right:auto}
 .pick-name b{font-weight:560;color:var(--ink);font-size:.94rem}
 .pick-name small{font-size:.8rem;font-weight:430;color:#676674}

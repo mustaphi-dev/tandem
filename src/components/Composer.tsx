@@ -12,6 +12,7 @@ import {
   definition,
 } from '../models.ts'
 import type { Store, Setup } from '../store.ts'
+import { accessOf } from '../session.ts'
 import { supportsImages } from '../openrouter.ts'
 import { commandChoices, commandRange } from '../workspace.js'
 import { AttachmentList, AttachmentMenu, useAttachments } from './Attachments'
@@ -182,6 +183,7 @@ export function Composer({ store }: { store: Store }) {
   const [range, setRange] = useState<Range | null>(null),
     [slash, setSlash] = useState<Range | null>(null),
     [index, setIndex] = useState(0)
+  const slashItems = slash ? commandChoices(slash.query) : []
   const items = range
     ? candidates(pool, range.query).filter((a) => a.handle !== 'all' || s.team.length)
     : []
@@ -223,6 +225,7 @@ export function Composer({ store }: { store: Store }) {
     }
   }, [menuOpen, store.picker !== null, store.right, s.team.length > 0, s.messages.length > 0])
   const quote = s.messages.find((m) => s.quoteId === m.id)
+  const view = accessOf(s) === 'view'
   const close = () => {
     store.picker = null
     store.pendingMention = undefined
@@ -396,7 +399,14 @@ export function Composer({ store }: { store: Store }) {
           aria-autocomplete="list"
           aria-expanded={!!range || !!slash}
           aria-activedescendant={range || slash ? 'suggest-' + index : undefined}
-          placeholder={s.team.length === 1 ? 'Message ' + s.team[0].handle + '…' : 'Message Tandem…'}
+          disabled={view}
+          placeholder={
+            view
+              ? 'You can view this session'
+              : s.team.length === 1
+                ? 'Message ' + s.team[0].handle + ', or / to choose how…'
+                : 'Message Tandem, or / to choose how…'
+          }
           maxLength={25000}
           value={s.input}
           onBlur={() => {
@@ -445,10 +455,12 @@ export function Composer({ store }: { store: Store }) {
               'Select models for this session' +
               (s.team.length ? ', ' + s.team.length + ' selected' : '')
             }
-            title={keys.join(', ')}
+            title={view ? 'You can view this session' : keys.join(', ')}
             aria-haspopup="dialog"
             aria-expanded={store.picker !== null}
+            disabled={view}
             onClick={() => {
+              if (view) return
               if (store.picker !== null) close()
               else {
                 store.picker = unknown[0] || ''

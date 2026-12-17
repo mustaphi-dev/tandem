@@ -87,7 +87,7 @@ export function AuthPage({ token, onSignedIn }: { token?: string | null; onSigne
           </p>
           <span className="partners" aria-hidden="true">
             {['GPT', 'DeepSeek', 'Mistral', 'Nova', 'Qwen'].map((family) => (
-              <img key={family} src={modelMark(family)} alt="" width={34} height={34} />
+              <img key={family} src={modelMark(family)} alt="" data-family={family} width={34} height={34} />
             ))}
           </span>
         </div>

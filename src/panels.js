@@ -14,7 +14,12 @@ export function helpRows(modifier) {
     [
       'AtSign',
       'Session models',
-      'A message with no @ goes to every selected model, lead first. Use @name for one model or @all for the session.',
+      'A message with no @ goes to every selected model, lead first. Use @name for one model or @all for the session. A model asks another to reply with @name. A name without @ does not.',
+    ],
+    [
+      'Slash',
+      'This message',
+      'Start with /co-create, /parallel, /critique, or /handoff. It applies to that message only.',
     ],
     [
       'Slash',

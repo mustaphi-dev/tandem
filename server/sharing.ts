@@ -3,12 +3,20 @@ import type { Database } from './database.ts'
 
 const parse = (value: unknown) => JSON.parse(String(value))
 
-export async function invite(db: Database, owner: string, session: string, name: string) {
+const accessRole = (role: string) => (role === 'view' ? 'view' : 'edit')
+export async function invite(db: Database, owner: string, session: string, name: string, role = 'edit') {
+  const granted = accessRole(role)
   const token = Buffer.from(crypto.getRandomValues(new Uint8Array(18))).toString('base64url')
   const [[row]] = await db.atomic([
-    sql`insert into tandem.invites(token,owner,session,name,created) select ${token}::text,${owner}::text,${session}::text,${name}::text,${Date.now()}::bigint where exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata is not null) on conflict (owner,session) do update set name=excluded.name returning token`,
+    sql`insert into tandem.invites(token,owner,session,name,created,role) select ${token}::text,${owner}::text,${session}::text,${name}::text,${Date.now()}::bigint,${granted}::text where exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata is not null) on conflict (owner,session) do update set name=excluded.name, role=excluded.role returning token`,
   ])
   return row ? String(row.token) : null
+}
+export async function inviteLink(db: Database, owner: string, session: string) {
+  const [[row]] = await db.atomic([
+    sql`select role from tandem.invites where owner=${owner} and session=${session}`,
+  ])
+  return row ? accessRole(String(row.role)) : null
 }
 
 export async function stopSharing(db: Database, owner: string, session: string) {
@@ -27,7 +35,7 @@ export async function join(db: Database, member: string, name: string, token: st
     session = String(found.session)
   if (owner !== member)
     await db.atomic([
-      sql`insert into tandem.members(owner,session,member,name,joined) values (${owner}::text,${session}::text,${member}::text,${name}::text,${Date.now()}::bigint) on conflict (owner,session,member) do update set name=excluded.name`,
+      sql`insert into tandem.members(owner,session,member,name,joined,role) select ${owner}::text,${session}::text,${member}::text,${name}::text,${Date.now()}::bigint,i.role from tandem.invites i where i.token=${token} on conflict (owner,session,member) do update set name=excluded.name, role=case when tandem.members.role='edit' then 'edit' else excluded.role end`,
     ])
   return { owner, session, name: String(found.name) }
 }
@@ -40,9 +48,40 @@ export async function leave(db: Database, owner: string, session: string, member
 
 export async function memberships(db: Database, member: string) {
   const [rows] = await db.atomic([
-    sql`select m.owner,m.session,i.name from tandem.members m join tandem.invites i on i.owner=m.owner and i.session=m.session where m.member=${member} order by m.joined desc`,
+    sql`select m.owner,m.session,m.role,(select i.name from tandem.invites i where i.owner=m.owner and i.session=m.session order by i.created limit 1) as name from tandem.members m where m.member=${member} and exists (select 1 from tandem.invites i where i.owner=m.owner and i.session=m.session) order by m.joined desc`,
   ])
-  return rows.map((r) => ({ owner: String(r.owner), session: String(r.session), name: String(r.name) }))
+  return rows.map((r) => ({
+    owner: String(r.owner),
+    session: String(r.session),
+    name: String(r.name),
+    role: accessRole(String(r.role)),
+  }))
+}
+export async function roleOf(db: Database, owner: string, session: string, user: string) {
+  if (owner === user) return 'owner' as const
+  const [[row]] = await db.atomic([
+    sql`select role from tandem.members where owner=${owner} and session=${session} and member=${user}`,
+  ])
+  return row ? accessRole(String(row.role)) : null
+}
+export async function setRole(
+  db: Database,
+  owner: string,
+  session: string,
+  member: string,
+  role: string,
+) {
+  if (member === owner) return false
+  const granted = accessRole(role)
+  const [rows] = await db.atomic([
+    sql`update tandem.members set role=${granted} where owner=${owner} and session=${session} and member=${member} returning member`,
+  ])
+  return rows.length > 0
+}
+export async function removeMember(db: Database, owner: string, session: string, member: string) {
+  await db.atomic([
+    sql`delete from tandem.members where owner=${owner} and session=${session} and member=${member}`,
+  ])
 }
 
 const allowed = (owner: string, session: string, user: string) =>
@@ -55,7 +94,7 @@ export async function readShared(db: Database, owner: string, session: string, u
     sql`select metadata from tandem.sessions where owner=${owner} and id=${session} and metadata is not null and ${access}`,
     sql`select body from tandem.turns where owner=${owner} and session=${session} and ${access} order by seq offset ${after}::int`,
     sql`select body from tandem.versions where owner=${owner} and session=${session} and ${access} order by number`,
-    sql`select name from tandem.members where owner=${owner} and session=${session} and ${access} order by joined`,
+    sql`select member,name,role from tandem.members where owner=${owner} and session=${session} and ${access} order by joined`,
     sql`select count(*)::int as total from tandem.turns where owner=${owner} and session=${session} and ${access}`,
   ])
   if (!record) return null
@@ -63,9 +102,115 @@ export async function readShared(db: Database, owner: string, session: string, u
     metadata: parse(record.metadata),
     messages: turns.map((t) => parse(t.body)),
     versions: versions.map((v) => parse(v.body)),
-    members: members.map((m) => String(m.name)),
+    members: members.map((m) => ({
+      id: String(m.member),
+      name: String(m.name),
+      role: accessRole(String(m.role)),
+    })),
+    role: await roleOf(db, owner, session, user),
     total: Number(count.total),
   }
+}
+type DraftAgent = {
+  family: string
+  handle: string
+  accountId?: string
+  modelId?: string
+  name?: string
+  pricing?: { prompt?: string | number; completion?: string | number }
+}
+// Keep only the fields the picker understands. An editor can change the shared
+// selection; they cannot attach arbitrary metadata to a model.
+function cleanTeam(
+  team: DraftAgent[],
+  roles: Record<string, { name: string; task: string }> | undefined,
+  lead = '',
+) {
+  const seen = new Set<string>()
+  const agents = []
+  const jobs: Record<string, { name: string; task: string }> = {}
+  for (const agent of team) {
+    const key = agent.handle.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    const pricing = agent.pricing
+    agents.push({
+      family: agent.family,
+      handle: agent.handle,
+      ...(agent.accountId ? { accountId: agent.accountId } : {}),
+      ...(agent.modelId ? { modelId: agent.modelId } : {}),
+      ...(agent.name ? { name: agent.name } : {}),
+      ...(pricing && (pricing.prompt != null || pricing.completion != null)
+        ? {
+            pricing: {
+              ...(pricing.prompt != null ? { prompt: pricing.prompt } : {}),
+              ...(pricing.completion != null ? { completion: pricing.completion } : {}),
+            },
+          }
+        : {}),
+    })
+    const job = roles && Object.hasOwn(roles, agent.handle) ? roles[agent.handle] : undefined
+    jobs[agent.handle] = { name: job?.name || '', task: job?.task || '' }
+  }
+  return {
+    team: agents,
+    roles: jobs,
+    lead: agents.some((agent) => agent.handle === lead) ? lead : agents[0]?.handle || '',
+  }
+}
+export async function saveDraft(
+  db: Database,
+  owner: string,
+  session: string,
+  user: string,
+  patch: {
+    context?: { brief: string; audience: string; constraints: string; format: string }
+    workingDraft?: string | null
+    proposal?: unknown
+    decisions?: unknown
+    versions?: { number: number; tag: string; time: number; text: string }[]
+    team?: DraftAgent[]
+    roles?: Record<string, { name: string; task: string }>
+    lead?: string
+  },
+) {
+  const role = await roleOf(db, owner, session, user)
+  if (role !== 'edit' && role !== 'owner') return role ? 'forbidden' : null
+  // An editor can save the draft they are writing. Only the owner can put an older version back.
+  if (role !== 'owner' && (patch.versions || []).some((version) => /^Restored\b/i.test(version.tag)))
+    return 'restore'
+  const [[row]] = await db.atomic([
+    sql`select metadata from tandem.sessions where owner=${owner} and id=${session} and metadata is not null`,
+  ])
+  if (!row) return null
+  const metadata = parse(row.metadata) as Record<string, unknown>
+  if (patch.context) metadata.context = patch.context
+  if (typeof patch.workingDraft === 'string') metadata.workingDraft = patch.workingDraft
+  else if (patch.workingDraft === null) delete metadata.workingDraft
+  if (patch.proposal) metadata.proposal = patch.proposal
+  else if (patch.proposal === null) {
+    delete metadata.proposal
+    delete metadata.decisions
+  }
+  if (Array.isArray(patch.decisions) && patch.proposal) metadata.decisions = patch.decisions
+  if (Array.isArray(patch.team)) {
+    const models = cleanTeam(patch.team, patch.roles, patch.lead)
+    metadata.team = models.team
+    metadata.roles = models.roles
+    metadata.lead = models.lead
+    metadata.target = 'all'
+  }
+  const queries = [
+    sql`update tandem.sessions set metadata=${JSON.stringify(metadata)}, updated=${Date.now()}::bigint where owner=${owner} and id=${session}`,
+  ]
+  for (const version of patch.versions || []) {
+    const body = JSON.stringify(version)
+    queries.push(
+      sql`insert into tandem.versions(owner,session,number,tag,created,body) values (${owner},${session},${version.number}::int,${version.tag},${version.time}::bigint,${body}) on conflict (owner,session,number) do nothing`,
+    )
+  }
+  await db.atomic(queries)
+  return 'saved'
 }
 
 export async function appendTurns(
@@ -76,6 +221,8 @@ export async function appendTurns(
   name: string,
   messages: { author: string }[],
 ) {
+  const role = await roleOf(db, owner, session, user)
+  if (role !== 'edit' && role !== 'owner') return role === 'view' ? 'view' : null
   // A member's own messages always carry their identity, whatever the client sent.
   const rows = JSON.stringify(
     messages.map((m) => (m.author === 'You' ? { ...m, by: name, byId: user } : m)),

@@ -1,17 +1,23 @@
 import { Children, memo, createElement, type ReactNode } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import gfm from 'remark-gfm'
+import rehypeRaw from 'rehype-raw'
+import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import type { Session } from '../../core/types.ts'
 import { imageId, imageSource } from '../../core/images.ts'
+import { commandMode } from '../workspace.js'
 
-const mention = /(^|[\s([{,;:])(@[A-Za-z0-9_][\w-]*)(?![\w-])/g
+const token = /(^|[\s([{,;:])((@[A-Za-z0-9_][\w-]*)|(\/([A-Za-z][\w-]*)))(?![\w-])/g
 function mark(text: string): ReactNode {
   const parts: ReactNode[] = []
   let last = 0
-  for (const match of text.matchAll(mention)) {
+  for (const match of text.matchAll(token)) {
+    if (match[5] && !commandMode(match[5])) continue
     const start = match.index + match[1].length
     if (start > last) parts.push(text.slice(last, start))
-    parts.push(createElement('span', { key: start, className: 'ping' }, match[2]))
+    parts.push(
+      createElement('span', { key: start, className: match[3] ? 'ping' : 'command-chip' }, match[2]),
+    )
     last = start + match[2].length
   }
   if (!parts.length) return text
@@ -55,5 +61,13 @@ export const Markdown = memo(function Markdown({ text: body, session }: { text: 
         : createElement('span', null, alt)
     },
   }
-  return createElement(ReactMarkdown, { remarkPlugins: [gfm], components }, body)
+  return createElement(
+    ReactMarkdown,
+    {
+      remarkPlugins: [gfm],
+      rehypePlugins: [rehypeRaw, [rehypeSanitize, { ...defaultSchema, tagNames: [...(defaultSchema.tagNames || []), 'br'] }]],
+      components,
+    },
+    body,
+  )
 })

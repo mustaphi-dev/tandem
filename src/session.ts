@@ -3,17 +3,23 @@ import type { Session, SessionDefaults, Preferences } from '../core/types.ts'
 import { formats, modes, freshSession } from './workspace.js'
 
 export const textSizes = ['Small', 'Default', 'Large'] as const
+export const themes = ['Light', 'Dark', 'System'] as const
 export const defaultFormats = formats.filter((f) => f !== 'Custom')
 
 export function preferences(saved: Partial<Preferences> = {}): Preferences {
-  const { mode = '', format = '' } = saved.defaults || {}
+  const { mode = '', format = '', lead = '' } = saved.defaults || {}
   return {
     timestamps: typeof saved.timestamps === 'boolean' ? saved.timestamps : true,
     textSize: saved.textSize && textSizes.includes(saved.textSize) ? saved.textSize : 'Default',
+    theme: saved.theme && themes.includes(saved.theme) ? saved.theme : 'System',
     defaults: {
       mode: Object.hasOwn(modes, mode) ? mode : 'Co-create',
       format: defaultFormats.includes(format) ? format : 'Product brief',
+      lead: /^[a-z][\w-]{0,23}$/i.test(lead) ? lead : '',
     },
+    pins: Array.isArray(saved.pins)
+      ? saved.pins.filter((id) => typeof id === 'string' && id.length < 200).slice(0, 200)
+      : [],
   }
 }
 
@@ -22,6 +28,7 @@ export function applyDefaults(s: Session, defaults: SessionDefaults) {
   s.initialDefaults = { ...defaults }
   s.mode = defaults.mode
   s.context.format = defaults.format
+  if (defaults.lead) s.lead = defaults.lead
   return s
 }
 export function newSession(defaults: SessionDefaults) {
@@ -29,6 +36,15 @@ export function newSession(defaults: SessionDefaults) {
 }
 
 // An untouched composer is a place to start, not a history entry.
+export function accessOf(s: Session) {
+  if (!s.guest) return 'owner' as const
+  return s.guest.role === 'view' ? ('view' as const) : ('edit' as const)
+}
+export function orderedSessions(sessions: Session[]) {
+  return sessions
+    .filter((s) => !isUntouched(s))
+    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updated - a.updated)
+}
 export function isUntouched(s: Session) {
   return (
     !s.guest &&

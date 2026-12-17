@@ -46,9 +46,13 @@
 }
 .change.accepted .removed,
 .change.rejected .added {
-  opacity: 0.5;
-  text-decoration: line-through;
-  text-decoration-color: #0005;
+  display: none;
+}
+.change.accepted .added,
+.change.rejected .removed {
+  background: transparent;
+  border-left-color: transparent;
+  color: inherit;
 }
 .change-actions {
   display: flex;
@@ -100,6 +104,15 @@
 }
 .disagreements li + li {
   border-top: 1px solid #f1dfbd;
+}
+.disagreements .prose {
+  flex: 1;
+  min-width: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+.disagreements .prose p {
+  margin: 0;
 }
 .disagreements .basic {
   flex: none;

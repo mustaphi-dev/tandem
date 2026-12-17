@@ -53,6 +53,7 @@ export type Session = Team & {
   id: string
   title: string
   mode: string
+  pinned?: boolean
   initialDefaults?: SessionDefaults
   updated: number
   input: string
@@ -75,17 +76,19 @@ export type Session = Team & {
   decisions?: (boolean | null)[]
   // The owner shared this session, or this is someone else's session you joined.
   shared?: boolean
-  guest?: { owner: string; name: string }
-  members?: string[]
+  guest?: { owner: string; name: string; role: 'view' | 'edit' }
+  members?: { id: string; name: string; role: 'view' | 'edit' }[]
 }
 export type Account = { id: string; name: string }
 // The models every user gets without connecting an account of their own.
 export const builtin = { id: 'tandem', name: 'Tandem' }
-export type SessionDefaults = { mode: string; format: string }
+export type SessionDefaults = { mode: string; format: string; lead: string }
 export type Preferences = {
   timestamps: boolean
   textSize: 'Small' | 'Default' | 'Large'
+  theme: 'Light' | 'Dark' | 'System'
   defaults: SessionDefaults
+  pins: string[]
 }
 export type Settings = Preferences & {
   library: Team & { retired?: { agent: Agent; job: Role }[]; seeded?: boolean }

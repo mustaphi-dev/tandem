@@ -8,17 +8,20 @@ import { z } from 'zod'
 import { patchSchema, readWorkspace, writeRecord, type Database } from './database.ts'
 import { start, finish, loadKey, unlink } from './oauth.ts'
 import {
-  access,
   appendTurns,
   invite,
+  inviteLink,
   join,
   leave,
   memberships,
   readShared,
+  removeMember,
+  saveDraft,
+  setRole,
   stopSharing,
 } from './sharing.ts'
 import { BUDGET } from '../core/prompt.ts'
-import { model, modelList, record, relay, usage } from './bedrock.ts'
+import { model, modelList, record, relay, usage, usageHistory } from './bedrock.ts'
 import { builtin as included } from '../core/types.ts'
 // Replies on the included account run on this deployment's Bedrock access within a daily allowance.
 const builtin = included.id
@@ -71,7 +74,7 @@ api.get('/workspace', async (c) =>
 )
 api.get('/usage', async (c) => {
   const { used, limit } = await usage(c.env.db, c.env.owner)
-  return c.json({ used, limit })
+  return c.json({ used, limit, scope: 'included', days: await usageHistory(c.env.db, c.env.owner) })
 })
 api.post('/drive', async (c) => {
   const input = z
@@ -114,11 +117,32 @@ api.put('/records/:id', async (c) => {
     ? c.json({ revision })
     : c.json({ error: 'Edited in another tab. Download your copy before reloading.' }, 409)
 })
+api.get('/sessions/:id/invite', async (c) => {
+  const id = identifier.safeParse(c.req.param('id'))
+  const role = id.success && (await inviteLink(c.env.db, c.env.owner, id.data))
+  return role ? c.json({ role }) : c.json({ shared: false })
+})
 api.post('/sessions/:id/invite', async (c) => {
   const id = identifier.safeParse(c.req.param('id'))
-  const name = displayName(c.env.display).parse((await c.req.json()).name)
-  const token = id.success && (await invite(c.env.db, c.env.owner, id.data, name))
-  return token ? c.json({ token }) : c.json({ error: 'Save the session before sharing it.' }, 404)
+  const input = await c.req.json()
+  const name = displayName(c.env.display).parse(input.name)
+  const role = input.role === 'view' ? 'view' : 'edit'
+  const token = id.success && (await invite(c.env.db, c.env.owner, id.data, name, role))
+  return token ? c.json({ token, role }) : c.json({ error: 'Save the session before sharing it.' }, 404)
+})
+api.put('/sessions/:id/members/:member', async (c) => {
+  const id = identifier.safeParse(c.req.param('id'))
+  const member = identifier.safeParse(c.req.param('member'))
+  const role = (await c.req.json()).role === 'view' ? 'view' : 'edit'
+  const updated =
+    id.success && member.success && (await setRole(c.env.db, c.env.owner, id.data, member.data, role))
+  return updated ? c.json({ role }) : c.json({ error: 'That person is not in this session.' }, 404)
+})
+api.delete('/sessions/:id/members/:member', async (c) => {
+  const id = identifier.safeParse(c.req.param('id'))
+  const member = identifier.safeParse(c.req.param('member'))
+  if (id.success && member.success) await removeMember(c.env.db, c.env.owner, id.data, member.data)
+  return c.json({ removed: true })
 })
 api.delete('/sessions/:id/invite', async (c) => {
   await stopSharing(c.env.db, c.env.owner, c.req.param('id'))
@@ -152,9 +176,67 @@ api.post('/shared/:owner/:id/turns', async (c) => {
   const body = sharedTurns.safeParse(input.messages)
   const name = displayName(c.env.display).parse(input.name)
   if (!key || !body.success) return c.json({ error: 'Unsupported message.' }, 400)
-  if (!(await access(c.env.db, key.owner, key.id, c.env.owner)))
-    return c.json({ error: 'You no longer have access to this session.' }, 404)
-  await appendTurns(c.env.db, key.owner, key.id, c.env.owner, name, body.data)
+  const saved = await appendTurns(c.env.db, key.owner, key.id, c.env.owner, name, body.data)
+  if (saved === 'view') return c.json({ error: 'You can view this session.' }, 403)
+  if (saved == null) return c.json({ error: 'You no longer have access to this session.' }, 404)
+  return c.json({ saved: true })
+})
+const sharedHandle = z
+  .string()
+  .regex(/^[A-Za-z][\w-]{0,23}$/)
+  .refine((value) => !['__proto__', 'constructor', 'prototype'].includes(value))
+const sharedAgent = z.object({
+  family: z.string().min(1).max(40),
+  handle: sharedHandle,
+  accountId: z.string().max(80).optional(),
+  modelId: z.string().max(256).optional(),
+  name: z.string().max(160).optional(),
+  pricing: z
+    .object({
+      prompt: z.union([z.string().max(40), z.number()]).optional(),
+      completion: z.union([z.string().max(40), z.number()]).optional(),
+    })
+    .optional(),
+})
+const draftFields = z.object({
+  context: z
+    .object({
+      brief: z.string().max(8000),
+      audience: z.string().max(2000),
+      constraints: z.string().max(4000),
+      format: z.string().max(80),
+    })
+    .optional(),
+  workingDraft: z.string().max(200000).nullable().optional(),
+  proposal: z.record(z.string(), z.unknown()).nullable().optional(),
+  decisions: z.array(z.boolean().nullable()).max(500).optional(),
+  team: z.array(sharedAgent).max(24).optional(),
+  roles: z
+    .record(z.string().max(40), z.object({ name: z.string().max(80), task: z.string().max(800) }))
+    .optional(),
+  lead: z.string().max(40).optional(),
+  versions: z
+    .array(
+      z
+        .object({
+          number: z.number().int().positive(),
+          tag: z.string().max(120),
+          time: z.number(),
+          text: z.string().max(200000),
+        })
+        .passthrough(),
+    )
+    .max(20)
+    .optional(),
+})
+api.post('/shared/:owner/:id/draft', async (c) => {
+  const key = shared(c)
+  const patch = draftFields.safeParse(await c.req.json().catch(() => null))
+  if (!key || !patch.success) return c.json({ error: 'Unsupported draft.' }, 400)
+  const saved = await saveDraft(c.env.db, key.owner, key.id, c.env.owner, patch.data)
+  if (saved === 'forbidden') return c.json({ error: 'You can view this session.' }, 403)
+  if (saved === 'restore') return c.json({ error: 'Only the owner can restore a version.' }, 403)
+  if (saved == null) return c.json({ error: 'You no longer have access to this session.' }, 404)
   return c.json({ saved: true })
 })
 api.delete('/shared/:owner/:id/member', async (c) => {
@@ -208,6 +290,8 @@ for (const kind of ['reply', 'synthesis', 'models']) {
           { error: 'You’ve used today’s included model allowance. It resets at midnight UTC.' },
           429,
         )
+      c.header('Cache-Control', 'no-cache, no-store, no-transform')
+      c.header('X-Accel-Buffering', 'no')
       return new Response(
         relay(
           languageModel,
@@ -220,7 +304,8 @@ for (const kind of ['reply', 'synthesis', 'models']) {
         {
           headers: {
             'Content-Type': 'text/event-stream',
-            'Cache-Control': 'no-store',
+            'Cache-Control': 'no-cache, no-transform',
+            'X-Accel-Buffering': 'no',
             'X-Content-Type-Options': 'nosniff',
           },
         },
@@ -276,10 +361,15 @@ for (const kind of ['reply', 'synthesis', 'models']) {
         result.status === 401 ? 401 : 502,
       )
     }
+    if (!models) {
+      c.header('Cache-Control', 'no-cache, no-store, no-transform')
+      c.header('X-Accel-Buffering', 'no')
+    }
     return new Response(result.body, {
       headers: {
         'Content-Type': models ? 'application/json' : 'text/event-stream',
-        'Cache-Control': 'no-store',
+        'Cache-Control': models ? 'no-store' : 'no-cache, no-transform',
+        'X-Accel-Buffering': 'no',
         'X-Content-Type-Options': 'nosniff',
       },
     })

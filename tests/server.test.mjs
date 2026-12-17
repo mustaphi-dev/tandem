@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { memoryDatabase } from '../server/memory.ts'
 import { api } from '../server/api.ts'
 import { readWorkspace, writeRecord } from '../server/database.ts'
-import { createWriter } from '../src/storage.ts'
+import { applyShared, createWriter } from '../src/storage.ts'
+import { freshSession } from '../src/workspace.js'
 const settings = { owner: 'alice', display: 'Alice', secret: '' }
 test('private records reject anonymous and cross-origin requests', async () => {
   const db = await memoryDatabase()
@@ -99,6 +100,136 @@ test('typing coalesces into a single write and later saves send only new rows', 
   assert.deepEqual(requests[1].messages, [{ id: '2' }])
   assert.equal(requests[1].revision, 'saved')
 })
+test('an editor save shares a model change and clears a finished review', async (t) => {
+  const bodies = []
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    bodies.push(JSON.parse(options.body))
+    return Response.json({ saved: true })
+  })
+  const writer = createWriter(
+    [
+      {
+        id: 's1',
+        revision: '',
+        metadata: { proposal: { text: 'old' }, workingDraft: 'Draft' },
+        messages: [],
+        versions: [],
+      },
+    ],
+    (message) => assert.equal(message, ''),
+  )
+  const session = {
+    id: 's1',
+    guest: { owner: 'ada', name: 'Ada', role: 'view' },
+    messages: [],
+    versions: [],
+    context: { brief: 'Plan', audience: '', constraints: '', format: 'Product brief' },
+    team: [{ family: 'GPT', handle: 'GPT' }],
+    roles: { GPT: { name: '', task: '' } },
+    lead: 'GPT',
+  }
+  writer.modelsChanged(session)
+  writer.session(session)
+  await writer.flush()
+  assert.equal(bodies.length, 0)
+  session.guest.role = 'edit'
+  writer.session(session)
+  await writer.flush()
+  assert.equal(bodies.length, 1)
+  assert.equal(bodies[0].proposal, null)
+  assert.equal(bodies[0].workingDraft, null)
+  assert.equal(bodies[0].team, undefined)
+  session.team = [{ family: 'Mistral', handle: 'Mistral' }]
+  session.lead = 'Mistral'
+  session.roles = { Mistral: { name: 'Editor', task: 'Edit' } }
+  writer.modelsChanged(session)
+  writer.session(session)
+  await writer.flush()
+  assert.equal(bodies[1].team[0].handle, 'Mistral')
+  assert.equal(bodies[1].lead, 'Mistral')
+  assert.equal(bodies[1].proposal, undefined)
+  assert.equal(bodies[1].workingDraft, undefined)
+})
+
+test('a shared model change and a finished review reach editors, and viewers stay read-only', () => {
+  const shared = (metadata) => ({ metadata, messages: [], versions: [], members: [], total: 0 })
+  const models = {
+    team: [{ family: 'GPT', handle: 'GPT' }],
+    roles: { GPT: { name: 'Editor', task: 'Edit' } },
+    lead: 'GPT',
+    proposal: { text: 'June', number: 1, tag: 'Synthesis', time: 1, at: 0, context: '{}' },
+    decisions: [null],
+  }
+  const editor = freshSession()
+  editor.guest = { owner: 'ada', name: 'Ada', role: 'edit' }
+  applyShared(editor, shared(models), { pending: true })
+  assert.equal(editor.lead, 'GPT')
+  assert.equal(editor.proposal, undefined)
+  applyShared(editor, shared(models))
+  assert.equal(editor.proposal.text, 'June')
+  editor.team = [{ family: 'Mistral', handle: 'Mistral' }]
+  editor.lead = 'Mistral'
+  applyShared(editor, shared(models), { keepModels: true })
+  assert.equal(editor.lead, 'Mistral')
+  applyShared(editor, shared({ team: models.team, roles: models.roles, lead: 'GPT' }))
+  assert.equal(editor.lead, 'GPT')
+  assert.equal(editor.proposal, undefined)
+  const viewer = freshSession()
+  viewer.guest = { owner: 'ada', name: 'Ada', role: 'view' }
+  applyShared(viewer, shared(models))
+  assert.equal(viewer.lead, 'GPT')
+  assert.equal(viewer.proposal, undefined)
+  viewer.versions.push({ number: 9, tag: 'Restored v1', text: 'local', time: 9, at: 0, context: '{}' })
+  viewer.workingDraft = 'notes'
+  applyShared(viewer, shared(models))
+  assert.equal(viewer.versions.length, 0)
+  assert.equal(viewer.workingDraft, undefined)
+  const invited = freshSession()
+  invited.guest = { owner: 'ada', name: 'Ada', role: 'edit' }
+  invited.versions = [
+    { number: 1, tag: 'Draft', text: 'v1', time: 1, at: 0, context: '{}' },
+    { number: 2, tag: 'Restored v1', text: 'old', time: 2, at: 0, context: '{}' },
+    { number: 3, tag: 'Manual edit', text: 'new', time: 3, at: 0, context: '{}' },
+  ]
+  applyShared(invited, {
+    ...shared({}),
+    versions: [{ number: 1, tag: 'Draft', text: 'v1', time: 1, at: 0, context: '{}' }],
+  })
+  assert.deepEqual(
+    invited.versions.map((version) => version.number),
+    [1, 3],
+  )
+})
+
+test('a guest save never uploads a restored version', async (t) => {
+  const bodies = []
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    bodies.push(JSON.parse(options.body))
+    return Response.json({ saved: true })
+  })
+  const writer = createWriter(
+    [{ id: 's1', revision: '', metadata: {}, messages: [], versions: [{ number: 1 }] }],
+    () => {},
+  )
+  const session = {
+    id: 's1',
+    guest: { owner: 'ada', name: 'Ada', role: 'edit' },
+    messages: [],
+    versions: [
+      { number: 1, tag: 'Draft', text: 'v1', time: 1 },
+      { number: 2, tag: 'Restored v1', text: 'old', time: 2 },
+      { number: 3, tag: 'Manual edit', text: 'new', time: 3 },
+    ],
+    context: { brief: 'Plan', audience: '', constraints: '', format: 'Product brief' },
+  }
+  writer.session(session)
+  await writer.flush()
+  assert.deepEqual(
+    bodies[0].versions.map((version) => version.tag),
+    ['Manual edit'],
+  )
+})
+
 test('two large imports round-trip outside localStorage', async () => {
   const db = await memoryDatabase()
   for (const id of ['a', 'b'])

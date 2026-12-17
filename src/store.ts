@@ -1,6 +1,6 @@
 import { exportImages, portableMarkdown } from './images.ts'
 import { accessToken } from './account.ts'
-import { isUntouched, newSession, applyDefaults } from './session.ts'
+import { accessOf, isUntouched, newSession, applyDefaults, orderedSessions } from './session.ts'
 import {
   builtin,
   type Agent,
@@ -12,7 +12,8 @@ import {
 } from '../core/types.ts'
 import { runRound, synthesize, type Step } from '../core/runner.ts'
 import { buildPrompt, rate } from '../core/prompt.ts'
-import { readCommand, titleFrom } from './workspace.js'
+import { savedCover } from '../core/images.ts'
+import { readCommand, snapshot, titleFrom } from './workspace.js'
 import { combineTakeaways } from './editor.ts'
 import { apply, changes, compare } from '../core/review.ts'
 import {
@@ -25,7 +26,7 @@ import {
 } from './library.js'
 import { member, route, type Range } from './models.ts'
 import { accountModels, complete, request, supportsImages } from './openrouter.ts'
-import { createWriter, guestFields, openWorkspace, sharedPath, type SharedData } from './storage.ts'
+import { applyShared, createWriter, openWorkspace, sharedPath, type SharedData } from './storage.ts'
 import { panelState } from './shortcuts.js'
 import { openImporter } from './imports/dialog.js'
 import { makeSession } from './imports/session.js'
@@ -59,6 +60,7 @@ export class Store {
   db: Workspace
   writer: ReturnType<typeof createWriter>
   listeners = new Set<() => void>()
+  private streamListeners = new Set<() => void>()
   version = 0
   getSnapshot = () => this.version
   subscribe = (fn: () => void) => {
@@ -67,9 +69,19 @@ export class Store {
       this.listeners.delete(fn)
     }
   }
+  // Token paints stay off the workspace snapshot so the rest of the page does not re-render.
+  watchStream = (fn: () => void) => {
+    this.streamListeners.add(fn)
+    return () => {
+      this.streamListeners.delete(fn)
+    }
+  }
   refresh = () => {
     this.version++
     this.listeners.forEach((fn) => fn())
+  }
+  private paintStream = () => {
+    this.streamListeners.forEach((fn) => fn())
   }
   left = !compact()
   right = false
@@ -136,7 +148,21 @@ export class Store {
     return this.db.sessions.find((s) => s.id === this.db.active)!
   }
   get history() {
-    return this.db.sessions.filter((s) => !isUntouched(s)).sort((a, b) => b.updated - a.updated)
+    return orderedSessions(this.db.sessions)
+  }
+  pin = (s: Session) => {
+    s.pinned = !s.pinned
+    if (s.guest) {
+      const key = s.guest.owner + '/' + s.id
+      const pins = new Set(this.db.pins)
+      if (s.pinned) pins.add(key)
+      else pins.delete(key)
+      this.db.pins = [...pins]
+      this.writer.settings(this.db)
+      this.refresh()
+      return
+    }
+    this.save(s)
   }
   get hasDraft() {
     return this.session.workingDraft !== undefined || this.session.versions.length > 0
@@ -219,23 +245,55 @@ export class Store {
     this.expanded = false
     if (switching || mobile() || isUntouched(s)) this.right = !mobile() && this.hasDraft
   }
-  share = async (s: Session) => {
+  share = async (s: Session, role: 'view' | 'edit', copy = false) => {
     try {
       await this.writer.flush()
       const response = await request('sessions/' + encodeURIComponent(s.id) + '/invite', {
         name: this.db.name,
+        role,
       })
       const link = location.origin + '/#join=' + (await response.json()).token
       if (!s.shared) {
         s.shared = true
         this.save(s)
       }
+      const access = role === 'view' ? 'view' : 'edit'
+      if (!copy) return
       try {
         await navigator.clipboard.writeText(link)
-        this.toast('Invite link copied. Anyone with a Tandem account can join.')
+        this.toast('Link copied. Anyone with the link can ' + access + '.')
       } catch {
-        this.toast('Invite link: ' + link)
+        this.toast('Link: ' + link)
       }
+    } catch (e) {
+      this.toast((e as Error).message)
+    }
+  }
+  setAccess = async (s: Session, member: string, role: 'view' | 'edit') => {
+    try {
+      await request(
+        'sessions/' + encodeURIComponent(s.id) + '/members/' + encodeURIComponent(member),
+        { role },
+        undefined,
+        'PUT',
+      )
+      const person = s.members?.find((item) => item.id === member)
+      if (person) person.role = role
+      this.refresh()
+    } catch (e) {
+      this.toast((e as Error).message)
+    }
+  }
+  removeAccess = async (s: Session, member: string) => {
+    try {
+      await request(
+        'sessions/' + encodeURIComponent(s.id) + '/members/' + encodeURIComponent(member),
+        undefined,
+        undefined,
+        'DELETE',
+      )
+      s.members = s.members?.filter((item) => item.id !== member)
+      this.refresh()
     } catch (e) {
       this.toast((e as Error).message)
     }
@@ -277,10 +335,7 @@ export class Store {
         s.updated = Date.now()
         this.writer.seen(s.id, s.messages.length)
       }
-      if (s.guest) {
-        const { title, context, mode, cover, members } = guestFields(data)
-        Object.assign(s, { title, context, mode, cover, members, versions: data.versions })
-      } else s.members = data.members
+      applyShared(s, data, { pending: this.writer.pending(), keepModels: this.writer.modelsPending(s) })
       this.refresh()
     } catch {
       // A missed poll is retried on the next tick.
@@ -375,19 +430,35 @@ export class Store {
       },
     })
   }
+  viewOnly() {
+    if (accessOf(this.session) !== 'view') return false
+    this.toast('You can view this session. Ask the owner for edit access.')
+    return true
+  }
   input = (text: string, caret?: number) => {
     const s = this.session
+    if (accessOf(s) === 'view') return
     s.input = text
-    if (text.includes('@')) attachNamed(s, this.pool, caret)
+    if (text.includes('@')) {
+      try {
+        if (attachNamed(s, this.pool, caret)) this.writer.modelsChanged(s)
+      } catch (e) {
+        this.toast((e as Error).message)
+      }
+    }
     this.save()
   }
   choose = (handles: string[]) => {
+    if (this.viewOnly()) return
     selectModels(this.session, this.pool, handles)
+    this.writer.modelsChanged(this.session)
     this.save()
   }
   configured = (handle: string, setup?: Setup) => {
     if (setup) {
+      if (this.viewOnly()) return
       selectConfigured(this.session, this.db.library, { handle, mention: setup.mention })
+      this.writer.modelsChanged(this.session)
       this.save()
       this.use(this.session)
     }
@@ -427,17 +498,19 @@ export class Store {
   }
   send = () => {
     const s = this.session
+    if (this.viewOnly()) return
     if ((!s.input.trim() && !s.attachments?.length) || this.run) return
     if (reconcileSession(s, this.db.library)) this.save()
     this.input(s.input)
     // A message without a chosen team goes to the ready models in My models.
-    if (!s.team.length && this.pool.team.length)
-      selectModels(
-        s,
-        this.pool,
-        this.pool.team.slice(0, 3).map((a) => a.handle),
-        { keepDraft: true },
-      )
+    if (!s.team.length && this.pool.team.length) {
+      const names = this.pool.team.map((a) => a.handle)
+      const first = names.includes(this.db.defaults.lead) ? this.db.defaults.lead : ''
+      const ordered = first ? [first, ...names.filter((name) => name !== first)] : names
+      if (first) s.lead = first
+      selectModels(s, this.pool, ordered.slice(0, 3), { keepDraft: true })
+      this.writer.modelsChanged(s)
+    }
     const asked = readCommand(s.input.trim(), s.mode)
     if (asked.command && !asked.body && !s.attachments?.length)
       return this.toast('Add a message after /' + asked.mode + '.')
@@ -516,12 +589,14 @@ export class Store {
             s.updated = Date.now()
             this.save(s)
           } else {
+            const started = !run.steps.has(event.index)
             run.steps.set(event.index, event)
-            // One paint per frame. A token-by-token refresh repaints the whole page.
+            // The first piece mounts the live bubble. Later pieces paint only that text.
+            if (started) this.refresh()
             if (run.frame) return
             run.frame = requestAnimationFrame(() => {
               run.frame = 0
-              if (this.run === run) this.refresh()
+              if (this.run === run) this.paintStream()
             })
           }
         },
@@ -543,24 +618,53 @@ export class Store {
     run.controller.abort()
     this.finish(run)
   }
+  restore = (version: Version) => {
+    const s = this.session
+    if (accessOf(s) !== 'owner') return this.toast('Only the owner can restore a version.')
+    if (this.active || s.workingDraft !== undefined || s.proposal)
+      return this.toast('Finish the open draft before restoring a version.')
+    if (version.number === s.versions.at(-1)?.number) return
+    snapshot(s, version.text, 'Restored v' + version.number, {
+      ...version,
+      cover: savedCover(s, version),
+    })
+    this.save(s)
+    this.show(null)
+  }
   publish = (s: Session, version: Version) => {
+    if (accessOf(s) === 'view') return this.toast('You can view this session. Ask the owner for edit access.')
     s.versions.push(version)
     s.updated = version.time
     this.save(s)
     this.show(null)
   }
   decide = (index: number, accepted: boolean | null) => {
-    const s = this.session
-    if (!s.proposal) return
-    s.decisions = Object.assign([...(s.decisions || [])], { [index]: accepted })
-    this.save(s)
-  }
-  decideAll = (accepted: boolean) => {
+    if (this.viewOnly()) return
     const s = this.session
     const v = s.versions.at(-1)
-    if (!s.proposal || !v) return
-    s.decisions = Array(changes(compare(v.text, s.proposal.text))).fill(accepted)
-    this.save(s)
+    if (!s.proposal || !v || accepted === null) return
+    const total = changes(compare(v.text, s.proposal.text))
+    const decisions = Array.from({ length: total }, (_, i) =>
+      i === index ? accepted : (s.decisions?.[i] ?? null),
+    )
+    s.decisions = decisions
+    if (decisions.every((choice) => choice === true || choice === false)) this.closeReview(true)
+    else this.save(s)
+  }
+  decideAll = (accepted: boolean) => {
+    if (this.viewOnly()) return
+    const s = this.session
+    if (!s.proposal) return
+    if (!accepted) {
+      delete s.proposal
+      delete s.decisions
+      this.save(s)
+      return
+    }
+    const v = s.versions.at(-1)
+    if (!v) return
+    s.decisions = Array(changes(compare(v.text, s.proposal.text))).fill(true)
+    this.closeReview(true)
   }
   closeReview = (keep: boolean) => {
     const s = this.session,
@@ -581,17 +685,20 @@ export class Store {
     })
   }
   discuss = (point: string) => {
+    if (this.viewOnly()) return
     this.input('@all Help us settle this open question: ' + point)
     if (mobile()) this.right = false
     this.refresh()
     requestAnimationFrame(() => document.getElementById('input')?.focus())
   }
-  compile = (rebuild = false) => {
+  compile = () => {
+    if (this.viewOnly()) return
     if (this.run || this.session.workingDraft !== undefined || this.session.proposal) return
-    if (!combineTakeaways(this.session, rebuild)) return this.toast('No new takeaways')
+    if (!combineTakeaways(this.session)) return this.toast('No new takeaways')
     this.save()
   }
   synthesize = (a: Agent) => {
+    if (this.viewOnly()) return
     const s = this.session
     if (this.run || s.workingDraft !== undefined || s.proposal || !isReady(a, this.db.library)) return
     this.confirm(s, [a], 'synthesis', () => void this.writeDraft(s, a))
@@ -611,7 +718,7 @@ export class Store {
         run.draft = text
         this.refresh()
       })
-      if (run !== this.run) return
+      if (run !== this.run || accessOf(s) === 'view') return
       const previous = s.versions.at(-1)
       if (!previous || !changes(compare(previous.text, v.text))) return this.publish(s, v)
       // A rewrite of an existing draft waits for the user to accept or reject each change.

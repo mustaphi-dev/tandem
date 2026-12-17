@@ -4,10 +4,15 @@
 [hidden] {
   display: none !important;
 }
-.avatar.mark {
-  background: white;
+.avatar.vendor.mark {
+  background: transparent;
   border-radius: 50%;
   overflow: hidden;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent);
+}
+.model-page .avatar.vendor.mark {
+  background: white;
+  box-shadow: none;
 }
 .avatar.mark img {
   width: 83%;
@@ -41,8 +46,7 @@
 .overlay {
   position: fixed;
   inset: 0;
-  background: #15142b56;
-  backdrop-filter: blur(3px);
+  background: rgb(18 16 32 / 0.28);
   z-index: 10;
 }
 .dialog {
@@ -96,10 +100,10 @@
   margin: 1.1em 0 0.45em;
 }
 .prose h1 {
-  font-size: 1.4rem;
+  font-size: 20px;
 }
 .prose h2 {
-  font-size: 1.12rem;
+  font-size: 16px;
 }
 .prose h1:first-child,
 .prose h2:first-child {

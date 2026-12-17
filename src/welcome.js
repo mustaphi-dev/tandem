@@ -35,6 +35,7 @@ export function mountWelcome({ open, begin, home, title, signedOut = false }) {
     logo.src = modelMark(family)
     logo.alt = family
     logo.title = family
+    logo.dataset.family = family
     $('.partners').append(logo)
   }
   const idea = $('textarea'),

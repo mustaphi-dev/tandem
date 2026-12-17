@@ -106,7 +106,11 @@ export function snapshot(
   s,
   text,
   tag,
-  base = { at: s.messages.length, context: JSON.stringify(s.context), cover: latest(s)?.cover ?? !!s.cover },
+  base = {
+    at: s.messages.length,
+    context: JSON.stringify(s.context),
+    cover: latest(s)?.cover ?? !!s.cover,
+  },
 ) {
   const v = {
     text: text.trim(),
@@ -382,7 +386,13 @@ export function exampleReply(s, a, prompt, quote, peer) {
   const kit =
     raw === ideas.at(-1)
       ? match(
-          (quote?.text || '') + ' ' + brief + ' ' + s.title + ' ' + (imported?.text || '').slice(0, 2000),
+          (quote?.text || '') +
+            ' ' +
+            brief +
+            ' ' +
+            s.title +
+            ' ' +
+            (imported?.text || '').slice(0, 2000),
         )
       : raw
   const [, core, refine, test] = kit
@@ -419,7 +429,8 @@ export function exampleReply(s, a, prompt, quote, peer) {
   const candidates = challenges.filter(([re]) => re.test(prior))
   const [, risk, fix] =
     candidates.find(([, risk]) => !s.messages.some((m) => m.text.includes(risk))) || candidates[0]
-  const constraint = constraints && round === 1 ? '\n\n**Scope check**\n' + compact(constraints, 150) : ''
+  const constraint =
+    constraints && round === 1 ? '\n\n**Scope check**\n' + compact(constraints, 150) : ''
   const intro = audience ? 'For **' + compact(audience, 70) + '**, I’d start here.' : ''
   const review =
     (peer && s.mode === 'Critique') ||
@@ -431,8 +442,8 @@ export function exampleReply(s, a, prompt, quote, peer) {
     peer && s.mode === 'Handoff' ? '\n\n**Acceptance check**\n' + (test === idea ? fix : test) : ''
   return { text: [intro, idea + constraint + handoff].filter(Boolean).join('\n\n'), takeaway: idea }
 }
-export function consolidate(s, extend = true) {
-  const v = extend && latest(s),
+export function consolidate(s) {
+  const v = latest(s),
     recent = s.messages.slice(v ? v.at : 0)
   const first = s.messages.find((m) => m.author === 'You'),
     { format, brief, audience, constraints } = s.context
@@ -449,7 +460,9 @@ export function consolidate(s, extend = true) {
     .filter((m) => m.author !== 'You' && !m.error)
     .sort((a, b) => (a.section ?? 1) - (b.section ?? 1))
   const choices = [
-    ...new Set(contributions.flatMap((m) => [m.takeaway || takeaway(m.text), m.safeguard]).filter(Boolean)),
+    ...new Set(
+      contributions.flatMap((m) => [m.takeaway || takeaway(m.text), m.safeguard]).filter(Boolean),
+    ),
   ].filter((t) => !v || !v.text.includes(t))
   const items = v
     ? [v.text]
@@ -472,7 +485,8 @@ export function consolidate(s, extend = true) {
     ].filter(Boolean)
     if (lines.length) items.push((v ? '## Revised brief' : '## Scope') + '\n' + lines.join('\n'))
   }
-  if (req.length) items.push('## New direction\n' + req.map((m) => '- ' + (m.request || m.text)).join('\n'))
+  if (req.length)
+    items.push('## New direction\n' + req.map((m) => '- ' + (m.request || m.text)).join('\n'))
   const labels = {
     'Action plan': ['First steps', 'Delivery', 'Milestone check'],
     'Decision memo': ['Recommendation', 'Trade-offs', 'Decision criteria'],
@@ -495,7 +509,10 @@ export function consolidate(s, extend = true) {
       sections.forEach((list, i) => {
         if (list.length)
           items.push(
-            '## ' + labels[i] + '\n' + (list.length === 1 ? list[0] : list.map((c) => '- ' + c).join('\n')),
+            '## ' +
+              labels[i] +
+              '\n' +
+              (list.length === 1 ? list[0] : list.map((c) => '- ' + c).join('\n')),
           )
       })
     }

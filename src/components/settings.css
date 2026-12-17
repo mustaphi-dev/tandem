@@ -17,6 +17,44 @@
 .settings-page #sidebar .me svg {
   color: var(--accent);
 }
+.pref-label small,
+.usage-note,
+.size-sample {
+  display: block;
+  color: #696977;
+  font-size: 0.84rem;
+  font-weight: 430;
+  line-height: 1.4;
+}
+.pref-label small {
+  margin-top: 2px;
+}
+.usage-note {
+  margin: 4px 0 8px;
+  max-width: 46rem;
+}
+.size-sample {
+  margin: 0 0 8px 30px;
+  font-size: 14px;
+}
+.size-sample.size-Small {
+  font-size: 13px;
+}
+.size-sample.size-Large {
+  font-size: 16px;
+}
+.usage-chart {
+  margin: 8px 0 0;
+}
+.usage-chart figcaption {
+  font-size: 0.84rem;
+  color: #696977;
+  margin-bottom: 10px;
+}
+.usage-plot {
+  width: 100%;
+  height: 200px;
+}
 #settings h2 {
   font-weight: 625;
   font-size: 1.08rem;
@@ -46,9 +84,9 @@
   border-bottom: 1px solid var(--stroke);
 }
 .settings-profile .avatar {
-  width: 48px;
-  height: 48px;
-  font-size: 1.04rem;
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
   font-weight: 600;
 }
 .settings-profile div {
@@ -97,6 +135,9 @@
   color: #737381;
 }
 #settings .select,
+.text-sizes.themes {
+  width: 248px;
+}
 .text-sizes {
   width: 204px;
   flex: none;
@@ -182,17 +223,20 @@
   font-weight: 450;
   margin-left: 4px;
 }
-#workspace[data-text-size='Small'] #feed .prose {
-  font-size: 0.91rem;
-}
-#workspace[data-text-size='Large'] #feed .prose {
-  font-size: 1.125rem;
-}
-#workspace[data-text-size='Large'] #input {
-  font-size: 1.125rem;
-}
+#workspace[data-text-size='Small'] :is(#feed, #synthesis) .prose,
+#workspace[data-text-size='Small'] .bn-editor,
 #workspace[data-text-size='Small'] #input {
-  font-size: max(16px, 0.91rem);
+  font-size: 13px;
+}
+#workspace[data-text-size='Large'] :is(#feed, #synthesis) .prose,
+#workspace[data-text-size='Large'] .bn-editor,
+#workspace[data-text-size='Large'] #input {
+  font-size: 16px;
+}
+@media (pointer: coarse) {
+  #workspace #input {
+    font-size: 16px;
+  }
 }
 @container (max-width:540px) {
   #settings .hub-view {

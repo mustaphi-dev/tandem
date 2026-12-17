@@ -11,8 +11,8 @@ import {
   Search,
   Settings,
   Menu,
-  Users,
 } from 'lucide-react'
+import { accessOf } from './session.ts'
 import { Store } from './store.ts'
 import { openWorkspace } from './storage.ts'
 import { accessToken, currentUser, signOut } from './account.ts'
@@ -27,6 +27,7 @@ import { DraftPanel } from './components/DraftPanel'
 import { Integrations } from './components/Integrations'
 import { SettingsPage } from './components/SettingsPage'
 import { SessionMenu } from './components/SessionMenu'
+import { ShareMenu } from './components/ShareMenu'
 import { Dialogs } from './components/Dialogs'
 import { Avatar } from './components/Avatar'
 import { Button, IconButton } from './components/ui/button'
@@ -38,6 +39,7 @@ import './panels.css'
 import './welcome.css'
 import './integrations.css'
 import './team.css'
+import './theme.css'
 import './react.css'
 function Sidebar({ store }: { store: Store }) {
   const { db, history } = store
@@ -72,10 +74,18 @@ function Sidebar({ store }: { store: Store }) {
         </button>
       </div>
       <div id="history">
-        {!!history.length && <h2>Sessions</h2>}
-        {history.map((s) => (
-          <SessionMenu key={s.id} store={store} session={s} sidebar />
-        ))}
+        {history.some((s) => s.pinned) && <h2>Pinned</h2>}
+        {history
+          .filter((s) => s.pinned)
+          .map((s) => (
+            <SessionMenu key={s.id} store={store} session={s} sidebar />
+          ))}
+        {history.some((s) => !s.pinned) && <h2>Sessions</h2>}
+        {history
+          .filter((s) => !s.pinned)
+          .map((s) => (
+            <SessionMenu key={s.id} store={store} session={s} sidebar />
+          ))}
       </div>
       <div className="bottomnav">
         <button
@@ -104,7 +114,23 @@ function Sidebar({ store }: { store: Store }) {
     </aside>
   )
 }
+function useTheme(theme: 'Light' | 'Dark' | 'System') {
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    const apply = () => {
+      const dark =
+        theme === 'Dark' || (theme === 'System' && matchMedia('(prefers-color-scheme: dark)').matches)
+      root.dataset.theme = dark ? 'dark' : 'light'
+    }
+    apply()
+    if (theme !== 'System') return
+    const query = matchMedia('(prefers-color-scheme: dark)')
+    query.addEventListener('change', apply)
+    return () => query.removeEventListener('change', apply)
+  }, [theme])
+}
 function App({ store }: { store: Store }) {
+  useTheme(store.db.theme)
   useSyncExternalStore(store.subscribe, store.getSnapshot)
   const { session: s } = store
   const empty = !s.messages.length
@@ -209,21 +235,9 @@ function App({ store }: { store: Store }) {
             <Menu size={19} />
           </IconButton>
           <SessionMenu key={s.id} store={store} session={s} />
-          {(s.guest || s.shared) && (
-            <span
-              className="shared-pill"
-              title={s.members?.length ? 'With ' + s.members.join(', ') : ''}
-            >
-              <Users size={14} />
-              {s.guest
-                ? 'Shared by ' + s.guest.name
-                : s.members?.length
-                  ? 'Shared with ' + s.members.length + (s.members.length === 1 ? ' person' : ' people')
-                  : 'Shared'}
-            </span>
-          )}
           <div className="top-actions">
-            {!s.guest && (
+            <ShareMenu store={store} />
+            {accessOf(s) !== 'view' && (
               <button
                 className="context"
                 aria-label="Edit shared context"
@@ -361,4 +375,7 @@ async function start() {
     )
   }
 }
+document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches
+  ? 'dark'
+  : 'light'
 void start()

@@ -123,7 +123,13 @@ test('replies stop once the daily allowance is used', async (t) => {
   const other = await usage(env.db, 'bob')
   assert.deepEqual([other.used, other.remaining], [0, 1000])
   const summary = await api.request('/api/usage', {}, env)
-  assert.deepEqual(await summary.json(), { used: 1000, limit: 1000 })
+  const body = await summary.json()
+  assert.equal(body.used, 1000)
+  assert.equal(body.limit, 1000)
+  assert.equal(body.scope, 'included')
+  assert.equal(body.days.length, 30)
+  assert.equal(body.days.at(-1).tokens, 1000)
+  assert.ok(body.days.slice(0, -1).every((day) => day.tokens === 0))
 })
 
 test('the shared daily cap applies across all users', async (t) => {

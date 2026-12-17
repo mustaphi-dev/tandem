@@ -2,7 +2,7 @@ import { imageInputs } from './attachments.ts'
 import { splitDisagreements } from './review.ts'
 import { buildPrompt, takeaway } from './prompt.ts'
 import type { Agent, Session, Stream, Turn, Version } from './types.ts'
-import { all, member, memberNames, route } from '../src/models.ts'
+import { member, mentionedModels, route } from '../src/models.ts'
 export type Step = { agent: Agent; index: number; text: string; done?: Turn }
 export type Runner = {
   live: Stream
@@ -28,7 +28,7 @@ export function recipients(session: Session, text: string) {
 export async function runRound(session: Session, agents: Agent[], options: Runner) {
   const { signal, onStep } = options
   const context = structuredClone(session)
-  async function step(agent: Agent, index: number) {
+  async function step(agent: Agent, index: number, addressedBy?: Turn) {
     if (signal.aborted) return
     const view = { ...context, messages: context.messages.slice() }
     let text = ''
@@ -45,7 +45,10 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
     const quote = view.messages.find((m) => m.id === view.quoteId)
     const previous = view.messages.at(-1)
     const peer = previous?.author !== 'You' ? previous : undefined
-    if (quote) {
+    if (addressedBy) {
+      turn.replyTo = addressedBy.id
+      turn.note = 'Replying to ' + addressedBy.author
+    } else if (quote) {
       turn.replyTo = quote.id
       turn.note =
         (/critique|review|challenge/i.test(
@@ -96,22 +99,24 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
     onStep?.({ agent, index, text: turn.text, done: turn })
     return turn
   }
-  if (context.mode === 'Parallel') return Promise.all(agents.map(step))
+  if (context.mode === 'Parallel') return Promise.all(agents.map((agent, index) => step(agent, index)))
   const queue = agents.slice()
   const called = new Set(queue.map((agent) => agent.handle))
+  const from = new Map<string, Turn>()
   const turns = []
   for (let i = 0; i < queue.length; i++) {
     if (signal.aborted) break
-    const turn = await step(queue[i], i)
+    const turn = await step(queue[i], i, from.get(queue[i].handle))
     turns.push(turn)
-    // @Handle in a reply calls that model once. A person's name is not a model.
+    // @Handle in a reply gives that model one turn. A bare name does not.
     if (!turn?.text || turn.error) continue
-    const { tags } = route(context, turn.text)
-    for (const name of tags.includes(all) ? memberNames(context) : tags) {
+    const spoken = [turn.text, turn.takeaway].filter(Boolean).join('\n')
+    for (const name of mentionedModels(context, spoken)) {
       if (called.has(name)) continue
       const extra = member(context, name)
       if (!extra) continue
       called.add(name)
+      from.set(name, turn)
       queue.push(extra)
     }
   }

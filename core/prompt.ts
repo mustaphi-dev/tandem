@@ -3,7 +3,7 @@ import type { Session, Turn, Agent, Generation } from './types.ts'
 export const BUDGET = 24000
 export const instruction = {
   reply:
-    'Talk in the conversation and answer the latest request. If the idea is still vague and nobody has asked yet, ask one or two questions instead of drafting a template, table, or outline. When another model has already replied, add a different point instead of repeating their questions. The Format field is the later shared draft, not the shape of this reply. Address another model as @Handle only when the person asked for that model. Address the person by the first name given with your role. End with one short line starting "Takeaway:" summarizing your recommendation.',
+    'Talk in the conversation and answer the latest request. If the idea is still vague and nobody has asked yet, ask one or two questions instead of drafting a template, table, or outline. When another model has already replied, add a different point instead of repeating their questions. The Format field is the later shared draft, not the shape of this reply. The name in Role is you. Lines marked I are your earlier replies: speak about them as I, never by that name. Never write the person\'s name. Only models listed under Participants are here. Do not name, quote, or @ anyone else, and do not invent what another model said. To ask one of them a question, write @Handle. That gives them a turn. A name without @ does not. End with one short line starting "Takeaway:" summarizing your recommendation.',
   synthesis:
     'Act as the editor. Return only a complete Markdown deliverable, without outer fences or preamble. Integrate new decisions into the previous version, preserve Markdown image references and agreed details, and flag unresolved questions. Do not paste the conversation. End with a section headed exactly "## Disagreements" listing, one bullet each, points where contributors still disagree and who holds each position, or "None".',
 }
@@ -14,28 +14,48 @@ function crop(s: string, n: number) {
   return s.slice(0, n - end - 3) + ' … ' + (end ? s.slice(-end) : '')
 }
 export function buildPrompt(session: Session, agent: Agent, kind: Generation = 'reply', person = '') {
+  // The name is accepted from the caller and kept out of the prompt, so a reply cannot echo it.
+  void person
   const { context, roles, mode, messages } = session,
     role = roles[agent.handle] || { name: '', task: '' },
     previous = session.versions.at(-1)
   const quote = messages.find((m) => m.id === session.quoteId)
   const request = kind === 'reply' ? messages.findLast((m) => m.author === 'You') : undefined
-  const label = (turn: Turn) =>
-    (turn.author === 'You' && turn.by ? turn.by : turn.author) +
-    (turn.manual ? ' (imported)' : turn.author === 'You' || turn.live ? '' : ' (simulated)')
+  const label = (turn: Turn) => {
+    const mine = kind === 'reply' && turn.author === agent.handle
+    const who = mine ? 'I' : turn.author === 'You' && turn.by ? turn.by : turn.author
+    const mark = turn.manual
+      ? ' (imported)'
+      : mine || turn.author === 'You' || turn.live
+        ? ''
+        : ' (simulated)'
+    return who + mark
+  }
   const turnText = (turn: Turn) => [turn.text, ...(turn.attachments || []).map(referenceText)].join('\n')
   const attached = (request?.attachments || []).map(referenceText)
   const range = messages
     .slice(kind === 'synthesis' ? previous?.at || 0 : 0)
     .filter((m) => !m.error && m !== quote && m !== request)
+  const present = [
+    ...(session.lead && session.lead !== agent.handle ? [session.lead] : []),
+    ...session.team
+      .map((item) => item.handle)
+      .filter((name) => name !== agent.handle && name !== session.lead),
+  ]
   const fields: [string, string, number][] = [
     [
       'Role',
       [agent.handle, role.name, role.task].filter(Boolean).join(' · ') +
-        (kind === 'reply'
-          ? ' Apply this only as far as the conversation has gone.' +
-            (person ? ' The person is ' + person + '.' : '')
-          : ''),
+        (kind === 'reply' ? ' Apply this only as far as the conversation has gone.' : ''),
       1100,
+    ],
+    [
+      'Participants',
+      kind === 'reply'
+        ? (present.join(', ') || 'none') +
+          '. These are the only other models in this conversation. Do not mention a model that is not listed here unless that model has a line in the transcript.'
+        : '',
+      500,
     ],
     [
       'Mode',
@@ -81,7 +101,7 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
   const sizes = want.map((n) => Math.floor(n * Math.min(1, room / (total || 1))))
   let extra = room - sizes.reduce((a, b) => a + b, 0)
   // Share the remaining space between files before giving it to long fields.
-  let pending = attached.map((_, i) => 9 + i).filter((i) => fields[i][1].length > sizes[i])
+  let pending = attached.map((_, i) => 10 + i).filter((i) => fields[i][1].length > sizes[i])
   while (extra && pending.length) {
     const share = Math.ceil(extra / pending.length)
     for (const i of pending) {
@@ -91,7 +111,7 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
     }
     pending = pending.filter((i) => fields[i][1].length > sizes[i])
   }
-  for (const i of [8, 7, 3, 6, 5, 4]) {
+  for (const i of [9, 8, 4, 7, 6, 5]) {
     const add = Math.min(extra, fields[i][1].length - sizes[i])
     sizes[i] += add
     extra -= add

@@ -76,4 +76,31 @@
 .cm-editor .image-block:hover:not(:disabled){background:transparent}
 .cm-editor .image-block:hover img{outline:2px solid #b5a2ff}
 .format-bar button:disabled{opacity:.35}
+.cover-action{height:36px;margin-left:auto;color:var(--muted)}
+.bn-root{--bn-font-family:Inter,system-ui,sans-serif}
+.paper .bn-container,.paper .bn-editor{background:transparent}
+.bn-editor,.bn-editor .bn-block-content{font-size:14px}
+.prose td,.prose th{vertical-align:top}
+.prose td br{display:block;margin-top:.35em;content:''}
+.bn-suggestion-menu{min-width:280px;max-height:min(420px,70vh)!important}
+[data-theme='dark'] .bn-mantine :is(.bn-suggestion-menu,.bn-toolbar,.bn-action-toolbar){
+  background-color:var(--paper);
+  color:var(--ink);
+  border:1px solid var(--stroke);
+  box-shadow:0 8px 24px #00000055;
+}
+[data-theme='dark'] .bn-root[data-color-scheme='dark']{
+  --bn-colors-editor-text:var(--ink);
+  --bn-colors-editor-background:transparent;
+  --bn-colors-menu-text:var(--ink);
+  --bn-colors-menu-background:var(--paper);
+  --bn-colors-tooltip-text:var(--ink);
+  --bn-colors-tooltip-background:var(--hover);
+  --bn-colors-hovered-text:var(--ink);
+  --bn-colors-hovered-background:var(--hover);
+  --bn-colors-selected-text:var(--ink);
+  --bn-colors-selected-background:var(--hover);
+  --bn-colors-border:var(--stroke);
+  --bn-colors-side-menu:var(--muted);
+}
 @media(max-height:600px){.format-bar{min-height:38px;padding-block:3px}}

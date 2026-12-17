@@ -1,71 +1,19 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { StateField } from '@codemirror/state'
-import { EditorView, keymap, Decoration, WidgetType, type DecorationSet } from '@codemirror/view'
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
-import { markdown } from '@codemirror/lang-markdown'
+import { BlockNoteView } from '@blocknote/mantine'
+import { SuggestionMenuController, useCreateBlockNote } from '@blocknote/react'
+import { flip, offset, shift, size } from '@floating-ui/react'
+import { PanelTop } from 'lucide-react'
 import type { Session } from '../../core/types.ts'
 import { imageSource } from '../../core/images.ts'
 import { encodeImage, fileTypes } from '../images.ts'
-import { format, insertImage } from '../format.ts'
-import { DraftToolbar } from './DraftToolbar'
+import { displayMarkdown, markdownToHtml, storedMarkdown, tidyMarkdown } from '../draft-markdown.ts'
+import '@blocknote/core/fonts/inter.css'
+import '@blocknote/mantine/style.css'
 
-// Show a real image in place of its Markdown line. Clicking it reveals the
-// selected source so the author can edit its description or delete the image.
-class InlineImage extends WidgetType {
-  constructor(
-    readonly src: string,
-    readonly alt: string,
-  ) {
-    super()
-  }
-  eq(other: InlineImage) {
-    return other.src === this.src && other.alt === this.alt
-  }
-  toDOM(view: EditorView) {
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.title = 'Edit image Markdown'
-    button.className = 'image-block'
-    const img = document.createElement('img')
-    img.src = this.src
-    img.alt = this.alt
-    img.className = 'draft-image'
-    img.onload = () => view.requestMeasure()
-    button.appendChild(img)
-    button.onclick = () => {
-      const line = view.state.doc.lineAt(view.posAtDOM(button))
-      view.dispatch({ selection: { anchor: line.from, head: line.to } })
-      view.focus()
-    }
-    return button
-  }
-}
-
-function attachments(session: Session) {
-  return StateField.define<DecorationSet>({
-    create: () => Decoration.none,
-    update(value, tr) {
-      if (!tr.docChanged && !tr.selection && !tr.reconfigured) return value
-      if (!session.images) return Decoration.none
-      const sel = tr.newSelection.main
-      const ranges = []
-      const text = tr.newDoc.toString()
-      for (const match of text.matchAll(/^!\[([^\]\n]*)\]\(images\/([a-f0-9]{16})\)$/gm)) {
-        const from = match.index
-        const to = from + match[0].length
-        if (sel.from <= to && sel.to >= from) continue
-        const src = imageSource(session, match[2])
-        if (src)
-          ranges.push(
-            Decoration.replace({ widget: new InlineImage(src, match[1]), block: true }).range(from, to),
-          )
-      }
-      return Decoration.set(ranges)
-    },
-    provide: (field) => EditorView.decorations.from(field),
-  })
-}
+// Menus have to leave the scrolling pane. Portaling them straight to the page
+// drops BlockNote's theme, so in dark mode the document shows through.
+const editorPortals = { default: null }
 
 type Props = {
   text: string
@@ -76,7 +24,18 @@ type Props = {
   busy: boolean
   setBusy: (value: boolean) => void
   notify: (message: string) => void
+  preview?: boolean
 }
+
+function dataUrlToBlob(dataUrl: string) {
+  const [header, body] = dataUrl.split(',')
+  const mime = /data:(.*?);/.exec(header)?.[1] || 'image/webp'
+  const binary = atob(body)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return new Blob([bytes], { type: mime })
+}
+
 export default function CodeEditor({
   text,
   session,
@@ -86,140 +45,169 @@ export default function CodeEditor({
   busy,
   setBusy,
   notify,
+  preview = false,
 }: Props) {
-  const host = useRef<HTMLDivElement>(null)
-  const [editor, setEditor] = useState<EditorView>()
+  const sessionRef = useRef(session)
+  sessionRef.current = session
+  const urls = useRef(new Map<string, string>())
+  const blobs = useRef(new Map<string, string>())
+  const emitted = useRef(text)
+  const loading = useRef(true)
   const picker = useRef<HTMLInputElement>(null)
-  const asCover = useRef(false)
-  const pending = useRef<number | null>(null)
-  const live = useRef(false)
+  const live = useRef(true)
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
+  useLayoutEffect(() => setSlot(toolbar.current), [toolbar])
 
-  async function upload(
-    view: EditorView,
-    file: File,
-    cover = false,
-    at = view.state.selection.main.head,
-  ) {
-    if (pending.current !== null) return
-    pending.current = at
-    setBusy(true)
-    try {
-      const data = await encodeImage(file)
-      if (!live.current || session.workingDraft === undefined) return
-      const id = crypto.randomUUID().replaceAll('-', '').slice(0, 16)
-      session.images ??= {}
-      session.images[id] = data
-      if (cover) {
-        session.draftCover = id
-        onChange(view.state.doc.toString())
-        host.current?.closest('#doc-body')?.scrollTo(0, 0)
-      } else {
-        view.dispatch(insertImage(view.state, id, file.name, pending.current))
-        view.focus()
-      }
-    } catch (error) {
-      if (live.current) notify((error as Error).message)
-    } finally {
-      pending.current = null
-      if (live.current) setBusy(false)
+  function resolve(id: string) {
+    const src = imageSource(sessionRef.current, id)
+    if (!src) return
+    if (!src.startsWith('data:')) {
+      urls.current.set(src, id)
+      return src
     }
+    let blob = blobs.current.get(id)
+    if (!blob) {
+      blob = URL.createObjectURL(dataUrlToBlob(src))
+      blobs.current.set(id, blob)
+    }
+    urls.current.set(blob, id)
+    return blob
+  }
+
+  const editor = useCreateBlockNote(
+    {
+      uploadFile: async (file) => {
+        const current = sessionRef.current
+        const data = await encodeImage(file)
+        const id = crypto.randomUUID().replaceAll('-', '').slice(0, 16)
+        current.images ??= {}
+        current.images[id] = data
+        const src = resolve(id)
+        if (!src) throw Error('Could not store that image.')
+        return src
+      },
+    },
+    [session.id],
+  )
+
+  function load(markdown: string) {
+    loading.current = true
+    const blocks = editor.tryParseHTMLToBlocks(
+      markdownToHtml(displayMarkdown(tidyMarkdown(markdown), resolve, urls.current)),
+    )
+    if (blocks.length) editor.replaceBlocks(editor.document, blocks)
+    emitted.current = markdown
+    loading.current = false
   }
 
   useEffect(() => {
     live.current = true
-    const view = new EditorView({
-      parent: host.current!,
-      doc: text,
-      extensions: [
-        markdown(),
-        history(),
-        attachments(session),
-        EditorView.lineWrapping,
-        EditorView.domEventHandlers({
-          paste(event, view) {
-            const file = event.clipboardData?.files[0]
-            if (!file?.type.startsWith('image/')) return false
-            event.preventDefault()
-            void upload(view, file)
-            return true
-          },
-          drop(event, view) {
-            const file = event.dataTransfer?.files[0]
-            if (!file) return false
-            event.preventDefault()
-            const pos = view.posAtCoords({ x: event.clientX, y: event.clientY })
-            void upload(view, file, false, pos ?? undefined)
-            return true
-          },
-        }),
-        keymap.of([
-          {
-            key: 'Mod-b',
-            run: (v) => {
-              v.dispatch(format(v.state, 'bold'))
-              return true
-            },
-          },
-          {
-            key: 'Mod-i',
-            run: (v) => {
-              v.dispatch(format(v.state, 'italic'))
-              return true
-            },
-          },
-          ...defaultKeymap,
-          ...historyKeymap,
-        ]),
-        EditorView.contentAttributes.of({ 'aria-label': 'Draft', spellcheck: 'true' }),
-        EditorView.updateListener.of((update) => {
-          if (!update.docChanged) return
-          if (pending.current !== null) pending.current = update.changes.mapPos(pending.current)
-          onChange(update.state.doc.toString())
-        }),
-      ],
-    })
-    setEditor(view)
-    view.dispatch({ selection: { anchor: session.versions.length ? 0 : text.length } })
-    view.focus()
+    load(text)
+    const root = document.documentElement
+    const observer = new MutationObserver(() => setDark(root.dataset.theme === 'dark'))
+    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
     return () => {
       live.current = false
-      if (pending.current !== null) setBusy(false)
-      view.destroy()
+      observer.disconnect()
+      for (const url of blobs.current.values()) URL.revokeObjectURL(url)
     }
-  }, [])
+  }, [editor])
+
   useEffect(() => {
-    if (editor && editor.state.doc.toString() !== text)
-      editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: text } })
+    if (text !== emitted.current) load(text)
   }, [text, editor])
+
+  async function addCover(file: File) {
+    setBusy(true)
+    try {
+      const data = await encodeImage(file)
+      if (!live.current || sessionRef.current.workingDraft === undefined) return
+      const id = crypto.randomUUID().replaceAll('-', '').slice(0, 16)
+      sessionRef.current.images ??= {}
+      sessionRef.current.images[id] = data
+      sessionRef.current.draftCover = id
+      onChange(storedMarkdown(editor.blocksToMarkdownLossy(), urls.current))
+    } catch (error) {
+      if (live.current) notify((error as Error).message)
+    } finally {
+      if (live.current) setBusy(false)
+    }
+  }
+
   return (
     <>
-      {editor &&
-        toolbar.current &&
+      {slot &&
+        !preview &&
         createPortal(
-          <DraftToolbar
-            view={editor}
-            hasCover={hasCover}
-            busy={busy}
-            choose={(cover) => {
-              asCover.current = cover
-              picker.current?.click()
-            }}
-          />,
-          toolbar.current,
+          <button
+            type="button"
+            className="basic cover-action"
+            disabled={busy}
+            onClick={() => picker.current?.click()}
+          >
+            <PanelTop size={16} />
+            {hasCover ? 'Change cover' : 'Add cover'}
+          </button>,
+          slot,
         )}
       <input
         hidden
+        style={{ display: 'none' }}
         type="file"
         accept={fileTypes}
         ref={picker}
-        aria-label="Choose image"
+        aria-label="Choose cover image"
         onChange={(e) => {
           const file = e.target.files?.[0]
           e.target.value = ''
-          if (editor && file) void upload(editor, file, asCover.current)
+          if (file) void addCover(file)
         }}
       />
-      <div ref={host} />
+      <BlockNoteView
+        editor={editor}
+        editable={!preview}
+        theme={dark ? 'dark' : 'light'}
+        formattingToolbar={!preview}
+        linkToolbar={!preview}
+        slashMenu={false}
+        sideMenu={!preview}
+        filePanel={!preview}
+        tableHandles={!preview}
+        emojiPicker={false}
+        portalElements={editorPortals}
+        aria-label={preview ? 'Synthesis preview' : 'Draft'}
+        onChange={() => {
+          if (loading.current) return
+          const next = storedMarkdown(editor.blocksToMarkdownLossy(), urls.current)
+          if (next === emitted.current) return
+          emitted.current = next
+          onChange(next)
+        }}
+      >
+        {!preview && <SuggestionMenuController
+          triggerCharacter="/"
+          shouldOpen={(state) => !state.selection.$from.parent.type.isInGroup('tableContent')}
+          floatingUIOptions={{
+            useFloatingOptions: {
+              placement: 'bottom-start',
+              middleware: [
+                offset(8),
+                flip({ padding: 12, fallbackStrategy: 'bestFit' }),
+                shift({ padding: 12 }),
+                size({
+                  padding: 12,
+                  rootBoundary: 'viewport',
+                  apply({ availableHeight, elements }) {
+                    const height = Math.min(420, Math.max(availableHeight, 280))
+                    elements.floating.style.maxHeight = height + 'px'
+                  },
+                }),
+              ],
+            },
+          }}
+        />}
+      </BlockNoteView>
     </>
   )
 }

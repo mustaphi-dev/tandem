@@ -28,6 +28,33 @@ async function workspace(t) {
   return async () => new Store(await openWorkspace())
 }
 
+test('a viewer or an invited editor cannot restore a synthesis version', async (t) => {
+  const load = await workspace(t)
+  const store = await load()
+  const s = store.session
+  s.versions = [
+    { number: 1, tag: 'Draft', text: 'First', time: 1, at: 0, context: '{}' },
+    { number: 2, tag: 'Draft', text: 'Second', time: 2, at: 0, context: '{}' },
+  ]
+  store.restore(s.versions[0])
+  assert.equal(s.versions.at(-1)?.tag, 'Restored v1')
+  const kept = s.versions.length
+  s.guest = { owner: 'ada', name: 'Ada', role: 'edit' }
+  store.restore(s.versions[0])
+  s.guest.role = 'view'
+  store.restore(s.versions[0])
+  assert.equal(s.versions.length, kept)
+  assert.match(store.notice, /Only the owner/)
+  delete s.guest
+  s.proposal = { ...s.versions[0], text: 'Pending review' }
+  store.restore(s.versions[0])
+  s.proposal = undefined
+  s.workingDraft = 'Still editing'
+  store.restore(s.versions[0])
+  assert.equal(s.versions.length, kept)
+  assert.match(store.notice, /Finish the open draft/)
+})
+
 test('renaming and removing another session leave the active chat selected across reloads', async (t) => {
   const load = await workspace(t)
   const store = await load()

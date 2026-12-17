@@ -17,35 +17,112 @@ type RecordData = {
   messages: Turn[]
   versions: Version[]
 }
-type Cursor = { revision: string; messages: number; versions: number }
-type Membership = { owner: string; session: string; name: string }
+type Cursor = {
+  revision: string
+  messages: number
+  versions: number
+  // Whether the last saved copy had an open draft or a synthesis review.
+  // Clearing one of those is sent as null. Leaving the field out must not wipe it.
+  draft: { working: boolean; proposal: boolean }
+}
+type Membership = { owner: string; session: string; name: string; role?: string }
 export type SharedData = {
   metadata: Partial<Session>
   messages: Turn[]
   versions: Version[]
-  members: string[]
+  members: { id: string; name: string; role: 'view' | 'edit' }[]
+  role?: 'owner' | 'view' | 'edit' | null
   total: number
 }
 export const sharedPath = (owner: string, id: string) =>
   'shared/' + encodeURIComponent(owner) + '/' + encodeURIComponent(id)
 // The owner's composer, pending edits and sharing state stay private to the owner.
-export function guestFields({ metadata, members }: SharedData) {
-  const {
-    input,
-    attachments,
-    quoteId,
-    workingDraft,
-    draftBase,
-    draftCover,
-    proposal,
-    decisions,
-    shared,
-    images,
-    inactive,
-    initialDefaults,
-    ...rest
-  } = metadata as Session & { inactive?: unknown }
+export function guestFields({ metadata, members, role }: SharedData) {
+  const hidden = ['input', 'attachments', 'quoteId', 'images', 'inactive', 'initialDefaults', 'shared']
+  if (role !== 'edit') hidden.push('workingDraft', 'draftBase', 'draftCover', 'proposal', 'decisions')
+  const source = metadata as Session & Record<string, unknown>
+  const rest = Object.fromEntries(Object.entries(source).filter(([key]) => !hidden.includes(key)))
   return { ...rest, members }
+}
+function sharedTeam(metadata: Partial<Session>) {
+  if (!Array.isArray(metadata.team)) return
+  const team = metadata.team.filter(
+    (agent) => agent && typeof agent.handle === 'string' && typeof agent.family === 'string',
+  )
+  const roles = metadata.roles && typeof metadata.roles === 'object' ? metadata.roles : {}
+  const lead = typeof metadata.lead === 'string' ? metadata.lead : ''
+  return {
+    team,
+    roles,
+    lead: team.some((agent) => agent.handle === lead) ? lead : team[0]?.handle || '',
+  }
+}
+// `pending` means this tab has a save in flight, so a review or draft must stay as the
+// person left it. `keepModels` means they are the ones changing the selection.
+export function applyShared(
+  s: Session,
+  data: SharedData,
+  options: { pending?: boolean; keepModels?: boolean } = {},
+) {
+  s.members = data.members
+  if (s.guest && (data.role === 'view' || data.role === 'edit')) s.guest.role = data.role
+  // A viewer cannot keep a draft or a version this tab invented. An editor can
+  // keep an unsaved edit, but a restore belongs to the owner and never lands.
+  const viewing = !!s.guest && s.guest.role === 'view'
+  if (viewing) {
+    s.versions = data.versions.slice().sort((a, b) => a.number - b.number)
+    delete s.workingDraft
+    delete s.draftBase
+    delete s.draftCover
+    delete s.proposal
+    delete s.decisions
+  } else {
+    if (s.guest)
+      s.versions = s.versions.filter(
+        (version) =>
+          data.versions.some((remote) => remote.number === version.number) ||
+          !/^Restored\b/i.test(version.tag),
+      )
+    const known = new Set(s.versions.map((version) => version.number))
+    for (const version of data.versions) if (!known.has(version.number)) s.versions.push(version)
+    s.versions.sort((a, b) => a.number - b.number)
+  }
+  if (!s.workingDraft && !s.proposal && data.metadata.context)
+    s.context = { ...s.context, ...data.metadata.context }
+  if (s.guest && !s.workingDraft && data.metadata.title) s.title = String(data.metadata.title)
+  if (!options.keepModels) {
+    const models = sharedTeam(data.metadata)
+    if (
+      models &&
+      (s.lead !== models.lead ||
+        JSON.stringify(s.team) !== JSON.stringify(models.team) ||
+        JSON.stringify(s.roles) !== JSON.stringify(models.roles))
+    ) {
+      s.team = models.team
+      s.roles = models.roles
+      s.lead = models.lead
+    }
+  }
+  // Viewers can see the selection. The review and the open draft stay with editors.
+  if (options.pending || (s.guest && s.guest.role !== 'edit')) return
+  const proposal = data.metadata.proposal
+  if (proposal && typeof proposal === 'object' && typeof proposal.text === 'string') {
+    const decisions = Array.isArray(data.metadata.decisions) ? data.metadata.decisions : []
+    if (s.proposal?.text !== proposal.text || JSON.stringify(s.decisions) !== JSON.stringify(decisions)) {
+      s.proposal = proposal
+      s.decisions = decisions
+    }
+  } else if (s.proposal) {
+    delete s.proposal
+    delete s.decisions
+  }
+  if (typeof data.metadata.workingDraft === 'string') {
+    if (s.workingDraft !== data.metadata.workingDraft) s.workingDraft = data.metadata.workingDraft
+  } else if (s.workingDraft !== undefined) {
+    delete s.workingDraft
+    delete s.draftBase
+    delete s.draftCover
+  }
 }
 export async function openWorkspace() {
   const {
@@ -76,13 +153,21 @@ export async function openWorkspace() {
         input: '',
         messages: data.messages,
         versions: data.versions,
-        guest: { owner: m.owner, name: m.name },
+        guest: { owner: m.owner, name: m.name, role: m.role === 'view' ? 'view' : 'edit' },
       } as Session
-      records.push({ id: s.id, revision: '', metadata: {}, messages: s.messages, versions: s.versions })
+      records.push({
+        id: s.id,
+        revision: '',
+        metadata: { workingDraft: s.workingDraft, proposal: s.proposal },
+        messages: s.messages,
+        versions: s.versions,
+      })
       return s
     }),
   )
   for (const result of joined) if (result.status === 'fulfilled') sessions.push(result.value)
+  for (const s of sessions)
+    if (s.guest && prefs.pins.includes(s.guest.owner + '/' + s.id)) s.pinned = true
   const current = sessionStorage.getItem('tandem.active')
   const db: Workspace = {
     library: settings?.library || { team: [], roles: {} },
@@ -100,29 +185,77 @@ export async function openWorkspace() {
   return { db, records, hosted }
 }
 
+const blankDraft = { working: false, proposal: false }
 export function createWriter(records: RecordData[], report: (msg: string) => void) {
   const cursors = new Map<string, Cursor>(
     records.map((r) => [
       r.id,
-      { revision: r.revision, messages: r.messages.length, versions: r.versions.length },
+      {
+        revision: r.revision,
+        messages: r.messages.length,
+        versions: r.versions.length,
+        draft: {
+          working: typeof r.metadata.workingDraft === 'string',
+          proposal: !!r.metadata.proposal,
+        },
+      },
     ]),
   )
   const queue = new Map<string, Session | Settings | null>()
+  // Set when someone chooses the session's models. Dropping an unavailable model
+  // on load must not publish that smaller list back to the shared session.
+  const modelEdits = new WeakSet<Session>()
   let timer: ReturnType<typeof setTimeout>, active: Promise<void> | undefined
   async function drain() {
     for (const [id, value] of queue) {
       queue.delete(id)
-      const cursor = cursors.get(id) || { revision: '', messages: 0, versions: 0 }
+      const cursor = cursors.get(id) || {
+        revision: '',
+        messages: 0,
+        versions: 0,
+        draft: { ...blankDraft },
+      }
       const { messages = [], versions = [], ...metadata } = (value || {}) as Partial<Session>
       if (metadata.guest) {
+        const session = value as Session
+        if (metadata.guest.role === 'view') {
+          modelEdits.delete(session)
+          continue
+        }
         const fresh = messages.slice(cursor.messages)
-        if (!fresh.length) continue
+        const path = sharedPath(metadata.guest.owner, id)
+        const had = cursor.draft || blankDraft
+        const shareModels = modelEdits.has(session)
+        const draft: Record<string, unknown> = {
+          context: metadata.context,
+          versions: versions
+            .slice(cursor.versions)
+            .filter((version) => !/^Restored\b/i.test(version.tag || '')),
+        }
+        if (typeof metadata.workingDraft === 'string') draft.workingDraft = metadata.workingDraft
+        else if (had.working) draft.workingDraft = null
+        if (metadata.proposal) {
+          draft.proposal = metadata.proposal
+          draft.decisions = metadata.decisions || []
+        } else if (had.proposal) draft.proposal = null
+        if (shareModels) {
+          draft.team = metadata.team || []
+          draft.roles = metadata.roles || {}
+          draft.lead = metadata.lead || ''
+        }
         try {
-          await request(sharedPath(metadata.guest.owner, id) + '/turns', {
-            messages: fresh,
-            name: guestName,
-          })
-          cursors.set(id, { ...cursor, messages: messages.length })
+          if (fresh.length) {
+            await request(path + '/turns', { messages: fresh, name: guestName })
+            cursor.messages = messages.length
+          }
+          await request(path + '/draft', draft)
+          // A selection made while this save was in flight still has to go out.
+          if (shareModels && !queue.has(id)) modelEdits.delete(session)
+          cursor.draft = {
+            working: 'workingDraft' in draft ? typeof draft.workingDraft === 'string' : had.working,
+            proposal: 'proposal' in draft ? !!draft.proposal : had.proposal,
+          }
+          cursors.set(id, { ...cursor, messages: messages.length, versions: versions.length })
         } catch (e) {
           if (!queue.has(id)) queue.set(id, value)
           report((e as Error).message)
@@ -135,7 +268,12 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
         ? Object.fromEntries(Object.entries(images).filter(([, data]) => data))
         : undefined
       if (images) metadata.images = Object.fromEntries(Object.keys(images).map((id) => [id, '']))
-      const next = { revision: '', messages: messages.length, versions: versions.length }
+      const next = {
+        revision: '',
+        messages: messages.length,
+        versions: versions.length,
+        draft: cursor.draft,
+      }
       const body = {
         revision: cursor.revision,
         metadata: value ? metadata : null,
@@ -146,6 +284,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
       try {
         const result = await request('records/' + id, body, undefined, 'PUT')
         next.revision = (await result.json()).revision
+        if (value && !queue.has(id)) modelEdits.delete(value as Session)
         if (images && uploads)
           for (const key of Object.keys(uploads)) {
             if (images[key] === uploads[key]) images[key] = ''
@@ -188,5 +327,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
     },
     flush,
     pending: () => !!active || !!queue.size,
+    modelsChanged: (s: Session) => modelEdits.add(s),
+    modelsPending: (s: Session) => modelEdits.has(s),
   }
 }
