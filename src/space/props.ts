@@ -1,5 +1,30 @@
 import * as T from 'three'
-import { ball, box, cylinder, group, hoop, paint as p, shade } from './solids.ts'
+import { ball, box, cylinder, group, hoop, mesh, paint as p, shade } from './solids.ts'
+
+// A miniature of assets/mark.svg. Use geometry so the software renderer
+// and WebGL both show the decal without loading a texture.
+function laptopMark(lid: T.Object3D) {
+  const mark = group(lid, 0, 17, 1.6)
+  mark.scale.set(0.44, 0.44, 1)
+  const colors = [0xb29aff, 0x8963fa, 0x6138ed]
+  for (const [i, color] of colors.entries()) {
+    const x = -16 + 5 * i
+    const y = 16.5 - 4 * i
+    const layer = new T.Shape()
+    layer.moveTo(x, y - 12)
+    layer.bezierCurveTo(x + 1.8, y - 5, x + 7.2, y, x + 14.2, y)
+    layer.bezierCurveTo(x + 21.2, y, x + 25.6, y - 5.4, x + 24, y - 12)
+    layer.lineTo(x + 21.6, -13.4)
+    layer.quadraticCurveTo(x + 20.85, -16.5, x + 17.6, -16.5)
+    layer.lineTo(x - 0.6, -16.5)
+    layer.quadraticCurveTo(x - 4.1, -16.5, x - 3.4, -13)
+    layer.closePath()
+    mesh(mark, new T.ShapeGeometry(layer, 6), color, 0, 0, i * 0.08)
+  }
+  for (const x of [3.25, 11.25]) {
+    ball(mark, p.paper, 1.95, 3.7, 0.12, x, -4.5, 0.33).rotation.z = -0.12
+  }
+}
 
 export function laptop(parent: T.Object3D, x: number, y: number, z: number, yaw = 0) {
   const desk = group(parent, x, y, z, yaw)
@@ -11,12 +36,7 @@ export function laptop(parent: T.Object3D, x: number, y: number, z: number, yaw 
   lid.rotation.x = 0.21
   box(lid, 0xb7b9cd, 56, 35, 3, 0, 17, 0, 1.47)
   box(lid, p.ink, 52, 31, 0.6, 0, 17, -1.5)
-  const logo = group(lid, 0, 17, 1.7)
-  logo.rotation.z = -0.52
-  for (const side of [-1, 1]) {
-    const loop = hoop(logo, p.paper, 3.35, 1.02, side * 1.72, side * 2.1, 0)
-    loop.scale.y = 1.43
-  }
+  laptopMark(lid)
   return desk
 }
 

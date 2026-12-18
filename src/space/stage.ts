@@ -1,48 +1,16 @@
-import * as T from 'three'
 import { arrange, type Point } from '../studio.ts'
 import { buildWorkshop } from './workshop.ts'
-import { sinPitch, elevation } from './solids.ts'
+import { createSurface } from './surface.ts'
 
-function graphics(canvas: HTMLCanvasElement, scene: T.Scene, camera: T.OrthographicCamera) {
-  const context = canvas.getContext('webgl2', {
-    antialias: true,
-    alpha: false,
-    powerPreference: 'low-power',
-  })
-  if (!context) return
-  const renderer = new T.WebGLRenderer({ canvas, context, antialias: true })
-  renderer.setClearColor(0xffffff)
-  return {
-    fps: 30,
-    resize(w: number, h: number) {
-      renderer.setPixelRatio(
-        Math.min(Math.max(devicePixelRatio, 1.75), 3, Math.sqrt(10_500_000 / (w * h))),
-      )
-      renderer.setSize(w, h, false)
-    },
-    render() {
-      renderer.render(scene, camera)
-    },
-  }
-}
-
-export async function mountStudio(host: HTMLElement, copy: HTMLElement, nav: HTMLElement) {
+export async function mountStudio(
+  host: HTMLElement,
+  copy: HTMLElement,
+  nav: HTMLElement,
+  signal: AbortSignal,
+) {
   const { scene, layout } = buildWorkshop()
-  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 1, 50000)
-  camera.position.set(0, 20000 * sinPitch, 20000 * Math.cos(elevation))
-  camera.lookAt(0, 0, 0)
-  let canvas = document.createElement('canvas')
-  let gl: ReturnType<typeof graphics>
-  try {
-    gl = graphics(canvas, scene, camera)
-  } catch {
-    // Some drivers create a context but fail renderer initialization.
-    // A canvas with a GL context cannot subsequently acquire a 2D context.
-    canvas = document.createElement('canvas')
-  }
-  const renderer = gl ?? (await import('./software.ts')).software(canvas, scene, camera)
-  canvas.dataset.engine = 'three.js r' + T.REVISION
-  canvas.dataset.renderer = gl ? 'WebGL2' : 'software'
+  const { camera, canvas, renderer, dispose } = await createSurface(scene)
+  if (signal.aborted) return dispose()
   host.append(canvas)
 
   let pointer: Point | null = null
@@ -64,7 +32,12 @@ export async function mountStudio(host: HTMLElement, copy: HTMLElement, nav: HTM
       boxWidth: bounds.width,
       nav: nav.getBoundingClientRect().bottom - offset,
     })
-    Object.assign(camera, { left: -width / 2, right: width / 2, top: height / 2, bottom: -height / 2 })
+    Object.assign(camera, {
+      left: -width / 2,
+      right: width / 2,
+      top: height / 2,
+      bottom: -height / 2,
+    })
     camera.updateProjectionMatrix()
     renderer.resize(width, height)
     update = layout(plan, width, height)
@@ -104,7 +77,16 @@ export async function mountStudio(host: HTMLElement, copy: HTMLElement, nav: HTM
     resize()
     sync()
   })
-  document.addEventListener('visibilitychange', sync)
+  document.addEventListener('visibilitychange', sync, { signal })
+  signal.addEventListener(
+    'abort',
+    () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+      dispose()
+    },
+    { once: true },
+  )
   return (play: boolean) => {
     active = play
     if (!play) pointer = null

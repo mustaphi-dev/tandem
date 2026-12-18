@@ -102,11 +102,8 @@
 [data-theme='dark'] .cm-content {
   caret-color: var(--ink);
 }
-[data-theme='dark'] .auth-page {
-  background: var(--paper);
-  color: var(--ink);
-}
-[data-theme='dark'] #welcome {
+/* Both public pages share the white studio floor. Keep dark mode scoped to the workspace. */
+[data-theme='dark'] :is(#welcome, .auth-page) {
   color-scheme: light;
   --ink: #202028;
   --muted: #71717f;
@@ -122,6 +119,13 @@
   background: transparent;
   color: inherit;
   border-color: transparent;
+}
+[data-theme='dark'] .auth-page .auth-field input {
+  background: white;
+  color: var(--night);
+}
+[data-theme='dark'] .auth-page .auth-field input:not(:focus):not([aria-invalid]) {
+  border-color: #dcdce3;
 }
 [data-theme='dark'] #welcome img {
   filter: none;
@@ -184,7 +188,7 @@
 [data-theme='dark'] .directory #sidebar .session.selected button {
   color: var(--ink);
 }
-[data-theme='dark'] :is(.dialog, .attachment-flyout, .attachment-flyout header, .sync-error, .auth-card, .auth-page) {
+[data-theme='dark'] :is(.dialog, .attachment-flyout, .attachment-flyout header, .sync-error) {
   background: var(--paper);
   color: var(--ink);
   border-color: var(--stroke);
@@ -196,10 +200,10 @@
 [data-theme='dark'] .dialog {
   box-shadow: 0 24px 70px rgb(0 0 0 / 0.45);
 }
-[data-theme='dark'] :is(.modal-head h2, .modal-body label, .modal-body p, .dialog .option, .keybinding, .panel-text strong, .auth-card h2, .auth-card label) {
+[data-theme='dark'] :is(.modal-head h2, .modal-body label, .modal-body p, .dialog .option, .keybinding, .panel-text strong) {
   color: var(--ink);
 }
-[data-theme='dark'] :is(.panel-text > span, .auth-card > p, .panel-tabs button, .view-switch button, .import-tabs button, .format-bar button, .text-sizes button, .share-roles button) {
+[data-theme='dark'] :is(.panel-text > span, .panel-tabs button, .view-switch button, .import-tabs button, .format-bar button, .text-sizes button, .share-roles button) {
   color: var(--muted);
 }
 [data-theme='dark'] :is(.panel-tabs, .view-switch, .import-tabs) {
