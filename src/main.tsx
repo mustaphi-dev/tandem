@@ -17,6 +17,7 @@ import { Store } from './store.ts'
 import { openWorkspace } from './storage.ts'
 import { accessToken, currentUser, signOut } from './account.ts'
 import { onSessionEnded, request } from './openrouter.ts'
+import { BrandMark } from './components/BrandMark'
 import { AuthPage } from './components/AuthPage'
 import { takeIdea } from './idea.ts'
 import { mountWelcome } from './welcome.js'
@@ -53,7 +54,7 @@ function Sidebar({ store }: { store: Store }) {
             location.hash = ''
           }}
         >
-          <img src="/assets/mark.svg" width={32} alt="" />
+          <BrandMark />
           Tandem
         </button>
         <IconButton label="Close sidebar" onClick={() => store.toggle('left')}>
