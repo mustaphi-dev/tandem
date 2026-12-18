@@ -23,7 +23,8 @@ export default defineConfig(({ isSsrBuild }) => ({
       resolveId(source: string) {
         if (!source.startsWith('@radix-ui/') && !source.startsWith('@aws-amplifygen3/')) return null
         try {
-          return require.resolve(source)
+          const resolved = require.resolve(source)
+          return resolved.includes(`${path.sep}node_modules${path.sep}`) ? resolved : null
         } catch {
           return null
         }
