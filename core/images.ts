@@ -33,6 +33,7 @@ export function pruneImages(s: Session) {
   const used = new Set<string>()
   for (const turn of [s, ...s.messages])
     for (const item of turn.attachments || []) if (item.kind === 'image') used.add(item.id)
+  for (const item of s.context.files || []) if (item.kind === 'image') used.add(item.id)
   for (const v of s.versions) {
     if (typeof v.cover === 'string') used.add(v.cover)
     for (const match of v.text.matchAll(/images\/([a-f0-9]{16})/g)) used.add(match[1])

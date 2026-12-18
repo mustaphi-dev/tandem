@@ -23,6 +23,7 @@ import { takeIdea } from './idea.ts'
 import { mountWelcome } from './welcome.js'
 import { panelShortcut, searchShortcut } from './shortcuts.js'
 import { splitController } from './split.js'
+import { ContextPanel } from './components/Context'
 import { Transcript } from './components/Transcript'
 import { Composer } from './components/Composer'
 import { DraftPanel } from './components/DraftPanel'
@@ -197,6 +198,9 @@ function App({ store }: { store: Store }) {
           store.picker = null
           store.pendingMention = undefined
           store.refresh()
+        } else if (store.contextOpen) {
+          store.contextOpen = false
+          store.refresh()
         } else if (narrow.matches && store.left) store.toggle('left')
         else if (store.directory) store.back()
         else if (store.expanded) {
@@ -243,9 +247,14 @@ function App({ store }: { store: Store }) {
             <ShareMenu store={store} />
             {accessOf(s) !== 'view' && (
               <button
-                className="context"
+                className={store.contextOpen ? 'context on' : 'context'}
                 aria-label="Edit shared context"
-                onClick={() => store.show('context')}
+                aria-expanded={store.contextOpen}
+                onClick={() => {
+                  store.contextOpen = !store.contextOpen
+                  store.modal = null
+                  store.refresh()
+                }}
               >
                 <BookOpen size={18} />
                 <span>Shared context</span>
@@ -280,7 +289,11 @@ function App({ store }: { store: Store }) {
         )}
         <div className="panes">
           <section id="conversation" aria-label="Conversation">
-            <Transcript key={s.id} store={store} />
+            {store.contextOpen ? (
+              <ContextPanel key={s.id} store={store} />
+            ) : (
+              <Transcript key={s.id} store={store} />
+            )}
             <Composer key={'composer' + s.id} store={store} />
           </section>
           <div

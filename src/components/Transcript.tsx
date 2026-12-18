@@ -1,3 +1,4 @@
+import { safeSources } from '../../core/search.ts'
 import { feedNudge, feedPin } from '../feed.ts'
 import { inlineRuns, shapeReply, streamingParts } from '../prose.ts'
 import { accessOf, greeting } from '../session.ts'
@@ -5,12 +6,34 @@ import { memo, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { Markdown } from './Markdown.ts'
 export { Markdown } from './Markdown.ts'
 import { CornerDownRight, SlidersHorizontal, BookOpen } from 'lucide-react'
-import type { Turn } from '../../core/types.ts'
+import type { Source, Turn } from '../../core/types.ts'
 import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
 import { Button } from './ui/button'
 import { AttachmentList } from './Attachments'
 import { MessageMenu } from './MessageMenu'
+function roundSources(store: Store, turn?: Turn) {
+  const messages = store.session.messages
+  const start = turn ? messages.findIndex((item) => item.id === turn.id) - 1 : messages.length - 1
+  for (let i = start; i >= 0; i--) {
+    if (messages[i].author === 'You') return safeSources(messages[i].sources)
+  }
+  return []
+}
+function Sources({ sources }: { sources: Source[] }) {
+  if (!sources.length) return null
+  return (
+    <ul className="sources">
+      {sources.map((item) => (
+        <li key={item.url}>
+          <a href={item.url} target="_blank" rel="noreferrer noopener" title={item.snippet}>
+            {item.title}
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+}
 function speaker(turn: Turn, store: Store) {
   const guest = turn.author === 'You' && !!turn.byId && turn.byId !== store.db.user
   return guest ? turn.by || 'Guest' : turn.author
@@ -96,6 +119,7 @@ const Message = memo(function Message({
             <Markdown text={shapeReply(m.text)} />
           </div>
         )}
+        {m.author !== 'You' && <Sources sources={roundSources(store, m)} />}
         {m.error && (
           <p className="error-turn" role="status">
             Reply failed · {m.error}
@@ -174,6 +198,7 @@ function LiveReply({
           {done && <Markdown text={shapeReply(done)} session={store.session} />}
           <StreamTail text={tail} code={code} />
         </div>
+        <Sources sources={roundSources(store)} />
       </div>
     </article>
   )

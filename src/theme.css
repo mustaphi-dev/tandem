@@ -29,6 +29,8 @@
     .session > button:first-child,
     .basic,
     .context,
+    .sources a,
+    .context-files li,
     .title,
     .prose,
     .prose strong,
@@ -55,6 +57,14 @@
   background: var(--field);
   color: var(--ink);
   border-color: var(--stroke);
+}
+[data-theme='dark'] :is(.sources a, .context-files li, .context-drop) {
+  border-color: var(--stroke);
+  color: var(--ink);
+}
+[data-theme='dark'] .writebar .web.on {
+  color: var(--ink);
+  background: var(--hover);
 }
 [data-theme='dark'] .pick-filter input,
 [data-theme='dark'] .pick-filter input:focus {
