@@ -1,4 +1,4 @@
-import { useLayoutEffect, useEffect, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useEffect, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   BookOpen,
@@ -18,6 +18,7 @@ import { openWorkspace } from './storage.ts'
 import { accessToken, currentUser, signOut } from './account.ts'
 import { onSessionEnded, request } from './openrouter.ts'
 import { AuthPage } from './components/AuthPage'
+import { takeIdea } from './idea.ts'
 import { mountWelcome } from './welcome.js'
 import { panelShortcut, searchShortcut } from './shortcuts.js'
 import { splitController } from './split.js'
@@ -142,17 +143,18 @@ function App({ store }: { store: Store }) {
       panes: document.querySelector('.panes'),
       onResize: () => {},
     })
-    mountWelcome({
+    const unmount = mountWelcome({
       title: () => store.pageTitle + ' · Tandem',
       home: () => store.show(null),
       open: store.openRoute,
-      begin: (text: string) => store.create(text),
+      defaults: () => ({
+        defaultMode: store.db.defaults.mode,
+        families: [...new Set(store.pool.team.map((agent) => agent.family))],
+      }),
+      begin: store.create,
     })
-    const pending = sessionStorage.getItem('tandem.pending')
-    if (pending) {
-      sessionStorage.removeItem('tandem.pending')
-      store.create(pending)
-    }
+    const pending = takeIdea(sessionStorage)
+    if (pending) store.create(pending.text, pending.mode)
     const narrow = matchMedia('(max-width:1080px)'),
       small = matchMedia('(max-width:820px)')
     narrow.onchange = () => {
@@ -205,6 +207,7 @@ function App({ store }: { store: Store }) {
     addEventListener('keydown', search, true)
     addEventListener('keydown', keys)
     return () => {
+      unmount()
       removeEventListener('keydown', search, true)
       removeEventListener('keydown', keys)
     }
@@ -313,18 +316,22 @@ function App({ store }: { store: Store }) {
 }
 // Signed-out visitors see the landing page; the workspace route shows sign-in.
 function SignedOut({ token }: { token: string | null }) {
+  const [active, setActive] = useState(false)
+  const [resetToken, setResetToken] = useState(token)
   useLayoutEffect(() => {
-    mountWelcome({
+    return mountWelcome({
       signedOut: true,
       title: () => 'Sign in · Tandem',
-      home: () => {},
-      open: () => {},
-      begin: (text: string) => text && sessionStorage.setItem('tandem.pending', text),
+      home: () => {
+        setResetToken(null)
+        setActive(false)
+      },
+      open: () => setActive(true),
     })
   }, [])
   return (
     <div id="workspace">
-      <AuthPage token={token} onSignedIn={() => location.reload()} />
+      {active && <AuthPage token={resetToken} onSignedIn={() => location.reload()} />}
     </div>
   )
 }

@@ -49,8 +49,8 @@ export function arrange({ width: w, height: h, top, bottom, nav, boxWidth }: Sta
     return set
   }
   if (w < 720) {
-    const upper = Math.min(w / 476, (above - 22) / 185)
-    const lower = Math.min(w / 495, (below - 42) / 238)
+    const upper = Math.min(w / 520, (above - 22) / 185)
+    const lower = Math.min(w / 532, (below - 42) / 238)
     const y1 = nav + above * 0.51,
       y2 = bottom + (below - 28) * 0.5
     if (upper > 0.24) {
@@ -83,12 +83,12 @@ export function arrange({ width: w, height: h, top, bottom, nav, boxWidth }: Sta
   }
 
   // Give portrait tablets more horizontal room for each workgroup.
-  const s = Math.min(w / (w < h ? 1070 : 1320), h / 830, 1.55)
-  const left = w * 0.16,
+  const s = Math.min(w / (w < h ? 1190 : 1510), h / 960, 1.42)
+  const left = w * 0.17,
     right = w * 0.817
   const planSize = left + 135 * s + 24 > gutter ? Math.min(s, (above - 26) / 168) : s
   const focusSize = w - right + 102 * s + 24 > gutter ? Math.min(s, (above - 28) / 190) : s
-  const upper = Math.min(top - 84 * planSize - 12, Math.max(nav + 90 * planSize + 10, h * 0.205))
+  const upper = Math.min(top - 84 * planSize - 12, Math.max(nav + 90 * planSize + 10, h * 0.225))
   const lower = Math.min(h - 132 * s - 12, Math.max(h * 0.775, bottom + 103 * s + 12))
   const focusY = Math.max(nav + 90 * focusSize + 8, Math.min(h * 0.26, top - 102 * focusSize - 10))
   place('planning', left, upper, planSize)

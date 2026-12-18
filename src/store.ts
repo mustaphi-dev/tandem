@@ -349,12 +349,13 @@ export class Store {
     void this.poll()
     requestAnimationFrame(() => document.getElementById('input')?.focus({ preventScroll: true }))
   }
-  create = (text = '') => {
+  create = (text = '', mode?: string) => {
     let s = this.db.sessions.find(isUntouched)
     if (!s) {
       s = newSession(this.db.defaults)
       this.db.sessions.unshift(s)
     }
+    if (mode) applyDefaults(s, { ...this.db.defaults, mode })
     this.use(s)
     if (text) {
       this.input(text)
