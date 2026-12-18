@@ -187,7 +187,6 @@ export function Composer({ store }: { store: Store }) {
   const items = range
     ? candidates(pool, range.query).filter((a) => a.handle !== 'all' || s.team.length)
     : []
-  const slashItems = slash ? commandChoices(slash.query) : []
   const { keys, unknown } = route({ ...s, setup: pool.setup }, s.input)
   const label =
     unknown.length && !range

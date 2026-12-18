@@ -21,11 +21,6 @@ export function helpRows(modifier) {
       'This message',
       'Start with /co-create, /parallel, /critique, or /handoff. It applies to that message only.',
     ],
-    [
-      'Slash',
-      'This message',
-      'Start with /co-create, /parallel, /critique, or /handoff. It applies to that message only.',
-    ],
     ['MessagesSquare', 'Feedback', 'Use a reply’s ••• menu to ask for a critique.'],
     ['FilePenLine', 'Synthesis', 'Collect replies, edit the draft and save a version.'],
   ]
