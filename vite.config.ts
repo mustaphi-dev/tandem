@@ -1,11 +1,57 @@
-import { createRequire } from 'node:module'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import { defineConfig } from 'vite'
 import { getRequestListener } from '@hono/node-server'
 import { localRuntime } from './server/local.ts'
 import { api } from './server/api.ts'
-const require = createRequire(path.join(process.cwd(), 'package.json'))
 const env = (name: string) => JSON.stringify(process.env[name] ?? '')
+const packageFiles = new Map<string, Record<string, unknown> | null>()
+function packageFile(name: string) {
+  if (packageFiles.has(name)) return packageFiles.get(name) || null
+  const file = path.join(process.cwd(), 'node_modules', name, 'package.json')
+  let parsed: Record<string, unknown> | null = null
+  if (existsSync(file)) {
+    try {
+      parsed = JSON.parse(readFileSync(file, 'utf8'))
+    } catch {
+      parsed = null
+    }
+  }
+  packageFiles.set(name, parsed)
+  return parsed
+}
+function exportFile(value: unknown, server: boolean): string | undefined {
+  if (typeof value === 'string') return value
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return
+  const record = value as Record<string, unknown>
+  for (const key of server ? ['node', 'import', 'default', 'require'] : ['browser', 'import', 'module', 'default']) {
+    if (!(key in record)) continue
+    const found = exportFile(record[key], server)
+    if (found) return found
+  }
+}
+// Amplify's fresh install leaves packages where Vite's resolver cannot see them.
+// Point each import at the installed file, following links out of the project cache.
+function installed(source: string, server: boolean) {
+  const parts = source.split('/')
+  const name = source.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0]
+  const sub = parts.slice(source.startsWith('@') ? 2 : 1).join('/')
+  if (!name || name === '.' || name === '..') return
+  const pkg = packageFile(name)
+  if (!pkg) return
+  const exports = pkg.exports as Record<string, unknown> | undefined
+  const rel =
+    (exports && exportFile(exports[sub ? './' + sub : '.'], server)) ||
+    (!sub && (pkg.module || pkg.main))
+  if (typeof rel !== 'string') return
+  const full = path.resolve(process.cwd(), 'node_modules', name, rel)
+  if (!existsSync(full)) return
+  try {
+    return realpathSync(full)
+  } catch {
+    return full
+  }
+}
 export default defineConfig(({ isSsrBuild }) => ({
   // The server bundle needs no copy of public/.
   publicDir: isSsrBuild ? false : 'public',
@@ -18,16 +64,12 @@ export default defineConfig(({ isSsrBuild }) => ({
   },
   plugins: [
     {
-      name: 'radix-resolve',
+      name: 'installed-resolve',
       enforce: 'pre',
       resolveId(source: string) {
-        if (!source.startsWith('@radix-ui/') && !source.startsWith('@aws-amplifygen3/')) return null
-        try {
-          const resolved = require.resolve(source)
-          return resolved.includes(`${path.sep}node_modules${path.sep}`) ? resolved : null
-        } catch {
+        if (!source || source.includes('?') || source.includes('#') || source.startsWith('.') || source.startsWith('/') || source.startsWith('\0'))
           return null
-        }
+        return installed(source, isSsrBuild) || null
       },
     },
     {
