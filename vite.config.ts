@@ -67,9 +67,12 @@ export default defineConfig(({ isSsrBuild }) => ({
       name: 'installed-resolve',
       enforce: 'pre',
       resolveId(source: string) {
+        // The server bundle must keep Node packages external. Forcing their files
+        // inlines pg's circular imports and the process dies before it can listen.
+        if (isSsrBuild) return null
         if (!source || source.includes('?') || source.includes('#') || source.startsWith('.') || source.startsWith('/') || source.startsWith('\0'))
           return null
-        return installed(source, isSsrBuild) || null
+        return installed(source, false) || null
       },
     },
     {

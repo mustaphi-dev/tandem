@@ -183,6 +183,9 @@ button.note{justify-content:flex-start;max-width:100%;min-width:0;padding:2px 6p
 .doc-buttons .iconbtn{width:42px;padding:0}
 .empty,#doc-body:has(.blank-doc){display:flex;flex-direction:column}
 .intro,.blank-doc{margin:auto;text-align:center;padding:25px;max-width:580px}
+.gate{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;text-align:center;background:var(--paper)}
+.gate h1{font-size:clamp(1.5rem,2.3vw,2rem);font-weight:640;letter-spacing:-.048em;margin:0}
+.gate p{color:var(--muted);line-height:1.5;margin:0 0 12px;max-width:28rem}
 .intro h1{font-size:clamp(1.5rem,2.3vw,2rem);font-weight:640;letter-spacing:-.048em;margin:18px 0 10px}
 .intro p,.blank-doc p{color:var(--muted);line-height:1.58;margin:0 auto 20px;max-width:430px}
 .blank-doc .basic{color:var(--accent)}

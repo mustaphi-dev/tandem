@@ -385,13 +385,15 @@ async function start() {
     if (joined) store.toast(joined)
   } catch (e) {
     root.render(
-      <section className="intro">
+      <section className="gate">
         <h1>Unable to open Tandem</h1>
-        <p>{(e as Error).message}</p>
-        <Button onClick={() => location.reload()}>Retry</Button>{' '}
-        <Button variant="outline" onClick={() => void signOut().finally(() => location.reload())}>
-          Sign out
-        </Button>
+        <p>The workspace didn’t respond. {(e as Error).message}</p>
+        <div>
+          <Button onClick={() => location.reload()}>Retry</Button>{' '}
+          <Button variant="outline" onClick={() => void signOut().finally(() => location.reload())}>
+            Sign out
+          </Button>
+        </div>
       </section>,
     )
   }
