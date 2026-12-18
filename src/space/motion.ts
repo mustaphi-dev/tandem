@@ -31,6 +31,16 @@ export function heading(frame: WalkFrame) {
   return Math.tanh(4 * Math.sin(frame.yaw))
 }
 
+// The writer's left-to-right stroke runs right-to-left on screen.
+// Lift the wrist at the end of the line before starting another.
+export function penTip(time: number) {
+  const phase = (time % 3.2) / 3.2
+  const writing = phase < 0.6
+  const progress = writing ? phase / 0.6 : 1 - ease((phase - 0.6) / 0.4)
+  const lift = writing ? 1.35 * Math.sin(progress * 8 * Math.PI) : -3 * Math.sin(progress * Math.PI)
+  return { x: -3 - 10 * progress, y: 24 + 2.1 * progress + lift }
+}
+
 function actor(node: SVGGElement, index: number) {
   const find = (key: string) => node.querySelector<SVGGElement>('[data-' + key + ']')
   const all = (key: string) => Array.from(node.querySelectorAll<SVGElement>('[data-' + key + ']'))
@@ -39,7 +49,9 @@ function actor(node: SVGGElement, index: number) {
     [left, right] = all('eye')
   const grip = find('grip'),
     gesture = find('gesture'),
-    pencil = find('pencil')
+    pointerStick = find('pointer'),
+    pencil = find('pencil'),
+    forearm = find('forearm')
   const shadow = find('shadow'),
     feet = all('foot')
   const { job, agent } = node.dataset
@@ -74,19 +86,28 @@ function actor(node: SVGGElement, index: number) {
     const distance = Math.hypot(dx, dy)
     const attention = pointer && !privacy ? ease(clamp(1 - (distance - 75) / 185)) : 0
     const focus = Math.max(57, distance)
-    const across = frame ? dir * 0.74 : home * 0.82 + glance * (studying ? 0.19 : 0.12)
-    const down = frame
-      ? -0.07
-      : studying
-        ? 0.49 + 0.09 * breath
-        : -0.16 + 0.24 * Math.sin(time * 0.71 + seed)
+    const pen = pencil && forearm ? penTip(time) : null
+    const across = pen
+      ? pen.x / 16
+      : frame
+        ? dir * 0.74
+        : home * 0.82 + glance * (studying ? 0.19 : 0.12)
+    const down = pen
+      ? 0.81
+      : frame
+        ? -0.07
+        : studying
+          ? 0.49 + 0.09 * breath
+          : -0.16 + 0.24 * Math.sin(time * 0.71 + seed)
     const influence = attention * (frame ? 0.22 * Math.abs(dir) : 1)
     const response = dt ? 1 - Math.exp(-dt * 10) : 1
     horizontal += (across * (1 - influence) + (dx / focus) * influence - horizontal) * response
     vertical += (down * (1 - influence) + (dy / focus) * influence - vertical) * response
     const pose = face(horizontal, vertical, dt || privacy ? blink(time, index, privacy) : 1)
     const offset = headphones ? pose.x * 0.62 - 2 : pose.x
-    move(eyes, `translate(${offset} ${pose.y}) scale(${pose.spread} ${pose.open})`)
+    // The laptop is stationary while the agent leans over the keyboard.
+    const gazeY = job === 'type' ? Math.min(3, pose.y) : pose.y
+    move(eyes, `translate(${offset} ${gazeY}) scale(${pose.spread} ${pose.open})`)
     move(left, `translate(-10 0) scale(${pose.left} 1) translate(10 0)`)
     move(right, `translate(10 0) scale(${pose.right} 1) translate(-10 0)`)
     const bob = floating ? 3.4 * breath : 1.05 * breath - height * 3.6
@@ -97,19 +118,23 @@ function actor(node: SVGGElement, index: number) {
     )
     if (shadow) move(shadow, `scale(${0.97 + bob * 0.014} 1)`)
     if (gesture) {
-      const point = job === 'present'
       const wave =
         Math.sin(time * 9 + seed) *
         Math.max(attention, clamp(2.8 * Math.sin(time * 1.36 + seed) - 1.7))
-      move(
-        gesture,
-        point ? `rotate(${Math.sin(time * 1.8) * 12} 30 6)` : `rotate(${wave * 19} -42 6)`,
-      )
+      move(gesture, `rotate(${wave * 19} -42 6)`)
     }
     if (grip)
       move(grip, `translate(${dir * 8} ${breath * 0.95}) rotate(${-turn * 0.63 + 1.8 * glance})`)
-    if (pencil)
-      move(pencil, `translate(${Math.sin(11 * time + seed) * 3} ${Math.cos(8 * time) * 1.2})`)
+    if (pointerStick) {
+      // Pause on the idea and the draft, pivoting at the presenter’s wrist.
+      const angle = 14 + 31 * Math.tanh(2.8 * Math.sin(1.1 * time - 1))
+      move(pointerStick, `rotate(${angle} 55 -6)`)
+    }
+    if (pen && pencil && forearm) {
+      const { x, y } = pen
+      move(pencil, `translate(${x} ${y})`)
+      forearm.setAttribute('d', `M28 7Q38 27 ${x + 15} ${y - 8}`)
+    }
     for (const [i, foot] of feet.entries()) {
       const side = i === 0 ? -1 : 1
       const step = frame?.feet[i]

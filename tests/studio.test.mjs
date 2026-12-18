@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { arrange, walk } from '../src/studio.ts'
-import { blink, face, heading } from '../src/space/motion.ts'
+import { blink, face, heading, penTip } from '../src/space/motion.ts'
 import { createServer } from 'vite'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { readFileSync } from 'node:fs'
@@ -125,6 +125,28 @@ test('the outer eye narrows as an agent turns and the gaze stays inside the face
   assert.equal(blink(3.25, 0, false), 1)
 })
 
+test('the pen writes from the agent’s left and stays behind the pad during the return stroke', () => {
+  // Intersect each tip position with the projected backing, away from the edges.
+  const corners = [
+    [-37, 14],
+    [-3, 7],
+    [13, 34],
+    [-21, 41],
+  ]
+  let previous = penTip(0)
+  for (let i = 1; i <= 384; i++) {
+    const current = penTip(i / 60)
+    for (const [j, [x, y]] of corners.entries()) {
+      const [endX, endY] = corners[(j + 1) % 4]
+      assert.ok((endX - x) * (current.y - y) > (endY - y) * (current.x - x))
+    }
+    assert.ok(Math.hypot(current.x - previous.x, current.y - previous.y) < 0.5)
+    previous = current
+  }
+  assert.ok(penTip(1.9).x < penTip(0).x)
+  assert.deepEqual(previous, penTip(0))
+})
+
 test('the SVG stage, sign-in portrait and logo have their own animatable parts', async (t) => {
   const vite = await createServer({
     configFile: false,
@@ -140,6 +162,8 @@ test('the SVG stage, sign-in portrait and logo have their own animatable parts',
     for (const id of Object.keys(layout)) assert.ok(stations[id], id)
   }
   const artwork = renderToStaticMarkup(Object.values(stations))
+  assert.match(renderToStaticMarkup(stations.planning), /data-pencil=.*data-clipboard-back=/)
+  assert.doesNotMatch(renderToStaticMarkup(stations.editor), /data-pencil=/)
   for (const [svg, count] of [
     [artwork, 12],
     [renderToStaticMarkup(Portrait()), 3],

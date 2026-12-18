@@ -3,7 +3,7 @@ import * as Menu from '@radix-ui/react-dropdown-menu'
 import {
   ArrowRight,
   Check,
-  ChevronDown,
+  ChevronUp,
   GitMerge,
   Pause,
   Play,
@@ -30,12 +30,12 @@ function ModeMenu({ mode, choose }: { mode: string; choose: (mode: string) => vo
     <Menu.Root modal={false}>
       <Menu.Trigger className="idea-mode" aria-label={'Collaboration mode, ' + mode}>
         {mode}
-        <ChevronDown size={15} aria-hidden />
+        <ChevronUp size={15} aria-hidden />
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Content
           className="idea-modes"
-          side="bottom"
+          side="top"
           align="start"
           sideOffset={10}
           collisionPadding={12}

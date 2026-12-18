@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Laptop } from './Furniture'
 
 const ink = '#201e2b'
 const violet = '#7045ef'
@@ -49,7 +50,8 @@ const shapes = {
     />
   ),
 }
-type Job = 'present' | 'note' | 'type' | 'read' | 'carry' | 'mail' | 'wave' | 'talk' | 'listen'
+type Job =
+  'present' | 'note' | 'deliver' | 'type' | 'read' | 'carry' | 'mail' | 'wave' | 'talk' | 'listen'
 type Shape = keyof typeof shapes
 
 function Arm({ d, children }: { d: string; children?: ReactNode }) {
@@ -61,16 +63,53 @@ function Arm({ d, children }: { d: string; children?: ReactNode }) {
   )
 }
 
-export function Laptop({ x = 0, y = 10, scale = 1 }: { x?: number; y?: number; scale?: number }) {
+// Facing the writer, the paper and the pen tip are behind the backing.
+// Keep the supporting fingers in front of the lower edge.
+function Clipboard({ writing }: { writing: boolean }) {
   return (
-    <g transform={`translate(${x} ${y}) scale(${scale})`}>
-      <path fill="#777492" d="M-29 29H32Q33 34 29 34H-32Q-38 34-38 31V29Z" />
-      <g transform="skewX(-8)">
-        <rect x="-23" y="-2" rx="3.5" width="57" height="33" fill="#9999BF" />
-        <rect x="-21" y="-2" rx="3.5" width="56" height="32" fill="#C5C6E4" />
-        <image x="-1" y="7" width="16" height="16" href="/assets/mark.svg?v=3" />
+    <>
+      <Arm d={writing ? 'M-27 9Q-45 20-27 31' : 'M-28 8Q-42 26-19 26'} />
+      {writing ? (
+        <>
+          <path
+            data-forearm=""
+            stroke={ink}
+            strokeWidth="4.5"
+            strokeLinecap="round"
+            fill="none"
+            d="M28 7Q38 27 10 15"
+          />
+          <g data-pencil="" transform="translate(-5 24)">
+            <g transform="rotate(-31)">
+              <path d="M0 0L8-3.5V3.5Z" fill="#EFA971" />
+              <path d="M7-3.5H35V3.5H7Z" fill="#FFB51A" />
+              <path d="M7-2H34" stroke="#FFE076" strokeWidth="1.6" />
+              <rect x="33" y="-3.5" width="7" height="7" rx="2" fill="#FF6F6F" />
+              <rect x="31" y="-3.5" width="3" height="7" fill="#68617F" />
+              <ellipse cx="17" cy="1" rx="6.9" ry="6" />
+              <ellipse cx="14" cy="-2.3" rx="3.3" ry="3.4" />
+            </g>
+          </g>
+        </>
+      ) : (
+        <Arm d="M28 8Q42 26 19 26" />
+      )}
+      <g
+        data-clipboard-back=""
+        transform={writing ? 'matrix(.86 -.18 .43 .74 -12 24)' : 'translate(0 24) rotate(-6)'}
+      >
+        <rect x="-19" y="-19" width="40" height="38" rx="4" fill="#89522C" />
+        <rect x="-19" y="-20" width="37" height="37" rx="3" fill="#FFFCF4" />
+        <rect x="-20" y="-18" width="40" height="38" rx="4" fill="#B5743C" />
+        <rect x="-20" y="-18" width="39" height="36" rx="4" fill="#E9AD67" />
+        <path d="M-8-13V-19Q-8-21-6-21H-4A4 4 0 0 1 4-21H6Q8-21 8-19V-13Z" fill="#46415B" />
+        <rect x="-9" y="-17" width="18" height="5" rx="1.5" fill="#757089" />
+        <circle cx="-6" cy="-14.5" r="1.25" fill="white" />
+        <circle cx="6" cy="-14.5" r="1.25" fill="white" />
       </g>
-    </g>
+      <ellipse cx={writing ? -27 : -19} cy={writing ? 31 : 26} rx="6.1" ry="5.2" />
+      {!writing && <ellipse cx="19" cy="26" rx="6.1" ry="5.2" />}
+    </>
   )
 }
 
@@ -103,25 +142,6 @@ function Gear({ job }: { job: Job }) {
           />
           <path d="M-23-11L-4 3Q0 6 4 3L23-11" stroke="#BFB8ED" strokeWidth="2" fill="none" />
           <circle r="4.4" cy="3" fill={violet} />
-        </g>
-      )
-    case 'note':
-      return (
-        <g transform="translate(-8 23) rotate(12)">
-          <rect x="-17" y="-18" width="34" height="39" rx="4" fill="#6253AD" />
-          <rect x="-14" y="-14" width="28" height="32" rx="2" fill="#FFF" />
-          <rect x="-7" y="-20" width="14" height="9" rx="2" fill="#373456" />
-          <path
-            d="M-8-4H8M-8 2H8M-8 8H2"
-            fill="none"
-            stroke="#BEB4F5"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-          />
-          <g data-pencil="">
-            <path d="M5 7L20-13" stroke="#FFAE23" strokeWidth="4" />
-            <path d="M5 7L3 10" stroke={ink} strokeWidth="2" />
-          </g>
         </g>
       )
     case 'read':
@@ -160,13 +180,13 @@ function Gesture({ job }: { job: Job }) {
         <Arm d="M-31 7Q-49 9-43 24">
           <circle cx="-43" cy="24" r="4" />
         </Arm>
-        <g data-gesture="">
-          <Arm d="M29 6Q48 6 54-9">
-            <path d="M50-1L74-49" stroke={ink} strokeWidth="2.7" strokeLinecap="round" />
-            <circle cx="74" cy="-49" r="3.5" fill={violet} />
-            <circle cx="54" cy="-9" r="5" />
-          </Arm>
-        </g>
+        <Arm d="M29 7Q44 10 55-6">
+          <g data-pointer="" transform="rotate(-18 55 -6)">
+            <path d="M55 1V-46" stroke="#443C63" strokeWidth="2.8" strokeLinecap="round" />
+            <circle cx="55" cy="-46" r="3.5" fill={violet} />
+          </g>
+          <circle cx="55" cy="-6" r="5.8" />
+        </Arm>
       </>
     )
   if (job === 'wave' || job === 'talk')
@@ -188,7 +208,7 @@ function Gesture({ job }: { job: Job }) {
         </Arm>
       </>
     )
-  if (job === 'listen') return <Arm d="M22 6Q39 4 38 21" />
+  if (job === 'listen') return <Arm d="M22 6Q37 10 33 31" />
   return null
 }
 
@@ -238,17 +258,10 @@ export function Agent({
   seated = false,
 }: Props) {
   const floating = shape === 'ghost'
+  const clipboard = job === 'note' || job === 'deliver'
   const hands =
-    job === 'note'
-      ? [-23, 9]
-      : job === 'read'
-        ? [-33, 29]
-        : job === 'carry'
-          ? [-17, 31]
-          : job === 'mail'
-            ? [-19, 27]
-            : null
-  const eyeY = job === 'type' || job === 'note' ? -10 : hands ? -8 : 0
+    job === 'read' ? [-33, 29] : job === 'carry' ? [-17, 31] : job === 'mail' ? [-19, 27] : null
+  const eyeY = job === 'type' ? -13 : clipboard ? -10 : hands ? -8 : 0
   return (
     <g
       data-agent={shape}
@@ -285,6 +298,18 @@ export function Agent({
             </g>
           </g>
         </g>
+        {clipboard && <Clipboard writing={job === 'note'} />}
+        {job === 'type' && (
+          <>
+            {[-1, 1].map((side) => (
+              <g key={side} transform={`scale(${side} 1)`}>
+                <Arm d="M29 9Q42 24 26 24">
+                  <circle cx="26" cy="24" r="5" />
+                </Arm>
+              </g>
+            ))}
+          </>
+        )}
         {hands && (
           <g data-grip="">
             {hands.map((hand, i) => (
@@ -292,18 +317,12 @@ export function Agent({
             ))}
             <Gear job={job} />
             {hands.map((hand, i) => (
-              <ellipse
-                key={i}
-                cx={hand}
-                cy={i === 1 && job === 'note' ? 23 : 26}
-                rx="5.5"
-                ry="5.1"
-              />
+              <ellipse key={i} cx={hand} cy="26" rx="5.5" ry="5.1" />
             ))}
           </g>
         )}
       </g>
-      {job === 'type' && <Laptop x={look * 6} y={11} scale={0.95} />}
+      {job === 'type' && <Laptop y={36} scale={0.86} />}
     </g>
   )
 }
