@@ -61,3 +61,11 @@ test('the image cookie works for reads only', async (t) => {
   assert.equal((await identify(request({ cookie }))).owner, 'user-1')
   assert.equal((await identify(request({ cookie }, 'PUT'))).owner, '')
 })
+
+test('an unavailable signing key service does not end a valid session', async (t) => {
+  const { identify, sign } = await setup(t)
+  const signed = request({ authorization: 'Bearer ' + await sign() })
+  globalThis.fetch.mock.mockImplementationOnce(async () => new Response(null, { status: 503 }))
+  await assert.rejects(identify(signed), { code: 'ERR_JOSE_GENERIC' })
+  assert.equal((await identify(signed)).owner, 'user-1')
+})

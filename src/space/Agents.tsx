@@ -51,7 +51,8 @@ const shapes = {
   ),
 }
 type Job =
-  'present' | 'note' | 'deliver' | 'type' | 'read' | 'carry' | 'mail' | 'wave' | 'talk' | 'listen'
+  | 'present' | 'note' | 'deliver' | 'type' | 'read' | 'carry'
+  | 'mail' | 'wave' | 'talk' | 'listen' | 'connect'
 type Shape = keyof typeof shapes
 
 function Arm({ d, children }: { d: string; children?: ReactNode }) {

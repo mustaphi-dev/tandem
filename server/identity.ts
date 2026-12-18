@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, jwtVerify } from 'jose'
+import { createRemoteJWKSet, errors, jwtVerify } from 'jose'
 export type Identity = { owner: string; display: string }
 const anonymous: Identity = { owner: '', display: '' }
 // Read-only requests from <img> tags cannot send headers, so the client mirrors
@@ -24,7 +24,16 @@ export function identifier(backendUrl = process.env.AMPLIFY_BACKEND_URL || '') {
       const name = typeof payload.name === 'string' ? payload.name.trim() : ''
       const email = typeof payload.email === 'string' ? payload.email : ''
       return { owner: payload.sub, display: name || email.split('@')[0] || 'My workspace' }
-    } catch {
+    } catch (error) {
+      // Network and key-service failures do not invalidate a user's session.
+      if (
+        !(error instanceof errors.JOSEError) ||
+        error.code === 'ERR_JOSE_GENERIC' ||
+        error instanceof errors.JWKSTimeout ||
+        error instanceof errors.JWKSInvalid
+      ) {
+        throw error
+      }
       return anonymous
     }
   }

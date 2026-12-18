@@ -8,6 +8,8 @@ pg.types.setTypeParser(pg.types.builtins.INT8, Number)
 // branch through its relay; both log in as the admin role, which RLS does not filter.
 export async function postgres() {
   const pool = new pg.Pool({ ...(await createDatabaseConnector().pgConfig()), max: 5 })
+  // pg discards a disconnected idle client. An unhandled pool error would also exit Node.
+  pool.on('error', (error) => console.error('Tandem idle database connection lost', error.name))
   return database(drizzle({ client: pool }), async (queries) => {
     const client = await pool.connect()
     try {

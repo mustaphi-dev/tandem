@@ -1,4 +1,4 @@
-import { request, refreshAccount } from './openrouter.ts'
+import { request, refreshAccount, RequestError } from './openrouter.ts'
 import {
   builtin,
   type Settings,
@@ -124,6 +124,18 @@ export function applyShared(
     delete s.draftCover
   }
 }
+// Only repeat the initial read. Invites, writes and paid model calls must never be replayed.
+async function workspaceSnapshot() {
+  const read = () => request('workspace', undefined, AbortSignal.timeout(20000))
+  try {
+    return await read()
+  } catch (error) {
+    if (!(error instanceof RequestError) || ![502, 503, 504].includes(error.status)) throw error
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+    return read()
+  }
+}
+
 export async function openWorkspace() {
   const {
     display,
@@ -137,16 +149,18 @@ export async function openWorkspace() {
     records: RecordData[]
     memberships?: Membership[]
     hosted?: boolean
-  } = await (await request('workspace')).json()
+  } = await (await workspaceSnapshot()).json()
   const settings = records.find((row) => row.id === 'settings')?.metadata
   const sessions = records
     .filter((row) => row.id !== 'settings')
     .map(({ metadata, id, messages, versions }) => ({ ...metadata, id, messages, versions }) as Session)
   const prefs = preferences(settings)
   if (!sessions.length) sessions.push(newSession(prefs.defaults))
+  const extras = AbortSignal.timeout(15000)
   const joined = await Promise.allSettled(
     memberships.map(async (m) => {
-      const data: SharedData = await (await request(sharedPath(m.owner, m.session))).json()
+      const response = await request(sharedPath(m.owner, m.session), undefined, extras)
+      const data: SharedData = await response.json()
       const s = {
         ...guestFields(data),
         id: m.session,
@@ -178,7 +192,7 @@ export async function openWorkspace() {
     active: sessions.find((s) => s.id === current)?.id || sessions[0].id,
     user,
   }
-  await Promise.allSettled(db.accounts.map((a) => refreshAccount(a.id)))
+  await Promise.allSettled(db.accounts.map((a) => refreshAccount(a.id, extras)))
   seedLibrary(db.library)
   prepareWorkspace(db)
   for (const s of sessions) if (isUntouched(s)) applyDefaults(s, prefs.defaults)

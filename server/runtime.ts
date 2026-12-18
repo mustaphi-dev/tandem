@@ -1,0 +1,42 @@
+import { api, sessionEnded } from './api.ts'
+import { identifier, type Identity } from './identity.ts'
+import { postgres } from './postgres.ts'
+
+type Options = {
+  hosted: boolean
+  secret: () => string
+  connect?: typeof postgres
+  identify?: (request: Request) => Promise<Identity>
+}
+
+// Start listening before contacting Amplify. Share initialization across concurrent
+// requests, but never cache a failed credential lookup for the life of the process.
+export function createApiHandler({ hosted, secret, connect = postgres, identify }: Options) {
+  let database: ReturnType<typeof connect> | undefined
+  return async (request: Request) => {
+    let stage = 'identity'
+    try {
+      if (!identify) {
+        if (!process.env.AMPLIFY_BACKEND_URL) throw new Error('Missing backend URL')
+        identify = identifier()
+      }
+      const user = await identify(request)
+      if (!user.owner) return sessionEnded()
+      stage = 'database'
+      database ??= connect().catch((error) => {
+        database = undefined
+        throw error
+      })
+      const db = await database
+      stage = 'request'
+      return await api.fetch(request, { ...user, db, hosted, secret: secret() })
+    } catch (error) {
+      // Amplify errors can contain connection details. Only log the stage and error type.
+      console.error('Tandem API unavailable', stage, error instanceof Error ? error.name : 'Error')
+      return Response.json(
+        { error: 'Tandem is temporarily unavailable.' },
+        { status: 503, headers: { 'Cache-Control': 'no-store', 'Retry-After': '2' } },
+      )
+    }
+  }
+}

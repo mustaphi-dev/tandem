@@ -9,10 +9,24 @@ const [url, key] = (() => {
     return ['', '']
   }
 })()
-export const backend = () => (client ??= createClient(url, key))
+// The session check precedes /api/workspace. A stalled identity service must also time out.
+export const backend = () =>
+  (client ??= createClient(url, key, {
+    global: {
+      fetch(input, init) {
+        const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined)
+        const limit = AbortSignal.timeout(20000)
+        return globalThis.fetch(input, {
+          ...init,
+          signal: signal ? AbortSignal.any([signal, limit]) : limit,
+        })
+      },
+    },
+  }))
 export type User = { id: string; email?: string; name?: string | null }
 export async function currentUser(): Promise<User | null> {
-  const { data } = await backend().auth.getSession()
+  const { data, error } = await backend().auth.getSession()
+  if (error && error.status !== 401) throw error
   return data?.session?.user || null
 }
 // The API verifies this 15-minute JWT on every request. Image requests cannot send
@@ -21,7 +35,8 @@ let cached = { token: '', until: 0 }
 export async function accessToken() {
   if (!url) return ''
   if (Date.now() < cached.until) return cached.token
-  const { data } = await backend().auth.token()
+  const { data, error } = await backend().auth.token()
+  if (error && error.status !== 401) throw error
   const token = data?.token || ''
   cached = { token, until: token ? Date.now() + 12 * 60000 : 0 }
   const secure = location.protocol === 'https:' ? '; Secure' : ''
@@ -33,7 +48,8 @@ export async function accessToken() {
 export async function signOut() {
   cached = { token: '', until: 0 }
   document.cookie = 'tandem_token=; Path=/api; Max-Age=0'
-  await backend().auth.signOut()
+  const { error } = await backend().auth.signOut()
+  if (error && error.status !== 401) throw error
 }
 const messages: Record<string, string> = {
   INVALID_EMAIL_OR_PASSWORD: 'That email and password don’t match an account.',

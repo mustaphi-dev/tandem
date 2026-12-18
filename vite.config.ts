@@ -3,7 +3,6 @@ import path from 'node:path'
 import { defineConfig } from 'vite'
 import { getRequestListener } from '@hono/node-server'
 import { localRuntime } from './server/local.ts'
-import { api } from './server/api.ts'
 const env = (name: string) => JSON.stringify(process.env[name] ?? '')
 const packageFiles = new Map<string, Record<string, unknown> | null>()
 function packageFile(name: string) {
@@ -78,12 +77,7 @@ export default defineConfig(({ isSsrBuild }) => ({
     {
       name: 'tandem-api',
       configureServer(server) {
-        // Connect on first use so the client still loads while the local backend starts.
-        let local: ReturnType<typeof localRuntime> | undefined
-        const listener = getRequestListener(
-          async (req) => api.fetch(req, await (await (local ??= localRuntime()))(req)),
-          { overrideGlobalObjects: false },
-        )
+        const listener = getRequestListener(localRuntime(), { overrideGlobalObjects: false })
         server.middlewares.use((req, res, next) => {
           if (req.url?.startsWith('/api/')) return void listener(req, res)
           next()
