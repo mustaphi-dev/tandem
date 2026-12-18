@@ -128,10 +128,8 @@ export function arrange({ width: w, height: h, top, bottom, nav, boxWidth }: Sta
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const random = (lo: number, high: number) => mix(lo, high, Math.random())
-// Screen x is ground x. A unit along ground z travels only sin(elevation)
-// in screen y under the workshop's orthographic camera.
-export const elevation = 0.366
-export const sinPitch = Math.sin(elevation)
+// Foreshorten steps into the page to match the illustrated floor.
+const sinPitch = Math.sin(0.366)
 type Foot = Point & { yaw: number; lift: number; pitch: number }
 export type WalkFrame = Point & { yaw: number; facing: number; stride: number; feet: Foot[] }
 type Stance = Point & { yaw: number }
