@@ -65,7 +65,10 @@ export const Markdown = memo(function Markdown({ text: body, session }: { text: 
     ReactMarkdown,
     {
       remarkPlugins: [gfm],
-      rehypePlugins: [rehypeRaw, [rehypeSanitize, { ...defaultSchema, tagNames: [...(defaultSchema.tagNames || []), 'br'] }]],
+      rehypePlugins: [
+        [rehypeRaw, { tagfilter: true }],
+        [rehypeSanitize, { ...defaultSchema, tagNames: [...(defaultSchema.tagNames || []), 'br'] }],
+      ],
       components,
     },
     body,

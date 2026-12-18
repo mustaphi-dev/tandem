@@ -183,7 +183,6 @@ export function Composer({ store }: { store: Store }) {
   const [range, setRange] = useState<Range | null>(null),
     [slash, setSlash] = useState<Range | null>(null),
     [index, setIndex] = useState(0)
-  const slashItems = slash ? commandChoices(slash.query) : []
   const items = range
     ? candidates(pool, range.query).filter((a) => a.handle !== 'all' || s.team.length)
     : []
