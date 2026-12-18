@@ -146,12 +146,6 @@
   border: 1px solid var(--stroke);
   padding: 5px;
 }
-.streaming {
-  padding-top: 12px;
-}
-.streaming .prose {
-  white-space: pre-wrap;
-}
 .error-turn,
 .hub-error {
   color: #ae323e;

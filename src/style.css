@@ -87,10 +87,10 @@ kbd{font:500 .78rem Inter,sans-serif;color:#797985;border:1px solid #dedee6;bord
 .mode svg:last-child{color:#69697b}
 #tools .basic{margin-right:-9px}
 #feed,#doc-body{flex:1;min-height:0;overflow-y:auto;overflow-wrap:anywhere;overscroll-behavior:contain;outline-offset:-3px}
+#feed{overflow-anchor:none}
 .stream,#composer{max-width:900px;margin:auto;width:100%;padding-inline:var(--pad)}
 .stream{padding-top:27px;padding-bottom:27px}
-.message{display:flex;gap:12px;position:relative}
-.message:not(:last-child){padding-bottom:22px}
+.message{display:flex;gap:12px;position:relative;padding-bottom:22px}
 .message:not(:last-child):after{content:'';position:absolute;top:36px;left:13.5px;bottom:6px;width:1px;background:#e6e6ef}
 .message>.avatar{width:26px;height:26px;font-size:10px}
 .message-content{flex:1;min-width:0}
@@ -112,7 +112,7 @@ button.note{justify-content:flex-start;max-width:100%;min-width:0;padding:2px 6p
 .replies{justify-content:flex-start;color:#785bd3;font-size:.78rem;font-weight:520;margin-top:8px;padding:2px 4px}
 .message.turn-mark .message-content{animation:turn-mark 1.8s ease;border-radius:10px}
 @keyframes turn-mark{0%,40%{background:var(--mark,#efeaff)}100%{background:transparent}}
-.typing{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:.9rem}
+.typing{display:inline-flex;align-items:center;gap:3px;margin-left:6px;vertical-align:middle}
 .typing i{width:4px;height:4px;display:inline-block;background:currentColor;border-radius:50%;margin-left:3px;animation:bounce 1s infinite}
 .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
 @keyframes bounce{50%{transform:translateY(-3px)}}

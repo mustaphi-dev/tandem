@@ -1,3 +1,4 @@
+import { feedNudge, feedPin } from '../feed.ts'
 import { accessOf, greeting } from '../session.ts'
 import { memo, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { Markdown } from './Markdown.ts'
@@ -121,19 +122,25 @@ function LiveReply({
   const agent = store.active?.steps.get(index)?.agent
   useLayoutEffect(() => {
     const el = document.getElementById('feed')
-    if (el && follow.current) el.scrollTop = el.scrollHeight
+    if (!el || !follow.current) return
+    const gap = el.scrollHeight - el.clientHeight - el.scrollTop
+    const nudge = feedNudge(gap)
+    if (nudge) el.scrollTop += nudge
   }, [text, follow])
   if (!agent) return null
   return (
     <article className="message streaming">
       <Avatar family={agent.family} />
       <div className="message-content">
-        <div className="typing" role="status">
-          {agent.handle} · Live{' '}
-          <span>
-            <i />
-            <i />
-            <i />
+        <div className="by">
+          <b>{agent.handle}</b>
+          <span className="live-badge">
+            Live
+            <span className="typing" role="status" aria-label="Writing">
+              <i />
+              <i />
+              <i />
+            </span>
           </span>
         </div>
         <div className="prose" aria-live="off">
@@ -149,9 +156,10 @@ export function Transcript({ store }: { store: Store }) {
     follow = useRef(true)
   const pending = [...(store.active?.steps.values() || [])]
   useLayoutEffect(() => {
-    const el = feed.current!
-    if (follow.current) el.scrollTop = el.scrollHeight
-  }, [s.messages.length, pending.map((item) => item.text.length).join(',')])
+    const el = feed.current
+    if (!el || !follow.current) return
+    el.scrollTop = el.scrollHeight
+  }, [s.messages.length])
   function jump(id: string) {
     const el = document.getElementById('turn-' + id)
     if (!el) return
@@ -182,7 +190,7 @@ export function Transcript({ store }: { store: Store }) {
         ref={feed}
         onScroll={(e) => {
           const el = e.currentTarget
-          follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100
+          follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < feedPin
         }}
         className={s.messages.length ? '' : 'empty'}
       >
