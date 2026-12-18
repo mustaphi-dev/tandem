@@ -69,3 +69,17 @@ test('an unavailable signing key service does not end a valid session', async (t
   await assert.rejects(identify(signed), { code: 'ERR_JOSE_GENERIC' })
   assert.equal((await identify(signed)).owner, 'user-1')
 })
+
+test('the signing key request uses the branch key without forwarding user credentials', async (t) => {
+  const { sign } = await setup(t)
+  const token = await sign()
+  const check = identifier(backend, 'test-branch-publishable-key')
+  const user = await check(request({ authorization: 'Bearer ' + token, cookie: 'tandem_token=' + token }))
+  assert.equal(user.owner, 'user-1')
+  const [url, options] = globalThis.fetch.mock.calls[0].arguments
+  assert.equal(url, backend + '/auth/jwks')
+  assert.equal(options.headers.get('apikey'), 'test-branch-publishable-key')
+  assert.equal(options.headers.has('authorization'), false)
+  assert.equal(options.headers.has('cookie'), false)
+  assert.equal(options.redirect, 'manual')
+})

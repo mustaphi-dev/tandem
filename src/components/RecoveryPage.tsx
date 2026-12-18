@@ -17,7 +17,13 @@ export function RecoveryPage({ signedIn, expired, retry }: Props) {
     ? ['You’re', 'offline.', 'Check your internet connection and try again.']
     : expired
       ? ['Session', 'expired.', 'Sign in again to open your workspace.']
-      : ['Can’t', 'connect.', 'Your workspace didn’t respond. Try again in a moment.']
+      : [
+          'Can’t',
+          'connect.',
+          signedIn
+            ? 'You’re signed in, but your workspace didn’t load.'
+            : 'Tandem didn’t respond. Try again in a moment.',
+        ]
   const login = expired && !offline
 
   useEffect(() => {
