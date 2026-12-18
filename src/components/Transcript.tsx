@@ -1,4 +1,5 @@
 import { feedNudge, feedPin } from '../feed.ts'
+import { inlineRuns, shapeReply, streamingParts } from '../prose.ts'
 import { accessOf, greeting } from '../session.ts'
 import { memo, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { Markdown } from './Markdown.ts'
@@ -92,7 +93,7 @@ const Message = memo(function Message({
         <AttachmentList items={m.attachments} session={store.session} />
         {m.text && (
           <div className="prose">
-            <Markdown text={m.text} />
+            <Markdown text={shapeReply(m.text)} />
           </div>
         )}
         {m.error && (
@@ -109,6 +110,31 @@ const Message = memo(function Message({
     </article>
   )
 })
+function StreamTail({ text, code }: { text: string; code: boolean }) {
+  if (!text) return null
+  if (code) {
+    const body = text.replace(/^```[^\n]*\n?/, '')
+    return (
+      <pre className="stream-code">
+        <code>{body}</code>
+      </pre>
+    )
+  }
+  const item = /^\s*(?:\d+\.|[-*])\s/.test(text)
+  return (
+    <span className={item ? 'stream-line item' : 'stream-line'}>
+      {inlineRuns(text).map((run, index) =>
+        run.kind === 'text' ? (
+          run.value
+        ) : run.kind === 'strong' ? (
+          <strong key={index}>{run.value}</strong>
+        ) : (
+          <code key={index}>{run.value}</code>
+        ),
+      )}
+    </span>
+  )
+}
 function LiveReply({
   store,
   index,
@@ -120,6 +146,7 @@ function LiveReply({
 }) {
   const text = useSyncExternalStore(store.watchStream, () => store.active?.steps.get(index)?.text ?? '')
   const agent = store.active?.steps.get(index)?.agent
+  const { done, tail, code } = streamingParts(text)
   useLayoutEffect(() => {
     const el = document.getElementById('feed')
     if (!el || !follow.current) return
@@ -144,7 +171,8 @@ function LiveReply({
           </span>
         </div>
         <div className="prose" aria-live="off">
-          <Markdown text={text} session={store.session} />
+          {done && <Markdown text={shapeReply(done)} session={store.session} />}
+          <StreamTail text={tail} code={code} />
         </div>
       </div>
     </article>

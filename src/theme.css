@@ -264,7 +264,7 @@
   background: var(--hover);
   color: var(--ink);
 }
-[data-theme='dark'] :is(.prose code, .prose pre, .file-chip, .change-actions button) {
+[data-theme='dark'] :is(.prose code, .prose pre, .stream-code, .file-chip, .change-actions button) {
   background: var(--hover);
   color: var(--ink);
   border-color: var(--stroke);

@@ -126,8 +126,17 @@
   white-space: pre;
 }
 .prose ol {
-  margin: 8px 0 14px;
-  padding-left: 26px;
+  margin: 8px 0 12px;
+  padding-left: 1.35em;
+}
+.prose ol > li {
+  margin-top: 10px;
+}
+.prose li > p {
+  margin: 0;
+}
+.prose li :is(ul, ol) {
+  margin: 4px 0 0;
 }
 .prose blockquote {
   border-left: 3px solid #d8cff8;

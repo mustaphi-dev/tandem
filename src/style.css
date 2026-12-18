@@ -100,13 +100,19 @@ kbd{font:500 .78rem Inter,sans-serif;color:#797985;border:1px solid #dedee6;bord
 .role{font-size:.76rem;letter-spacing:-.005em;padding:4px 8px;border-radius:6px;line-height:1.2;max-width:47%;overflow:hidden;text-overflow:ellipsis;display:block;font-weight:520}
 .role.GPT{color:#087c64;background:#e4f6ef}
 .role.Claude{color:#b9512d;background:#fff0e9}
-.prose{font-size:14px;line-height:1.55;color:#383843;font-weight:410;letter-spacing:-.011em;overflow-wrap:anywhere}
+.prose{font-size:14px;line-height:1.55;color:#383843;font-weight:410;letter-spacing:-.011em;overflow-wrap:break-word}
 .prose strong{font-weight:630;color:#23232e}
 .prose p+p{margin-top:10px}
-.prose ul{padding-left:23px;margin-top:8px}
-.prose li{padding-left:3px}
-.prose li+li{margin-top:3px}
+.prose ul,.prose ol{padding-left:1.35em;margin:8px 0 12px}
+.prose li{padding-left:0.2em}
+.prose ol>li{margin-top:10px}
+.prose ul>li+li{margin-top:4px}
+.prose li>p{margin:0}
+.prose li :is(ul,ol){margin:4px 0 0}
 .prose li::marker{font-size:.82em}
+.stream-line{display:block;white-space:pre-wrap}
+.stream-line.item{padding-left:1.35em}
+.stream-code{margin:8px 0;padding:12px 14px;border-radius:10px;background:#f6f6f9;white-space:pre-wrap;overflow:auto}
 .note{display:flex;align-items:center;gap:5px;color:#785bd3;font-size:.81rem;font-weight:490;margin:4px 0 8px}
 button.note{justify-content:flex-start;max-width:100%;min-width:0;padding:2px 6px 2px 2px;margin-left:-2px;white-space:nowrap}
 .replies{justify-content:flex-start;color:#785bd3;font-size:.78rem;font-weight:520;margin-top:8px;padding:2px 4px}
