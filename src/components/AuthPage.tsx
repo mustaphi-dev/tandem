@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, Eye, EyeOff, LoaderCircle } from 'lucide-react'
 import { backend, currentUser, describe } from '../account.ts'
+import { BrandMark } from './BrandMark'
+import { Greeting } from '../space/Workshop'
 import './auth.css'
 
 type View = 'signin' | 'signup' | 'forgot' | 'reset' | 'sent'
@@ -11,30 +13,6 @@ const copy = {
   forgot: ['Reset', 'password.', 'Send reset link'],
   reset: ['New', 'password.', 'Save password'],
   sent: ['Check your', 'inbox.', 'Back to sign in'],
-}
-
-function Greeting({ privacy }: { privacy: boolean }) {
-  const host = useRef<HTMLDivElement>(null)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    const controller = new AbortController()
-    const element = host.current!
-    void import('../space/greeting.ts')
-      .then(({ mountGreeting }) => {
-        if (!controller.signal.aborted) return mountGreeting(element, controller.signal)
-      })
-      .catch(() => setFailed(true))
-    return () => controller.abort()
-  }, [])
-  return (
-    <div
-      ref={host}
-      className="auth-art"
-      hidden={failed}
-      data-privacy={privacy}
-      aria-hidden="true"
-    />
-  )
 }
 
 // The password reset email links back here with ?token=.
@@ -145,7 +123,7 @@ export function AuthPage({ token, onSignedIn }: { token?: string | null; onSigne
     <section className="auth-page" aria-labelledby="auth-heading">
       <header className="auth-nav">
         <a className="wordmark" href="#" aria-label="Tandem home">
-          <img src="/assets/mark.svg" width={35} height={35} alt="" />
+          <BrandMark />
           Tandem
         </a>
       </header>

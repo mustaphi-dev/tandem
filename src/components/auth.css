@@ -29,16 +29,12 @@
   aspect-ratio: 360 / 296;
   pointer-events: none;
 }
-.auth-art canvas {
+.auth-art svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   display: block;
-}
-.auth-layout:has(.auth-art[hidden]) {
-  grid-template-columns: min(100%, 25rem);
-  justify-content: center;
 }
 .auth-form {
   min-width: 0;

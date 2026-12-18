@@ -189,7 +189,7 @@ export function Transcript({ store }: { store: Store }) {
         {!s.messages.length ? (
           <div className="intro">
             <h1>
-              <img src="/assets/mark.svg" alt="" />
+              <img src="/assets/mark.svg?v=3" alt="" />
               <span>{greeting(store.db.name, new Date().getHours())}</span>
             </h1>
             {s.context.brief && !s.input && (

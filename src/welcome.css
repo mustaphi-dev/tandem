@@ -57,7 +57,7 @@
   z-index: -1;
   pointer-events: none;
 }
-.scene canvas {
+.scene svg {
   display: block;
   width: 100%;
   height: 100%;
@@ -301,7 +301,7 @@
     font-size: 1.25rem;
     gap: 6px;
   }
-  .wordmark img {
+  .wordmark .brand-mark {
     width: 29px;
     height: 29px;
   }
@@ -415,7 +415,7 @@
     font-size: 1.2rem;
     gap: 6px;
   }
-  .wordmark img {
+  .wordmark .brand-mark {
     width: 28px;
     height: 28px;
   }
@@ -452,5 +452,24 @@
     right: 16px;
     width: 32px;
     height: 32px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .brand-mark use {
+    transform-origin: 50% 91%;
+    animation: tandem-arrive 510ms cubic-bezier(.22,.75,.28,1) backwards;
+  }
+  .brand-mark use:nth-child(2) {
+    animation-delay: 95ms;
+  }
+  .brand-mark use:nth-child(3) {
+    animation-delay: 190ms;
+  }
+  @keyframes tandem-arrive {
+    0% { opacity: 0; transform: translate(-4px, 5px) scale(.86, .53); }
+    30% { opacity: 1; }
+    64% { transform: translate(.3px, -1px) scale(.99, 1.055); }
+    83% { transform: scale(1.012, .975); }
+    100% { transform: none; }
   }
 }

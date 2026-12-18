@@ -12,6 +12,8 @@ import {
   Workflow,
 } from 'lucide-react'
 import { modes, readCommand } from '../workspace.js'
+import { BrandMark } from './BrandMark'
+import { Workshop } from '../space/Workshop'
 import { modelMark } from '../marks.ts'
 
 const icons = { Workflow, Split, ScanEye, GitMerge }
@@ -79,7 +81,6 @@ export function Welcome({
   enter,
   start,
 }: Props) {
-  const scene = useRef<HTMLDivElement>(null)
   const header = useRef<HTMLElement>(null)
   const copy = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
@@ -97,7 +98,6 @@ export function Welcome({
   const [reduced, setReduced] = useState(
     () => matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
-  const [animate, setAnimate] = useState<(play: boolean) => void>()
   const motion = !paused && !reduced
   const command = readCommand(idea, mode ?? defaultMode)
 
@@ -106,18 +106,8 @@ export function Welcome({
     const { signal } = controller
     const preference = matchMedia('(prefers-reduced-motion: reduce)')
     preference.addEventListener('change', () => setReduced(preference.matches), { signal })
-    void import('../space/stage.ts')
-      .then(async ({ mountStudio }) => {
-        if (signal.aborted) return
-        const play = await mountStudio(scene.current!, copy.current!, header.current!, signal)
-        if (!signal.aborted) setAnimate(() => play)
-      })
-      .catch(() => setAnimate(undefined))
     return () => controller.abort()
   }, [])
-  useEffect(() => {
-    animate?.(motion)
-  }, [animate, motion])
   useEffect(() => {
     if (idea || focused || !motion) return
     const timer = setInterval(() => {
@@ -143,7 +133,7 @@ export function Welcome({
     <div className="welcome-inner">
       <header className="welcome-nav" ref={header}>
         <div className="wordmark">
-          <img src="/assets/mark.svg" width="35" height="35" alt="" />
+          <BrandMark />
           Tandem
         </div>
         {signedOut && (
@@ -212,7 +202,7 @@ export function Welcome({
           </div>
         </form>
       </div>
-      <div className="scene" ref={scene} aria-hidden="true" />
+      <Workshop header={header} copy={copy} motion={motion} />
       {!reduced && (
         <button
           type="button"
