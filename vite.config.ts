@@ -1,7 +1,9 @@
+import { createRequire } from 'node:module'
 import { defineConfig } from 'vite'
 import { getRequestListener } from '@hono/node-server'
 import { localRuntime } from './server/local.ts'
 import { api } from './server/api.ts'
+const require = createRequire(import.meta.url)
 const env = (name: string) => JSON.stringify(process.env[name] ?? '')
 export default defineConfig(({ isSsrBuild }) => ({
   // The server bundle needs no copy of public/.
@@ -14,6 +16,18 @@ export default defineConfig(({ isSsrBuild }) => ({
     'import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY': env('AMPLIFY_BACKEND_PUBLISHABLE_KEY'),
   },
   plugins: [
+    {
+      name: 'radix-resolve',
+      enforce: 'pre',
+      resolveId(source: string) {
+        if (!source.startsWith('@radix-ui/')) return null
+        try {
+          return require.resolve(source)
+        } catch {
+          return null
+        }
+      },
+    },
     {
       name: 'tandem-api',
       configureServer(server) {
