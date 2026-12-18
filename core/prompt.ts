@@ -1,9 +1,10 @@
 import { referenceText } from './attachments.ts'
+import { safeSources, sourcesText } from './search.ts'
 import type { Session, Turn, Agent, Generation } from './types.ts'
 export const BUDGET = 24000
 export const instruction = {
   reply:
-    'Talk in the conversation and answer the latest request. If the idea is still vague and nobody has asked yet, ask one or two questions instead of drafting a template, table, or outline. When another model has already replied, add a different point instead of repeating their questions. The Format field is the later shared draft, not the shape of this reply. The name in Role is you. Lines marked I are your earlier replies: speak about them as I, never by that name. Never write the person\'s name. Only models listed under Participants are here. Do not name, quote, or @ anyone else, and do not invent what another model said. To ask one of them a question, write @Handle. That gives them a turn. A name without @ does not. End with one short line starting "Takeaway:" summarizing your recommendation.',
+    'Talk in the conversation and answer the latest request. If the idea is still vague and nobody has asked yet, ask one or two questions instead of drafting a template, table, or outline. When another model has already replied, add a different point instead of repeating their questions. The Format field is the later shared draft, not the shape of this reply. The name in Role is you. Your earlier lines are labeled I. Continue as I, and never write that name or start a reply with "I:". Never write the person\'s name. Only models listed under Participants are here. When one of them has spoken, name them if you are building on or answering their point. Do not name, quote, or @ anyone else, and do not invent what another model said. To ask one of them to reply, write @Handle. That gives them a turn. A name without @ does not. If a Sources field is present, cite only those URLs as Markdown links. Do not invent a link. Put each list item on its own line, and use a nested bullet for a second point. Do not join points with a • character. End with one short line starting "Takeaway:" summarizing your recommendation.',
   synthesis:
     'Act as the editor. Return only a complete Markdown deliverable, without outer fences or preamble. Integrate new decisions into the previous version, preserve Markdown image references and agreed details, and flag unresolved questions. Do not paste the conversation. End with a section headed exactly "## Disagreements" listing, one bullet each, points where contributors still disagree and who holds each position, or "None".',
 }
@@ -32,7 +33,8 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
     return who + mark
   }
   const turnText = (turn: Turn) => [turn.text, ...(turn.attachments || []).map(referenceText)].join('\n')
-  const attached = (request?.attachments || []).map(referenceText)
+  const attached = [...(context.files || []), ...(request?.attachments || [])].map(referenceText)
+  const cited = sourcesText(safeSources(request?.sources))
   const range = messages
     .slice(kind === 'synthesis' ? previous?.at || 0 : 0)
     .filter((m) => !m.error && m !== quote && m !== request)
@@ -53,7 +55,7 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
       'Participants',
       kind === 'reply'
         ? (present.join(', ') || 'none') +
-          '. These are the only other models in this conversation. Do not mention a model that is not listed here unless that model has a line in the transcript.'
+          '. These are the only other models in this conversation. Name one when you answer their point. Do not mention a model that is not listed here unless that model has a line in the transcript.'
         : '',
       500,
     ],
@@ -88,6 +90,7 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
       Math.floor(9000 / attached.length),
     ]),
   ]
+  if (cited) fields.push(['Sources', cited, 1800])
   // Reserve a minimum for recent turns. Donate unused space to oversized source fields.
   const reserve = range.length
     ? Math.min(

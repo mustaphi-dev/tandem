@@ -1,7 +1,7 @@
 import { memo, useLayoutEffect, useRef, type RefObject } from 'react'
 import { arrange, type Point } from '../studio.ts'
 import { animateScene } from './motion.ts'
-import { stations, Portrait } from './Stations'
+import { stations, Portrait, Disconnected } from './Stations'
 
 type Elements = {
   header: RefObject<HTMLElement | null>
@@ -88,7 +88,10 @@ function useScene(elements?: Elements) {
         const toScreen = svg.getScreenCTM()
         if (!toScreen) return
         const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(toScreen.inverse())
-        if (portrait && (point.x < 0 || point.x > 360 || point.y < 0 || point.y > 296)) {
+        if (
+          portrait &&
+          (point.x < 0 || point.x > 360 || point.y < 0 || point.y > svg.viewBox.baseVal.height)
+        ) {
           if (pointer) lookAt(null)
           return
         }
@@ -136,7 +139,13 @@ export const Workshop = memo(function Workshop({
   )
 })
 
-export function Greeting({ privacy = false }: { privacy?: boolean }) {
+export function Greeting({
+  privacy = false,
+  disconnected = false,
+}: {
+  privacy?: boolean
+  disconnected?: boolean
+}) {
   const svg = useScene()
   let motion = 'on'
   try {
@@ -144,10 +153,8 @@ export function Greeting({ privacy = false }: { privacy?: boolean }) {
   } catch {}
   return (
     <div className="auth-art" aria-hidden="true" data-privacy={privacy} data-motion={motion}>
-      <svg ref={svg} viewBox="0 0 360 296" focusable="false">
-        <g data-station="portrait">
-          <Portrait />
-        </g>
+      <svg ref={svg} viewBox={disconnected ? '0 0 360 146' : '0 0 360 296'} focusable="false">
+        <g data-station="portrait">{disconnected ? <Disconnected /> : <Portrait />}</g>
       </svg>
     </div>
   )

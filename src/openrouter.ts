@@ -11,6 +11,13 @@ export const accountModels = (id: string) => catalogues.get(id) || []
 // Personal OpenRouter accounts are a development tool. Set localStorage tandem.dev=1 to show them.
 export const developer = () =>
   !!import.meta.env?.DEV || globalThis.localStorage?.getItem('tandem.dev') === '1'
+export class RequestError extends Error {
+  status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
 export async function request(
   path: string,
   body?: unknown,
@@ -31,18 +38,19 @@ export async function request(
   })
   if (response.status === 401 && response.headers.get('X-Tandem-Session') === 'ended') {
     sessionEnded()
-    throw Error('Your session ended. Sign in again.')
+    throw new RequestError('Your session ended. Sign in again.', 401)
   }
   if (response.status === 401 && body && typeof body === 'object' && 'accountId' in body)
     catalogues.delete(String(body.accountId))
   if (!response.ok)
-    throw Error(
+    throw new RequestError(
       (await response.json().catch(() => null))?.error || 'Unable to reach Tandem. Retry shortly.',
+      response.status,
     )
   return response
 }
-export async function refreshAccount(accountId: string) {
-  const { data } = await (await request('models', { accountId })).json()
+export async function refreshAccount(accountId: string, signal?: AbortSignal) {
+  const { data } = await (await request('models', { accountId }, signal)).json()
   const models = liveModels(data)
   if (!models.length) throw Error('No text models available on this account.')
   catalogues.set(accountId, models)

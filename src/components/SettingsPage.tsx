@@ -364,8 +364,12 @@ export function SettingsPage({ store }: { store: Store }) {
             onClick={async () => {
               await store.writer.flush()
               if (store.error) return
-              await signOut()
-              location.replace('/')
+              try {
+                await signOut()
+                location.replace('/')
+              } catch {
+                store.toast('Couldn’t sign out. Try again.')
+              }
             }}
           >
             <LogOut size={18} /> Sign out{email && <span className="signed-in-as">{email}</span>}

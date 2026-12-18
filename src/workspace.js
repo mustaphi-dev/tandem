@@ -126,15 +126,22 @@ export function snapshot(
   return v
 }
 export function titleFrom(text) {
-  const t =
-    text
-      .replace(
-        /^(?:please |help me |can you |i want to |i’m building |we need to |build |write |make |create |design |a |an |the )+/i,
-        '',
-      )
-      .split(/[.!?\n]| that | where | with /i)[0]
-      .trim() || text
-  return compact(t[0].toUpperCase() + t.slice(1), 45)
+  const raw = String(text || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!raw) return 'New session'
+  const stripped = raw
+    .replace(
+      /^(?:please |help me |can you |could you |i want to |i wanna |i'd like to |i’d like to |i’m building |i'm building |we need to |let's |lets |what(?:'s| is| are)(?: the)? |how (?:do|can|should) (?:i|we) |how to |build |write |make |create |design |develop |a |an |the )+/i,
+      '',
+    )
+    .split(/\b(?:where|so that|because|which|while|when)\b|[.!?]\s|\n| that | with | in the /i)[0]
+    .replace(/[^\p{L}\p{N}&'’ -]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const words = (stripped || raw).split(' ').filter(Boolean).slice(0, 6)
+  const t = words.join(' ')
+  return compact(t[0].toUpperCase() + t.slice(1), 42)
 }
 // A first step, refinement and validation test for each topic.
 const ideas = [

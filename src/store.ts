@@ -13,7 +13,9 @@ import {
 import { runRound, synthesize, type Step } from '../core/runner.ts'
 import { buildPrompt, rate } from '../core/prompt.ts'
 import { savedCover } from '../core/images.ts'
+import { searchQuery, wantsSources } from '../core/search.ts'
 import { readCommand, snapshot, titleFrom } from './workspace.js'
+import { lookup } from './search.ts'
 import { combineTakeaways } from './editor.ts'
 import { apply, changes, compare } from '../core/review.ts'
 import {
@@ -32,8 +34,7 @@ import { openImporter } from './imports/dialog.js'
 import { makeSession } from './imports/session.js'
 import { icons } from './icons.js'
 export type Setup = { agent: Agent; status: string; mention?: Range & { draft: string } }
-export type Modal =
-  'context' | 'roles' | 'search' | 'history' | 'help' | 'confirm' | 'mode' | 'importInfo'
+export type Modal = 'roles' | 'search' | 'history' | 'help' | 'confirm' | 'mode' | 'importInfo'
 export type Confirmation = {
   action: () => void
   kind: 'reply' | 'synthesis'
@@ -96,6 +97,7 @@ export class Store {
     return this.directory ? 'Integrations' : this.session.title
   }
   modal: Modal | null = null
+  contextOpen = false
   setup?: Setup
   message?: Turn
   confirmation?: Confirmation
@@ -501,6 +503,7 @@ export class Store {
     const s = this.session
     if (this.viewOnly()) return
     if ((!s.input.trim() && !s.attachments?.length) || this.run) return
+    this.contextOpen = false
     if (reconcileSession(s, this.db.library)) this.save()
     this.input(s.input)
     // A message without a chosen team goes to the ready models in My models.
@@ -567,6 +570,26 @@ export class Store {
       agents,
       frame: 0,
     })
+    const askedFor = user.request || user.text
+    const query = searchQuery(askedFor)
+    if ((s.web || wantsSources(askedFor)) && query.length > 2) {
+      this.toast('Looking up sources…')
+      try {
+        const sources = await lookup(query, run.controller.signal)
+        if (this.run !== run) return
+        if (sources.length) {
+          user.sources = sources
+          this.notice = ''
+          clearTimeout(this.timer)
+        } else this.toast('No sources matched this message.')
+      } catch {
+        if (this.run !== run || run.controller.signal.aborted) {
+          if (this.run === run) this.finish(run)
+          return
+        }
+        this.toast('Search is unavailable, so this reply has no links.')
+      }
+    }
     if (s.title === 'New session')
       s.title = titleFrom(user.text ? user.request : user.attachments?.[0]?.name || user.request)
     s.messages.push(user)

@@ -96,8 +96,15 @@ export async function readAttachment(file: File, encode: (f: File) => Promise<st
 }
 
 export function imageInputs(s: Session, turn?: Turn) {
-  const images = turn?.attachments?.filter((a) => a.kind === 'image')
-  if (!images?.length) return
+  const images = []
+  const seen = new Set<string>()
+  for (const item of [...(turn?.attachments || []), ...(s.context.files || [])]) {
+    if (item.kind !== 'image' || seen.has(item.id)) continue
+    seen.add(item.id)
+    images.push(item)
+    if (images.length === maxAttachments) break
+  }
+  if (!images.length) return
   return images.map(({ id }) => {
     const source = imageSource(s, id)
     if (!source) throw Error('A photo is unavailable. Please attach it again.')

@@ -8,13 +8,12 @@ import { Markdown } from './Transcript'
 import type { Store } from '../store.ts'
 import { memberNames } from '../models.ts'
 import { accessOf } from '../session.ts'
-import { formats, modes, roles, titleFrom } from '../workspace.js'
+import { modes, roles } from '../workspace.js'
 import { helpRows } from '../panels.js'
 import { BUDGET } from '../../core/prompt.ts'
 
 const titles = {
   roles: 'Model roles',
-  context: 'Shared context',
   mode: 'Collaboration mode',
   search: 'Search sessions',
   history: 'Version history',
@@ -39,16 +38,6 @@ export function Dialogs({ store }: { store: Store }) {
     store.save()
     close()
   }
-  const field = (name: string, label: string, value: string, rows = 0) => (
-    <label>
-      {label}
-      {rows ? (
-        <textarea name={name} defaultValue={value} rows={rows} maxLength={40000} />
-      ) : (
-        <input name={name} defaultValue={value} maxLength={200} />
-      )}
-    </label>
-  )
   const select = (label: string, values: string[], value: string, change?: (v: string) => void) => (
     <label>
       {label}
@@ -84,30 +73,6 @@ export function Dialogs({ store }: { store: Store }) {
   )
   function content() {
     switch (modal) {
-      case 'context':
-        return finish(
-          <>
-            {field('brief', 'Idea or project brief', s.context.brief, 5)}
-            {field('audience', 'Audience', s.context.audience)}
-            {field('constraints', 'Constraints', s.context.constraints, 3)}
-            <label>
-              Deliverable
-              <input list="formats" name="format" defaultValue={s.context.format} required />
-              <datalist id="formats">
-                {formats.map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </datalist>
-            </label>
-          </>,
-          'Save context',
-          ({ brief, audience, constraints, format }) => {
-            if (store.viewOnly()) return
-            s.context = { brief, audience, constraints, format }
-            if (s.title === 'New session' && brief) s.title = titleFrom(brief)
-            save()
-          },
-        )
       case 'roles': {
         if (!jobs[who])
           return (

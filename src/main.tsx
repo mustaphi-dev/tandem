@@ -15,14 +15,16 @@ import {
 import { accessOf } from './session.ts'
 import { Store } from './store.ts'
 import { openWorkspace } from './storage.ts'
-import { accessToken, currentUser, signOut } from './account.ts'
+import { accessToken, currentUser } from './account.ts'
 import { onSessionEnded, request } from './openrouter.ts'
 import { BrandMark } from './components/BrandMark'
 import { AuthPage } from './components/AuthPage'
+import { RecoveryPage } from './components/RecoveryPage'
 import { takeIdea } from './idea.ts'
 import { mountWelcome } from './welcome.js'
 import { panelShortcut, searchShortcut } from './shortcuts.js'
 import { splitController } from './split.js'
+import { ContextPanel } from './components/Context'
 import { Transcript } from './components/Transcript'
 import { Composer } from './components/Composer'
 import { DraftPanel } from './components/DraftPanel'
@@ -197,6 +199,9 @@ function App({ store }: { store: Store }) {
           store.picker = null
           store.pendingMention = undefined
           store.refresh()
+        } else if (store.contextOpen) {
+          store.contextOpen = false
+          store.refresh()
         } else if (narrow.matches && store.left) store.toggle('left')
         else if (store.directory) store.back()
         else if (store.expanded) {
@@ -243,9 +248,14 @@ function App({ store }: { store: Store }) {
             <ShareMenu store={store} />
             {accessOf(s) !== 'view' && (
               <button
-                className="context"
+                className={store.contextOpen ? 'context on' : 'context'}
                 aria-label="Edit shared context"
-                onClick={() => store.show('context')}
+                aria-expanded={store.contextOpen}
+                onClick={() => {
+                  store.contextOpen = !store.contextOpen
+                  store.modal = null
+                  store.refresh()
+                }}
               >
                 <BookOpen size={18} />
                 <span>Shared context</span>
@@ -280,7 +290,11 @@ function App({ store }: { store: Store }) {
         )}
         <div className="panes">
           <section id="conversation" aria-label="Conversation">
-            <Transcript key={s.id} store={store} />
+            {store.contextOpen ? (
+              <ContextPanel key={s.id} store={store} />
+            ) : (
+              <Transcript key={s.id} store={store} />
+            )}
             <Composer key={'composer' + s.id} store={store} />
           </section>
           <div
@@ -338,17 +352,20 @@ function SignedOut({ token }: { token: string | null }) {
 }
 const root = createRoot(document.getElementById('root')!)
 // An invite link survives signing in and opens the shared session afterwards.
-async function acceptInvite() {
+function rememberInvite() {
   const invite = /^#join=([\w-]+)$/.exec(location.hash)?.[1]
   if (invite) {
     sessionStorage.setItem('tandem.join', invite)
     history.replaceState(null, '', location.pathname + '#workspace')
   }
+}
+async function acceptInvite() {
   const pending = sessionStorage.getItem('tandem.join')
-  if (!pending || !(await currentUser())) return ''
+  if (!pending) return ''
   sessionStorage.removeItem('tandem.join')
   try {
-    const { session, name } = await (await request('join', { token: pending })).json()
+    const response = await request('join', { token: pending }, AbortSignal.timeout(20000))
+    const { session, name } = await response.json()
     sessionStorage.setItem('tandem.active', session)
     return 'You joined ' + name + '’s session.'
   } catch (e) {
@@ -358,29 +375,29 @@ async function acceptInvite() {
 window.addEventListener('hashchange', () => location.hash.startsWith('#join=') && location.reload())
 async function start() {
   const token = new URLSearchParams(location.search).get('token')
+  let signedIn = false
+  let expired = false
   try {
+    rememberInvite()
     if (token) history.replaceState(null, '', location.pathname + '#workspace')
+    if (token || !(await currentUser())) return root.render(<SignedOut token={token} />)
+    signedIn = true
+    // During bootstrap a rejected token must not trigger a page reload loop.
+    onSessionEnded(() => {
+      expired = true
+    })
     const joined = await acceptInvite()
-    const user = token ? null : await currentUser()
-    if (!user) return root.render(<SignedOut token={token} />)
+    const workspace = await openWorkspace()
+    if (expired) throw new Error('Session ended')
+    const store = new Store(workspace)
     onSessionEnded(() => location.reload())
-    // Keeps the image cookie current while the tab sits idle.
+    // Start background work only once the workspace is usable.
     setInterval(() => void accessToken().catch(() => {}), 10 * 60000)
-    const store = new Store(await openWorkspace())
     setInterval(() => void store.poll(), 4000)
     root.render(<App store={store} />)
     if (joined) store.toast(joined)
-  } catch (e) {
-    root.render(
-      <section className="intro">
-        <h1>Unable to open Tandem</h1>
-        <p>{(e as Error).message}</p>
-        <Button onClick={() => location.reload()}>Retry</Button>{' '}
-        <Button variant="outline" onClick={() => void signOut().finally(() => location.reload())}>
-          Sign out
-        </Button>
-      </section>,
-    )
+  } catch {
+    root.render(<RecoveryPage signedIn={signedIn} expired={expired} retry={start} />)
   }
 }
 document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches

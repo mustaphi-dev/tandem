@@ -1,14 +1,39 @@
+import { safeSources } from '../../core/search.ts'
+import { feedNudge, feedPin } from '../feed.ts'
+import { inlineRuns, shapeReply, streamingParts } from '../prose.ts'
 import { accessOf, greeting } from '../session.ts'
 import { memo, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { Markdown } from './Markdown.ts'
 export { Markdown } from './Markdown.ts'
 import { CornerDownRight, SlidersHorizontal, BookOpen } from 'lucide-react'
-import type { Turn } from '../../core/types.ts'
+import type { Source, Turn } from '../../core/types.ts'
 import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
 import { Button } from './ui/button'
 import { AttachmentList } from './Attachments'
 import { MessageMenu } from './MessageMenu'
+function roundSources(store: Store, turn?: Turn) {
+  const messages = store.session.messages
+  const start = turn ? messages.findIndex((item) => item.id === turn.id) - 1 : messages.length - 1
+  for (let i = start; i >= 0; i--) {
+    if (messages[i].author === 'You') return safeSources(messages[i].sources)
+  }
+  return []
+}
+function Sources({ sources }: { sources: Source[] }) {
+  if (!sources.length) return null
+  return (
+    <ul className="sources">
+      {sources.map((item) => (
+        <li key={item.url}>
+          <a href={item.url} target="_blank" rel="noreferrer noopener" title={item.snippet}>
+            {item.title}
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+}
 function speaker(turn: Turn, store: Store) {
   const guest = turn.author === 'You' && !!turn.byId && turn.byId !== store.db.user
   return guest ? turn.by || 'Guest' : turn.author
@@ -91,9 +116,10 @@ const Message = memo(function Message({
         <AttachmentList items={m.attachments} session={store.session} />
         {m.text && (
           <div className="prose">
-            <Markdown text={m.text} />
+            <Markdown text={shapeReply(m.text)} />
           </div>
         )}
+        {m.author !== 'You' && <Sources sources={roundSources(store, m)} />}
         {m.error && (
           <p className="error-turn" role="status">
             Reply failed · {m.error}
@@ -108,6 +134,31 @@ const Message = memo(function Message({
     </article>
   )
 })
+function StreamTail({ text, code }: { text: string; code: boolean }) {
+  if (!text) return null
+  if (code) {
+    const body = text.replace(/^```[^\n]*\n?/, '')
+    return (
+      <pre className="stream-code">
+        <code>{body}</code>
+      </pre>
+    )
+  }
+  const item = /^\s*(?:\d+\.|[-*])\s/.test(text)
+  return (
+    <span className={item ? 'stream-line item' : 'stream-line'}>
+      {inlineRuns(text).map((run, index) =>
+        run.kind === 'text' ? (
+          run.value
+        ) : run.kind === 'strong' ? (
+          <strong key={index}>{run.value}</strong>
+        ) : (
+          <code key={index}>{run.value}</code>
+        ),
+      )}
+    </span>
+  )
+}
 function LiveReply({
   store,
   index,
@@ -119,26 +170,35 @@ function LiveReply({
 }) {
   const text = useSyncExternalStore(store.watchStream, () => store.active?.steps.get(index)?.text ?? '')
   const agent = store.active?.steps.get(index)?.agent
+  const { done, tail, code } = streamingParts(text)
   useLayoutEffect(() => {
     const el = document.getElementById('feed')
-    if (el && follow.current) el.scrollTop = el.scrollHeight
+    if (!el || !follow.current) return
+    const gap = el.scrollHeight - el.clientHeight - el.scrollTop
+    const nudge = feedNudge(gap)
+    if (nudge) el.scrollTop += nudge
   }, [text, follow])
   if (!agent) return null
   return (
     <article className="message streaming">
       <Avatar family={agent.family} />
       <div className="message-content">
-        <div className="typing" role="status">
-          {agent.handle} · Live{' '}
-          <span>
-            <i />
-            <i />
-            <i />
+        <div className="by">
+          <b>{agent.handle}</b>
+          <span className="live-badge">
+            Live
+            <span className="typing" role="status" aria-label="Writing">
+              <i />
+              <i />
+              <i />
+            </span>
           </span>
         </div>
         <div className="prose" aria-live="off">
-          <Markdown text={text} session={store.session} />
+          {done && <Markdown text={shapeReply(done)} session={store.session} />}
+          <StreamTail text={tail} code={code} />
         </div>
+        <Sources sources={roundSources(store)} />
       </div>
     </article>
   )
@@ -149,9 +209,10 @@ export function Transcript({ store }: { store: Store }) {
     follow = useRef(true)
   const pending = [...(store.active?.steps.values() || [])]
   useLayoutEffect(() => {
-    const el = feed.current!
-    if (follow.current) el.scrollTop = el.scrollHeight
-  }, [s.messages.length, pending.map((item) => item.text.length).join(',')])
+    const el = feed.current
+    if (!el || !follow.current) return
+    el.scrollTop = el.scrollHeight
+  }, [s.messages.length])
   function jump(id: string) {
     const el = document.getElementById('turn-' + id)
     if (!el) return
@@ -182,7 +243,7 @@ export function Transcript({ store }: { store: Store }) {
         ref={feed}
         onScroll={(e) => {
           const el = e.currentTarget
-          follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100
+          follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < feedPin
         }}
         className={s.messages.length ? '' : 'empty'}
       >

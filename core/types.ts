@@ -8,7 +8,14 @@ export type Agent = {
 }
 export type Role = { name: string; task: string }
 export type Team = { team: Agent[]; roles: Record<string, Role>; lead?: string; target?: string }
-export type Context = { brief: string; audience: string; constraints: string; format: string }
+export type Source = { title: string; url: string; snippet: string }
+export type Context = {
+  brief: string
+  audience: string
+  constraints: string
+  format: string
+  files?: Attachment[]
+}
 export type Attachment =
   | { kind: 'image'; id: string; name: string }
   | { kind: 'file' | 'chart'; id: string; name: string; text: string }
@@ -36,6 +43,8 @@ export type Turn = {
   // Who wrote a message in a shared session.
   by?: string
   byId?: string
+  // Pages looked up for this message. Replies may cite only these.
+  sources?: Source[]
 }
 // true identifies the original bundled cover. Uploaded covers use an image ID.
 export type Cover = boolean | string
@@ -74,6 +83,8 @@ export type Session = Team & {
   // A model draft waiting for review against the latest version, one decision per change.
   proposal?: Version
   decisions?: (boolean | null)[]
+  // Look up sources before each reply in this session.
+  web?: boolean
   // The owner shared this session, or this is someone else's session you joined.
   shared?: boolean
   guest?: { owner: string; name: string; role: 'view' | 'edit' }

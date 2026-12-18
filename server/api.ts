@@ -22,6 +22,7 @@ import {
 } from './sharing.ts'
 import { BUDGET } from '../core/prompt.ts'
 import { model, modelList, record, relay, usage, usageHistory } from './bedrock.ts'
+import { searchWeb } from './search.ts'
 import { builtin as included } from '../core/types.ts'
 // Replies on the included account run on this deployment's Bedrock access within a daily allowance.
 const builtin = included.id
@@ -50,19 +51,32 @@ function rejectedOrigin(headers: Headers, method: string, url: string) {
     return true
   }
 }
+export function sessionEnded() {
+  return Response.json(
+    { error: 'Please sign in to Tandem.' },
+    {
+      status: 401,
+      headers: {
+        'X-Tandem-Session': 'ended',
+        'Cache-Control': 'no-store',
+        'Referrer-Policy': 'no-referrer',
+      },
+    },
+  )
+}
 api.use('*', async (c, next) => {
   c.header('Cache-Control', 'no-store')
   c.header('Referrer-Policy', 'no-referrer')
-  if (!c.env.owner) {
-    c.header('X-Tandem-Session', 'ended')
-    return c.json({ error: 'Please sign in to Tandem.' }, 401)
-  }
+  if (!c.env.owner) return sessionEnded()
   if (rejectedOrigin(c.req.raw.headers, c.req.method, c.req.url))
     return c.json({ error: 'Invalid origin.' }, 403)
   await next()
 })
 api.on(['POST', 'PUT'], '*', bodyLimit({ maxSize: 8 * 1024 * 1024 }))
-api.onError((e, c) => c.json({ error: 'The request could not be completed. Please retry.' }, 500))
+api.onError((error, c) => {
+  if (c.req.path === '/api/workspace') console.error('Tandem workspace read failed', error.name)
+  return c.json({ error: 'The request could not be completed. Please retry.' }, 500)
+})
 api.get('/workspace', async (c) =>
   c.json({
     display: c.env.display,
@@ -72,6 +86,11 @@ api.get('/workspace', async (c) =>
     memberships: await memberships(c.env.db, c.env.owner),
   }),
 )
+api.post('/search', async (c) => {
+  const body = await c.req.json().catch(() => null)
+  const query = typeof body?.query === 'string' ? body.query : ''
+  return c.json({ results: await searchWeb(query) })
+})
 api.get('/usage', async (c) => {
   const { used, limit } = await usage(c.env.db, c.env.owner)
   return c.json({ used, limit, scope: 'included', days: await usageHistory(c.env.db, c.env.owner) })
