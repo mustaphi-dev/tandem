@@ -1,9 +1,10 @@
 import { createRequire } from 'node:module'
+import path from 'node:path'
 import { defineConfig } from 'vite'
 import { getRequestListener } from '@hono/node-server'
 import { localRuntime } from './server/local.ts'
 import { api } from './server/api.ts'
-const require = createRequire(import.meta.url)
+const require = createRequire(path.join(process.cwd(), 'package.json'))
 const env = (name: string) => JSON.stringify(process.env[name] ?? '')
 export default defineConfig(({ isSsrBuild }) => ({
   // The server bundle needs no copy of public/.
@@ -20,7 +21,7 @@ export default defineConfig(({ isSsrBuild }) => ({
       name: 'radix-resolve',
       enforce: 'pre',
       resolveId(source: string) {
-        if (!source.startsWith('@radix-ui/')) return null
+        if (!source.startsWith('@radix-ui/') && !source.startsWith('@aws-amplifygen3/')) return null
         try {
           return require.resolve(source)
         } catch {
