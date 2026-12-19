@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 // WCAG 2.2 SC 1.4.3: the live badge is 0.8rem text, so it needs 4.5:1 on the
-// surfaces it sits on, in both themes. Same formula as
+// surfaces it sits on, in both themes. Relative luminance as defined in WCAG 2.2;
+// for 8-bit colours it gives the same ratios as
 // .claude/skills/design-system/references/check_contrast.py.
 const css = (file) => readFileSync(new URL('../src/' + file, import.meta.url), 'utf8')
 const block = (text, selector) => text.slice(text.indexOf(selector)).match(/\{([^}]*)\}/)[1]
@@ -15,7 +16,7 @@ function token(body, name) {
 function luminance(hex) {
   const [r, g, b] = [1, 3, 5].map((i) => {
     const c = parseInt(hex.slice(i, i + 2), 16) / 255
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
   })
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
