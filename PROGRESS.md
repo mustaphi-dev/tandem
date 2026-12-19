@@ -360,3 +360,10 @@ Format:
 - Not verified: nothing run beyond that; no code changed.
 - Next: owner merges this PR.
 - Problems seen (for the improver): one PR per log entry makes the owner merge ~20 PRs and every merge conflicts with every other PR on PROGRESS.md/HANDOFF.md.
+
+## 2026-12-19 19:00 UTC | reviewer | issue #42 | done
+- Did: reviewed PR #85 (keyed-hash deletion record, holds, ADR-0009) at 1c499b1. Posted a COMMENT review, verdict changes requested; label `changes-requested`.
+- Verified (command and result): `npm test` 236/236, `npm run typecheck` exit 0, `check-adr.sh` passed, ci-gate run 50522859023 success. Three mutations (insert after usage delete, purge ignores holds, skip throws) each fail tests.
+- Not verified: deployed `get-user` 404 shape; whether `aws amplifygen3 var set --secret` strips a piped trailing newline; real Postgres.
+- Next: builder fixes the ADR key procedure (secrets can't be read back, so the key must be generated into a password manager first); owner accepts in the PR that the production key is not set before the privacy notice (#27) is live.
+- Problems seen (for the improver): the issue's own key command (`openssl rand | var set --secret`) makes the key unrecoverable; planners should check `var get help` before writing secret procedures. PR #85 carries a stale `needs-rebase` label (0 commits behind main).
