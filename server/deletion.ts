@@ -4,6 +4,8 @@ import type { Database } from './database.ts'
 
 // Every table with an owner column. There are no foreign keys, so nothing cascades:
 // a new table that stores an owner must be added here (the test fails until it is).
+// Never deleted_users: #25 writes that tombstone just before this runs, and it must outlive the
+// data (ADR-0007).
 const owned = [
   'sessions',
   'turns',

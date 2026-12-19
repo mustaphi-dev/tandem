@@ -5,6 +5,7 @@ import { memoryDatabase } from '../server/memory.ts'
 import { writeRecord } from '../server/database.ts'
 import { invite, join, appendTurns, readShared, memberships } from '../server/sharing.ts'
 import { deleteAccount, authAdmin } from '../server/deletion.ts'
+import { markDeleted, isDeleted } from '../server/tombstone.ts'
 
 const turn = (id, author = 'You') => ({ id, author, text: 'text of ' + id, time: 1 })
 const session = (messages) => ({
@@ -38,10 +39,12 @@ async function setup() {
   await appendTurns(db, 'bea', 'bea-s', 'ada', 'Ada', [turn('ada-in-bea')])
   return db
 }
+// Every table keyed by owner, except the deleted_users tombstone, which must outlive the data
+// (ADR-0007; tested on its own below).
 const tables = async (db) =>
   (
     await db.atomic([
-      sql`select table_name from information_schema.columns where table_schema='tandem' and column_name='owner' order by 1`,
+      sql`select table_name from information_schema.columns where table_schema='tandem' and column_name='owner' and table_name<>'deleted_users' order by 1`,
     ])
   )[0].map((r) => String(r.table_name))
 // Every row of every tandem table, for exact before-and-after comparisons.
@@ -225,4 +228,12 @@ test('an empty owner is refused before anything is deleted', async () => {
     await assert.rejects(deleteAccount(db, owner, admin), /owner/)
   assert.deepEqual(admin.calls, [])
   assert.deepEqual(await dump(db), before)
+})
+
+test('the tombstone written before deletion stays afterwards (ADR-0007)', async () => {
+  const db = await setup()
+  const now = Date.now()
+  await markDeleted(db, 'ada', now)
+  assert.equal(await deleteAccount(db, 'ada', fakeAdmin([])), 'deleted')
+  assert.equal(await isDeleted(db, 'ada', now), true)
 })
