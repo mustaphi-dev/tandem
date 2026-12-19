@@ -70,3 +70,10 @@ Format:
 - Not verified: the deployed app end to end (no browser run); how often real questions now get zero links.
 - Next: review; the live-search build issue after #45.
 - Problems seen (for the improver): no lint/format script, and default `prettier --write` rewrites whole files in a different style. A pinned prettier config would stop that.
+
+## 2026-12-19 15:05 UTC | builder | issue #46 | done
+- Did: PR #51 review should-fix items. `wikiResults` matches titles against Wikipedia's spelling suggestion too, and folds accents and marks (NFKD) on both sides. New tests: Shakespere typo, owner's question with the "trentino aces developers" suggestion, İstanbul and Zürich, a title made only of stop words.
+- Verified (command and result): `npm test` 202 pass 0 fail; typecheck exit 0; `bash scripts/check-adr.sh origin/main` passed; breaks M6 (suggestion ignored), M7 (no folding), M8 (stop words as keywords), M9 (NFC) each fail one new test.
+- Not verified: the deployed app end to end.
+- Next: owner review of PR #51.
+- Problems seen (for the improver): none new.
