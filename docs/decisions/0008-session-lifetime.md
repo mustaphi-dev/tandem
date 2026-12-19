@@ -114,13 +114,13 @@ an unexpected token shape must not sign people out.
   alive, unless a Tandem tab of that user runs the revoke first. A server-side cap (option 2)
   closes this; it waits on the owner's answer on #36.
 - Bad, and accepted: one extra `GET /auth/list-sessions` per token refresh.
-- **Known gap: an idle open tab keeps showing the workspace after its session ends.** The
-  10-minute refresh in `src/main.tsx` discards its result, and `Store.poll`
-  (`src/store.ts:320-323`) uses a raw `fetch` that ignores `X-Tandem-Session: ended`. So the
-  workspace stays on screen until the user does something that goes through `request()`.
-  While such a tab shows a shared or guest session, each 4-second poll makes one failing
-  `/auth/token` call and one `401` `/api` call until the reload, because an empty token is not
-  cached. Fixing `Store.poll` is outside #36's files; a follow-up issue tracks it.
+- **An idle open tab shows sign-in once its sign-in has ended** (issue #49). `Store.poll`
+  goes through `request()`, so a `401` with `X-Tandem-Session: ended` reloads the tab to the
+  sign-in page at the next 4-second poll while a shared or guest session is open. The
+  10-minute refresh in `src/main.tsx` reloads the tab when `accessToken()` returns `''`; a
+  network error is ignored and retried at the next refresh. Because the token is cached for
+  12 minutes, an idle tab asks the auth service about every 20 minutes, so it shows sign-in
+  up to about 20 minutes after the sign-in ends. With no backend URL there is no refresh.
 - The age check uses server time (`iat`) and server `createdAt`, so the device clock does
   not matter. A token with no `iat` or an unreadable payload revokes nothing (fails open).
 - **The access token must stay well under 24 hours.** ADR-0007 (PR #35, issue #34) refuses a
@@ -134,7 +134,6 @@ an unexpected token shape must not sign people out.
   - On a preview, decode a real token: confirm `iat` is present (the cap depends on it; with
     no `iat` nothing is revoked) and measure `exp - iat`.
   - Privacy notice (`public/privacy.html`, PR #27 / #20) must say sign-ins last one day.
-  - Make `Store.poll` honour `X-Tandem-Session: ended` (the known gap above).
 
 ## Security and UK compliance impact
 
