@@ -288,6 +288,14 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
         ? Object.fromEntries(Object.entries(images).filter(([, data]) => data))
         : undefined
       if (images) metadata.images = Object.fromEntries(Object.keys(images).map((id) => [id, '']))
+      // ADR-0013: a guest may have changed a shared session's models since this tab last polled.
+      // Without `team` the server keeps the stored model fields, so send them only when this person chose them.
+      if (metadata.shared && cursor.revision && !modelEdits.has(value as Session)) {
+        delete metadata.team
+        delete metadata.roles
+        delete metadata.lead
+        delete metadata.target
+      }
       const next = {
         revision: '',
         messages: messages.length,
