@@ -29,15 +29,31 @@ export async function currentUser(): Promise<User | null> {
   if (error && error.status !== 401) throw error
   return data?.session?.user || null
 }
+// A sign-in lasts one day from when it began, however much it is used (ADR-0008).
+export const SIGN_IN_LIFETIME = 24 * 60 * 60000
+type Auth = Pick<Client['auth'], 'listSessions' | 'revokeSession' | 'token'>
+// Revokes the user's sign-ins that are a day old, then mints a JWT. Once the current
+// sign-in is revoked, the auth server has no session to mint from and this returns ''.
+export async function sessionToken(auth: Auth, now = Date.now()) {
+  try {
+    const { data } = await auth.listSessions()
+    for (const session of data.sessions)
+      if (now - Date.parse(session.createdAt) >= SIGN_IN_LIFETIME)
+        await auth.revokeSession({ token: session.token })
+  } catch {
+    // A failed check must not sign anyone out. The next token refresh checks again.
+  }
+  const { data, error } = await auth.token()
+  if (error && error.status !== 401) throw error
+  return data?.token || ''
+}
 // The API verifies this 15-minute JWT on every request. Image requests cannot send
 // a header, so the token is mirrored into a cookie only /api receives.
 let cached = { token: '', until: 0 }
 export async function accessToken() {
   if (!url) return ''
   if (Date.now() < cached.until) return cached.token
-  const { data, error } = await backend().auth.token()
-  if (error && error.status !== 401) throw error
-  const token = data?.token || ''
+  const token = await sessionToken(backend().auth)
   cached = { token, until: token ? Date.now() + 12 * 60000 : 0 }
   const secure = location.protocol === 'https:' ? '; Secure' : ''
   document.cookie = token
