@@ -63,3 +63,10 @@ Format:
 - Not verified: deployed JWT lifetime; real Postgres.
 - Next: coordinator re-review; owner accepts ADR-0007.
 - Problems seen (for the improver): the ADR promised a retry the middleware refuses; when a check sits in front of every route, the ADR should name which routes must stay reachable.
+
+## 2026-12-19 15:35 UTC | reviewer | issue #60 (PR #63) | done
+- Did: reviewed PR #63 at a336cca (AI label on model and streaming replies, prompt sentence in `instruction.reply`). Ran senior-review, unslop-checklist, design-system, UK/EU/US compliance. Verdict: approve, 0 blocking, 2 should-fix (test checks the label sits beside the handle only on a reply with no role chip; no separator before the sr-only "AI model"). Posted as a COMMENT review (https://github.com/mustaphi-dev/tandem/pull/63#pullrequestreview-6424563997). Labels on #63: added `ready-for-owner`; removed `needs-rebase` (branch contains origin/main e7c1848).
+- Verified (command and result): `npm ci` exit 0; `npm test` 199/199 pass; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed; CI gate success. Contrast recomputed from tokens: light ink/paper 16.17, muted/bg 4.53; dark ink/paper 16.31, muted/paper 7.24. My mutation R2 (label on guest messages) was caught. R1 (badge moved after the role chip) survived. `LiveReply` getServerSnapshot is unused in the browser (`createRoot`, src/main.tsx:353).
+- Not verified: real screen reader; models obeying the prompt line; running app.
+- Next: owner merges #63 or asks for the two small fixes. Follow-up issues worth creating: visible AI label on synthesis drafts, draft history and disagreements (DraftPanel.tsx, Dialogs.tsx, Review.tsx; tag "Synthesis · @handle" has no "AI"); `.live-badge` raw #146f5b is 3.00:1 on dark; optional hardening of `appendTurns` so a member cannot post a non-'You' author that is not a team handle.
+- Problems seen (for the improver): overlap-notify still posts a "rebase" comment on every PR for HANDOFF.md/PROGRESS.md changes, and it adds needs-rebase even when the branch already contains origin/main.
