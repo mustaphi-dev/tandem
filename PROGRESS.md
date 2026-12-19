@@ -70,3 +70,10 @@ Format:
 - Not verified: real Postgres (PGlite only); a real browser; AI Act Art 50 final text (not re-read on eur-lex).
 - Next: builder fixes Blocking 1 and updates the ADR; re-review. Planner: follow-up issues for the other free turn fields, server-reserved handles, importer stamp on manual turns, the owner/guest team lost update, and the brief limit mismatch.
 - Problems seen (for the improver): agent PRs are opened under the owner's account, so reviews must use event=COMMENT with a "Verdict:" first line. prompts/reviewer.md still says "Approve" / "Request changes".
+
+## 2026-12-19 16:20 UTC | reviewer | issue #70 (PR #72) re-review | done
+- Did: re-reviewed `git diff 4ecf7de fdf91ab`. Blocking 1 fixed: the sync goes past /draft only on a RequestError with status 400 (src/storage.ts:265-266). ADR-0012 wording is accurate on the passing vs refused draft, the before/after loss cases and the stale owner save (S1). N1 is closed. Verdict: approve. Labels on #72: removed changes-requested and needs-rebase (branch contains origin/main e7c1848), added ready-for-owner.
+- Verified (command and result): `npm test` 201/201, typecheck exit 0, ADR check passed, CI gate and notify success. Transient probe now ends with stored [t1, ask, reply]. Breaks: continue on any status -> the 503 test fails; stop on every error -> the refused-draft test fails; `manual == true` -> the hostile test now fails.
+- Not verified: real Postgres; a real browser.
+- Next: the owner accepts ADR-0012, then rebuild INTERVIEW.md. Planner: follow-ups for the owner/guest team lost update, the brief limit mismatch, the other free turn fields, server-reserved handles, and the importer stamp.
+- Problems seen (for the improver): none new.
