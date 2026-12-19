@@ -127,20 +127,6 @@ Format:
 - Next: owner merges #32.
 - Problems seen (for the improver): none.
 
-## 2026-12-19 18:15 UTC | builder | issue #42 | done
-- Did: deletion record and holds. Migration `20261219160000` (`deletion_records`, `holds`, RLS), `server/deletion.ts` (`emailHash`, `getUser` before deleting, record insert first in the deletion transaction, `skipHeld`, `purgeDeletionRecords`, `hash` command), `tests/deletion-record.test.mjs` (18 tests), `getUser` in the `tests/account-deletion.test.mjs` fake admin, ADR-0009.
-- Verified (command and result): `npm test` 225/225 pass; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed. Mutations each fail at least one test: purge ignores holds, `skipHeld` ignored, no `+tag` strip, any 404 treated as not found, purge off by a day, no record insert, no conflict clause, config fault throws. The new sign-up-date test failed on the first version (Postgres rejected a JS date string and rolled back the whole deletion) and passes after the fix. A Vite SSR bundle that imports `server/deletion.ts` starts normally (the `hash` command stays inert). CCPA §1798.105(d)(2) and §1798.140(ac)(2) read from cppa.ca.gov/regulations/pdf/ccpa_statute.pdf.
-- Not verified: the deployed backend's `get-user` answer for a missing user; real Postgres (PGlite only); CI; `docs/INTERVIEW.md` not rebuilt (outside the file list).
-- Next: review; owner accepts ADR-0009 and sets `TANDEM_EMAIL_HASH_KEY`; #29 and #25 follow-ups listed in the ADR.
-- Problems seen (for the improver): the repo has no prettier config, so a bare `npx prettier --write` reformats files to a style the code does not use.
-
-## 2026-12-19 18:39 UTC | builder | issue #42 | done
-- Did: PR #85 review fixes. ADR-0009 key setup now saves the key in a password manager first and sets it with `printf %s` (secrets can't be read back), the same value goes to the #30 Lambda, and the production key waits for the privacy notice (#27). `server/deletion.ts` trims the key where it's read, skips `getUser` when there is no key, applies NFC, and keeps a local part that starts with `+` whole. `holds.since` defaults to the UTC date.
-- Verified (command and result): `npm test` 239/239 pass; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed. Mutations each fail tests: key not trimmed (4), `getUser` before the key check (4), no NFC (1), leading `+` collapses (1).
-- Not verified: whether `var set --secret` strips a newline from stdin (the trim makes it not matter); the deployed `get-user` answer for a missing user; real Postgres.
-- Next: re-review; owner's written acceptance of the production-key ordering on PR #85.
-- Problems seen (for the improver): none new.
-
 ## 2026-12-19 10:21 UTC | reviewer | PR #13, #15, #16 (issues #8, #9) | done
 - Did: independent review of #13 (planner docs), #15 (issue #9, limits API), #16 (issue #8, OpenRouter for everyone). Verdicts: #13 approve (`ready-for-owner`); #15 request changes (`changes-requested`): `server/api.ts:313` GET unlinks a key on OpenRouter 401, against api-and-data "GET never changes anything", low impact, clears with owner acceptance or dropping the unlink; #16 request changes (`changes-requested`): no privacy notice while OpenRouter and model providers become recipients for all users (UK/EU area A FAIL), clears with owner acceptance in the PR or a privacy-notice issue landing first. Reviews posted as COMMENT because GitHub rejects APPROVE/REQUEST_CHANGES on the owner's own PRs (HTTP 422).
 - Verified (command and result): fresh detached worktrees; #15 `npm test` 189/189 pass, `npm run typecheck` exit 0; #16 `npm test` 186/186 pass, typecheck exit 0; CI gate success on all three heads. Mutation checks: each of 4 mutations to the #15 route and 2 to #16 made its tests fail. Contrast: dark `#a48bff` on `#151515` 6.71, old `#6846e9` 3.17.

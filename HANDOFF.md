@@ -1,51 +1,42 @@
-# Handoff: issue #42
+# Handoff: issue #70
 
-Branch: `agent/42-deletion-record`
-Last updated: 2026-12-19 18:39 UTC by builder (Claude Code)
+Branch: `agent/70-shared-turn-authors`
+Last updated: 2026-12-19 16:40 UTC by builder (Claude Code)
 
 ## State
 
-done (PR #85 review fixes pushed; awaiting re-review and the owner's written acceptance of the production-key ordering)
+done (PR #72 changes addressed, waiting for re-review; `changes-requested` left on for the reviewer)
 
 ## Done so far
 
-- `migrations/20261219160000_deletion_records.sql`: `tandem.deletion_records` (primary key
-  `(email_hash, signed_up)`, index on `deleted`) and `tandem.holds`, RLS on both.
-- `server/deletion.ts`: `emailHash`, `getUser` before deleting, the record insert as the first
-  statement of the deletion transaction, `skipHeld` / `'held'`, `purgeDeletionRecords`, and
-  `node server/deletion.ts hash <email>`.
-- PR #85 review fixes: key trimmed where read; no `getUser` without a key; NFC and leading-`+`
-  normalisation; `holds.since` in UTC; ADR key setup saves the key first and sets it with
-  `printf %s`; the production key waits for the privacy notice.
-- `tests/deletion-record.test.mjs` (15 tests, 21 with subtests); `tests/account-deletion.test.mjs` fake admin has
-  `getUser`, the real-admin test checks both signed requests.
-- `docs/decisions/0009-deletion-record.md`.
+- `server/sharing.ts` `appendTurns`: stores a turn only if `author === 'You'` (stamped with the sender), `manual === true`, or `author` equals a handle in the saved `metadata.team` ignoring ASCII case only. Others are skipped. One `console.warn` with the count and the session id.
+- `server/api.ts` `POST /shared/:owner/:id/turns`: answers `200 { saved: true, skipped: n }`.
+- `src/storage.ts` guest sync: `/draft` before `/turns`. Only a 400 refusal of the draft lets the turns go anyway (error thrown after them). Any other draft failure (network, 502/503/504) rethrows before the turns, so the retry still sends the draft first (review Blocking 1).
+- `tests/sharing.test.mjs`: 6 new tests (allow-list, hostile authors incl. `manual: 1`, "Former member", add-and-ask order, refused 400 draft, 503 draft then retry). Setup team now holds `GPT`.
+- `docs/decisions/0012-shared-turn-authors.md` (proposed), with a table deciding each hostile author.
 
 ## Next steps, in order
 
-1. Review the PR.
-2. Owner: accept ADR-0009 and, in writing on PR #85, that the production key is not set until
-   the notice (#20 / PR #27) is live; save and set the key per the ADR.
-3. #29 calls `purgeDeletionRecords` and passes `{ skipHeld: true }`; #25 adds a timeout to the
-   admin calls and maps a thrown `deleteAccount` to a 500.
-4. Rebuild `docs/INTERVIEW.md` once ADR-0009 is accepted (outside this issue's file list).
-5. Whichever of #31 and this PR merges second keeps `last_visit` in `owned` and this change.
+1. Re-review of PR #72.
+2. Owner accepts ADR-0012, then rebuild `docs/INTERVIEW.md` (interview-explainer reads accepted ADRs only).
+3. Follow-up issues (planner): other forgeable turn fields; server-reserved handles; importer stamp on `manual` turns; stale owner save drops a guest's team change (S1); brief limit mismatch between `PUT /records` and `/draft` (S2).
 
 ## Commands to resume
 
 ```
 npm ci
-node --test tests/deletion-record.test.mjs tests/account-deletion.test.mjs
-npm test && npm run typecheck && bash scripts/check-adr.sh origin/main
+node --test tests/sharing.test.mjs
+npm test
+npm run typecheck
+bash scripts/check-adr.sh origin/main
 ```
 
 ## Tried and failed
 
-- `npx prettier --write` without flags reformats to double quotes and semicolons. The repo has
-  no config; its style is `--no-semi --single-quote --print-width 100`.
-- leginfo.legislature.ca.gov returns 403; the CCPA text was read from the CPPA's statute PDF.
+- Catching every `/draft` error (head 4ecf7de): a 503 then posted the reply against the old team, it was skipped and the cursor moved past it. Now only 400 continues.
+- Strict draft-first order (no `.catch`): an owner's brief over 8000 characters makes every guest `/draft` a 400, which then blocked all guest turns. Test "a draft the server refuses does not hold back a guest's turns" covers it.
 
 ## Open questions
 
-- Does the deployed auth backend answer `get-user` for a missing user with 404
-  `USER_NOT_FOUND`? Assumed from `deleteUser`; not checked against a live backend.
+- The owner's routine save can overwrite a guest's new team (saveDraft does not bump revision), so that model's reply is skipped. Recorded in ADR-0012, fix in a follow-up.
+- A reply from a model removed from the team in the same sync (or removed by the owner meanwhile) is skipped. ADR-0012 accepts it; revisit if the skip log shows it.
