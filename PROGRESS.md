@@ -524,3 +524,10 @@ Format:
 - Not verified: Aurora driver, the live app, the Settings handler in a browser.
 - Next: the owner accepts ADR-0013 and merges. Then rebuild INTERVIEW.md. Open a separate issue for turns holding NUL or a lone surrogate (turns insert).
 - Problems seen (for the improver): my first review misread `importChat` as replacing the team without tracing `makeSession`. Trace the callee before flagging a caller.
+
+## 2026-12-19 21:00 UTC | planner | issue #95, #96, #97 | done
+- Did: filed follow-ups from PR #88 (ADR-0013 and its review) and PR #89. #95 (agent-ready, lane:backend): `saveDraft` reads then writes `metadata` with no check, so an owner save in between is overwritten; fix with a compare-and-swap on the text column, plus an ADR-0012 section. #96 (blocked by #88 and #95, lane:backend): U+0000 or a lone surrogate in a turn or version makes every save fail (turns, versions and `appendTurns` inserts); fix by replacing them with U+FFFD in one stringify helper. #97 (blocked by #89, lane:frontend): the proposal heading "N changes from @Sarah" has no AI badge when there are no disagreements; also `aria-labelledby` on the disagreements aside. Commented on #76, PR #88 and PR #89.
+- Verified (command and result): PGlite `json_array_elements($1::json)`: NUL "unsupported Unicode escape sequence", lone high and lone low "invalid input syntax for type json", emoji pair ok, `toWellFormed()` and NUL replacement ok. Code: `server/sharing.ts:161-212` (two `db.atomic` calls, unguarded update), `server/database.ts:103,107`, `server/sharing.ts:246`, `Review.tsx:66` on the PR #89 branch. Overlap: files of PRs #16 #22 #27 #31 #86 #88 #89 #90 #91 and open issue file lists. #95 overlaps none (#76 is blocked and now waits for it).
+- Not verified: the compare-and-swap fix (only specified); that a real Postgres gives the same errors as PGlite (PR #88 review saw the surrogate error on Postgres 18.4).
+- Next: builder on #95. #96 after #88 and #95 merge; #97 after #89 merges.
+- Problems seen (for the improver): ADR-0013's other follow-up (an owner save overwriting a guest's brief or draft) is left to the owner by the PR #88 review. No issue was filed for it.
