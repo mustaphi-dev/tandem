@@ -56,18 +56,31 @@ export const patchSchema = z.object({
   ),
 })
 export type Patch = z.infer<typeof patchSchema>
+// Also listed in writeRecord's SQL. saveDraft writes these together (server/sharing.ts).
+const modelFields = ['team', 'roles', 'lead', 'target']
 export async function writeRecord(db: Database, user: string, id: string, patch: Patch) {
   const token = crypto.randomUUID(),
     now = Date.now(),
     expected = patch.revision
   const metadata = patch.metadata && JSON.stringify(patch.metadata)
   const match = and(eq(sessions.owner, user), eq(sessions.id, id), eq(sessions.revision, token))
+  // ADR-0013: a save without `team` keeps the stored model fields, read in the same UPDATE.
+  // The patch is spliced in as text: Postgres JSON functions refuse \u0000, so only the stored
+  // row is parsed, with \u0000 read as \ufffd (in the kept model fields only).
+  let update: string | SQL | null = metadata
+  if (patch.metadata && !Object.hasOwn(patch.metadata, 'team')) {
+    const rest = JSON.stringify(
+      Object.fromEntries(Object.entries(patch.metadata).filter(([key]) => !modelFields.includes(key))),
+    )
+    const tail = rest === '{}' ? '}' : ',' + rest.slice(1)
+    update = sql`coalesce((select '{' || string_agg(to_json(key)::text || ':' || value::text, ',') || ${tail} from json_each(replace(${sessions.metadata}, '\\u0000', '\\ufffd')::json) where key in ('team','roles','lead','target')), ${rest})`
+  }
   // The CAS and dependent writes execute in one transaction. The random
   // revision guards every statement, including deletes from a stale tab.
   const first = expected
     ? db.orm
         .update(sessions)
-        .set({ revision: token, metadata, updated: now })
+        .set({ revision: token, metadata: update, updated: now })
         .where(and(eq(sessions.owner, user), eq(sessions.id, id), eq(sessions.revision, expected)))
         .returning({ revision: sessions.revision })
     : db.orm
