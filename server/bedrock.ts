@@ -89,7 +89,9 @@ export async function record(db: Database, owner: string, tokens: number) {
     sql`insert into tandem.usage(owner,day,tokens) values (${owner},current_date,${Math.ceil(tokens)}) on conflict (owner,day) do update set tokens=tandem.usage.tokens+excluded.tokens`,
   ])
 }
-export const searchable = (id: string) => enabledModels().find((m) => m.id === id)?.search !== false
+// Off unless TANDEM_WEB_SEARCH=on, so an environment without the IAM permission makes no AWS calls (ADR 0010).
+export const searchable = (id: string) =>
+  process.env.TANDEM_WEB_SEARCH === 'on' && enabledModels().find((m) => m.id === id)?.search !== false
 let provider: ReturnType<typeof createAmazonBedrock> | undefined
 export const model = (id: string): LanguageModel | undefined => {
   const entry = enabledModels().find((m) => m.id === id)
@@ -190,13 +192,24 @@ export function relay(
             stopWhen: isStepCount(MAX_SEARCHES + 2),
           }),
         })
+        // Text written before a search and the answer after it are separate paragraphs.
+        let gap = false
         for await (const part of result.stream) {
-          if (part.type !== 'text-delta') continue
-          text += part.text
-          emit({ choices: [{ delta: { content: part.text } }] })
+          if (part.type === 'finish-step') gap = text.length > 0
+          if (part.type !== 'text-delta' || !part.text) continue
+          const delta = (gap ? '\n\n' : '') + part.text
+          gap = false
+          text += delta
+          emit({ choices: [{ delta: { content: delta } }] })
         }
+        // usage is the sum of every step's model call.
         const [usage, reason] = await Promise.all([result.usage, result.finishReason])
         await onUsage(usage.totalTokens || (prompt.length + text.length) / 4)
+        // The step limit ended the loop on a tool call, so the answer was never written.
+        if (reason === 'tool-calls') {
+          controller.enqueue(event({ error: { message: 'The model kept searching and did not finish its answer.' } }))
+          return
+        }
         controller.enqueue(event({ choices: [{ delta: {}, finish_reason: reason }] }))
         controller.enqueue(encoder.encode('data: [DONE]\n\n'))
       } catch {
