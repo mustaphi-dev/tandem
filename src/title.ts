@@ -27,6 +27,7 @@ export function cleanTitle(text: string) {
   const plain = line
     .replace(/[\p{Cc}\p{Cf}<>]/gu, '')
     .replace(/^(?:[#>*+-]+\s*|\d+[.)]\s+)/, '')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\*\*|__|[*_`~]/g, '')
     .replace(/^\W*title\s*[:：-]\s*/iu, '')
     .replace(/["“”«»]/g, '')

@@ -63,3 +63,10 @@ Format:
 - Not verified: deployed JWT lifetime; real Postgres.
 - Next: coordinator re-review; owner accepts ADR-0007.
 - Problems seen (for the improver): the ADR promised a retry the middleware refuses; when a check sits in front of every route, the ADR should name which routes must stay reachable.
+
+## 2026-12-19 14:55 UTC | builder | issue #48 | done
+- Did: `src/title.ts` (prompt, cleaner, model choice, one title call), `begin` in `src/store.ts` asks for a model title after the first reply and keeps the `titleFrom` fallback on failure or rename, `tests/session-title.test.mjs`.
+- Verified (command and result): `npm test` 213 pass 0 fail; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed; 11 deliberate breaks each fail a test (rename check, empty-result check, error catch, deleted-session check, guest gate, title-once reset, own-account model, Nova choice, word cap, first line, reply cap).
+- Not verified: a real model call (no Bedrock or OpenRouter in this run), so no real title for the owner's ADE question; CI at time of writing.
+- Next: review; privacy notice sentence for #20 / PR #27; owner or planner decides on an AI Act ADR.
+- Problems seen (for the improver): eu-law.md says every AI feature gets an ADR naming its AI Act category, but the planner's issue says no ADR and `scripts/check-adr.sh` does not require one. The two rules disagree.

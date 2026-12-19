@@ -76,6 +76,7 @@ async function workspace(t, { title = () => sse('Trending agentic dev environmen
   return { store, calls, titles: () => calls.filter(isTitleCall) }
 }
 function firstMessage(store, agent = included, text = question) {
+  const agents = [agent].flat()
   const s = store.session
   const user = {
     id: crypto.randomUUID(),
@@ -83,10 +84,10 @@ function firstMessage(store, agent = included, text = question) {
     author: 'You',
     text,
     request: text,
-    recipients: [agent.handle],
+    recipients: agents.map((a) => a.handle),
   }
-  const view = { ...s, team: [agent], messages: [...s.messages, user], input: '' }
-  return { s, round: store.begin(s, view, user, [agent]) }
+  const view = { ...s, team: agents, messages: [...s.messages, user], input: '' }
+  return { s, round: store.begin(s, view, user, agents) }
 }
 
 test('cleanTitle keeps one short plain-text line', () => {
@@ -96,6 +97,7 @@ test('cleanTitle keeps one short plain-text line', () => {
   assert.equal(cleanTitle('Title: Trending ADEs.'), 'Trending ADEs')
   assert.equal(cleanTitle('**Title:** Trending ADEs'), 'Trending ADEs')
   assert.equal(cleanTitle('## *Trending* `ADEs`'), 'Trending ADEs')
+  assert.equal(cleanTitle('[Trending ADEs](https://example.test/x)'), 'Trending ADEs')
   assert.equal(cleanTitle('\n\nTrending ADEs\nHere is why I chose this title.'), 'Trending ADEs')
   assert.equal(cleanTitle('<img src=x onerror=alert(1)>ADE trends'), 'img src=x onerror=alert(1)ADE trends')
   assert.equal(cleanTitle('one two three four five six seven eight'), 'one two three four five six')
@@ -222,13 +224,14 @@ test('a guest session makes no title call', async (t) => {
   assert.equal(titles().length, 0)
 })
 
-test('a session is titled once: a second round and a renamed session make no call', async (t) => {
-  const { store, titles } = await workspace(t)
-  const { s, round } = firstMessage(store)
+test('a session is titled once: two replies in the first round and a second round make one call', async (t) => {
+  const { store, titles, calls } = await workspace(t)
+  const { s, round } = firstMessage(store, [included, own])
   await round
   await settle()
   await firstMessage(store, included, 'and which are free?').round
   await settle()
+  assert.equal(calls.length - titles().length, 3)
   assert.equal(titles().length, 1)
   assert.equal(s.title, 'Trending agentic dev environments')
 })
