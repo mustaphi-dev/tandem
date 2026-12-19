@@ -56,3 +56,17 @@ Format:
 - Not verified: whether a Lambda can reach the private tandem schema through db-js (#30 must check). Whether the adapter-nodejs server stays alive after responses (the reason the in-process sweep was rejected).
 - Next: builder on #28. Owner answers #23 and #19 Q11. Then #24, then #29, then #30 (the owner runs sam deploy).
 - Problems seen (for the improver): none new.
+
+## 2026-12-19 11:25 UTC | planner | issue #34 (+ amended #20, #25) | done
+- Did: Follow-ups from the PR #32 review.
+  - Created #34 (agent-ready, lane:backend): a tombstone table `tandem.deleted_users`, checked in the `api.use('*')` middleware, to close the post-deletion token window. I chose it over a second delayed `deleteAccount` run and over a per-request auth call; the options table is in the issue.
+  - #25 is now blocked by #34. Added to #25: call `markDeleted` first, an empty-owner guard, an admin-call timeout, and dialog text on what deletion keeps.
+  - Added "What deletion keeps" to #20: messages shown as 'Former member', backups, and an OpenRouter key Tandem cannot revoke.
+  - Posted owner/ops checks on #19: the remove-user permission and 404 code on a preview, and backup retention (Q12).
+- Verified (command and result):
+  - Open PR file lists (#16, #22, #26, #27, #31, #32, #33) and agent-ready issues (#8, #20, #24, #28) do not include #34's files.
+  - OpenRouter's delete-key endpoint needs a management key, and its docs don't mention a key deleting itself (https://openrouter.ai/docs/api/api-reference/api-keys/delete-an-api-key).
+  - Merged origin/main (f70e332) into this branch without conflicts and kept every PROGRESS entry. The branch had no HANDOFF.md, so main's came in.
+- Not verified: the real JWT lifetime (#34's ADR must find it); backup retention (owner, #19 Q12).
+- Next: builder on #34. #25 waits on #24 (PR #32), #34 and #16.
+- Problems seen (for the improver): none new.
