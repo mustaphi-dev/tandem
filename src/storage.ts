@@ -259,11 +259,13 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
         }
         try {
           // The draft carries the team, so a model added in this sync is saved before its first reply.
-          await request(path + '/draft', draft)
+          // A draft the server refuses (an owner's brief over its limit) must not hold back the turns.
+          const drafted = await request(path + '/draft', draft).catch((e: Error) => e)
           if (fresh.length) {
             await request(path + '/turns', { messages: fresh, name: guestName })
             cursor.messages = messages.length
           }
+          if (drafted instanceof Error) throw drafted
           // A selection made while this save was in flight still has to go out.
           if (shareModels && !queue.has(id)) modelEdits.delete(session)
           cursor.draft = {

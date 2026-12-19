@@ -353,3 +353,36 @@ test('a guest who adds a model and asks it in one sync has the reply stored', as
   assert.deepEqual(paths, ['draft', 'turns'])
   assert.deepEqual(await ids(ada), ['t1', 'ask', 'reply'])
 })
+
+test('a draft the server refuses does not hold back a guest’s turns', async (t) => {
+  const { ada, bea, turn, revision } = await setup()
+  // The owner's own save has no brief limit; the shared draft route allows 8000 characters.
+  const brief = { brief: 'x'.repeat(9000), audience: '', constraints: '', format: 'Product brief' }
+  await call(ada, 'PUT', 'records/s1', {
+    revision,
+    metadata: { title: 'Launch plan', team: [{ family: 'GPT', handle: 'GPT' }], context: brief },
+    messages: [],
+    versions: [],
+  })
+  await call(bea, 'POST', 'join', { token: await share(ada), name: 'Bea' })
+  t.mock.method(globalThis, 'fetch', async (path, init) => api.request(path, init, bea))
+  const reports = []
+  const writer = createWriter(
+    [{ id: 's1', revision: '', metadata: {}, messages: [turn('t1')], versions: [] }],
+    (message) => reports.push(message),
+  )
+  const session = {
+    id: 's1',
+    guest: { owner: 'ada', name: 'Ada Lovelace', role: 'edit' },
+    messages: [turn('t1'), turn('ask'), turn('reply', 'GPT')],
+    versions: [],
+    context: brief,
+  }
+  writer.session(session)
+  await writer.flush()
+  assert.deepEqual(await ids(ada), ['t1', 'ask', 'reply'])
+  // The refused draft is still reported, and the session stays queued for the next try.
+  assert.equal(reports.length, 1)
+  assert.notEqual(reports[0], '')
+  assert.equal(writer.pending(), true)
+})
