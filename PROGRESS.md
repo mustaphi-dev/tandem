@@ -42,3 +42,10 @@ Format:
 - Not verified: what the Amplify sign-in client stores in the browser (left to the #20 builder); whether Bedrock stores or trains on prompts (the builder must cite AWS).
 - Next: builder on #20 (draft PR until #19 is answered); #16 merges after #20; then #21 and #11 (both touch Integrations.tsx, run them in sequence).
 - Problems seen (for the improver): there is no delete-account feature, so deletion rights depend on an email route (asked in #19, Q7). overlap-notify flags every PR because all of them append to PROGRESS.md.
+
+## 2026-12-19 14:40 UTC | reviewer | issue #36 | done
+- Did: reviewed PR #38 at 45794e9 (sign-ins last one day). Posted COMMENT review "Verdict: changes requested" (review 6424165182) and added the label `changes-requested`. Blocking: `src/account.ts:41` compares against the device clock, so a clock running a day or more fast locks the user out for good. Fix: use the JWT `iat` (server time) as now. Should fix: ADR-0008:85-87 overstates how an open tab signs out. Nits: the fake revoke in the tests lets a dropped `await` pass; ADR-0008 SIGNED_OUT wording.
+- Verified (command and result): `npm ci` exit 0; `npm test` 195/195 pass; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` "ADR check passed". Mutations: `if (false)` 2 tests fail; rethrow in catch 1 fails; `await`→`void` on revoke 0 fail (survives). Ran a sketch of the server-clock fix against a fake: fresh kept true, day-old ended true. API shapes and createdAt normalisation checked in node_modules (auth-js types.d.mts:282-312, helpers.mjs:2402, BackendAuthClient.mjs:2786).
+- Not verified: live backend (list-sessions from the hosted service, revoke-current leading to the sign-in page, real exp - iat). No dev sign-in.
+- Next: builder fixes the blocking item and the ADR wording on #38; reviewer re-checks.
+- Problems seen (for the improver): the `needs-rebase` label and bot comments fire when a non-main branch (`agent/reviewer-log-35`) touches PROGRESS.md. #38 already contains origin/main.
