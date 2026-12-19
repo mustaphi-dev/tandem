@@ -1,41 +1,31 @@
-# Handoff: issue #48
+# Handoff: issue #70
 
-Branch: `agent/48-session-titles`
-Last updated: 2026-12-19 15:27 UTC by builder (Claude Code)
+Branch: `agent/70-shared-turn-authors`
+Last updated: 2026-12-19 16:40 UTC by builder (Claude Code)
 
 ## State
 
-done (review fixes for PR #53 pushed; waiting for re-review, `changes-requested` left on)
+done (PR #72 changes addressed, waiting for re-review; `changes-requested` left on for the reviewer)
 
 ## Done so far
 
-- `src/title.ts` (new): `titlePrompt`, `cleanTitle`, `titleModel`, `suggestTitle`. One call through the existing `request('reply')` and `readStream`, 20 s time limit, no retry, `''` on any failure.
-- `src/store.ts` `begin`: remembers the `titleFrom` fallback (only for a `'New session'` title and `!s.guest`). After the first reply without an error is saved, calls `suggestTitle` once in the background. Applies the result only if it is not empty, `s.title` still equals the fallback and the session still exists, then saves. One import line added at the top of the file.
-- `tests/session-title.test.mjs` (new): 16 tests (22 with subtests). Eleven deliberate breaks each fail at least one test (list in the PR).
-- Review fixes (PR #53 review 6424392824):
-  - The save test now holds the title reply until the reply's own save is flushed, so it fails when the title save is removed.
-  - `cleanTitle` changes:
-    - drops `<think>`/`<thinking>` blocks;
-    - skips lines that are empty after cleaning, including code fence lines;
-    - turns tabs into spaces before stripping control characters;
-    - drops HTML-like tags whole;
-    - handles one level of nested `)` in links;
-    - cuts by grapheme with `Intl.Segmenter`.
-  - New tests cover format characters, emoji at the cut and reasoning blocks. Nine more breaks each fail a test (in the PR).
-- Re-review fix (review 6424489486): after the grapheme cut, titles are also capped at 120 UTF-16 units. One grapheme can carry any number of combining marks, so 60 graphemes had no length bound. Tested with zalgo input; removing the cap fails the test.
+- `server/sharing.ts` `appendTurns`: stores a turn only if `author === 'You'` (stamped with the sender), `manual === true`, or `author` equals a handle in the saved `metadata.team` ignoring ASCII case only. Others are skipped. One `console.warn` with the count and the session id.
+- `server/api.ts` `POST /shared/:owner/:id/turns`: answers `200 { saved: true, skipped: n }`.
+- `src/storage.ts` guest sync: `/draft` before `/turns`. Only a 400 refusal of the draft lets the turns go anyway (error thrown after them). Any other draft failure (network, 502/503/504) rethrows before the turns, so the retry still sends the draft first (review Blocking 1).
+- `tests/sharing.test.mjs`: 6 new tests (allow-list, hostile authors incl. `manual: 1`, "Former member", add-and-ask order, refused 400 draft, 503 draft then retry). Setup team now holds `GPT`.
+- `docs/decisions/0012-shared-turn-authors.md` (proposed), with a table deciding each hostile author.
 
 ## Next steps, in order
 
-1. Review the PR.
-2. Add the privacy notice sentence to #20 / PR #27 (text in the #48 comment).
-3. The AI Act ADR goes to the planner as a separate product-wide issue (coordinator). No ADR in this PR.
-4. Check the owner's ADE question in the running app and paste the real title.
+1. Re-review of PR #72.
+2. Owner accepts ADR-0012, then rebuild `docs/INTERVIEW.md` (interview-explainer reads accepted ADRs only).
+3. Follow-up issues (planner): other forgeable turn fields; server-reserved handles; importer stamp on `manual` turns; stale owner save drops a guest's team change (S1); brief limit mismatch between `PUT /records` and `/draft` (S2).
 
 ## Commands to resume
 
 ```
 npm ci
-node --test tests/session-title.test.mjs
+node --test tests/sharing.test.mjs
 npm test
 npm run typecheck
 bash scripts/check-adr.sh origin/main
@@ -43,10 +33,10 @@ bash scripts/check-adr.sh origin/main
 
 ## Tried and failed
 
-- The first "titled once" test used one model, so removing `fallback = ''` passed. It now sends the first message to two models.
-- Cutting only by grapheme removed the length bound (zalgo text gave a 5,010-unit title). A grapheme cut needs a separate UTF-16 cap.
-- The first save test let the title resolve before the writer's 350 ms flush, so the reply's queued save stored the title and hid a missing title save. The test now flushes before releasing the title.
+- Catching every `/draft` error (head 4ecf7de): a 503 then posted the reply against the old team, it was skipped and the cursor moved past it. Now only 400 continues.
+- Strict draft-first order (no `.catch`): an owner's brief over 8000 characters makes every guest `/draft` a 400, which then blocked all guest turns. Test "a draft the server refuses does not hold back a guest's turns" covers it.
 
 ## Open questions
 
-- None for this PR. The AI Act ADR is tracked separately.
+- The owner's routine save can overwrite a guest's new team (saveDraft does not bump revision), so that model's reply is skipped. Recorded in ADR-0012, fix in a follow-up.
+- A reply from a model removed from the team in the same sync (or removed by the owner meanwhile) is skipped. ADR-0012 accepts it; revisit if the skip log shows it.
