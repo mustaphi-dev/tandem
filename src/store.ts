@@ -16,6 +16,7 @@ import { savedCover } from '../core/images.ts'
 import { searchQuery, wantsSources } from '../core/search.ts'
 import { readCommand, snapshot, titleFrom } from './workspace.js'
 import { lookup } from './search.ts'
+import { suggestTitle } from './title.ts'
 import { combineTakeaways } from './editor.ts'
 import { apply, changes, compare } from '../core/review.ts'
 import {
@@ -590,8 +591,13 @@ export class Store {
         this.toast('Search is unavailable, so this reply has no links.')
       }
     }
-    if (s.title === 'New session')
-      s.title = titleFrom(user.text ? user.request : user.attachments?.[0]?.name || user.request)
+    const subject = (user.text ? user.request : user.attachments?.[0]?.name || user.request) || ''
+    // The word-trimmed title shows at once. A model title replaces it later, unless the user renamed it.
+    let fallback = ''
+    if (s.title === 'New session') {
+      s.title = titleFrom(subject)
+      if (!s.guest) fallback = s.title
+    }
     s.messages.push(user)
     s.updated = Date.now()
     s.input = ''
@@ -612,6 +618,15 @@ export class Store {
             s.messages.push(event.done)
             s.updated = Date.now()
             this.save(s)
+            if (fallback && !event.done.error) {
+              const expected = fallback
+              fallback = ''
+              void suggestTitle(event.agent, subject, event.done.text).then((title) => {
+                if (!title || s.title !== expected || !this.db.sessions.includes(s)) return
+                s.title = title
+                this.save(s)
+              })
+            }
           } else {
             const started = !run.steps.has(event.index)
             run.steps.set(event.index, event)
