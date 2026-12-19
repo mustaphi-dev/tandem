@@ -13,9 +13,9 @@ import {
   Menu,
 } from 'lucide-react'
 import { accessOf } from './session.ts'
-import { Store } from './store.ts'
+import { Store, refreshSignIn } from './store.ts'
 import { openWorkspace } from './storage.ts'
-import { accessToken, currentUser } from './account.ts'
+import { currentUser } from './account.ts'
 import { onSessionEnded, request } from './openrouter.ts'
 import { BrandMark } from './components/BrandMark'
 import { AuthPage } from './components/AuthPage'
@@ -392,7 +392,9 @@ async function start() {
     const store = new Store(workspace)
     onSessionEnded(() => location.reload())
     // Start background work only once the workspace is usable.
-    setInterval(() => void accessToken().catch(() => {}), 10 * 60000)
+    // With no backend URL accessToken() is always '': there is no sign-in to refresh.
+    if (import.meta.env.AMPLIFY_BACKEND_URL)
+      setInterval(() => void refreshSignIn(() => location.reload()), 10 * 60000)
     setInterval(() => void store.poll(), 4000)
     root.render(<App store={store} />)
     if (joined) store.toast(joined)
