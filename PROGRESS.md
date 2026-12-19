@@ -538,3 +538,10 @@ Format:
 - Not verified: browser end-to-end; hosted auth answer on /auth/token after a server-side expiry (ADR-0015 line 119 shows 401 on the local backend image).
 - Next: owner decides on PR #94, including whether about 20 minutes past a day is acceptable for an idle tab.
 - Problems seen (for the improver): the main checkout has no node_modules, so a reviewer worktree needs `npm ci` before tests run (first run failed with ERR_MODULE_NOT_FOUND).
+
+## 2026-12-19 21:40 UTC | reviewer | issue #47 (PR #90) re-review | done
+- Did: re-reviewed head eab168b against my review at 99b4678. All 4 blocking items and should-fix 1-4 are fixed. INTERVIEW.md is recorded as follow-up. Posted a COMMENT with "Verdict: approve — safe to merge with search off; live check gates turning it on" and labelled it `ready-for-owner`. Commented on #79: `appendTurns` now drops member-sent `sources`, so #79 needs a server-trusted way to store reply links.
+- Verified (command and result): `npm test` 290/290; typecheck 0; build 0; `check-adr.sh` passed; ci-gate run 50537568781 success on eab168b. Owner-step CLI fields checked against `aws amplifygen3 var help` and the aws-amplify references (`EnvironmentRoleArn`, `EnvironmentRolePermissionMode`, var takes effect on the next deploy).
+- Not verified: live model check, IAM steps, policy JSON against the IAM validator (no AWS access).
+- Next: owner merges if they want to (search stays off), then runs owner steps 1-5 in preview. The builder fills the ADR model table and sets `search: false` on failing models. Production gets `TANDEM_WEB_SEARCH=on` only after #79. A `docs/INTERVIEW.md` rebuild issue is still needed.
+- Problems seen (for the improver): none new.
