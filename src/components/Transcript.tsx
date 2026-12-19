@@ -34,6 +34,15 @@ function Sources({ sources }: { sources: Source[] }) {
     </ul>
   )
 }
+// AI Act Art 50(1): handles can be any name, so every model reply says it is AI in text.
+function AIBadge() {
+  return (
+    <span className="ai-badge">
+      <span aria-hidden="true">AI</span>
+      <span className="sr-only">, AI model</span>
+    </span>
+  )
+}
 function speaker(turn: Turn, store: Store) {
   const guest = turn.author === 'You' && !!turn.byId && turn.byId !== store.db.user
   return guest ? turn.by || 'Guest' : turn.author
@@ -77,6 +86,7 @@ const Message = memo(function Message({
           ) : (
             !mine && (
               <>
+                <AIBadge />
                 {m.role && (
                   <button
                     className={'role ' + m.family}
@@ -168,7 +178,8 @@ function LiveReply({
   index: number
   follow: { current: boolean }
 }) {
-  const text = useSyncExternalStore(store.watchStream, () => store.active?.steps.get(index)?.text ?? '')
+  const read = () => store.active?.steps.get(index)?.text ?? ''
+  const text = useSyncExternalStore(store.watchStream, read, read)
   const agent = store.active?.steps.get(index)?.agent
   const { done, tail, code } = streamingParts(text)
   useLayoutEffect(() => {
@@ -185,6 +196,7 @@ function LiveReply({
       <div className="message-content">
         <div className="by">
           <b>{agent.handle}</b>
+          <AIBadge />
           <span className="live-badge">
             Live
             <span className="typing" role="status" aria-label="Writing">
