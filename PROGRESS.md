@@ -63,3 +63,10 @@ Format:
 - Not verified: deployed JWT lifetime; real Postgres.
 - Next: coordinator re-review; owner accepts ADR-0007.
 - Problems seen (for the improver): the ADR promised a retry the middleware refuses; when a check sits in front of every route, the ADR should name which routes must stay reachable.
+
+## 2026-12-19 15:30 UTC | builder | issue #59 | done
+- Did: ADR-0011 (proposed): Tandem is the provider (also for own-account OpenRouter models); replies are 50(1) and 50(2), drafts 50(2), titles outside 50(2) (G1 para (68)), search not an AI system; duties table with gaps #60 (label) and #61 (marking, open). New facts: Tandem's Bedrock calls go through Converse, where G4 lists no Grok watermark field; OpenRouter documents no text watermark option; the 2 Dec 2026 extension only covers systems on the market before 2 Aug 2026.
+- Verified (command and result): `bash scripts/check-adr.sh origin/main` "ADR check passed"; `npm test` 195 pass 0 fail. Sources fetched with curl and read as text (G1 51 pages, G3 102 pages).
+- Not verified: official AI Act text (EUR-Lex HTTP 202); California statute (leginfo HTTP 403); OpenRouter watermark pass-through.
+- Next: owner answers #61 and accepts ADR-0011; INTERVIEW.md rebuild; improver updates eu-law.md G rows.
+- Problems seen (for the improver): eu-law.md G rows 65-67 are out of date; us-law.md H covers only automated decisions, not state AI-disclosure laws (California AI Transparency Act was amended by SB 1000 on 30 Sep 2026).
