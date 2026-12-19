@@ -1,11 +1,11 @@
 # Handoff: issue #34
 
 Branch: `agent/34-deletion-tombstone`
-Last updated: 2026-12-19 11:40 UTC by builder (Claude Code)
+Last updated: 2026-12-19 14:05 UTC by builder (Claude Code)
 
 ## State
 
-blocked. The code is done, but CI fails on one test file outside the issue's Files list.
+done. Ready for review.
 
 ## Done so far
 
@@ -17,17 +17,14 @@ blocked. The code is done, but CI fails on one test file outside the issue's Fil
 - `tests/tombstone.test.mjs`: 6 tests. Seven mutations were tried and every one fails at least one test.
 - `docs/decisions/0007-deletion-tombstone.md` (proposed).
 
-## Blocker
-
-`tests/drive.test.mjs:19` calls `api.request(..., { owner })` with no `db`. The new lookup throws, so 4 drive tests get 500 where they expect 401, 403 or 200.
-
-The fix is one line: `{ owner, db: { atomic: async () => [[]] } }`. I tried it locally: `npm test` gave 195 pass, 0 fail. I reverted it and did not commit it, because the file is outside #34's Files list. Once the planner or owner adds it to the Files list, apply that line.
+- `tests/drive.test.mjs:19`: the fake env is now `{ owner, db: { atomic: async () => [[]] } }` (approved on #34, 2026-12-19). `npm test` 195/195.
+- ADR-0007 now says plainly that the 24 h window assumes the access token lives well under 24 h. The owner's "sign-ins should last for a day" (2026-12-19) is the login session, not the token; a separate planner issue covers it. Any token-lifetime change must revisit ADR-0007.
 
 ## Next steps, in order
 
-1. Wait for `tests/drive.test.mjs` to be added to #34's Files list (see the issue comment).
-2. Apply the one-line fixture change and run `npm test`.
-3. Mark the PR ready for review and remove the `blocked` label.
+1. Review of PR #35.
+2. Owner accepts ADR-0007; then rebuild `docs/INTERVIEW.md`.
+3. #25 uses `markDeleted` before `deleteAccount`; #29 purges rows older than 24 h.
 
 ## Commands to resume
 

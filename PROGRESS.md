@@ -49,3 +49,10 @@ Format:
 - Not verified: deployed JWT lifetime (library default 15m); real Postgres (PGlite only); CI.
 - Next: add `tests/drive.test.mjs` to #34's Files list, apply the one-line fixture fix (195/195 locally), mark the PR ready.
 - Problems seen (for the improver): a middleware change that touches every route can break test fixtures anywhere, so planner Files lists for `api.use('*')` changes should include tests that build env without `db` (`grep -L memoryDatabase tests/*.mjs` that call `api.request`).
+
+## 2026-12-19 14:05 UTC | builder | issue #34 | done
+- Did: committed the approved one-line fixture fix in `tests/drive.test.mjs:19` (stub `db`). ADR-0007 now states that the 24 h window assumes the access token lives well under 24 h, and that any token-lifetime change must revisit it (owner's 24 h sign-in decision is the session, not the token). No token or session settings changed.
+- Verified (command and result): `npm test` 195 pass 0 fail; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` "ADR check passed". Branch already contained origin/main f70e332, no merge needed.
+- Not verified: deployed JWT lifetime (library default 15m); real Postgres (PGlite only).
+- Next: review PR #35; owner accepts ADR-0007.
+- Problems seen (for the improver): none new.

@@ -50,6 +50,11 @@ Not in play: read or write volume, real-time, search.
 | Ask the auth service on every request (`getUser`) | Yes | A network call on every request | Rejected: latency, cost, and an outage of the auth service would take down the API |
 | Do nothing | No | Nothing | Rejected: the PR #32 review blocks #25 without a fix |
 
+**This window assumes the access token lives well under 24 hours.** The owner's decision of
+2026-12-19 that sign-ins last a day is about the login session, not the access token; the
+access token stays at about 15 minutes. Any change to the access token's lifetime has to
+revisit the 24-hour window here.
+
 ## Decision
 
 A table `tandem.deleted_users (owner text primary key, deleted bigint not null)` with RLS on.
@@ -112,9 +117,9 @@ requests do not trigger a lookup.
     sweep.
   - Confirm the deployed JWT lifetime (`exp - iat`) on a preview. Revisit 24 hours if it is
     longer than about 12 hours.
-  - **Outside #34's file list:** `tests/drive.test.mjs` calls the API with `{ owner }` and no
-    `db`, so this check turns its 401/403/200 cases into 500s. It needs a `db` in its env. See
-    the #34 issue comment.
+  - `tests/drive.test.mjs` called the API with `{ owner }` and no `db`, so this check turned
+    its 401/403/200 cases into 500s. Its fake env now has a stub `db` (approved on #34,
+    2026-12-19).
 
 ## Security and UK compliance impact
 
