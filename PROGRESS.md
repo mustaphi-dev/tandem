@@ -92,19 +92,6 @@ Format:
 - Next: coordinator re-review; owner accepts ADR-0007.
 - Problems seen (for the improver): the ADR promised a retry the middleware refuses; when a check sits in front of every route, the ADR should name which routes must stay reachable.
 
-## 2026-12-19 14:50 UTC | builder | issue #46 | done
-- Did: `searchQuery` drops stop words and question phrasing; `wikiResults(data, query)` keeps only titles sharing a keyword with the query; `server/search.ts` passes the query. Tests use the real Wikipedia titles for the owner's ADE question (zero sources now), a World Cup positive case and a Japanese case.
-- Verified (command and result): `npm test` 198 pass 0 fail; `npx tsc --noEmit` exit 0; `bash scripts/check-adr.sh origin/main` "ADR check passed"; 5 mutations each fail at least one test in `tests/search.test.mjs`.
-- Not verified: the deployed app end to end (no browser run); how often real questions now get zero links.
-- Next: review; the live-search build issue after #45.
-- Problems seen (for the improver): no lint/format script, and default `prettier --write` rewrites whole files in a different style. A pinned prettier config would stop that.
-
-## 2026-12-19 15:05 UTC | builder | issue #46 | done
-- Did: PR #51 review should-fix items. `wikiResults` matches titles against Wikipedia's spelling suggestion too, and folds accents and marks (NFKD) on both sides. New tests: Shakespere typo, owner's question with the "trentino aces developers" suggestion, İstanbul and Zürich, a title made only of stop words.
-- Verified (command and result): `npm test` 202 pass 0 fail; typecheck exit 0; `bash scripts/check-adr.sh origin/main` passed; breaks M6 (suggestion ignored), M7 (no folding), M8 (stop words as keywords), M9 (NFC) each fail one new test.
-- Not verified: the deployed app end to end.
-- Next: owner review of PR #51.
-- Problems seen (for the improver): none new.
 ## 2026-12-19 15:56 UTC | builder | issue #70 | done
 - Did: `appendTurns` stores a shared turn only as `You` (stamped), `manual: true`, or an exact-apart-from-ASCII-case team handle; skips the rest and returns `skipped`. Route answers 200 `{ saved, skipped }`. Guest sync posts `/draft` before `/turns`, and a refused draft no longer blocks turns. ADR-0012 (proposed). 5 new tests.
 - Verified (command and result): `npm test` 200 pass 0 fail; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` "ADR check passed". 10 mutations each fail at least one test (list in the PR).
