@@ -122,7 +122,7 @@ function webSearchTool({ db, owner, find }: Search, signal: AbortSignal, emit: (
     execute: async ({ query }) => {
       const q = query.trim().slice(0, 200)
       if (!q) return 'Search failed: the query was empty.'
-      // Counted before any await, so parallel calls in one step share the cap.
+      // Checked and counted before any await, so parallel calls in one step share the cap.
       if (searches++ >= MAX_SEARCHES) return 'Search limit reached. Answer with what you have.'
       if ((await usage(db, owner)).remaining <= 0) return 'Search is paused: today’s allowance is used up.'
       emit({ tandem: { search: q } })

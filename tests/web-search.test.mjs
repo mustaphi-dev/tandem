@@ -5,6 +5,7 @@ import { MockLanguageModelV4 } from 'ai/test'
 import { memoryDatabase } from '../server/memory.ts'
 import { MAX_SEARCHES, SEARCH_TOKENS, record, relay, searchable, usage } from '../server/bedrock.ts'
 import { webSearch } from '../server/search.ts'
+import { readStream } from '../src/openrouter.ts'
 
 const tokens = { inputTokens: { total: 40, noCache: 40 }, outputTokens: { total: 12, text: 12 } }
 const finish = (reason) => ({ type: 'finish', finishReason: { unified: reason, raw: reason }, usage: tokens })
@@ -27,13 +28,12 @@ async function setup() {
 }
 const page = (n, extra = {}) => ({ title: 'Page ' + n, url: 'https://example.com/' + n, snippet: 'About ' + n, ...extra })
 // The server-sent events the client would read, in order.
-async function events(stream) {
-  const body = await new Response(stream).text()
-  return body
+const parse = (body) =>
+  body
     .split('\n\n')
     .filter((line) => line.startsWith('data: ') && line !== 'data: [DONE]')
     .map((line) => JSON.parse(line.slice(6)))
-}
+const events = async (stream) => parse(await new Response(stream).text())
 const reply = (list) =>
   list
     .map((e) => e.choices?.[0]?.delta?.content)
@@ -52,12 +52,17 @@ test('a model that searches streams the search, its sources, then its answer', a
     return [page(1, { snippet: 'x'.repeat(2000) }), { title: 'Plain', url: 'http://example.com/old', snippet: 'old' }]
   }
   const languageModel = model([call('a', '  agentic development environments  ')], 'ADEs are popular.')
-  const list = await events(
+  const body = await new Response(
     relay(languageModel, 'Trending ADEs?', undefined, 100, new AbortController().signal, async () => {}, {
       ...env,
       find,
     }),
-  )
+  ).text()
+  const list = parse(body)
+  // Today's client skips the new events and still reads the whole reply.
+  let read = ''
+  for await (const part of readStream(new Response(body).body)) read += part
+  assert.equal(read, 'ADEs are popular.')
   assert.deepEqual(queries, ['agentic development environments'])
   assert.deepEqual(list[0], { tandem: { search: 'agentic development environments' } })
   assert.deepEqual(
@@ -191,7 +196,7 @@ test('webSearch asks AgentCore for five results and maps them to sources', async
   ])
 })
 
-test('webSearch gives up after 8 seconds', async () => {
+test('webSearch gives up after 8 seconds', { timeout: 12000 }, async () => {
   const client = {
     send: (command, { abortSignal }) =>
       new Promise((resolve, reject) => abortSignal.addEventListener('abort', () => reject(abortSignal.reason))),
