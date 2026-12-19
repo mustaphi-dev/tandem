@@ -632,3 +632,16 @@ Format:
 - Not verified: the DeepSeek B2B and hello runs (relied on the builder's raw final.json); OpenRouter models; the Composer label in the app; the Art 50 text was not re-fetched.
 - Next: builder fixes item 1 in core/prompt.ts (or the owner accepts the regression in writing), then re-review.
 - Problems seen (for the improver): the issue scoped `core/runner.ts` out and described `buildPrompt` changes as "request position and label only". So the builder treated a regression it found as out of scope, although the fix fits inside the allowed file. Planners could add a Done-when line: "no regression in model-to-model @ turns" whenever prompt order changes.
+
+## 2026-12-19 22:45 UTC | reviewer | issue #103 (PR #108, re-review) | done
+- Did: re-reviewed PR #108 at 1e9d8ba. Verdict: approved, 0 blocking. Posted as a COMMENT review with the label `ready-for-owner`. My earlier blocking item is fixed: `buildPrompt` writes the @-calling model's turn, or the previous speaker in Critique and Handoff, after the person's message. Two non-blocking gaps remain:
+  1. The caller is found only via `messages.at(-1)`, so a caller that is not the last speaker is missed. The fix is `findLast` after the request.
+  2. An @ written only in a Takeaway line is not detected.
+- Verified (command and result):
+  - CI green. Clean `npm ci`: `npm test` 332/332, tsc exit 0, ADR check passed. ai-disclosure test unchanged.
+  - The must-keep sentences give `grep -cF` 1 on both base and head.
+  - Live on Bedrock (Mistral Large 3), 3 runs: the @-call is answered first 3/3, and the person is re-answered 0/3. Handoff continues 2/3 clearly.
+  - Probes count each turn exactly once in Critique and Handoff, with a quote, after an errored turn and with a stale @. The budget holds with a 20,000-character call turn.
+- Not verified: OpenRouter models; the Composer label in the app.
+- Next: owner decision on #108. Follow-ups: `findLast` for the caller and the Takeaway @ scan in core/prompt.ts; the empty-Takeaway case in core/runner.ts:88.
+- Problems seen (for the improver): none new.
