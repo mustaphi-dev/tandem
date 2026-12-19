@@ -160,3 +160,12 @@ test('the owner’s writer always sends model fields for an unshared session', a
   await writer.flush()
   assert.deepEqual(modelKeys(bodies[0]), ['team', 'roles', 'lead', 'target'])
 })
+
+test('a shared session the server has not stored yet is inserted with its models', async (t) => {
+  const { ada } = await setup()
+  const session = { ...ownerSession(true), id: 's2' }
+  const { writer, bodies } = ownerWriter(t, ada, '', session)
+  writer.session(session)
+  await writer.flush()
+  assert.deepEqual(modelKeys(bodies[0]), ['team', 'roles', 'lead', 'target'])
+})
