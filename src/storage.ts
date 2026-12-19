@@ -258,11 +258,12 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
           draft.lead = metadata.lead || ''
         }
         try {
+          // The draft carries the team, so a model added in this sync is saved before its first reply.
+          await request(path + '/draft', draft)
           if (fresh.length) {
             await request(path + '/turns', { messages: fresh, name: guestName })
             cursor.messages = messages.length
           }
-          await request(path + '/draft', draft)
           // A selection made while this save was in flight still has to go out.
           if (shareModels && !queue.has(id)) modelEdits.delete(session)
           cursor.draft = {
