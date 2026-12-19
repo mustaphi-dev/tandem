@@ -15,5 +15,5 @@ export async function searchWeb(query: string): Promise<Source[]> {
     signal: AbortSignal.timeout(8000),
   })
   if (!response.ok) return []
-  return wikiResults(await response.json())
+  return wikiResults(await response.json(), q)
 }
