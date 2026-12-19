@@ -7,6 +7,10 @@ import { invite, join, appendTurns, readShared, memberships } from '../server/sh
 import { deleteAccount, authAdmin } from '../server/deletion.ts'
 import { markDeleted, isDeleted } from '../server/tombstone.ts'
 
+// Each test file runs in its own process, so this reaches only these tests. Deletion records
+// themselves are tested in deletion-record.test.mjs.
+process.env.TANDEM_EMAIL_HASH_KEY = 'test-key'
+const user = (id) => ({ id, email: id + '@example.com', createdAt: '2026-01-01T00:00:00.000Z' })
 const turn = (id, author = 'You') => ({ id, author, text: 'text of ' + id, time: 1 })
 const session = (messages) => ({
   revision: '',
@@ -60,6 +64,9 @@ const fakeAdmin = (results) => {
   const calls = []
   return {
     calls,
+    async getUser({ id }) {
+      return { data: { user: user(id) }, error: null }
+    },
     async deleteUser(params) {
       calls.push(params)
       const next = results.shift() ?? { data: { success: true }, error: null }
@@ -140,6 +147,7 @@ test('B1: the user’s turns in other sessions stay, authored by "Former member"
 test('data is deleted before the sign-in user', async () => {
   const db = await setup()
   const admin = {
+    ...fakeAdmin([]),
     async deleteUser({ userId }) {
       const [left] = await db.atomic([sql`select 1 from tandem.sessions where owner=${userId}`])
       assert.deepEqual(left, [])
@@ -187,7 +195,7 @@ test('running it twice is safe: an auth user already gone counts as deleted', as
   assert.deepEqual(await dump(db), once)
 })
 
-test('the real admin client sends a signed remove-user request to the backend’s /auth', async (t) => {
+test('the real admin client sends signed get-user and remove-user requests to the backend’s /auth', async (t) => {
   const db = await setup()
   const requests = []
   t.mock.method(globalThis, 'fetch', async (input, init) => {
@@ -197,7 +205,9 @@ test('the real admin client sends a signed remove-user request to the backend’
       auth: request.headers.get('authorization'),
       body: await request.text(),
     })
-    return Response.json({ success: true })
+    return Response.json(
+      request.url.includes('/get-user') ? { user: user('ada') } : { success: true },
+    )
   })
   const previous = process.env.AMPLIFY_BACKEND_URL
   process.env.AMPLIFY_BACKEND_URL = 'http://localhost:9999/'
@@ -206,10 +216,17 @@ test('the real admin client sends a signed remove-user request to the backend’
     else process.env.AMPLIFY_BACKEND_URL = previous
   })
   assert.equal(await deleteAccount(db, 'ada', authAdmin()), 'deleted')
-  assert.equal(requests.length, 1)
-  assert.equal(requests[0].url, 'http://localhost:9999/auth/admin/remove-user')
-  assert.match(requests[0].auth, /^AWS4-HMAC-SHA256 /)
-  assert.deepEqual(JSON.parse(requests[0].body), { userId: 'ada' })
+  assert.deepEqual(
+    requests.map((r) => r.url),
+    [
+      'http://localhost:9999/auth/admin/get-user?id=ada',
+      'http://localhost:9999/auth/admin/remove-user',
+    ],
+  )
+  for (const r of requests) assert.match(r.auth, /^AWS4-HMAC-SHA256 /)
+  assert.deepEqual(JSON.parse(requests[1].body), { userId: 'ada' })
+  const [records] = await db.atomic([sql`select count(*)::int as n from tandem.deletion_records`])
+  assert.deepEqual(records, [{ n: 1 }])
 })
 
 test('a 404 that is not "user not found" is not counted as deleted', async (t) => {
