@@ -9,6 +9,7 @@
   --hover: #353535;
   --lav: #3a3a3a;
   --chart-line: #373737;
+  --live: #4db39a;
   color: var(--ink);
   scrollbar-color: #5a5a5a transparent;
 }
