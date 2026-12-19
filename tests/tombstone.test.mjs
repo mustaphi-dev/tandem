@@ -76,9 +76,16 @@ test('markDeleted twice is safe and never shortens the window', async () => {
 test('a failed tombstone lookup fails the request instead of letting it through', async (t) => {
   const { ada } = await setup()
   t.mock.method(console, 'error', () => {})
-  const broken = { ...ada.db, atomic: async () => Promise.reject(new Error('database down')) }
-  const response = await call({ ...ada, db: broken }, 'GET', 'workspace')
-  assert.equal(response.status, 500)
+  // Only the tombstone query fails, so a swallowed error would let the read return 200.
+  const broken = {
+    ...ada.db,
+    atomic: (queries) =>
+      queries.some((q) => JSON.stringify(q).includes('deleted_users'))
+        ? Promise.reject(new Error('database down'))
+        : ada.db.atomic(queries),
+  }
+  assert.equal((await call({ ...ada, db: broken }, 'GET', 'workspace')).status, 500)
+  assert.equal((await call({ ...ada, db: broken }, 'PUT', 'records/s1', record)).status, 500)
 })
 
 test('signed-out requests still get the session-ended 401 without a lookup', async () => {
