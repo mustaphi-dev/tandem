@@ -59,7 +59,11 @@ The route answers `200 { saved: true, skipped: <n> }`. A skipped turn never caus
 log line records the count and the session id, never the author or the text.
 
 The guest sync posts `/draft` (which carries the team when models changed) before `/turns`, so a
-model added in the same sync is in the saved team before its first reply arrives.
+model added in the same sync is in the saved team before its first reply arrives. If the server
+refuses the draft, the turns are still posted, and the draft error is then reported and the
+session requeued as before. Without this, one refused draft would stop all of a guest's turns:
+the owner's own save has no brief limit, the shared draft route allows 8000 characters
+(`server/api.ts`, `draftFields`), and the guest re-sends the brief on every sync.
 
 How each hostile author is decided (tests in `tests/sharing.test.mjs`):
 
@@ -109,6 +113,8 @@ only new writes. Reads (`readShared`) are unchanged, so sessions that hold such 
     same happens if the owner removes the model while the guest is asking it. Before this change
     the reverse case lost data: a model added and asked in one sync. Adding and asking is the
     common path.
+  - If the draft is refused in the same sync that adds a model, that model's reply is skipped.
+    That was already the case before this change, when turns went first.
   - The guest's browser does not show a skipped count. It is in the response and the server log.
 - Follow-up work:
   - Other turn fields a member can still set freely through `.passthrough()`: `live`, `role`,
@@ -125,7 +131,8 @@ PR for #70.
 
 ## How we will know it was right
 
-`tests/sharing.test.mjs` covers each row of the table above and the guest add-and-ask sync.
+`tests/sharing.test.mjs` covers each row of the table above, the guest add-and-ask sync, and a
+refused draft that must not hold back turns.
 Watch the server log for `Tandem shared turns: skipped`. Real clients should almost never cause
 it, so a steady count means either an attack or the removal case above. Revisit if option 3
 (server-recorded replies) is built.
