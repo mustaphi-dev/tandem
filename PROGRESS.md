@@ -43,6 +43,27 @@ Format:
 - Next: builder on #20 (draft PR until #19 is answered); #16 merges after #20; then #21 and #11 (both touch Integrations.tsx, run them in sequence).
 - Problems seen (for the improver): there is no delete-account feature, so deletion rights depend on an email route (asked in #19, Q7). overlap-notify flags every PR because all of them append to PROGRESS.md.
 
+## 2026-12-19 11:40 UTC | builder | issue #34 | blocked
+- Did: tombstone table, `markDeleted`/`isDeleted` (24 h), `/api` middleware 401 for deleted owners, 6 tests, ADR-0007 (proposed). Draft PR.
+- Verified (command and result): `node --test tests/tombstone.test.mjs` 6/6 pass. Mutations caught: check removed, no 24 h filter, no upsert, upsert without `greatest`, lookup error swallowed, lookup before owner check, empty-owner guard removed. `npm run typecheck` exit 0. `bash scripts/check-adr.sh origin/main` passed. `npm test` 191/195; the 4 failures are in `tests/drive.test.mjs`, which passes no `db`.
+- Not verified: deployed JWT lifetime (library default 15m); real Postgres (PGlite only); CI.
+- Next: add `tests/drive.test.mjs` to #34's Files list, apply the one-line fixture fix (195/195 locally), mark the PR ready.
+- Problems seen (for the improver): a middleware change that touches every route can break test fixtures anywhere, so planner Files lists for `api.use('*')` changes should include tests that build env without `db` (`grep -L memoryDatabase tests/*.mjs` that call `api.request`).
+
+## 2026-12-19 14:05 UTC | builder | issue #34 | done
+- Did: committed the approved one-line fixture fix in `tests/drive.test.mjs:19` (stub `db`). ADR-0007 now states that the 24 h window assumes the access token lives well under 24 h, and that any token-lifetime change must revisit it (owner's 24 h sign-in decision is the session, not the token). No token or session settings changed.
+- Verified (command and result): `npm test` 195 pass 0 fail; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` "ADR check passed". Branch already contained origin/main f70e332, no merge needed.
+- Not verified: deployed JWT lifetime (library default 15m); real Postgres (PGlite only).
+- Next: review PR #35; owner accepts ADR-0007.
+- Problems seen (for the improver): none new.
+
+## 2026-12-19 14:30 UTC | builder | issue #34 | done
+- Did: docs-only fixes from the PR #35 review: ADR-0007 records #25's exact `DELETE /api/account` exemption (retry after `auth_failed`), that `deleteAccount` never deletes `deleted_users` and #35 merges before #32, the corrected `/api/search` and `/api/drive` cost and failure text, and the token-lifetime paragraph moved into Context. Rewrote the PR body. No code changed.
+- Verified (command and result): `npm test` 195 pass 0 fail; `bash scripts/check-adr.sh origin/main` "ADR check passed".
+- Not verified: deployed JWT lifetime; real Postgres.
+- Next: coordinator re-review; owner accepts ADR-0007.
+- Problems seen (for the improver): the ADR promised a retry the middleware refuses; when a check sits in front of every route, the ADR should name which routes must stay reachable.
+
 ## 2026-12-19 14:23 UTC | reviewer | issue #36 | done
 - Did: reviewed PR #38 at 45794e9 (sign-ins last one day). Posted COMMENT review "Verdict: changes requested" (review 6424165182) and added the label `changes-requested`. Blocking: `src/account.ts:41` compares against the device clock, so a clock running a day or more fast locks the user out for good. Fix: use the JWT `iat` (server time) as now. Should fix: ADR-0008:85-87 overstates how an open tab signs out. Nits: the fake revoke in the tests lets a dropped `await` pass; ADR-0008 SIGNED_OUT wording.
 - Verified (command and result): `npm ci` exit 0; `npm test` 195/195 pass; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` "ADR check passed". Mutations: `if (false)` 2 tests fail; rethrow in catch 1 fails; `await`→`void` on revoke 0 fail (survives). Ran a sketch of the server-clock fix against a fake: fresh kept true, day-old ended true. API shapes and createdAt normalisation checked in node_modules (auth-js types.d.mts:282-312, helpers.mjs:2402, BackendAuthClient.mjs:2786).
