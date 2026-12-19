@@ -27,7 +27,12 @@
 .import-status{margin-right:auto;font-weight:510}
 .importer .import-error{font-size:.87rem;color:#9e353b;background:#fff0f0;padding:10px 13px;border-radius:9px}
 .share-instructions{margin-top:17px}
-.share-instructions>label{margin-top:16px}
+.share-instructions ol{margin:12px 0 0;padding-left:1.5em;display:grid;gap:14px;font-size:.93rem;color:var(--ink)}
+.share-instructions li{padding-left:4px}
+.share-instructions li::marker{color:var(--muted);font-weight:560}
+.share-instructions a.bordered{display:inline-flex;align-items:center;gap:6px;height:36px;vertical-align:middle;text-decoration:none}
+.share-instructions a.bordered:hover{background:var(--hover);color:var(--ink);text-decoration:none}
+.share-instructions textarea{margin-top:8px;resize:vertical;min-height:115px;line-height:1.55}
 .thread-list .option{padding-block:14px}
 .thread-list .option+.option{border-top:1px solid var(--stroke)}
 .thread-list .option>svg:first-child{color:var(--accent)}
