@@ -91,3 +91,10 @@ Format:
 - Not verified: CI on the new head; `docs/INTERVIEW.md` not rebuilt (ADR-0004 is still proposed and the file is outside #24's list).
 - Next: owner merges #32.
 - Problems seen (for the improver): none.
+
+## 2026-12-19 18:20 UTC | planner | issue #82 | done
+- Did: The owner chose option 1 for sign-in lifetime (a server-side cap). Created #82 (agent-ready, lane:infra): `amplify.jsonc` `backend.auth.session` `{ expiresIn: 86400, updateAge: 172800 }`, local and preview evidence, and ADR-0015. Recommended closing PR #38 unmerged once #82 is proven. Commented on #36, PR #38, #20 (the notice sentence is true once #82 is in production) and #49 (re-scope if PR #38 closes).
+- Verified (command and result): the key exists in the CLI's copy of the service schema, `~/aws-cli/awscli/customizations/amplifygen3/local/auth-config.schema.json` (aws-cli 2.43.7): `session` -> `SessionConfiguration` with `expiresIn` (300-31536000), `updateAge`, `freshAge`, `additionalProperties: false`, so there is no `disableSessionRefresh`. The no-slide logic comes from BetterAuth 1.7.7 `api/routes/session.mjs:155,179-181`. Overlap: no open PR touches `amplify.jsonc` or ADR 0015 (`gh api .../pulls/N/files`).
+- Not verified: that the hosted service honours the values. #82 requires local and preview evidence. No `aws amplifygen3 local run` was done in this run.
+- Next: builder on #82. The owner deploys production after the preview evidence, then decides on PR #38. Re-scope #49 if PR #38 closes.
+- Problems seen (for the improver): #36 looked only in node_modules and the web docs. The authoritative `backend.auth` schema ships inside the AWS CLI install. Point builders and planners at it, for example in a skill reference.
