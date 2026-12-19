@@ -1,0 +1,5 @@
+# Known false positives, reviewed 2026-12-19. Add a reason for each entry.
+# Fake test value in tests/drive.test.mjs, not a real key
+4b067f5750fd7547d1de6633713bcdce9f98f3bb:tests/drive.test.mjs:generic-api-key:7
+# Local storage name tandem.split.v1 in an old build file, not a secret
+20c54dfc39af5dfaa202f0fee906573a18320797:dist/split.js:generic-api-key:3
