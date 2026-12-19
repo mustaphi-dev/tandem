@@ -566,3 +566,24 @@ Format:
 - Not verified: preview deploy (not run; README does not name preview as the default); hosted BetterAuth version; the sign-in screen in a real browser after expiry; `docs/INTERVIEW.md` not rebuilt (outside #82's Files list).
 - Next: owner runs the preview check from the PR body.
 - Problems seen (for the improver): PR #38 merged while #82 assumed it stayed open; planner recommendations that depend on another PR's state go stale fast.
+
+## 2026-12-19 21:16 UTC | planner | issue #103 | done
+- Did: The owner reported an incoherent transcript ("hello", then "@DeepSeek what is B2B?"). I rebuilt the exact reply prompts with `buildPrompt` on origin/main 7c4d61e and found 6 causes:
+  - The latest request sits before the Transcript, and the @mention is stripped with no "addressed to you" label.
+  - "Add a different point", the Co-create mode line "Build on prior contributions" and the "name them if you are building on" rules force recaps and extra questions.
+  - The vague-idea question rule fires on "hello". Format "Product brief" and the role tasks assume a product.
+  - `route()` sends any message without @ to all selected models.
+  - There is no voice or format guidance, only list mechanics.
+  - "Takeaway:" is forced on every reply.
+  - Created #103 (agent-ready, lane:backend). Files: `core/prompt.ts`, `src/models.ts` `route()`, `tests/reply-coherence.test.mjs` (new), `tests/runner.test.mjs` lines 47-64, ADR 0016, INTERVIEW.md if changed.
+  - The issue includes the EU AI Act check: the Art 50(1) sentence stays word for word.
+  - Commented on #79 about the shared test file.
+- Verified (command and result):
+  - `node build.mjs ds2`: full prompt pasted in #103.
+  - Live Bedrock us-east-1 `converse` with the built prompt:
+    - DeepSeek V3.2, 3 runs: 1 run did not answer "what is B2B?". The other 2 answered, then recapped every model and added a question ("To avoid repeating and continue co-creating… a different point would be").
+    - Mistral Large 3 as second speaker after "hello": no greeting, two bare bullets.
+  - Overlap: `gh api pulls/N/files` for #16, #22, #27, #31, #86, #98, #99 and #102, plus open issue Files lists. None touch the planned files. #79 (blocked) shares `tests/runner.test.mjs`.
+- Not verified: GPT-OSS 120B was not run live. The existing test suite was not run, because the scratch worktree's node_modules were stale.
+- Next: builder on #103, including the live before/after check.
+- Problems seen (for the improver): `scripts/adr-paths.txt` pattern `models?` matches `src/models.ts` (mention routing, not a data model). Every routing change then needs an ADR. Consider anchoring that pattern to data-model paths.
