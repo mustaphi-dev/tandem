@@ -43,7 +43,7 @@ Format:
 - Next: builder on #20 (draft PR until #19 is answered); #16 merges after #20; then #21 and #11 (both touch Integrations.tsx, run them in sequence).
 - Problems seen (for the improver): there is no delete-account feature, so deletion rights depend on an email route (asked in #19, Q7). overlap-notify flags every PR because all of them append to PROGRESS.md.
 
-## 2026-12-19 14:45 UTC | reviewer | issue #34 (PR #35) | done
+## 2026-12-19 14:15 UTC | reviewer | issue #34 (PR #35) | done
 - Did: Reviewed PR #35 at c3e92b8. Verdict: changes requested (review 6424132544, event=COMMENT). Label `changes-requested`. Blocking: (1) ADR-0007:70-82 says the user can retry #25 after `auth_failed`, but the middleware (server/api.ts:73) refuses every route, including a future `DELETE /api/account`, for 24 h; #25's Done when can't all be met; (2) the PR description is stale (still says Draft, 191/195, CI will fail, verdicts REQUEST CHANGES/FAIL). Should fix: merge order with #32 (merge #35 first; #32 must exclude `deleted_users` from its owner-table test, never add it to `owned`), and ADR-0007:93-95 and :109-110 cost and failure claims that are wrong for /search and /drive.
 - Verified (command and result): `npm ci && npm test` 195/195; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed; mutation (check removed) → 4 tombstone tests fail; scratch PGlite tests: 24 h boundary strict, `greatest` both ways, empty owner refused, RLS on; stub DELETE /api/account retry after markDeleted → 401, handler not reached; trial merge with origin/agent/24-account-deletion → "no seed row for ada in deleted_users".
 - Not verified: real Postgres (PGlite only); deployed JWT exp - iat; GDPR text on eur-lex (fetch returned an empty page).
