@@ -545,3 +545,10 @@ Format:
 - Not verified: live model check, IAM steps, policy JSON against the IAM validator (no AWS access).
 - Next: owner merges if they want to (search stays off), then runs owner steps 1-5 in preview. The builder fills the ADR model table and sets `search: false` on failing models. Production gets `TANDEM_WEB_SEARCH=on` only after #79. A `docs/INTERVIEW.md` rebuild issue is still needed.
 - Problems seen (for the improver): none new.
+
+## 2026-12-19 20:51 UTC | reviewer | issue #93 | done
+- Did: reviewed PR #98 (delete/leave a session in a centred alertdialog). Verdict: changes requested, 1 blocking. The guest copy "You need a new invite to rejoin" is false: the invite token is stable per session (server/sharing.ts:7-13), and join() accepts it again after leave() (server/sharing.ts:29-47). Suggested "You’ll need its invite link to rejoin." 3 non-blocking items: shared and dark screenshots missing from the coordinator's folder, the role/initialFocus/description wiring is untested, and the dialog does not name the session. Posted as a COMMENT review, labelled `changes-requested`.
+- Verified (command and result): CI `gate` success on b408316. Fresh worktree, `npm ci`: `npm test` 282/282, `npm run typecheck` exit 0, delete-confirm tests 4/4. 2 mutations, each caught (3 pass, 1 fail). Radix 1.3.4 source (index.mjs:261, 285-290) shows the role override works and existing dialogs are unchanged. Delete is idempotent (store.ts:369). The shared-delete wording matches server/database.ts:80-84. Mobile footer layout checked from the CSS (react.css:65, style.css:224/298, react.css:245).
+- Not verified: screen reader, live app, 375px render, Space-key selection path.
+- Next: builder fixes the guest copy and its test (or the owner accepts the issue wording), then re-review.
+- Problems seen (for the improver): issue text can fix UI copy that the server code contradicts. Planners should check behaviour claims in copy against the server code, as point 10 did for the owner case.
