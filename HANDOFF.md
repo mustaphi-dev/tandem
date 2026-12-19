@@ -1,42 +1,31 @@
-# Handoff: issue #36
+# Handoff: issue #70
 
-Branch: `agent/36-session-lifetime`
-Last updated: 2026-12-19 14:36 UTC by builder (Claude Code)
+Branch: `agent/70-shared-turn-authors`
+Last updated: 2026-12-19 16:40 UTC by builder (Claude Code)
 
 ## State
 
-done (PR #38 approved; merged origin/main e7c1848, waiting for owner)
+done (PR #72 changes addressed, waiting for re-review; `changes-requested` left on for the reviewer)
 
 ## Done so far
 
-- `src/account.ts`: `SIGN_IN_LIFETIME` (24 h) and `sessionToken(auth)`. It mints a JWT, uses
-  its server-set `iat` as "now", revokes sessions with `iat - createdAt >= 24 h`, and re-mints
-  only if it revoked something. No `iat`, an unreadable token or a failed list revokes nothing.
-- `tests/session-lifetime.test.mjs`: 11 tests with a fake auth client (24 h boundary, device
-  clock a day fast and slow, no `iat`, undecodable token, failed list, lost revoke response,
-  signed-out user). 4 mutations all caught (in the PR).
-- Review 6424165182 items 1-4 addressed (device clock, ADR open-tab wording and idle-tab gap,
-  `await null` in the fake, `SIGNED_OUT` wording).
-- `docs/decisions/0008-session-lifetime.md` (status: proposed).
+- `server/sharing.ts` `appendTurns`: stores a turn only if `author === 'You'` (stamped with the sender), `manual === true`, or `author` equals a handle in the saved `metadata.team` ignoring ASCII case only. Others are skipped. One `console.warn` with the count and the session id.
+- `server/api.ts` `POST /shared/:owner/:id/turns`: answers `200 { saved: true, skipped: n }`.
+- `src/storage.ts` guest sync: `/draft` before `/turns`. Only a 400 refusal of the draft lets the turns go anyway (error thrown after them). Any other draft failure (network, 502/503/504) rethrows before the turns, so the retry still sends the draft first (review Blocking 1).
+- `tests/sharing.test.mjs`: 6 new tests (allow-list, hostile authors incl. `manual: 1`, "Former member", add-and-ask order, refused 400 draft, 503 draft then retry). Setup team now holds `GPT`.
+- `docs/decisions/0012-shared-turn-authors.md` (proposed), with a table deciding each hostile author.
 
 ## Next steps, in order
 
-1. Review of the PR.
-2. Owner: answer on #36 whether `backend.auth.session.expiresIn` / `disableSessionRefresh` is a
-   supported `amplify.jsonc` key. If yes, a follow-up adds the server-side cap.
-3. On a preview: sign in, decode `tandem_token`, confirm `iat` is present, record `exp - iat`; check `listSessions`
-   returns `createdAt` and that revoking the current session shows the sign-in page.
-4. Follow-up issue (coordinator): make `Store.poll` honour `X-Tandem-Session: ended`.
-5. Privacy notice line "sign-ins last one day" (PR #27 / #20).
-6. Once ADR-0008 is accepted, rebuild `docs/INTERVIEW.md` (interview-explainer reads only
-   accepted ADRs).
+1. Re-review of PR #72.
+2. Owner accepts ADR-0012, then rebuild `docs/INTERVIEW.md` (interview-explainer reads accepted ADRs only).
+3. Follow-up issues (planner): other forgeable turn fields; server-reserved handles; importer stamp on `manual` turns; stale owner save drops a guest's team change (S1); brief limit mismatch between `PUT /records` and `/draft` (S2).
 
 ## Commands to resume
 
 ```
-cd /Users/lovefist/dev/wt-36
 npm ci
-node --test tests/session-lifetime.test.mjs
+node --test tests/sharing.test.mjs
 npm test
 npm run typecheck
 bash scripts/check-adr.sh origin/main
@@ -44,11 +33,10 @@ bash scripts/check-adr.sh origin/main
 
 ## Tried and failed
 
-- Nothing failed. No dev sign-in was available, so nothing was checked against a live backend.
+- Catching every `/draft` error (head 4ecf7de): a 503 then posted the reply against the old team, it was skipped and the cursor moved past it. Now only 400 continues.
+- Strict draft-first order (no `.catch`): an owner's brief over 8000 characters makes every guest `/draft` a 400, which then blocked all guest turns. Test "a draft the server refuses does not hold back a guest's turns" covers it.
 
 ## Open questions
 
-- Server-side session expiry key in `amplify.jsonc` (owner, #36).
-- Whether the hosted service puts `amr` timestamps in the JWT (not verified).
-- Whether real tokens carry `iat` (required claim in the client types; if missing, the cap
-  silently does not apply).
+- The owner's routine save can overwrite a guest's new team (saveDraft does not bump revision), so that model's reply is skipped. Recorded in ADR-0012, fix in a follow-up.
+- A reply from a model removed from the team in the same sync (or removed by the owner meanwhile) is skipped. ADR-0012 accepts it; revisit if the skip log shows it.
