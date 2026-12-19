@@ -1,7 +1,7 @@
 # Handoff: issue #24
 
 Branch: `agent/24-account-deletion`
-Last updated: 2026-12-19 11:24 UTC by builder (Claude Code)
+Last updated: 2026-12-19 14:40 UTC by builder (Claude Code)
 
 ## State
 
@@ -22,18 +22,20 @@ done (PR open, waiting for review)
   read from `information_schema`, so a table added later and not deleted fails the test.
 - `@aws-amplifygen3/auth-js` is now a direct dependency (it was already in the lockfile).
 - ADR-0004 (proposed).
+- After #35 merged (e7c1848): merged origin/main. The test's owner-table list leaves out
+  `deleted_users`, and a new test calls `markDeleted`, then `deleteAccount`, and checks the
+  tombstone is still there (12 tests). `server/deletion.ts` has a comment that `deleted_users` must
+  never go in `owned` (ADR-0007). ADR-0004 now says the token window is closed by ADR-0007.
 
 ## Next steps, in order
 
-1. Reviewer: review the PR.
+1. Coordinator: re-review the PR (the `blocked` label is off; `ready-for-owner` is not set).
 2. Whichever of #24 and #28 merges second: add `last_visit` to `owned` in `server/deletion.ts` and
    seed it in the test. The "every tandem table" test fails until then.
 3. Owner or ops: check on a preview that the server role can call auth admin (ADR-0004).
-4. Planner: decide how to close the 15-minute token window (ADR-0004: tombstone table, or a
-   second run after 15 minutes).
-5. Owner accepts ADR-0004, then someone rebuilds `docs/INTERVIEW.md`. That file is not in this
+4. Owner accepts ADR-0004, then someone rebuilds `docs/INTERVIEW.md`. That file is not in this
    issue's file list, and the skill reads only accepted ADRs.
-6. #25: the route and the UI.
+5. #25: the route (call `markDeleted` before `deleteAccount`) and the UI.
 
 ## Commands to resume
 
