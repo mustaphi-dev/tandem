@@ -71,3 +71,10 @@ Format:
 - Next: review; owner accepts ADR-0012, then rebuild `docs/INTERVIEW.md`; follow-up issues for other forgeable turn fields.
 - Problems seen (for the improver): the issue said "order only" for `src/storage.ts`, but strict draft-first would let one refused draft (owner brief over 8000 chars, which the owner's own save allows) block all guest turns. Planners should check what can make the first request in a reordered pair fail.
 
+## 2026-12-19 16:40 UTC | builder | issue #70 | done
+- Did: PR #72 review fixes. Guest sync continues past `/draft` only on a 400 `RequestError`; network and 5xx errors requeue before the turns. Tests: 503 on `/draft` then retry keeps the new model's reply; `manual: 1` is skipped. ADR-0012: corrected "already the case before" (nothing was skipped before), added the stale owner save (saveDraft keeps the revision) as a known loss case with a follow-up.
+- Verified (command and result): `npm test` 201 pass 0 fail; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` "ADR check passed". Breaks: no early rethrow, continue on any HTTP error, `manual == true`, strict draft-first, each fails one test.
+- Not verified: real Postgres; real browser sync.
+- Next: re-review; planner files follow-ups (S1 stale owner save, S2 brief limit, forgeable fields, reserved handles, importer stamp).
+- Problems seen (for the improver): my first fix for a planned order change caught every error; when continuing past a failed request, name which errors repeat (4xx) and which pass (network, 5xx).
+
