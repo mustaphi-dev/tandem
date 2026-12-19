@@ -63,3 +63,10 @@ Format:
 - Not verified: deployed JWT lifetime; real Postgres.
 - Next: coordinator re-review; owner accepts ADR-0007.
 - Problems seen (for the improver): the ADR promised a retry the middleware refuses; when a check sits in front of every route, the ADR should name which routes must stay reachable.
+
+## 2026-12-19 15:10 UTC | reviewer | issue #46 (PR #51) | done
+- Did: reviewed PR #51 at e098917 against #46. Verdict: approve. Posted as a COMMENT review (6424338417) and labelled `ready-for-owner`. 0 blocking items, 2 should-fix items, 2 follow-up issues recommended.
+- Verified (command and result): fresh detached worktree; `npm ci` ok; `npm test` 198/198 pass; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed. Reviewer break R2 (`.some` changed to `.every` at core/search.ts:71) made 2 tests fail. R1 (stop words counted as keywords at :70) failed no test, but it behaves the same as the original in production, because the server passes the cleaned query. Fuzzed 200k strings: searchQuery never throws, is idempotent, and never sends an empty query to Wikipedia. Live curl to en.wikipedia: names, places, one-word queries and multi-word typos keep their links. A typo in the only keyword ("Shakespere") and Turkish İ lose good links.
+- Not verified: the deployed app end to end.
+- Next: the owner decides on merge. Recommended follow-ups: a toast for short or empty queries (src/store.ts:575, which also covers "what is AI?"); decoding HTML entities in snippets.
+- Problems seen (for the improver): every branch rewrites the root HANDOFF.md (this PR replaced #34's handoff that was on main), so each merge overwrites the last one and sets off `needs-rebase` warnings. Wikipedia returned a plain-text rate-limit page while I probed it, so reviewers should space out their curl spot checks.
