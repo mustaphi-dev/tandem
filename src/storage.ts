@@ -258,11 +258,17 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
           draft.lead = metadata.lead || ''
         }
         try {
+          // The draft carries the team, so a model added in this sync is saved before its first reply.
+          // A draft the server refuses (400, such as an owner's brief over its limit) would be refused
+          // on every retry, so it must not hold back the turns. Any other failure retries with the draft first.
+          const drafted = await request(path + '/draft', draft).catch((e: Error) => e)
+          if (drafted instanceof Error && !(drafted instanceof RequestError && drafted.status === 400))
+            throw drafted
           if (fresh.length) {
             await request(path + '/turns', { messages: fresh, name: guestName })
             cursor.messages = messages.length
           }
-          await request(path + '/draft', draft)
+          if (drafted instanceof Error) throw drafted
           // A selection made while this save was in flight still has to go out.
           if (shareModels && !queue.has(id)) modelEdits.delete(session)
           cursor.draft = {
