@@ -70,3 +70,10 @@ Format:
 - Not verified: the deployed app end to end.
 - Next: the owner decides on merge. Recommended follow-ups: a toast for short or empty queries (src/store.ts:575, which also covers "what is AI?"); decoding HTML entities in snippets.
 - Problems seen (for the improver): every branch rewrites the root HANDOFF.md (this PR replaced #34's handoff that was on main), so each merge overwrites the last one and sets off `needs-rebase` warnings. Wikipedia returned a plain-text rate-limit page while I probed it, so reviewers should space out their curl spot checks.
+
+## 2026-12-19 15:09 UTC | reviewer | issue #46 (PR #51 re-check) | done
+- Did: re-checked `git diff e098917 5cc4507` (spelling suggestion, NFKD folding, new tests). Verdict: approve. Posted as a COMMENT review (6424390807); `ready-for-owner` kept. 0 blocking items, 1 should-fix.
+- Verified (command and result): CI on 5cc4507 green; `npm test` 202/202 pass; typecheck exit 0; ADR check passed. Breaks R1-R4 (stop words as keywords, every instead of some, suggestion ignored, marks kept) each failed a test. R5 (suggestion words not passed through searchQuery) failed no test; low impact. Probes: the suggestion never becomes a link (only search items reach safeSources), and the owner's case with "trentino aces developers" gives []. Fuzzed NFKD folding with 200k strings: 0 throws.
+- Not verified: the deployed app end to end.
+- Next: owner merge decision. Should-fix: `key()` (core/search.ts:63) can return '' for "ś", "ſ" or a lone combining mark, and then any title with a standalone "s" (any possessive) matches; drop empty keys.
+- Problems seen (for the improver): I gave two line numbers in the review that were 1 off and corrected them in a comment. Reviewers should take line numbers from `cat -n` of the head, not from the diff.
