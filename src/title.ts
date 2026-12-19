@@ -17,17 +17,27 @@ export const titlePrompt = (asked: string, reply: string) =>
   ].join('\n')
 const edgeQuotes = /^["'“”‘’«»`]+|["'“”‘’«»`]+$/g
 const trailing = /[\s.,;:!?…。、，！？\-–—]+$/u
+const graphemes = (text: string) => Array.from(new Intl.Segmenter().segment(text), (g) => g.segment)
 // Model output is untrusted. Keep one short plain-text line or nothing.
 export function cleanTitle(text: string) {
-  const line =
-    String(text || '')
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .find(Boolean) || ''
+  const lines = String(text || '')
+    .replace(/<think(?:ing)?>[\s\S]*?(?:<\/think(?:ing)?>|$)/gi, '')
+    .split(/\r?\n/)
+  for (const line of lines) {
+    const title = cleanLine(line)
+    if (title) return title
+  }
+  return ''
+}
+function cleanLine(line: string) {
   const plain = line
+    .replace(/^\s*(?:`{3,}|~{3,}).*/, '')
+    .replace(/\s+/g, ' ')
+    .replace(/<[^>]*>/g, '')
     .replace(/[\p{Cc}\p{Cf}<>]/gu, '')
-    .replace(/^(?:[#>*+-]+\s*|\d+[.)]\s+)/, '')
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .trim()
+    .replace(/^(?:[#*+-]+\s*|\d+[.)]\s+)/, '')
+    .replace(/!?\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)/g, '$1')
     .replace(/\*\*|__|[*_`~]/g, '')
     .replace(/^\W*title\s*[:：-]\s*/iu, '')
     .replace(/["“”«»]/g, '')
@@ -35,9 +45,11 @@ export function cleanTitle(text: string) {
     .replace(/\s+/g, ' ')
     .trim()
   let title = plain.split(' ').slice(0, 6).join(' ')
-  if (title.length > 60) {
-    const cut = title.slice(0, 60)
-    title = title[60] === ' ' || !cut.includes(' ') ? cut : cut.slice(0, cut.lastIndexOf(' '))
+  // Cut by grapheme so an emoji or accented letter is never split.
+  const chars = graphemes(title)
+  if (chars.length > 60) {
+    const cut = chars.slice(0, 60).join('')
+    title = chars[60] === ' ' || !cut.includes(' ') ? cut : cut.slice(0, cut.lastIndexOf(' '))
   }
   title = title.replace(trailing, '').replace(edgeQuotes, '').trim()
   return /[\p{L}\p{N}]/u.test(title) ? title : ''

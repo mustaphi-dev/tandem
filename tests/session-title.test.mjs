@@ -99,7 +99,13 @@ test('cleanTitle keeps one short plain-text line', () => {
   assert.equal(cleanTitle('## *Trending* `ADEs`'), 'Trending ADEs')
   assert.equal(cleanTitle('[Trending ADEs](https://example.test/x)'), 'Trending ADEs')
   assert.equal(cleanTitle('\n\nTrending ADEs\nHere is why I chose this title.'), 'Trending ADEs')
-  assert.equal(cleanTitle('<img src=x onerror=alert(1)>ADE trends'), 'img src=x onerror=alert(1)ADE trends')
+  // HTML-like tags are dropped whole, so only the plain text around them is left.
+  assert.equal(cleanTitle('<img src=x onerror=alert(1)>ADE trends'), 'ADE trends')
+  assert.equal(cleanTitle('<script>alert(1)</script>'), 'alert(1)')
+  assert.equal(cleanTitle('[Click here](javascript:alert(1)) now'), 'Click here now')
+  assert.equal(cleanTitle('```\nTrending ADEs\n```'), 'Trending ADEs')
+  assert.equal(cleanTitle('```text\nTrending ADEs\n```'), 'Trending ADEs')
+  assert.equal(cleanTitle('Trending\tADEs'), 'Trending ADEs')
   assert.equal(cleanTitle('one two three four five six seven eight'), 'one two three four five six')
   const long = cleanTitle('Internationalisation considerations for multilingual documentation platforms')
   assert.ok(long.length <= 60, long)
@@ -108,6 +114,29 @@ test('cleanTitle keeps one short plain-text line', () => {
   assert.equal(cleanTitle('Tendances des ADE pour développeurs'), 'Tendances des ADE pour développeurs')
   for (const empty of ['', '   ', '""', '\n\n', '***', '...', 'Title:', null, undefined])
     assert.equal(cleanTitle(empty), '', JSON.stringify(empty))
+})
+
+test('cleanTitle removes control and format characters', () => {
+  assert.equal(cleanTitle('Invoice \u202Egpj.exe\u202C review'), 'Invoice gpj.exe review')
+  assert.equal(cleanTitle('Tr\u200Bend\u200Ding A\u2060DEs\uFEFF'), 'Trending ADEs')
+  assert.equal(cleanTitle('\u2066Trending\u2069 ADEs\u0007'), 'Trending ADEs')
+})
+
+test('cleanTitle never splits an emoji at the 60-character cut', () => {
+  const rocket = cleanTitle('a'.repeat(59) + '🚀🚀')
+  assert.ok(rocket.isWellFormed())
+  assert.equal(rocket, 'a'.repeat(59) + '🚀')
+  assert.equal(cleanTitle('a'.repeat(59) + '🇬🇧🇬🇧'), 'a'.repeat(59) + '🇬🇧')
+})
+
+test('cleanTitle skips a reasoning block before the title', () => {
+  assert.equal(cleanTitle('<think>\nThe user wants a title.\n</think>\nTrending ADEs'), 'Trending ADEs')
+  assert.equal(cleanTitle('<think>short</think>Trending ADEs'), 'Trending ADEs')
+  assert.equal(
+    cleanTitle('<thinking>\nhmm\n\nstill thinking\n</thinking>\n\n"Trending ADEs"'),
+    'Trending ADEs',
+  )
+  assert.equal(cleanTitle('<think>\nnever closed, cut off by the limit'), '')
 })
 
 test('the title prompt carries the request and only the start of the reply', () => {
@@ -119,10 +148,14 @@ test('the title prompt carries the request and only the start of the reply', () 
 })
 
 test('a new session gets the model title after its first reply and is saved', async (t) => {
-  const { store, titles } = await workspace(t)
+  const reply = deferred()
+  const { store, titles } = await workspace(t, { title: () => reply.promise })
   const { s, round } = firstMessage(store)
   assert.equal(s.title, titleFrom(question))
   await round
+  // The reply's own save is written first, so only the title's save can store the new title.
+  await store.writer.flush()
+  reply.resolve(sse('Trending agentic dev environments'))
   await settle()
   assert.equal(titles().length, 1)
   assert.equal(s.title, 'Trending agentic dev environments')
