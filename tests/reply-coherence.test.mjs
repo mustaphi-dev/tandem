@@ -53,6 +53,8 @@ test('the reply rules answer first and drop the "building on" pressure', () => {
     assert.doesNotMatch(prompt, /name them if you are building on/)
     assert.match(prompt, /Name one only to answer, agree or disagree with a specific point it made, and do not recap/)
     assert.match(prompt, /Write plain sentences in short paragraphs/)
+    // A model called by another model's @Handle still sees that question as its job.
+    assert.match(prompt, /If a model in the Transcript wrote @ and your name, it asked you to reply/)
     assert.ok(prompt.includes('If anyone asks whether you are a person, say you are an AI model.'))
   }
 })
