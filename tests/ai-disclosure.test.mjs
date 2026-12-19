@@ -8,8 +8,8 @@ import { freshSession } from '../src/workspace.js'
 
 // AI Act Art 50(1): every model reply is labelled as AI in visible text that
 // screen readers also read, whatever handle the user gave the model.
-// Sighted users see "AI"; screen readers skip it and read "AI model" instead.
-const label = /<span aria-hidden="true">AI<\/span><span class="sr-only">AI model<\/span>/g
+// Sighted users see "AI"; screen readers skip it and read ", AI model" instead ("Sarah, AI model").
+const label = /<span aria-hidden="true">AI<\/span><span class="sr-only">, AI model<\/span>/g
 const besideHandle = (name) => new RegExp('<b>' + name + '</b><span[^>]*><span aria-hidden="true">AI</span>')
 const disclose = 'If anyone asks whether you are a person, say you are an AI model.'
 
@@ -42,6 +42,7 @@ test('a model reply shows a visible AI label with an accessible name, even with 
   assert.equal(article(html, 'a').match(label)?.length, 1)
   assert.equal(article(html, 'b').match(label)?.length, 1)
   assert.match(article(html, 'a'), besideHandle('Sarah'))
+  assert.match(article(html, 'b'), besideHandle('Claude'))
 })
 
 test('own, invited and imported messages show no AI label', async (t) => {

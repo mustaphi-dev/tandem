@@ -39,7 +39,7 @@ function AIBadge() {
   return (
     <span className="ai-badge">
       <span aria-hidden="true">AI</span>
-      <span className="sr-only">AI model</span>
+      <span className="sr-only">, AI model</span>
     </span>
   )
 }
