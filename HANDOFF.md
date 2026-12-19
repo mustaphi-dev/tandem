@@ -1,7 +1,7 @@
 # Handoff: issue #28
 
 Branch: `agent/28-last-visit`
-Last updated: 2026-12-19 11:08 UTC by builder (Claude Code)
+Last updated: 2026-12-19 11:22 UTC by builder (Claude Code)
 
 ## State
 
@@ -16,7 +16,7 @@ done (PR open, waiting for review)
   (a `Set` for the current day), cache entry dropped on a failed write.
 - `server/runtime.ts`: calls `recordVisit` after `identify` and `connect` for signed-in users,
   not awaited; errors logged by name only.
-- `tests/activity.test.mjs`: 10 tests, `memoryDatabase`, no live database. Each guarded line was
+- `tests/activity.test.mjs`: 11 tests (incl. parallel first visits → one write, review finding 2), `memoryDatabase`, no live database. Each guarded line was
   removed in turn and a test failed (results in the PR).
 - `docs/decisions/0005-last-visit.md` (status: proposed).
 

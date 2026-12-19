@@ -49,3 +49,10 @@ Format:
 - Not verified: the migration against the real Amplify Postgres (PGlite only); whether Amplify compute freezes the process after a response (affects the fire-and-forget write).
 - Next: review; owner accepts ADR-0005, then rebuild `docs/INTERVIEW.md`; privacy notice (#20) lists the last-visit date; #24 and #29 use the table.
 - Problems seen (for the improver): issue backfill named `sessions` only, which would leave users with only accounts/usage/memberships without a row and never expiring; widened in the same file. `docs/INTERVIEW.md` rebuild again falls outside the issue file list.
+
+## 2026-12-19 11:22 UTC | builder | issue #28 | done
+- Did: PR #31 review findings 2 and 3: test that parallel first visits make one database call; ADR-0005 now says a write lost on a user's final visit leaves the previous date, so #29 should keep a grace margin.
+- Verified (command and result): new test fails with seen.add moved after the await (mutation M3), passes reverted; `npm test` 200 pass 0 fail; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed.
+- Not verified: unchanged (real Amplify Postgres migration; Amplify process freeze).
+- Next: privacy notice (#20) clears the remaining blocker; owner accepts ADR-0005.
+- Problems seen (for the improver): none new.

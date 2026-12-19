@@ -72,8 +72,10 @@ else reads the table until #29 merges. After #29 merges, roll back #29 first.
 - Bad, and accepted:
   - Several server instances each write once per user per day (the cache is per process).
   - The write runs after the response starts. If the runtime freezes the process between
-    requests, the write finishes on the next request or is lost; the next request after a lost
-    write (that day or later) records the visit again. Worst case a visit's date is one day late.
+    requests, the write finishes on the next request or is lost. A later request records the
+    visit again, that day or on the next visit. If the lost write was on the user's final visit,
+    nothing repairs it: the stored date stays at their previous recorded visit, which can be much
+    earlier. The sweep (#29) should therefore keep a small grace margin past 3 months.
   - The day is UTC, so a visit late in the evening in the US counts as the next day.
 - Follow-up work:
   - #24 adds `tandem.last_visit` to account deletion.

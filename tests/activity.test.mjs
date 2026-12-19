@@ -49,6 +49,13 @@ test('a second visit the same day makes no database call', async (t) => {
   assert.equal(atomic.mock.callCount(), 0)
 })
 
+test('parallel first visits the same day make one database call', async (t) => {
+  const db = await memoryDatabase()
+  const atomic = t.mock.method(db, 'atomic')
+  await Promise.all([1, 2, 3].map(() => recordVisit(db, 'parallel', '2027-01-05')))
+  assert.equal(atomic.mock.callCount(), 1)
+})
+
 test('a visit the next day moves the date forward', async () => {
   const db = await memoryDatabase()
   await recordVisit(db, 'daily', '2027-01-05')
