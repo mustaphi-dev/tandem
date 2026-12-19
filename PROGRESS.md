@@ -88,3 +88,10 @@ Format:
 - Not verified: a real model title; whether any model streams `<think>` in content.
 - Next: re-review of PR #53; the AI Act ADR goes to a separate planner issue.
 - Problems seen (for the improver): a test that awaits a background save must flush the earlier queued write first. The writer batches for 350 ms, so the earlier write can hide a missing save.
+
+## 2026-12-19 15:27 UTC | builder | issue #48 | done
+- Did: re-review fix for PR #53. After the grapheme cut, titles are also capped at 120 UTF-16 units, and a zalgo test is added.
+- Verified (command and result): `npm test` 217 pass 0 fail; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed. With the cap removed, "cleanTitle caps the length of text made of stacked combining marks" fails (21 pass, 1 fail).
+- Not verified: a real model title.
+- Next: re-review of PR #53.
+- Problems seen (for the improver): when a length limit changes unit (code units to graphemes), keep a byte or unit cap too. Graphemes have no size bound.
