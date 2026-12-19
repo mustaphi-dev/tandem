@@ -1,5 +1,5 @@
 import type { Agent, Team, Role } from '../core/types.ts'
-type Pool = Team & { setup?: { agent: Agent }[] }
+type Pool = Team & { setup?: { agent: Agent }[]; attachments?: unknown[] }
 type Model = {
   id: string
   name?: string
@@ -160,7 +160,7 @@ export function route(s: Pool, text: string) {
     .trim()
   // No @ reaches every selected model, lead first, including follow-ups.
   // A target that names one model narrows that message. @name and @all still choose.
-  // Small talk without @ goes to the lead only, so "hello" gets one reply, not three.
+  // Small talk without @ or attachments goes to the lead only, so "hello" gets one reply, not three.
   const everyone = tags.has(all)
   const session = [s.lead, ...memberNames(s).filter((n) => n !== s.lead)].filter((x): x is string => !!x)
   const addressed = member(s, s.target)
@@ -170,7 +170,7 @@ export function route(s: Pool, text: string) {
       ? [...tags]
       : addressed
         ? [addressed.handle]
-        : smallTalk.test(text.trim())
+        : !s.attachments?.length && smallTalk.test(text.trim())
           ? session.slice(0, 1)
           : session
   return {

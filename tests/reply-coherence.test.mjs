@@ -53,8 +53,7 @@ test('the reply rules answer first and drop the "building on" pressure', () => {
     assert.doesNotMatch(prompt, /name them if you are building on/)
     assert.match(prompt, /Name one only to answer, agree or disagree with a specific point it made, and do not recap/)
     assert.match(prompt, /Write plain sentences in short paragraphs/)
-    // A model called by another model's @Handle still sees that question as its job.
-    assert.match(prompt, /If a model in the Transcript wrote @ and your name, it asked you to reply/)
+    assert.match(prompt, /Reply to the message shown last\./)
     assert.ok(prompt.includes('If anyone asks whether you are a person, say you are an AI model.'))
   }
 })
@@ -110,4 +109,38 @@ test('@all and @Name still choose who answers small talk, and real messages stil
   assert.deepEqual(route(s, '@DeepSeek hi').keys, ['DeepSeek'])
   assert.deepEqual(route(s, 'what is B2B?').keys, ['GPT', 'DeepSeek', 'Mistral'])
   assert.deepEqual(route(s, 'hello, i wanna discuss a problem idea').keys, ['GPT', 'DeepSeek', 'Mistral'])
+})
+
+const bakery = 'I run a bakery and want to start selling bread to local cafés. What should I sort out first?'
+const task = t('You', bakery, { request: bakery, recipients: ['GPT', 'DeepSeek', 'Mistral'] })
+const call = t('GPT', 'List five nearby cafés and price one loaf.\n\n@Mistral how much extra daily output can a bakery add before it needs new ovens?')
+
+test('a model called by another model\'s @ reads that call last, after the person\'s message', () => {
+  const prompt = at(session(), [hello, gpt, task, call], 'Mistral')
+  assert.ok(prompt.endsWith('\n\nLatest message, from GPT, addressed to you\n' + call.text), prompt.slice(-300))
+  const person = prompt.lastIndexOf('Latest message from the person\n' + bakery)
+  assert.ok(person > prompt.lastIndexOf('GPT — Hello!'), 'the person comes after the transcript')
+  assert.ok(person < prompt.lastIndexOf('Latest message, from GPT'), 'and before the call')
+  assert.equal(prompt.split('how much extra daily output').length, 2, 'the call is not repeated in the transcript')
+  assert.match(prompt, /treat the person's message as context, and do not answer it again/)
+})
+
+test('in Handoff and Critique the previous speaker is last; in Co-create without @ the person is', () => {
+  const plain = t('GPT', 'List five nearby cafés and price one loaf.')
+  for (const mode of ['Handoff', 'Critique']) {
+    const s = session()
+    s.mode = mode
+    assert.ok(at(s, [task, plain], 'Mistral').endsWith('\n\nLatest message, from GPT\n' + plain.text), mode)
+  }
+  const prompt = at(session(), [task, plain], 'Mistral')
+  assert.ok(prompt.endsWith('\n\nLatest message from the person\n' + bakery))
+  assert.match(prompt, /Transcript\nGPT — List five nearby cafés/)
+  // A model's own earlier turn, or the person's own message, is never moved.
+  assert.ok(at(session(), [task, call], 'GPT').endsWith('Latest message from the person\n' + bakery))
+})
+
+test('small talk sent with attachments reaches every model', () => {
+  const s = session()
+  s.attachments = [{ kind: 'file', id: 'f', name: 'plan.md', text: 'Sell bread to cafés' }]
+  assert.deepEqual(route(s, 'hi').keys, ['GPT', 'DeepSeek', 'Mistral'])
 })

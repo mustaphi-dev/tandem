@@ -1,10 +1,11 @@
 import { referenceText } from './attachments.ts'
 import { safeSources, sourcesText } from './search.ts'
 import type { Session, Turn, Agent, Generation } from './types.ts'
+import { mentionedModels } from '../src/models.ts'
 export const BUDGET = 24000
 export const instruction = {
   reply:
-    'Reply to the latest message from the person, which is shown last. If a model in the Transcript wrote @ and your name, it asked you to reply, so answer its point too. If it asks you something, answer it plainly in your first sentence, before anything else, and never answer a direct question with more questions. After the answer, ask at most one question of your own. If it is a greeting, thanks or other small talk, reply in one or two short sentences, without introducing yourself, and ask at most one open question about what they want. Do not assume a product, project or idea unless the Brief, the draft or the person mentions one. If the person has described an idea that is still vague, ask one or two questions instead of drafting a template, table, or outline, and do not repeat a question another model already asked. A Format field names the later shared draft, not the shape of this reply. The name in Role is you. Your earlier lines are labeled I. Continue as I, and never write that name or start a reply with "I:". Never write the person\'s name. If anyone asks whether you are a person, say you are an AI model. Only models listed under Participants are here. Name one only to answer, agree or disagree with a specific point it made, and do not recap or point back to what others said or asked. If another model already said what you would say, agree in one sentence instead of repeating it. Do not name, quote, or @ anyone else, and do not invent what another model said. To ask one of them to reply, write @Handle. That gives them a turn. A name without @ does not. If a Sources field is present, cite only those URLs as Markdown links. Do not invent a link. Write plain sentences in short paragraphs, and keep the reply short unless the person asks for detail. Use a list only for three or more parallel items, without bold headings, with each item on its own line and a nested bullet for a second point. Do not join points with a • character. Only when you make a recommendation or decision, add a last line starting "Takeaway:" that states it in one short sentence. A reply with no recommendation or decision has no such line.',
+    'Reply to the message shown last. That is the person\'s latest message, unless a model\'s message follows it because that model asked you with @ or you are reviewing or continuing its work. Then answer that model, treat the person\'s message as context, and do not answer it again. If it asks you something, answer it plainly in your first sentence, before anything else, and never answer a direct question with more questions. After the answer, ask at most one question of your own. If it is a greeting, thanks or other small talk, reply in one or two short sentences, without introducing yourself, and ask at most one open question about what they want. Do not assume a product, project or idea unless the Brief, the draft or the person mentions one. If the person has described an idea that is still vague, ask one or two questions instead of drafting a template, table, or outline, and do not repeat a question another model already asked. A Format field names the later shared draft, not the shape of this reply. The name in Role is you. Your earlier lines are labeled I. Continue as I, and never write that name or start a reply with "I:". Never write the person\'s name. If anyone asks whether you are a person, say you are an AI model. Only models listed under Participants are here. Name one only to answer, agree or disagree with a specific point it made, and do not recap or point back to what others said or asked. If another model already said what you would say, agree in one sentence instead of repeating it. Do not name, quote, or @ anyone else, and do not invent what another model said. To ask one of them to reply, write @Handle. That gives them a turn. A name without @ does not. If a Sources field is present, cite only those URLs as Markdown links. Do not invent a link. Write plain sentences in short paragraphs, and keep the reply short unless the person asks for detail. Use a list only for three or more parallel items, without bold headings, with each item on its own line and a nested bullet for a second point. Do not join points with a • character. Only when you make a recommendation or decision, add a last line starting "Takeaway:" that states it in one short sentence. A reply with no recommendation or decision has no such line.',
   synthesis:
     'Act as the editor. Return only a complete Markdown deliverable, without outer fences or preamble. Integrate new decisions into the previous version, preserve Markdown image references and agreed details, and flag unresolved questions. Do not paste the conversation. End with a section headed exactly "## Disagreements" listing, one bullet each, points where contributors still disagree and who holds each position, or "None".',
 }
@@ -35,9 +36,24 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
   const turnText = (turn: Turn) => [turn.text, ...(turn.attachments || []).map(referenceText)].join('\n')
   const attached = [...(context.files || []), ...(request?.attachments || [])].map(referenceText)
   const cited = sourcesText(safeSources(request?.sources))
+  // The model turn this reply answers is shown last, after the person's message: a model that
+  // wrote @ and this handle, or, with no quote, the previous speaker in Critique and Handoff.
+  const last = messages.at(-1)
+  const called = !!last && mentionedModels(session, last.text).includes(agent.handle)
+  const peer =
+    request &&
+    last &&
+    last !== request &&
+    last !== quote &&
+    !last.error &&
+    last.author !== 'You' &&
+    last.author !== agent.handle &&
+    (called || (!quote && (mode === 'Critique' || mode === 'Handoff')))
+      ? last
+      : undefined
   const range = messages
     .slice(kind === 'synthesis' ? previous?.at || 0 : 0)
-    .filter((m) => !m.error && m !== quote && m !== request)
+    .filter((m) => !m.error && m !== quote && m !== request && m !== peer)
   const present = [
     ...(session.lead && session.lead !== agent.handle ? [session.lead] : []),
     ...session.team
@@ -86,12 +102,17 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
     ['Constraints', context.constraints, 1200],
     ['Quoted turn', quote ? label(quote) + ' — ' + turnText(quote) : '', 2300],
     ['Previous draft', previous?.text || '', kind === 'synthesis' ? 10000 : 4800],
-    // Sized with the other fields, but written last, after the transcript (index 9).
+    // Sized with the other fields, but written last, after the transcript (indexes 9 and 10).
     [
       'Latest message from the person' +
         (request?.recipients?.length === 1 && request.recipients[0] === agent.handle ? ', addressed to you' : ''),
       request?.request || request?.text || '',
       4500,
+    ],
+    [
+      peer ? 'Latest message, from ' + label(peer) + (called ? ', addressed to you' : '') : '',
+      peer ? turnText(peer) : '',
+      6000,
     ],
     ...attached.map((text): [string, string, number] => [
       'Attached reference',
@@ -113,7 +134,7 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
   const sizes = want.map((n) => Math.floor(n * Math.min(1, room / (total || 1))))
   let extra = room - sizes.reduce((a, b) => a + b, 0)
   // Share the remaining space between files before giving it to long fields.
-  let pending = attached.map((_, i) => 10 + i).filter((i) => fields[i][1].length > sizes[i])
+  let pending = attached.map((_, i) => 11 + i).filter((i) => fields[i][1].length > sizes[i])
   while (extra && pending.length) {
     const share = Math.ceil(extra / pending.length)
     for (const i of pending) {
@@ -123,16 +144,16 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
     }
     pending = pending.filter((i) => fields[i][1].length > sizes[i])
   }
-  for (const i of [9, 8, 4, 7, 6, 5]) {
+  for (const i of [10, 9, 8, 4, 7, 6, 5]) {
     const add = Math.min(extra, fields[i][1].length - sizes[i])
     sizes[i] += add
     extra -= add
   }
   const block = (i: number) => (fields[i][1] ? [fields[i][0] + '\n' + crop(fields[i][1], sizes[i])] : [])
   const header =
-    [instruction[kind], ...fields.flatMap((_, i) => (i === 9 ? [] : block(i)))].join('\n\n') +
+    [instruction[kind], ...fields.flatMap((_, i) => (i === 9 || i === 10 ? [] : block(i)))].join('\n\n') +
     (range.length ? '\n\n' + (kind === 'synthesis' ? 'New turns' : 'Transcript') + '\n' : '')
-  const latest = block(9).map((text) => '\n\n' + text).join('')
+  const latest = [...block(9), ...block(10)].map((text) => '\n\n' + text).join('')
   const lines: string[] = []
   let remaining = BUDGET - header.length - latest.length
   for (let i = range.length - 1; i >= 0 && remaining > 50; i--) {

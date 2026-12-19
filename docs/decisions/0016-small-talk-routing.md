@@ -64,8 +64,19 @@ there.
 
 - Good: "hello" gets one short reply. A direct question is answered in the first sentence. Replies
   no longer recap other models.
+- Trade-off, handled: putting the person's message last broke the turns that answer a model, not
+  the person. A model called by another model's `@Handle` (`core/runner.ts`, every mode except
+  Parallel) and the next speaker in Critique and Handoff used to read that model's turn last. With
+  the person's message last, the PR #108 review measured Mistral re-answering the person's
+  already-answered question in 5 of 5 runs when GPT @-called it (0 of 5 before). So `buildPrompt`
+  now writes that model turn after the person's message, as the last block (`Latest message, from
+  GPT, addressed to you` when it @-mentions this model, `Latest message, from GPT` in Critique or
+  Handoff with no quote), and the instruction says to answer it and treat the person's message as
+  context. After the fix, 5 of 5 @-called runs answered GPT's question first and none re-answered
+  the person. This is decided from `messages` alone, so `core/runner.ts` does not change.
 - Bad, and accepted: small talk in other languages, or mixed with a task in one message, still
-  reaches every model. The regex has a `ponytail:` comment naming this.
+  reaches every model. The regex has a `ponytail:` comment naming this. A greeting sent with
+  attachments also reaches every model, because files mean there is work to look at.
 - Bad, and accepted: a small-talk reply still feeds its first sentence into "Combine takeaways"
   through the runner's fallback (`core/runner.ts`), as forced Takeaway lines did before.
 - Follow-up work: none planned. If owners write in other languages, extend the regex or use
