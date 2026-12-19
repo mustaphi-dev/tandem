@@ -1,59 +1,54 @@
-# Handoff: issue #24
+# Handoff: issue #36
 
-Branch: `agent/24-account-deletion`
-Last updated: 2026-12-19 15:30 UTC by builder (Claude Code)
+Branch: `agent/36-session-lifetime`
+Last updated: 2026-12-19 14:36 UTC by builder (Claude Code)
 
 ## State
 
-done (PR open, waiting for review)
+done (PR #38 approved; merged origin/main e7c1848, waiting for owner)
 
 ## Done so far
 
-- `server/deletion.ts`: `deleteAccount(db, owner, admin = authAdmin())`. In one `db.atomic`
-  transaction it deletes every `owner` row from the nine `tandem` tables and the `members` rows where
-  `member = owner`, and sets `by`/`byId` to "Former member"/"former-member" on the user's turns in
-  other people's sessions (#23 A1, B1). It then calls `admin.deleteUser`. It returns `'deleted'`, or
-  `'auth_failed'` when the data is gone but the sign-in user is not. If the data step fails, it
-  throws and changes nothing. Only a 404 with code `USER_NOT_FOUND` counts as already deleted,
-  so retries are safe. An empty `owner` throws before anything runs.
-- Review fixes (PR #32 review): the `USER_NOT_FOUND` check; `dump()` orders by `t::text`, so it
-  works for any table; the empty-owner guard. There are now 11 tests.
-- `tests/account-deletion.test.mjs`: 11 tests. They seed every table that has an `owner` column,
-  read from `information_schema`, so a table added later and not deleted fails the test.
-- `@aws-amplifygen3/auth-js` is now a direct dependency (it was already in the lockfile).
-- ADR-0004 (proposed).
-- After #35 merged (e7c1848): merged origin/main. The test's owner-table list leaves out
-  `deleted_users`, and a new test calls `markDeleted`, then `deleteAccount`, and checks the
-  tombstone is still there (12 tests). `server/deletion.ts` has a comment that `deleted_users` must
-  never go in `owned` (ADR-0007). ADR-0004 now says the token window is closed by ADR-0007.
-- Owner-requested fixes before merge: ADR-0004 says the token window is closed only once #25
-  ships (until then nothing calls `markDeleted`), and the "Not covered" list again has the token
-  window and the collaborator `appendTurns` race. The tombstone test also tombstones `bea` and checks
-  that deletion leaves it alone.
+- `src/account.ts`: `SIGN_IN_LIFETIME` (24 h) and `sessionToken(auth)`. It mints a JWT, uses
+  its server-set `iat` as "now", revokes sessions with `iat - createdAt >= 24 h`, and re-mints
+  only if it revoked something. No `iat`, an unreadable token or a failed list revokes nothing.
+- `tests/session-lifetime.test.mjs`: 11 tests with a fake auth client (24 h boundary, device
+  clock a day fast and slow, no `iat`, undecodable token, failed list, lost revoke response,
+  signed-out user). 4 mutations all caught (in the PR).
+- Review 6424165182 items 1-4 addressed (device clock, ADR open-tab wording and idle-tab gap,
+  `await null` in the fake, `SIGNED_OUT` wording).
+- `docs/decisions/0008-session-lifetime.md` (status: proposed).
 
 ## Next steps, in order
 
-1. Owner: merge PR #32 (approved, `ready-for-owner`).
-2. Whichever of #24 and #28 merges second: add `last_visit` to `owned` in `server/deletion.ts` and
-   seed it in the test. The "every tandem table" test fails until then.
-3. Owner or ops: check on a preview that the server role can call auth admin (ADR-0004).
-4. Owner accepts ADR-0004, then someone rebuilds `docs/INTERVIEW.md`. That file is not in this
-   issue's file list, and the skill reads only accepted ADRs.
-5. #25: the route (call `markDeleted` before `deleteAccount`) and the UI.
+1. Review of the PR.
+2. Owner: answer on #36 whether `backend.auth.session.expiresIn` / `disableSessionRefresh` is a
+   supported `amplify.jsonc` key. If yes, a follow-up adds the server-side cap.
+3. On a preview: sign in, decode `tandem_token`, confirm `iat` is present, record `exp - iat`; check `listSessions`
+   returns `createdAt` and that revoking the current session shows the sign-in page.
+4. Follow-up issue (coordinator): make `Store.poll` honour `X-Tandem-Session: ended`.
+5. Privacy notice line "sign-ins last one day" (PR #27 / #20).
+6. Once ADR-0008 is accepted, rebuild `docs/INTERVIEW.md` (interview-explainer reads only
+   accepted ADRs).
 
 ## Commands to resume
 
 ```
-git worktree add ../wt-24 agent/24-account-deletion && cd ../wt-24 && npm ci
-node --test tests/account-deletion.test.mjs
-npm test && npm run typecheck && bash scripts/check-adr.sh origin/main
+cd /Users/lovefist/dev/wt-36
+npm ci
+node --test tests/session-lifetime.test.mjs
+npm test
+npm run typecheck
+bash scripts/check-adr.sh origin/main
 ```
 
 ## Tried and failed
 
-- Nothing.
+- Nothing failed. No dev sign-in was available, so nothing was checked against a live backend.
 
 ## Open questions
 
-- Is the production role's `amplifygen3:Connect` enough for `/auth/admin/remove-user`? (unverified)
-- How long are Amplify Postgres backups kept? (unknown; this affects erasure)
+- Server-side session expiry key in `amplify.jsonc` (owner, #36).
+- Whether the hosted service puts `amr` timestamps in the JWT (not verified).
+- Whether real tokens carry `iat` (required claim in the client types; if missing, the cap
+  silently does not apply).
