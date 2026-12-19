@@ -101,7 +101,7 @@ that here.
 Shrinks the window in which a stolen session cookie or an unattended signed-in browser gives
 access: from 7 days, extended by every use, to 24 hours from sign-in. No new personal data,
 cookies or storage. The session cookie (`amplifygen3.session_token`) is the same cookie with a
-shorter server-side life. The UK, EU and US compliance checks are in PR #<this PR>.
+shorter server-side life. The UK, EU and US compliance checks are in PR #86.
 
 ## How we will know it was right
 
