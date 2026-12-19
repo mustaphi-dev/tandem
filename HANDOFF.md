@@ -1,20 +1,22 @@
 # Handoff: issue #36
 
 Branch: `agent/36-session-lifetime`
-Last updated: 2026-12-19 14:12 UTC by builder (Claude Code)
+Last updated: 2026-12-19 14:26 UTC by builder (Claude Code)
 
 ## State
 
-done (PR open, waiting for review)
+done (PR #38: review 6424165182 addressed, waiting for re-review)
 
 ## Done so far
 
-- `src/account.ts`: `SIGN_IN_LIFETIME` (24 h) and `sessionToken(auth, now)`. It lists the
-  user's sessions, revokes each with `createdAt` 24 h old or more, then mints a JWT.
-  `accessToken()` calls it when its 12-minute cache runs out. A failed list revokes nothing.
-- `tests/session-lifetime.test.mjs`: 6 tests with a fake auth client (boundary at exactly 24 h
-  and 24 h − 1 min, current session revoked gives `''`, only stale among several, failed and
-  refused list).
+- `src/account.ts`: `SIGN_IN_LIFETIME` (24 h) and `sessionToken(auth)`. It mints a JWT, uses
+  its server-set `iat` as "now", revokes sessions with `iat - createdAt >= 24 h`, and re-mints
+  only if it revoked something. No `iat`, an unreadable token or a failed list revokes nothing.
+- `tests/session-lifetime.test.mjs`: 11 tests with a fake auth client (24 h boundary, device
+  clock a day fast and slow, no `iat`, undecodable token, failed list, lost revoke response,
+  signed-out user). 4 mutations all caught (in the PR).
+- Review 6424165182 items 1-4 addressed (device clock, ADR open-tab wording and idle-tab gap,
+  `await null` in the fake, `SIGNED_OUT` wording).
 - `docs/decisions/0008-session-lifetime.md` (status: proposed).
 
 ## Next steps, in order
@@ -24,8 +26,9 @@ done (PR open, waiting for review)
    supported `amplify.jsonc` key. If yes, a follow-up adds the server-side cap.
 3. On a preview: sign in, decode `tandem_token`, record `exp - iat`; check `listSessions`
    returns `createdAt` and that revoking the current session shows the sign-in page.
-4. Privacy notice line "sign-ins last one day" (PR #27 / #20).
-5. Once ADR-0008 is accepted, rebuild `docs/INTERVIEW.md` (interview-explainer reads only
+4. Follow-up issue (coordinator): make `Store.poll` honour `X-Tandem-Session: ended`.
+5. Privacy notice line "sign-ins last one day" (PR #27 / #20).
+6. Once ADR-0008 is accepted, rebuild `docs/INTERVIEW.md` (interview-explainer reads only
    accepted ADRs).
 
 ## Commands to resume
@@ -47,5 +50,5 @@ bash scripts/check-adr.sh origin/main
 
 - Server-side session expiry key in `amplify.jsonc` (owner, #36).
 - Whether the hosted service puts `amr` timestamps in the JWT (not verified).
-- The check uses the device clock; a clock a day or more fast ends each new sign-in at once
-  (recorded in ADR-0008).
+- Whether real tokens carry `iat` (required claim in the client types; if missing, the cap
+  silently does not apply).

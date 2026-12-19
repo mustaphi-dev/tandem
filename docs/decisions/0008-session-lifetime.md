@@ -30,9 +30,12 @@ https://dev.classmethod.jp/articles/amplify-gen2-session-revoke (a blog, not off
 - `listSessions()`: `GET /auth/list-sessions`. Each session has `token`, `createdAt`
   (ISO-8601), `expiresAt`, `updatedAt`, and optionally `ipAddress` and `userAgent`
   (`.../auth-js/dist/main/lib/types.d.ts:315-330`).
-- `revokeSession({ token })`: `POST /auth/revoke-session`. Revoking the current session
-  clears this client's cached session and emits `SIGNED_OUT`
-  (`.../auth-js/dist/BackendAuthClient.mjs:2030-2034` and `_resyncAfterRevoke` at `:2803`).
+- `revokeSession({ token })`: `POST /auth/revoke-session`
+  (`.../auth-js/dist/BackendAuthClient.mjs:2030-2034`). Afterwards `_resyncAfterRevoke`
+  (`:2803-2815`) re-reads the session from the cookie, but only if the client has a cached
+  session. It clears the cache and emits `SIGNED_OUT` only when that re-read finds no session.
+  Tandem does not listen for `SIGNED_OUT` (no `onAuthStateChange` in `src/`). It relies on
+  the next `/auth/token` call answering 401 instead.
 
 **Access token lifetime.** BetterAuth's JWT plugin signs with
 `options?.jwt?.expirationTime ?? "15m"` (`.../better-auth/dist/plugins/jwt/sign.mjs:81`).
@@ -47,11 +50,17 @@ sign-in was available to the builder. To measure, sign in on a preview, decode t
 (`.../auth-js/dist/main/lib/types.d.ts:684-715`). Whether the hosted service puts `amr`
 timestamps in Tandem's tokens is not verified.
 
+**The token does say what time it is on the auth server.** `iat` is set by the server when it
+signs the token: `iat: Math.floor(Date.now() / 1e3)` in
+`.../better-auth/dist/plugins/jwt/sign.mjs:123`. Tandem uses it as "now", so a wrong device
+clock plays no part in the age check.
+
 ## Options considered
 
-1. **Client-side revoke (chosen).** Before `accessToken()` mints a JWT, Tandem lists the
-   user's sessions and revokes each one whose `createdAt` is 24 hours old or more. When the
-   current session is revoked, `/auth/token` has no session to mint from, so no token is
+1. **Client-side revoke (chosen).** When `accessToken()` mints a JWT, Tandem reads the
+   token's `iat` (server time), lists the user's sessions and revokes each one whose
+   `createdAt` is 24 hours or more before `iat`. If it revoked any, it mints again. When the
+   current session was revoked, `/auth/token` has no session to mint from, so no token is
    sent, the next `/api` call gets `401` with `X-Tandem-Session: ended`, and the app shows
    sign-in. Pros: uses only calls the installed client documents; also ends the user's old
    sessions on other devices; no server or config change. Cons: runs only in Tandem's own
@@ -72,19 +81,24 @@ timestamps in Tandem's tokens is not verified.
 
 ## Decision
 
-Option 1. `src/account.ts` exports `SIGN_IN_LIFETIME` (24 hours) and `sessionToken(auth, now)`,
-which revokes every session with `now - createdAt >= SIGN_IN_LIFETIME` and then mints a
-token. `accessToken()` calls it whenever its 12-minute token cache runs out. If the session
-list fails, nothing is revoked and the user stays signed in until the next refresh: this is a
-lifetime cap, not the auth check, and a network blip must not sign people out.
+Option 1. `src/account.ts` exports `SIGN_IN_LIFETIME` (24 hours) and `sessionToken(auth)`.
+It mints a token, takes the token's `iat` as "now", revokes every session with
+`iat - createdAt >= SIGN_IN_LIFETIME`, and mints again only if it revoked something.
+`accessToken()` calls it whenever its 12-minute token cache runs out. If the token cannot be
+decoded, has no `iat`, or the session list fails, nothing is revoked and the user stays signed
+in until the next refresh: this is a lifetime cap, not the auth check, and a network blip or
+an unexpected token shape must not sign people out.
 
 ## Why
 
 - It meets the owner's decision with calls the installed client documents, without guessing a
   config key (option 2) or relying on an unverified claim (option 3).
-- `src/main.tsx` refreshes the token every 10 minutes and the token is cached for 12, so an
-  open tab is signed out within about 12 minutes of reaching 24 hours. A tab opened after 24
-  hours is signed out on its first `/api` call.
+- `src/main.tsx` refreshes the token every 10 minutes and the token is cached for 12, so the
+  session ends **on the server** within about 12 minutes of reaching 24 hours. The tab shows
+  sign-in at the user's next action that goes through `request()` (`src/openrouter.ts`). A
+  tab opened after 24 hours is signed out on its first `/api` call.
+- Using the token's `iat` costs nothing extra: the normal path is still two auth calls (token
+  and session list); a third and fourth (revoke, re-mint) happen only when something is stale.
 - The sign-out path already exists: an empty token clears the `tandem_token` cookie, the
   server answers `401` + `X-Tandem-Session: ended` (`server/api.ts`, `sessionEnded`), and
   the client reloads to the sign-in page (`src/openrouter.ts`, `src/main.tsx`).
@@ -100,10 +114,15 @@ lifetime cap, not the auth check, and a network blip must not sign people out.
   alive, unless a Tandem tab of that user runs the revoke first. A server-side cap (option 2)
   closes this; it waits on the owner's answer on #36.
 - Bad, and accepted: one extra `GET /auth/list-sessions` per token refresh.
-- Bad, and accepted: the age is measured against the device clock (`createdAt` comes from
-  the server). A clock that runs a day or more fast ends every new sign-in at once; a slow
-  clock lengthens sign-ins by the same amount. The server-side cap (option 2) has neither
-  problem.
+- **Known gap: an idle open tab keeps showing the workspace after its session ends.** The
+  10-minute refresh in `src/main.tsx` discards its result, and `Store.poll`
+  (`src/store.ts:320-323`) uses a raw `fetch` that ignores `X-Tandem-Session: ended`. So the
+  workspace stays on screen until the user does something that goes through `request()`.
+  While such a tab shows a shared or guest session, each 4-second poll makes one failing
+  `/auth/token` call and one `401` `/api` call until the reload, because an empty token is not
+  cached. Fixing `Store.poll` is outside #36's files; a follow-up issue tracks it.
+- The age check uses server time (`iat`) and server `createdAt`, so the device clock does
+  not matter. A token with no `iat` or an unreadable payload revokes nothing (fails open).
 - **The access token must stay well under 24 hours.** ADR-0007 (PR #35, issue #34) refuses a
   deleted user's tokens for only 24 hours and relies on tokens being short-lived. This ADR
   also relies on it: a revoked session's last token keeps working until its `exp`, so the
@@ -114,6 +133,7 @@ lifetime cap, not the auth check, and a network blip must not sign people out.
     supported. If yes, a one-line `amplify.jsonc` change adds the server-side cap.
   - Measure `exp - iat` on a real token from a preview.
   - Privacy notice (`public/privacy.html`, PR #27 / #20) must say sign-ins last one day.
+  - Make `Store.poll` honour `X-Tandem-Session: ended` (the known gap above).
 
 ## Security and UK compliance impact
 
@@ -127,7 +147,10 @@ time. The privacy notice must state the one-day sign-in (follow-up above).
 
 - `tests/session-lifetime.test.mjs`: a session exactly 24 hours old is revoked and no token is
   returned; one a minute younger is kept; only the stale sessions among several are revoked;
-  a failed session list revokes nothing.
-- On a preview: sign in, set the clock (or wait) past 24 hours, and the app shows sign-in.
+  with the device clock a day fast a fresh sign-in is kept, and a day slow a day-old one ends;
+  a token without `iat` or that cannot be decoded revokes nothing; a failed session list
+  revokes nothing; a revoke whose response is lost still returns no token.
+- On a preview: sign in, wait past 24 hours (changing the device clock no longer has any
+  effect), and the next action shows sign-in.
 - Revisit when the owner answers the `amplify.jsonc` question, or if the access-token
   lifetime changes.
