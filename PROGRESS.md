@@ -30,7 +30,7 @@ Format:
 - Problems seen (for the improver): there is no delete-account feature, so deletion rights depend on an email route (asked in #19, Q7). overlap-notify flags every PR because all of them append to PROGRESS.md.
 
 ## 2026-12-19 10:50 UTC | builder | issue #20 | partial
-- Did: privacy notice page with owner markers, links from sign-in and landing page, test. Draft PR.
+- Did: privacy notice page with owner markers, links from sign-in and landing page, test. Draft PR #27. Folded in owner answers rounds 1–3 from #19; 9 markers left.
 - Verified (command and result): `npm test` 187/188 pass, only the marker test fails (expected); `npm run typecheck` exit 0; `npm run build` exit 0, `build/client/privacy.html` exists.
 - Not verified: Amplify hosting region and request logs; Bedrock retention mode on the AWS account; rendering on a deployed branch.
 - Next: fill markers when #19 is answered; confirm delete-account wording when it ships.
