@@ -1,0 +1,111 @@
+// The owner's 2026-12-19 transcript (issue #103): "hello" got three product questionnaires,
+// and "@DeepSeek what is B2B?" was never answered.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { buildPrompt, BUDGET } from '../core/prompt.ts'
+import { freshSession, role, snapshot } from '../src/workspace.js'
+import { route } from '../src/models.ts'
+
+const agents = [
+  ['GPT', 'openai', 'Product strategist'],
+  ['DeepSeek', 'deepseek', 'Engineer'],
+  ['Mistral', 'mistralai', 'Engineer'],
+]
+function session() {
+  const s = freshSession()
+  s.team = agents.map(([handle, family]) => ({ handle, family, name: handle, accountId: 'included' }))
+  for (const [h, , r] of agents) s.roles[h] = role(r)
+  s.lead = 'GPT'
+  return s
+}
+let n = 0
+const t = (author, text, extra = {}) => ({ id: 'm' + n++, author, text, time: 1, live: author !== 'You', ...extra })
+const hello = t('You', 'hello', { request: 'hello', recipients: ['GPT', 'DeepSeek', 'Mistral'] })
+const gpt = t(
+  'GPT',
+  "Hello! To get started, could you tell me what kind of product you have in mind and who it's for? Also, what primary problem or need do you want this product to address?",
+)
+const ds = t(
+  'DeepSeek',
+  "Hello! To build on GPT's point, my first question is: do you have a particular industry or platform in mind for this product (e.g., web app, mobile, B2B software)?",
+)
+const mi = t('Mistral', '- What stage is the idea in…?\n- What internal skills and resources … are already lined up…?')
+const ask = t('You', '@DeepSeek what is B2B?', { request: 'what is B2B?', recipients: ['DeepSeek'] })
+const at = (s, msgs, h) => buildPrompt({ ...s, messages: msgs }, s.team.find((a) => a.handle === h), 'reply')
+const turn1 = at(session(), [hello], 'GPT')
+const turn2 = at(session(), [hello, gpt, ds, mi], 'DeepSeek')
+const asked = at(session(), [hello, gpt, ds, mi, ask], 'DeepSeek')
+
+test('a question addressed to one model is the last thing it reads, labelled as addressed to it', () => {
+  assert.ok(asked.endsWith('\n\nLatest message from the person, addressed to you\nwhat is B2B?'), asked.slice(-200))
+  assert.ok(asked.indexOf('Mistral — - What stage') < asked.lastIndexOf('what is B2B?'))
+  assert.doesNotMatch(asked, /Current request/)
+  // A message sent to every model is not labelled as addressed to one of them.
+  assert.ok(turn1.endsWith('\n\nLatest message from the person\nhello'), turn1.slice(-200))
+})
+
+test('the reply rules answer first and drop the "building on" pressure', () => {
+  for (const prompt of [turn1, turn2, asked]) {
+    assert.match(prompt, /If it asks you something, answer it plainly in your first sentence, before anything else/)
+    assert.match(prompt, /never answer a direct question with more questions/)
+    assert.doesNotMatch(prompt, /add a different point/)
+    assert.doesNotMatch(prompt, /Build on prior contributions/)
+    assert.doesNotMatch(prompt, /name them if you are building on/)
+    assert.match(prompt, /Name one only to answer, agree or disagree with a specific point it made, and do not recap/)
+    assert.match(prompt, /Write plain sentences in short paragraphs/)
+    assert.ok(prompt.includes('If anyone asks whether you are a person, say you are an AI model.'))
+  }
+})
+
+test('the greeting prompt has the small-talk rule and does not suggest a product', () => {
+  assert.match(turn1, /If it is a greeting, thanks or other small talk, reply in one or two short sentences/)
+  assert.match(turn1, /Do not assume a product, project or idea unless the Brief, the draft or the person mentions one/)
+  for (const prompt of [turn1, asked]) {
+    assert.doesNotMatch(prompt, /Product brief/)
+    assert.doesNotMatch(prompt, /\nFormat\n/)
+  }
+})
+
+test('Format comes back once there is a Brief or a draft', () => {
+  const briefed = session()
+  briefed.context.brief = 'A parcel locker for flats'
+  assert.match(at(briefed, [hello], 'GPT'), /\nFormat\nLater shared draft: Product brief\./)
+  const drafted = session()
+  snapshot(drafted, '# Draft', 'Manual edit')
+  assert.match(at(drafted, [hello], 'GPT'), /\nFormat\nLater shared draft: Product brief\./)
+})
+
+test('the Takeaway line is only for a recommendation or decision', () => {
+  assert.match(
+    asked,
+    /Only when you make a recommendation or decision, add a last line starting "Takeaway:" that states it in one short sentence\. A reply with no recommendation or decision has no such line\./,
+  )
+  assert.doesNotMatch(asked, /End with one short line starting "Takeaway:"/)
+})
+
+test('the latest message survives an oversized history and brief', () => {
+  const s = session()
+  s.context.brief = 'b'.repeat(50000)
+  const old = Array.from({ length: 60 }, (_, i) => t('Mistral', 'Old ' + i + ' ' + 'r'.repeat(4000)))
+  const prompt = at(s, [hello, ...old, ask], 'DeepSeek')
+  assert.ok(prompt.length <= BUDGET)
+  assert.ok(prompt.endsWith('addressed to you\nwhat is B2B?'))
+})
+
+test('small talk without @ goes to the lead only, or the first model with no lead', () => {
+  const s = session()
+  for (const text of ['hello', 'hi!', 'thanks', 'good morning', 'Hey, how are you?'])
+    assert.deepEqual(route(s, text).keys, ['GPT'], text)
+  s.lead = ''
+  assert.deepEqual(route(s, 'hello').keys, ['GPT'])
+  s.team.reverse()
+  assert.deepEqual(route(s, 'thanks').keys, ['Mistral'])
+})
+
+test('@all and @Name still choose who answers small talk, and real messages still reach everyone', () => {
+  const s = session()
+  assert.deepEqual(route(s, '@all hello').keys, ['GPT', 'DeepSeek', 'Mistral'])
+  assert.deepEqual(route(s, '@DeepSeek hi').keys, ['DeepSeek'])
+  assert.deepEqual(route(s, 'what is B2B?').keys, ['GPT', 'DeepSeek', 'Mistral'])
+  assert.deepEqual(route(s, 'hello, i wanna discuss a problem idea').keys, ['GPT', 'DeepSeek', 'Mistral'])
+})
