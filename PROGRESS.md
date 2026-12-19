@@ -1,8 +1,16 @@
 # Progress log
 
-Every agent appends one entry per run. Newest at the bottom. Keep entries short.
+Do not append to this file. Each run writes its own file, so parallel PRs never conflict here.
 
-Format:
+## Where entries go
+
+- **builder and improver:** a new file `progress/YYYY-MM-DD-HHMM-<role>-<issue>.md`, committed in the run's PR. Use the run's UTC start time.
+- **planner and reviewer:** a comment on the open issue labelled `agent-log` (create it if none is open: title `Agent log`, label `agent-log`). They open no PR just for a log.
+- **reporter:** the daily report issue is its log.
+
+To read recent entries: the newest files in `progress/` on `origin/main` and on open `agent/*` branches, plus the comments on the `agent-log` issue.
+
+## Format
 
 ```
 ## YYYY-MM-DD HH:MM UTC | <role> | issue #<n> | <status: done | partial | blocked | failed>
@@ -12,6 +20,8 @@ Format:
 - Next:
 - Problems seen (for the improver):
 ```
+
+Entries below this line are from before this rule and stay as history.
 
 ---
 

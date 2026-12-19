@@ -5,15 +5,15 @@ These rules apply to any agent working in this repo, whatever tool it runs in.
 ## 1. Start of every run
 
 1. `git fetch --all --prune`
-2. Read `GOAL.md`, the last 20 entries of `PROGRESS.md`, and your role prompt in `prompts/`.
-3. If you are continuing a branch, read its `HANDOFF.md` and the issue it belongs to.
+2. Read `GOAL.md`, the 20 newest progress entries (where they live: top of `PROGRESS.md`), and your role prompt in `prompts/`.
+3. If you are continuing a branch, read its `handoff/<issue>.md` and the issue it belongs to.
 4. Rebase your branch onto `origin/main`. If the issue has the `needs-rebase` label, do this first and remove the label when done.
 5. If rebasing gives conflicts you cannot resolve with confidence, stop. Comment on the issue with what conflicts and why. Label it `blocked`.
 
 ## 2. Picking work
 
 - Work only on GitHub issues. Never start work that has no issue.
-- Claim an issue by adding the label `in-progress:<your-role>`. Skip issues that already have an `in-progress:*` label.
+- Claim an issue by adding the label `in-progress:<your-role>` and removing `agent-ready`. Skip issues that already have an `in-progress:*` label.
 - Each issue lists the files or folders it may touch. Stay inside that list. If you need to go outside it, comment on the issue and stop.
 - One issue = one branch = one PR. Branch name: `agent/<issue-number>-<short-name>`.
 - Use a separate git worktree per branch when running locally: `git worktree add ../wt-<issue> agent/<issue>-<name>`.
@@ -29,6 +29,8 @@ gh api repos/OWNER/REPO/issues/12/comments -f body='...'
 gh api 'repos/OWNER/REPO/issues?state=open&labels=agent-ready'
 ```
 
+If agents push as the owner's account, GitHub refuses formal approve and request-changes reviews on their PRs. The reviewer then posts its verdict as a PR comment and sets the labels; the labels are the signal.
+
 ## 3. While working
 
 - Never commit to `main`. Never merge. Never force-push to a branch you did not create.
@@ -36,7 +38,7 @@ gh api 'repos/OWNER/REPO/issues?state=open&labels=agent-ready'
 - Do not edit `AGENTS.md`, `prompts/`, `.claude/`, `.github/`, `.githooks/` or `skills.lock.json` unless your role is `improver`. Improver changes go in their own PR labelled `harness-change`.
 - Never read, print or commit secrets. Never commit `.env` files. Use environment variables.
 - Do not add a dependency without saying why in the PR, and checking it is maintained and has no known vulnerabilities.
-- Any change to architecture, auth, sessions, cookies, data storage, payments, external services or a major dependency needs an ADR in `docs/decisions/`. CI blocks the PR without one.
+- Any change to architecture, auth, sessions, cookies, data storage, payments, external services or a major dependency needs an ADR in `docs/decisions/`. CI blocks the PR without one. Write it with `Status: accepted`: the owner's merge is the acceptance, and a rejected ADR is never merged. Do not rebuild `docs/INTERVIEW.md` in the same PR; the planner schedules that after merge.
 - Any change that touches personal data, cookies, tracking, emails, payments, pricing, subscriptions, reviews, user content, accessibility or AI features must run the compliance skill for each region listed under "Users are in" in `GOAL.md` (`uk-compliance`, `eu-compliance`, `us-compliance`), and paste the results in the PR. Where regions differ, build to the stricter rule.
 
 ## 4. Honesty rules
@@ -50,9 +52,9 @@ gh api 'repos/OWNER/REPO/issues?state=open&labels=agent-ready'
 ## 5. End of every run, even if you failed
 
 1. Commit your work on your branch, even if unfinished.
-2. Update `HANDOFF.md` on your branch (template in `templates/HANDOFF.md`).
+2. Builders: update `handoff/<issue>.md` on your branch (template in `templates/HANDOFF.md`). One file per issue, so branches never conflict on it.
 3. Comment on the issue: what changed, what is next, what is blocked.
-4. Append one entry to `PROGRESS.md` on your branch (format at the top of that file).
+4. Write your progress entry where `PROGRESS.md` says your role writes it. Never append to `PROGRESS.md` itself.
 5. If the work is ready, open or update the PR and remove your `in-progress:*` label.
 
 If you run out of time or quota mid-task, steps 1 and 2 matter most. Another run picks up from them.
@@ -64,7 +66,6 @@ A PR is ready for review only when:
 - Tests pass locally and in CI, and new code has tests.
 - `senior-review` and `unslop-checklist` were run and their output is in the PR.
 - An ADR exists if section 3 requires one.
-- `docs/INTERVIEW.md` was rebuilt if an ADR changed.
 - The PR description says what was verified and what was not.
 
 ## 7. Skills index

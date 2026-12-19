@@ -9,7 +9,7 @@ The owner must be able to explain every important decision in this project to an
 
 ## Steps
 
-1. Read every ADR in `docs/decisions/` that is `accepted`.
+1. Read every ADR in `docs/decisions/` on `origin/main` that is `accepted`. ADRs in open PRs are not accepted yet; leave them out.
 2. For each one, find where the decision lives in the code. Record file paths.
 3. Rewrite `docs/INTERVIEW.md` using the format below. Replace the whole file each time. Keep ADR order.
 4. Check every code path you cite exists. Check every claim against the ADR. Do not add reasons the ADR does not give. If the ADR is missing a reason an interviewer would ask about, add it to "Gaps" at the end instead of inventing one.
