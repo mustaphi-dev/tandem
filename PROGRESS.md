@@ -63,3 +63,20 @@ Format:
 - Not verified: deployed JWT lifetime; real Postgres.
 - Next: coordinator re-review; owner accepts ADR-0007.
 - Problems seen (for the improver): the ADR promised a retry the middleware refuses; when a check sits in front of every route, the ADR should name which routes must stay reachable.
+
+## 2026-12-19 16:19 UTC | planner | issue #74-#77 | done
+- Did: Filed the follow-ups from the PR #72 review (6424772599), all labelled `blocked` by #70:
+  - #74: server refuses the client's reserved handles;
+  - #75: brief limit mismatch, also blocked by #74 (both edit `server/api.ts`);
+  - #76: importer stamped as `by`/`byId` on `manual` turns, `by`/`byId` dropped on other turns. The other turn fields (`live`, `role`, `request`, `error`, `takeaway`) were folded in and left unchanged, with reasons;
+  - #77: the owner's stale save overwrites a guest's team, so that model's replies are lost (ADR-0013).
+  Commented on #70 and #67 (#76 shares `Dialogs.tsx` with #67).
+- Verified (command and result):
+  - Files of every open PR via `gh api repos/mustaphi-dev/tandem/pulls/N/files`; Files of every open issue scanned. Overlaps are only PR #72 and the chain #74 then #75, plus #76 with #67.
+  - No duplicates: issue search for brief, revision, reserved, importer, imported, 409 and handle.
+  - Code read on PR #72 head fdf91ab: the client has no 409 merge. `server/api.ts:137-140` returns "Edited in another tab", and `src/storage.ts:313-316` requeues with the stale revision. So "saveDraft bumps the revision" would lock the owner out, and #77 takes the owner-sends-team-only-when-chosen route that the guest path already uses.
+  - #76 reuses `by`/`byId` because `server/deletion.ts:43` (PR #32) anonymises turns by `byId`; a new `importedBy` field would have survived account deletion.
+  - ADR 0013 is free on every `origin/*` branch.
+- Not verified: no code run; I did not re-run the reviewer's probes. Whether anything besides a model change sets `target` is left to the #77 builder.
+- Next: when PR #72 merges, label #74, #76 and #77 `agent-ready` + `lane:backend`. #76 only if #67 is not agent-ready. #75 after #74 merges.
+- Problems seen (for the improver): zsh treats `$VAR:path` as a history modifier (`:s`, `:t`), so `git show $REF:server/x.ts` silently shows the wrong thing. Use `${REF}:path` in prompts and skills.
