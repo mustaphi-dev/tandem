@@ -283,6 +283,45 @@ api.delete('/accounts/:id', async (c) => {
   await unlink(c.env.db, c.env.owner, c.req.param('id'))
   return c.json({ disconnected: true })
 })
+// Fields of OpenRouter GET /api/v1/key that we pass on; zod drops the rest.
+// https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key
+const keyInfo = z.object({
+  data: z.object({
+    limit: z.number().nullable(),
+    limit_remaining: z.number().nullable(),
+    usage: z.number(),
+    expires_at: z.string().nullish(),
+    is_free_tier: z.boolean(),
+  }),
+})
+api.get('/accounts/:id/limits', async (c) => {
+  const { db, owner, secret } = c.env
+  const id = c.req.param('id')
+  const key = identifier.safeParse(id).success && (await loadKey(db, owner, id, secret))
+  if (!key) return c.json({ error: 'Account not found.' }, 404)
+  let result
+  try {
+    result = await fetch('https://openrouter.ai/api/v1/key', {
+      redirect: 'error',
+      headers: { Authorization: 'Bearer ' + key.value },
+      signal: AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(10000)]),
+    })
+  } catch {
+    return c.json({ error: 'OpenRouter is unreachable or timed out.' }, 502)
+  }
+  // A GET changes nothing: the stored key stays even if OpenRouter rejects it.
+  if (result.status === 401) return c.json({ error: 'Sign in to OpenRouter again.' }, 401)
+  const info = keyInfo.safeParse(result.ok ? await result.json().catch(() => null) : null)
+  if (!info.success) return c.json({ error: 'OpenRouter could not complete this request.' }, 502)
+  const data = info.data.data
+  return c.json({
+    limit: data.limit,
+    limitRemaining: data.limit_remaining,
+    usage: data.usage,
+    expiresAt: data.expires_at ?? null,
+    isFreeTier: data.is_free_tier,
+  })
+})
 const completion = z.object({
   accountId: identifier,
   model: z.string().min(3).max(256),
