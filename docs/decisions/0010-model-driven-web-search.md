@@ -70,8 +70,24 @@ caller's daily allowance.
   show as links.
 - Failures (403, 429, 500, timeout) log one line with the error name and HTTP status. The log
   never has the query. The model is told "Search failed" and the reply goes on.
-- `server/api.ts`: only the included-model `reply` route passes `{ db, owner, find: webSearch }`.
-  Synthesis, titles, the model list, OpenRouter and `/api/search` are unchanged.
+- `relay` writes a paragraph break between text from different steps, so "Let me check." and
+  the answer after a search don't run together. `usage` is the sum of every step's model call
+  (ai 7.1.5 `StreamTextResult.usage`; tested). If the step limit ends the loop on a tool call
+  (`finishReason: 'tool-calls'`), the answer was never written. The usage is still recorded, and
+  the client gets the error event, not a finish, so a cut-off reply is not saved as finished.
+- **Off by default.** `searchable(id)` in `server/bedrock.ts` is true only when
+  `TANDEM_WEB_SEARCH=on` and the model is not `search: false`. An environment without the switch
+  (and so without the IAM permission) makes no AWS search calls and charges no allowance for them.
+  The owner turns it on per environment: preview after the role change, production only after #79.
+- `server/api.ts`: only the included-model `reply` route passes `{ db, owner, find: webSearch }`,
+  and only when `searchable` is true. Synthesis, titles, the model list, OpenRouter and
+  `/api/search` are unchanged.
+- `server/sharing.ts` `appendTurns` drops `sources` from every turn an invited person sends.
+  Before this ADR, `safeSources` let only Wikipedia links through. Now it lets any https link
+  through, so without this a member could plant links that show as a round's citations
+  (`src/components/Transcript.tsx` `roundSources`) and are cited to the models (`core/prompt.ts`).
+  Part 2 (#79) moves sources onto reply turns. It must decide how a member's own searched replies
+  keep their links without trusting the member's client.
 - `core/search.ts` `safeSources`: any `https:` URL without a username or password, with a title,
   at most 10.
 
@@ -95,7 +111,7 @@ brief. Tandem's server sends that query (up to 200 characters) to AgentCore Web 
 us-east-1, in the same AWS account as Bedrock, signed with the app's IAM role. Results (title,
 URL, extract) go back to the model, and to the client as up to 5 links per search (280-character
 snippets). Part 2 (#79) will store those links on the reply turn. That is 10 at most per reply, so
-nothing is kept in bulk.
+nothing is kept in bulk. Turns sent by invited people are stored without `sources`.
 
 The tool description tells the model: search only when the answer needs current or checkable
 facts; search only for public information; never put names of private people, email addresses
@@ -119,8 +135,8 @@ Results in bulk, or (b) build or populate a competing index or database."
 - Citations: this PR sends each search's links to the client as a `sources` event. **Today's
   client ignores that event** (`src/openrouter.ts` `readStream` skips events without `choices`;
   `tests/web-search.test.mjs` checks this). So a reply that used search results does not show
-  their links until #79 ships. **#79 must ship before search is on in production.** Until it
-  does, production replies break the citation term.
+  their links until #79 ships. **#79 must ship before `TANDEM_WEB_SEARCH=on` is set in
+  production.** Until then, production makes no searches, so it cannot break the citation term.
 - Bulk: no cache and no index. At most 10 links per reply.
 
 ## AI Act
@@ -152,39 +168,66 @@ with aws amplifygen3 env edit --role-arn."
 So each environment needs its own role with exactly what Tandem uses, in `full` mode. **Do not**
 switch to `full` on the role Amplify created. That would give the running server PowerUserAccess.
 
-The role's permissions, from the code: Bedrock invoke (`server/bedrock.ts`), web search (this ADR),
-and the database relay (`@aws-amplifygen3/db-js` names `signin:CreateOAuth2Token` and
-`amplifygen3:Connect` in its access-denied message). **Not verified:** whether scoped mode grants
-the app anything else today. The owner checks in preview first (step 4), and step 5 undoes the
-change.
+The role follows the aws-amplify skill's `references/integration-custom.md`, section "Service known
+up front: role first, then the app". That section gives the trust policy and the statements every
+hand-made role needs. On top of them, Tandem adds what its code uses:
+- Bedrock invoke (`server/bedrock.ts`);
+- web search (this ADR);
+- the database relay: `@aws-amplifygen3/db-js` asks for `amplifygen3:Connect` on the branch and
+  `signin:CreateOAuth2Token`.
 
-The exact commands are in the PR for #47, under "Owner steps". The policy file is:
+Without the log statements, build and runtime logging stop, and the `Web search failed` line could
+never be seen. **Not verified:** whether scoped mode grants the app anything else today. The owner
+checks in preview first (step 4), and step 5 undoes the change. Role edits apply out-of-band: `env
+edit` reaches the running deployment at once, before any deploy.
+
+One role per environment. Fill in `<region>` (the app's Region), `<account>` and `<env>`. The app
+name is `tandem`. Trust policy:
 
 ```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "IncludedModels",
-      "Effect": "Allow",
-      "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
-      "Resource": ["arn:aws:bedrock:*::foundation-model/*", "arn:aws:bedrock:*:ACCOUNT_ID:inference-profile/*"]
-    },
-    {
-      "Sid": "WebSearch",
-      "Effect": "Allow",
-      "Action": "bedrock-agentcore:InvokeWebSearch",
-      "Resource": "arn:aws:bedrock-agentcore:us-east-1:aws:tool/web-search.v1"
-    },
-    {
-      "Sid": "Database",
-      "Effect": "Allow",
-      "Action": ["signin:CreateOAuth2Token", "amplifygen3:Connect"],
-      "Resource": "*"
-    }
-  ]
-}
+{"Version": "2012-10-17", "Statement": [{
+  "Effect": "Allow",
+  "Principal": {"Service": "amplifygen3.amazonaws.com"},
+  "Action": "sts:AssumeRole",
+  "Condition": {"StringEquals": {
+    "aws:SourceAccount": "<account>",
+    "aws:SourceArn": "arn:aws:amplifygen3:<region>:<account>:app/tandem/environment/<env>"
+  }}
+}]}
 ```
+
+Permissions:
+
+```json
+{"Version": "2012-10-17", "Statement": [
+  {"Sid": "PushLogs", "Effect": "Allow",
+   "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
+   "Resource": [
+     "arn:aws:logs:<region>:<account>:log-group:/aws/amplifygen3/tandem/build:log-stream:*",
+     "arn:aws:logs:<region>:<account>:log-group:/aws/amplifygen3/tandem/<env>/runtime-logs.local:log-stream:*"]},
+  {"Sid": "CreateLogGroups", "Effect": "Allow",
+   "Action": "logs:CreateLogGroup",
+   "Resource": [
+     "arn:aws:logs:<region>:<account>:log-group:/aws/amplifygen3/tandem/build:*",
+     "arn:aws:logs:<region>:<account>:log-group:/aws/amplifygen3/tandem/<env>/runtime-logs.local:*"]},
+  {"Sid": "CacheInvalidation", "Effect": "Allow",
+   "Action": ["amplifygen3:StartCacheRevalidation", "amplifygen3:ResetCache"],
+   "Resource": "arn:aws:amplifygen3:<region>:<account>:app/tandem/environment/<env>/deployment/*"},
+  {"Sid": "BackendConnect", "Effect": "Allow", "Action": "amplifygen3:Connect",
+   "Resource": "arn:aws:amplifygen3:<region>:<account>:app/tandem/environment/<env>/branch/*",
+   "Condition": {"StringEquals": {"aws:ResourceAccount": "<account>"}}},
+  {"Sid": "BackendDatabaseToken", "Effect": "Allow", "Action": "signin:CreateOAuth2Token",
+   "Resource": "arn:aws:signin:<region>:<account>:service-principal/amplifygen3.amazonaws.com"},
+  {"Sid": "IncludedModels", "Effect": "Allow",
+   "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+   "Resource": ["arn:aws:bedrock:*::foundation-model/*", "arn:aws:bedrock:*:<account>:inference-profile/*"]},
+  {"Sid": "WebSearch", "Effect": "Allow", "Action": "bedrock-agentcore:InvokeWebSearch",
+   "Resource": "arn:aws:bedrock-agentcore:us-east-1:aws:tool/web-search.v1"}
+]}
+```
+
+The exact commands are in the PR for #47, under "Owner steps". After the role change, the
+environment also needs `TANDEM_WEB_SEARCH=on` (`aws amplifygen3 var set`) and a deploy.
 
 ## Models
 
@@ -216,16 +259,30 @@ fail, the issue goes back to the planner (mantle endpoint, or a per-model fallba
   is at most one search per parallel reply. That is the same race replies already have.
 - Bad, and accepted: the model writes the query and may put personal words in it. This is limited
   by the tool description, not prevented.
+- Bad, and accepted: when the step limit cuts a reply off, the person sees an error and the
+  model calls are still counted. This needs the model to ignore "Search limit reached" twice.
 - Follow-up work: #79 (client: links under each reply, "Searching: …", remove the button and the
-  Wikipedia lookup). It must ship before production has the permission. Also #80 (OpenRouter
-  models), the privacy notice (#19, PR #27), and the live check.
+  Wikipedia lookup; how a member's searched replies keep their links). It must ship before
+  production gets `TANDEM_WEB_SEARCH=on`. Also #80 (OpenRouter models), the privacy notice (#19,
+  PR #27), the live check, and a `docs/INTERVIEW.md` rebuild for this ADR.
 
 ## Security and UK compliance impact
 
 - New outbound call from the server to AWS, signed with the app role. No new secret.
 - Prompt injection: page extracts go to the model marked as untrusted, at most 1,000 characters
-  each. A page can still sway what the model writes. It cannot add a link to what the client
-  shows (`safeSources`). Nor can it make Tandem search more than twice.
+  each. That is a request to the model, not a barrier.
+  - **Defended:**
+    - the sources list under a reply holds only links Tandem's search returned, https only and
+      without credentials (`safeSources`);
+    - a page cannot make Tandem search more than twice per reply, or once the allowance is used;
+    - remote images in a reply are not loaded (`src/components/Markdown.ts`, `img`), which closes
+      the image route for leaking data.
+  - **Not defended:** a page can get the model to write anything into its reply, including a
+    Markdown link. Reply links render as clickable `<a target="_blank" rel="noopener noreferrer">`
+    (`src/components/Markdown.ts`, `a`). So an injected page can put a misleading link in the
+    reply text, which the person may click. This is the same risk as any model output today, made
+    more likely by search.
+- Members of a shared session cannot store `sources` (`server/sharing.ts`, tested).
 - Personal data: the query can carry words from the user's messages and files to AWS (processor,
   same account as Bedrock). The privacy notice must name AWS AgentCore Web Search as a
   recipient (#19, PR #27). Logs never contain the query.
