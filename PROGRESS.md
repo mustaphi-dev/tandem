@@ -70,3 +70,21 @@ Format:
 - Not verified: a real model call (no Bedrock or OpenRouter in this run), so no real title for the owner's ADE question; CI at time of writing.
 - Next: review; privacy notice sentence for #20 / PR #27; owner or planner decides on an AI Act ADR.
 - Problems seen (for the improver): eu-law.md says every AI feature gets an ADR naming its AI Act category, but the planner's issue says no ADR and `scripts/check-adr.sh` does not require one. The two rules disagree.
+
+## 2026-12-19 15:15 UTC | builder | issue #48 | done
+- Did: fixed the PR #53 review.
+  - Blocking: the save test now flushes before releasing the title.
+  - `cleanTitle` drops `<think>` blocks, code fence lines and HTML-like tags, keeps tabs as spaces, handles nested `)` in links and cuts by grapheme.
+  - Added tests for format characters, emoji and reasoning blocks.
+- Verified (command and result): `npm test` 216 pass 0 fail; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed. Each of the 9 new breaks fails a test:
+  - title save removed;
+  - `\p{Cf}` removed;
+  - cut by UTF-16 units, or by code points;
+  - no think strip;
+  - old order for tabs;
+  - no fence skip;
+  - old link regex;
+  - no tag drop.
+- Not verified: a real model title; whether any model streams `<think>` in content.
+- Next: re-review of PR #53; the AI Act ADR goes to a separate planner issue.
+- Problems seen (for the improver): a test that awaits a background save must flush the earlier queued write first. The writer batches for 350 ms, so the earlier write can hide a missing save.
