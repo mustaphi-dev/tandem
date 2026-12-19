@@ -56,6 +56,7 @@ test('the privacy notice says what deletion keeps', () => {
   assert.match(section, /“Former member”/)
   assert.match(section, /backups/)
   assert.match(section, /href="https:\/\/openrouter\.ai\/keys"/)
+  assert.match(section, /internal ID, without your email or anything you wrote, for one day/)
 })
 
 // Owner facts from issue #19. This fails until every one is filled in.

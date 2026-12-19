@@ -49,3 +49,10 @@ Format:
 - Not verified: Amplify hosting region and request logs; Bedrock retention mode on the AWS account; rendering on a deployed branch.
 - Next: fill markers when #19 is answered; confirm delete-account wording when it ships.
 - Problems seen (for the improver): the Vite dev server can't render components in a scratch page (installed-resolve bypasses dep pre-bundling); `src/components/auth.css` matches the ADR path rule `auth.` so any styling change there needs an ADR.
+
+## 2026-12-19 14:04 UTC | builder | issue #20 | partial
+- Did: added the one-day account-ID retention after deletion (#34 / PR #35, owner approved) to "What deletion keeps" in `public/privacy.html`, with a `{{OWNER: confirm once account-ID deletion ships}}` marker; the test checks the sentence.
+- Verified (command and result): `npm test` 193/194 pass, only the marker test fails ("12 owner facts from #19 are still missing", was 11); `npm run typecheck` exit 0.
+- Not verified: `npm run build` not re-run (only static HTML text changed); the wording against ADR 0007 once #35 merges.
+- Next: remove the new marker when #35 and the purge job #29 ship; fill the #19 markers.
+- Problems seen (for the improver): HANDOFF said 9 markers but the test counted 11 before this change; the handoff count had drifted.
