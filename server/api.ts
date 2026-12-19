@@ -201,7 +201,8 @@ api.post('/shared/:owner/:id/turns', async (c) => {
   const saved = await appendTurns(c.env.db, key.owner, key.id, c.env.owner, name, body.data)
   if (saved === 'view') return c.json({ error: 'You can view this session.' }, 403)
   if (saved == null) return c.json({ error: 'You no longer have access to this session.' }, 404)
-  return c.json({ saved: true })
+  // Skipped turns answer 200, never 400: a guest's sync requeues the whole batch on any error.
+  return c.json({ saved: true, skipped: saved.skipped })
 })
 const sharedHandle = z
   .string()

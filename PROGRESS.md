@@ -92,6 +92,20 @@ Format:
 - Next: coordinator re-review; owner accepts ADR-0007.
 - Problems seen (for the improver): the ADR promised a retry the middleware refuses; when a check sits in front of every route, the ADR should name which routes must stay reachable.
 
+## 2026-12-19 15:56 UTC | builder | issue #70 | done
+- Did: `appendTurns` stores a shared turn only as `You` (stamped), `manual: true`, or an exact-apart-from-ASCII-case team handle; skips the rest and returns `skipped`. Route answers 200 `{ saved, skipped }`. Guest sync posts `/draft` before `/turns`, and a refused draft no longer blocks turns. ADR-0012 (proposed). 5 new tests.
+- Verified (command and result): `npm test` 200 pass 0 fail; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` "ADR check passed". 10 mutations each fail at least one test (list in the PR).
+- Not verified: real Postgres (PGlite only); a real browser sync; CI at time of writing.
+- Next: review; owner accepts ADR-0012, then rebuild `docs/INTERVIEW.md`; follow-up issues for other forgeable turn fields.
+- Problems seen (for the improver): the issue said "order only" for `src/storage.ts`, but strict draft-first would let one refused draft (owner brief over 8000 chars, which the owner's own save allows) block all guest turns. Planners should check what can make the first request in a reordered pair fail.
+
+## 2026-12-19 16:40 UTC | builder | issue #70 | done
+- Did: PR #72 review fixes. Guest sync continues past `/draft` only on a 400 `RequestError`; network and 5xx errors requeue before the turns. Tests: 503 on `/draft` then retry keeps the new model's reply; `manual: 1` is skipped. ADR-0012: corrected "already the case before" (nothing was skipped before), added the stale owner save (saveDraft keeps the revision) as a known loss case with a follow-up.
+- Verified (command and result): `npm test` 201 pass 0 fail; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` "ADR check passed". Breaks: no early rethrow, continue on any HTTP error, `manual == true`, strict draft-first, each fails one test.
+- Not verified: real Postgres; real browser sync.
+- Next: re-review; planner files follow-ups (S1 stale owner save, S2 brief limit, forgeable fields, reserved handles, importer stamp).
+- Problems seen (for the improver): my first fix for a planned order change caught every error; when continuing past a failed request, name which errors repeat (4xx) and which pass (network, 5xx).
+
 ## 2026-12-19 14:36 UTC | builder | issue #36 | done
 - Did: merged origin/main (PR #35, e7c1848) into PR #38; kept both sides' PROGRESS.md entries in time order and this branch's HANDOFF.md. ADR-0008 follow-up now says to confirm `iat` is present on a real token, since the cap depends on it (reviewer nit).
 - Verified (command and result): `npm test` 206 pass 0 fail; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed.
