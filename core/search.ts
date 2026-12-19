@@ -59,16 +59,24 @@ export function safeSources(value: unknown): Source[] {
   return sources
 }
 
+// Accents and marks removed after lower case, so "İstanbul" (i + U+0307 once lower-cased) matches "Istanbul"
+// and "Zürich" matches "Zurich". NFKD also folds ligatures and full-width letters. A trailing plural s is ignored.
+const key = (word: string) => word.normalize('NFKD').replace(/\p{M}/gu, '').replace(/s$/, '')
+
+type WikiSearch = { query?: { search?: { title?: string; snippet?: string }[]; searchinfo?: { suggestion?: unknown } } }
+
 export function wikiResults(data: unknown, query: string) {
-  const search = (data as { query?: { search?: { title?: string; snippet?: string }[] } })?.query?.search
+  const found = (data as WikiSearch)?.query
+  const search = found?.search
   if (!Array.isArray(search)) return []
-  // ponytail: keyword overlap on the title, not ranking. It drops pages that share no word with
-  // the question, but keeps a weak match ("Ade" for "ADEs") and misses translations and synonyms
-  // ("Tokyo Tower" for 東京タワー). Scripts written without spaces match only whole runs.
-  // Replace with the search provider's own relevance score when Tandem moves off Wikipedia (#45).
-  const singular = (word: string) => word.replace(/s$/, '')
-  const keywords = new Set(words(searchQuery(query)).map(singular))
-  const related = search.filter((item) => words(String(item?.title || '')).some((word) => keywords.has(singular(word))))
+  // ponytail: keyword overlap on the title, not ranking. Wikipedia's spelling suggestion adds its words, so
+  // "Shakespere" keeps "William Shakespeare". Limits: a weak match stays ("Ade" for "ADEs", or a title that
+  // shares a word with a wrong suggestion such as "trentino aces"); translations and synonyms are missed
+  // ("Tokyo Tower" for 東京タワー); scripts written without spaces match only whole runs; removing marks can
+  // equate words that differ only by them. Replace with the provider's relevance score after #45.
+  const suggestion = typeof found?.searchinfo?.suggestion === 'string' ? found.searchinfo.suggestion : ''
+  const keywords = new Set([...words(searchQuery(query)), ...words(searchQuery(suggestion))].map(key))
+  const related = search.filter((item) => words(String(item?.title || '')).some((word) => keywords.has(key(word))))
   return safeSources(
     related.map((item) => ({
       title: item?.title || '',

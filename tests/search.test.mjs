@@ -14,7 +14,9 @@ const owner = 'what are the most trending ADEs out there for developers?'
 
 // Titles and order recorded from en.wikipedia.org on 2026-12-19 with the request server/search.ts builds,
 // for the raw question and for its keyword query. Snippets are shortened excerpts of the real ones.
+// "Blade Runner (franchise)" replaced "1860s" as the fourth keyword-query result in a later recording.
 const wiki = (...pages) => ({ query: { search: pages.map(([title, snippet]) => ({ title, snippet })) } })
+const suggesting = (suggestion, data) => ({ query: { ...data.query, searchinfo: { suggestion } } })
 const ownerRaw = wiki(
   ['Call of Duty: Modern Warfare 3', 'The headsets <span class="searchmatch">are</span> distinguished by custom audio presets'],
   ['Grand Theft Auto: San Andreas', '5th Annual Game <span class="searchmatch">Developers</span> Choice Awards'],
@@ -26,12 +28,40 @@ const ownerKeywords = wiki(
   ['Call of Duty: Modern Warfare 3', 'with the latter <span class="searchmatch">developers</span> co-developing multiplayer'],
   ['List of sundown towns in the United States', 'Onibada, <span class="searchmatch">Ade</span> (July 22, 2021).'],
   ['1860s', 'February 9 – George <span class="searchmatch">Ade</span>, American writer'],
+  ['Blade Runner (franchise)', 'Blade Runner continues to reflect modern <span class="searchmatch">trends</span>'],
 )
 
 test("the owner's ADE question shows no unrelated Wikipedia links", () => {
   assert.equal(searchQuery(owner), 'trending ades developers')
   assert.deepEqual(wikiResults(ownerRaw, owner), [])
   assert.deepEqual(wikiResults(ownerKeywords, searchQuery(owner)), [])
+})
+
+test("Wikipedia's wrong spelling suggestion for the owner's question brings no link back", () => {
+  // Wikipedia suggests "trentino aces developers" for "trending ades developers" (recorded 2026-12-19).
+  assert.deepEqual(wikiResults(suggesting('trentino aces developers', ownerKeywords), searchQuery(owner)), [])
+  assert.deepEqual(wikiResults(suggesting('trentino aces developers', ownerRaw), owner), [])
+})
+
+test("a typo in the only keyword keeps the page Wikipedia's suggestion names", () => {
+  // Recorded 2026-12-19 for "shakespere": suggestion "shakespeare".
+  const typo = suggesting(
+    'shakespeare',
+    wiki(
+      ['William Shakespeare', 'An English playwright, poet and actor.'],
+      ['Shakespeare County Raceway', 'Located near Stratford-upon-Avon.'],
+      ['The Taming of the Shrew', 'The Works of Shakespeare.'],
+      ['Globe Theatre', 'The <span class="searchmatch">Shakespere</span> allusion-book.'],
+    ),
+  )
+  assert.deepEqual(
+    wikiResults(typo, 'Shakespere').map((item) => item.title),
+    ['William Shakespeare', 'Shakespeare County Raceway'],
+  )
+})
+
+test('a title made only of question words is not a match', () => {
+  assert.deepEqual(wikiResults(wiki(['Out There', 'A film.'], ['What Are You', 'A song.']), owner), [])
 })
 
 test('a page whose title shares a word with the question is kept', () => {
@@ -46,6 +76,31 @@ test('a page whose title shares a word with the question is kept', () => {
 test('keywords match in scripts other than Latin', () => {
   const found = wikiResults(wiki(['東京タワー', '電波塔'], ['大阪城', '城']), '東京タワー の 高さ')
   assert.deepEqual(found.map((item) => item.title), ['東京タワー'])
+})
+
+test('accents and the Turkish dotted İ do not stop a match', () => {
+  // Titles recorded 2026-12-19 for "İstanbul nüfusu" and "Zürich population".
+  const istanbul = wiki(
+    ['Istanbul', 'Doğum yerlerine göre İstanbul'],
+    ['Kurds in Istanbul', 'İstanbul’un Kürt nüfusu'],
+    ['Demographics of Istanbul', 'Kürtlerin nüfusu'],
+    ['Districts of Turkey', 'Nüfusu.com'],
+  )
+  assert.deepEqual(
+    wikiResults(istanbul, 'İstanbul nüfusu').map((item) => item.title),
+    ['Istanbul', 'Kurds in Istanbul', 'Demographics of Istanbul'],
+  )
+  const zurich = wiki(
+    ['Zurich', 'Jahrbuch der Stadt Zürich'],
+    ['Canton of Zurich', 'Zürich Hauptbahnhof'],
+    ['Dübendorf', 'A suburb of Zürich.'],
+    ['Zurich Airport', 'Flughafen Zürich'],
+  )
+  assert.deepEqual(
+    wikiResults(zurich, 'Zürich population').map((item) => item.title),
+    ['Zurich', 'Canton of Zurich', 'Zurich Airport'],
+  )
+  assert.equal(wikiResults(wiki(['Zürich Hauptbahnhof', 'Station.']), 'zurich station').length, 1)
 })
 
 test('only wikipedia pages from the lookup can be cited', () => {
