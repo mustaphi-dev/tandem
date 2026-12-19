@@ -1,5 +1,5 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
-import { useRef, useState, type Ref } from 'react'
+import { useRef, useState, type Ref, type RefObject } from 'react'
 import {
   BookOpen,
   ChevronDown,
@@ -28,7 +28,7 @@ export function deleteCopy(session: Pick<Session, 'guest' | 'shared' | 'members'
   if (session.guest)
     return {
       title: 'Leave session?',
-      body: 'You’ll lose access to this session. You need a new invite to rejoin.',
+      body: 'You’ll lose access to this session. You’ll need its invite link to rejoin.',
       action: 'Leave',
     }
   const shared = session.shared || !!session.members?.length
@@ -64,6 +64,40 @@ export function DeleteActions({
         {action}
       </Button>
     </footer>
+  )
+}
+
+export function DeleteConfirm({
+  store,
+  session,
+  cancelRef,
+  close,
+}: {
+  store: Pick<Store, 'run' | 'deleteSession'>
+  session: Session
+  cancelRef: RefObject<HTMLButtonElement | null>
+  close: () => void
+}) {
+  const copy = deleteCopy(session)
+  return (
+    <Dialog
+      title={copy.title}
+      description={copy.body}
+      role="alertdialog"
+      initialFocus={cancelRef}
+      close={close}
+    >
+      <DeleteActions
+        action={copy.action}
+        busy={store.run?.id === session.id}
+        cancelRef={cancelRef}
+        cancel={close}
+        confirm={() => {
+          close()
+          store.deleteSession(session)
+        }}
+      />
+    </Dialog>
   )
 }
 
@@ -157,26 +191,13 @@ export function SessionMenu({ store, session, sidebar }: Props) {
       </Menu.Portal>
     </Menu.Root>
   )
-  const copy = deleteCopy(session)
   const confirm = confirming && (
-    <Dialog
-      title={copy.title}
-      description={copy.body}
-      role="alertdialog"
-      initialFocus={cancel}
+    <DeleteConfirm
+      store={store}
+      session={session}
+      cancelRef={cancel}
       close={() => setConfirming(false)}
-    >
-      <DeleteActions
-        action={copy.action}
-        busy={store.run?.id === session.id}
-        cancelRef={cancel}
-        cancel={() => setConfirming(false)}
-        confirm={() => {
-          setConfirming(false)
-          store.deleteSession(session)
-        }}
-      />
-    </Dialog>
+    />
   )
   if (!sidebar)
     return (
