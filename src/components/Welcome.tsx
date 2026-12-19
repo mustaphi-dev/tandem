@@ -218,6 +218,9 @@ export function Welcome({
           )}
         </button>
       )}
+      <a className="welcome-privacy" href="/privacy.html">
+        Privacy notice
+      </a>
     </div>
   )
 }

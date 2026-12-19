@@ -309,6 +309,17 @@
   bottom: max(24px, env(safe-area-inset-bottom));
   right: var(--margin);
 }
+.welcome-privacy {
+  position: absolute;
+  left: var(--margin);
+  bottom: max(24px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  color: #62626f;
+  font-size: 0.84rem;
+  text-underline-offset: 3px;
+}
 @media (max-width: 1030px) {
   .welcome-copy {
     width: min(36rem, calc(100% - 40px));
@@ -381,6 +392,10 @@
     bottom: max(14px, env(safe-area-inset-bottom));
     width: 34px;
     height: 34px;
+  }
+  .welcome-privacy {
+    bottom: max(14px, env(safe-area-inset-bottom));
+    min-height: 34px;
   }
 }
 @media (max-width: 365px) {
@@ -474,6 +489,11 @@
     right: 16px;
     width: 32px;
     height: 32px;
+  }
+  .welcome-privacy {
+    bottom: 12px;
+    left: 16px;
+    min-height: 32px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
