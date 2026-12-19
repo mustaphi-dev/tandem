@@ -12,7 +12,8 @@ test('search runs when sources are asked for, and the query stays short', () => 
 
 const owner = 'what are the most trending ADEs out there for developers?'
 
-// Recorded from en.wikipedia.org on 2026-12-19 with the request server/search.ts builds.
+// Titles and order recorded from en.wikipedia.org on 2026-12-19 with the request server/search.ts builds,
+// for the raw question and for its keyword query. Snippets are shortened excerpts of the real ones.
 const wiki = (...pages) => ({ query: { search: pages.map(([title, snippet]) => ({ title, snippet })) } })
 const ownerRaw = wiki(
   ['Call of Duty: Modern Warfare 3', 'The headsets <span class="searchmatch">are</span> distinguished by custom audio presets'],

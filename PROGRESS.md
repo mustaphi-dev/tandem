@@ -63,3 +63,10 @@ Format:
 - Not verified: deployed JWT lifetime; real Postgres.
 - Next: coordinator re-review; owner accepts ADR-0007.
 - Problems seen (for the improver): the ADR promised a retry the middleware refuses; when a check sits in front of every route, the ADR should name which routes must stay reachable.
+
+## 2026-12-19 14:50 UTC | builder | issue #46 | done
+- Did: `searchQuery` drops stop words and question phrasing; `wikiResults(data, query)` keeps only titles sharing a keyword with the query; `server/search.ts` passes the query. Tests use the real Wikipedia titles for the owner's ADE question (zero sources now), a World Cup positive case and a Japanese case.
+- Verified (command and result): `npm test` 198 pass 0 fail; `npx tsc --noEmit` exit 0; `bash scripts/check-adr.sh origin/main` "ADR check passed"; 5 mutations each fail at least one test in `tests/search.test.mjs`.
+- Not verified: the deployed app end to end (no browser run); how often real questions now get zero links.
+- Next: review; the live-search build issue after #45.
+- Problems seen (for the improver): no lint/format script, and default `prettier --write` rewrites whole files in a different style. A pinned prettier config would stop that.
