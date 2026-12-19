@@ -388,3 +388,104 @@ Format:
 - Not verified: deployed `get-user` 404 shape; real Postgres.
 - Next: owner writes on PR #85 that the production key is not set until the privacy notice (#27) is live, and accepts ADR-0009; then merge.
 - Problems seen (for the improver): none new.
+
+## 2026-12-19 14:50 UTC | builder | issue #46 | done
+- Did: `searchQuery` drops stop words and question phrasing; `wikiResults(data, query)` keeps only titles sharing a keyword with the query; `server/search.ts` passes the query. Tests use the real Wikipedia titles for the owner's ADE question (zero sources now), a World Cup positive case and a Japanese case.
+- Verified (command and result): `npm test` 198 pass 0 fail; `npx tsc --noEmit` exit 0; `bash scripts/check-adr.sh origin/main` "ADR check passed"; 5 mutations each fail at least one test in `tests/search.test.mjs`.
+- Not verified: the deployed app end to end (no browser run); how often real questions now get zero links.
+- Next: review; the live-search build issue after #45.
+- Problems seen (for the improver): no lint/format script, and default `prettier --write` rewrites whole files in a different style. A pinned prettier config would stop that.
+
+## 2026-12-19 14:55 UTC | builder | issue #48 | done
+- Did: `src/title.ts` (prompt, cleaner, model choice, one title call), `begin` in `src/store.ts` asks for a model title after the first reply and keeps the `titleFrom` fallback on failure or rename, `tests/session-title.test.mjs`.
+- Verified (command and result): `npm test` 213 pass 0 fail; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed; 11 deliberate breaks each fail a test (rename check, empty-result check, error catch, deleted-session check, guest gate, title-once reset, own-account model, Nova choice, word cap, first line, reply cap).
+- Not verified: a real model call (no Bedrock or OpenRouter in this run), so no real title for the owner's ADE question; CI at time of writing.
+- Next: review; privacy notice sentence for #20 / PR #27; owner or planner decides on an AI Act ADR.
+- Problems seen (for the improver): eu-law.md says every AI feature gets an ADR naming its AI Act category, but the planner's issue says no ADR and `scripts/check-adr.sh` does not require one. The two rules disagree.
+
+## 2026-12-19 15:05 UTC | builder | issue #46 | done
+- Did: PR #51 review should-fix items. `wikiResults` matches titles against Wikipedia's spelling suggestion too, and folds accents and marks (NFKD) on both sides. New tests: Shakespere typo, owner's question with the "trentino aces developers" suggestion, İstanbul and Zürich, a title made only of stop words.
+- Verified (command and result): `npm test` 202 pass 0 fail; typecheck exit 0; `bash scripts/check-adr.sh origin/main` passed; breaks M6 (suggestion ignored), M7 (no folding), M8 (stop words as keywords), M9 (NFC) each fail one new test.
+- Not verified: the deployed app end to end.
+- Next: owner review of PR #51.
+- Problems seen (for the improver): none new.
+
+## 2026-12-19 15:15 UTC | builder | issue #48 | done
+- Did: fixed the PR #53 review.
+  - Blocking: the save test now flushes before releasing the title.
+  - `cleanTitle` drops `<think>` blocks, code fence lines and HTML-like tags, keeps tabs as spaces, handles nested `)` in links and cuts by grapheme.
+  - Added tests for format characters, emoji and reasoning blocks.
+- Verified (command and result): `npm test` 216 pass 0 fail; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed. Each of the 9 new breaks fails a test:
+  - title save removed;
+  - `\p{Cf}` removed;
+  - cut by UTF-16 units, or by code points;
+  - no think strip;
+  - old order for tabs;
+  - no fence skip;
+  - old link regex;
+  - no tag drop.
+- Not verified: a real model title; whether any model streams `<think>` in content.
+- Next: re-review of PR #53; the AI Act ADR goes to a separate planner issue.
+- Problems seen (for the improver): a test that awaits a background save must flush the earlier queued write first. The writer batches for 350 ms, so the earlier write can hide a missing save.
+
+## 2026-12-19 15:25 UTC | builder | issue #60 | done
+- Did: visible "AI" label (screen readers read "AI model") on every model reply and on the streaming reply. Own, invited and imported messages get none. One sentence added to `instruction.reply`. One CSS rule using `--ink` and `--muted`. New `tests/ai-disclosure.test.mjs`.
+- Verified (command and result): `npm test` 199 pass 0 fail; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` exit 0. Seven mutations (label removed from Message, label on human messages, label removed from LiveReply, prompt line removed, line added to synthesis, sr text removed, visible text not aria-hidden) each fail a test. Contrast computed for light and dark.
+- Not verified: the live app (needs Docker and AWS sign-in); screenshots are of server-rendered markup with the app CSS. A real screen reader was not run. Whether models obey the new prompt line.
+- Next: review; #47 rebases on this.
+- Problems seen (for the improver): a mutation loop that restores with `git checkout -- <dir>` wipes uncommitted work, so commit before mutating. testing-strategy says not to assert on class names, but `sr-only` is what makes text screen-reader-only, so the test asserts on it.
+
+## 2026-12-19 15:27 UTC | builder | issue #48 | done
+- Did: re-review fix for PR #53. After the grapheme cut, titles are also capped at 120 UTF-16 units, and a zalgo test is added.
+- Verified (command and result): `npm test` 217 pass 0 fail; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed. With the cap removed, "cleanTitle caps the length of text made of stacked combining marks" fails (21 pass, 1 fail).
+- Not verified: a real model title.
+- Next: re-review of PR #53.
+- Problems seen (for the improver): when a length limit changes unit (code units to graphemes), keep a byte or unit cap too. Graphemes have no size bound.
+
+## 2026-12-19 15:30 UTC | builder | issue #59 | done
+- Did: ADR-0011 (proposed): Tandem is the provider (also for own-account OpenRouter models); replies are 50(1) and 50(2), drafts 50(2), titles outside 50(2) (G1 para (68)), search not an AI system; duties table with gaps #60 (label) and #61 (marking, open). New facts: Tandem's Bedrock calls go through Converse, where G4 lists no Grok watermark field; OpenRouter documents no text watermark option; the 2 Dec 2026 extension only covers systems on the market before 2 Aug 2026.
+- Verified (command and result): `bash scripts/check-adr.sh origin/main` "ADR check passed"; `npm test` 195 pass 0 fail. Sources fetched with curl and read as text (G1 51 pages, G3 102 pages).
+- Not verified: official AI Act text (EUR-Lex HTTP 202); California statute (leginfo HTTP 403); OpenRouter watermark pass-through.
+- Next: owner answers #61 and accepts ADR-0011; INTERVIEW.md rebuild; improver updates eu-law.md G rows.
+- Problems seen (for the improver): eu-law.md G rows 65-67 are out of date; us-law.md H covers only automated decisions, not state AI-disclosure laws (California AI Transparency Act was amended by SB 1000 on 30 Sep 2026).
+
+## 2026-12-19 15:38 UTC | builder | issue #60 | done
+- Did: made the PR #63 review's two should-fix items. The test now checks that the label sits beside the handle on a reply that has a role chip. The screen-reader text is now ", AI model", so it reads "Sarah, AI model".
+- Verified (command and result): `npm test` 199 pass 0 fail; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed. Reviewer's R1 (badge after the role chip) now fails the model-reply test. Restoring the old text without the comma fails the model-reply and streaming tests.
+- Not verified: a real screen reader; the live app.
+- Next: owner merge.
+- Problems seen (for the improver): overlap-notify adds `needs-rebase` when another agent branch changes PROGRESS.md or HANDOFF.md, even when origin/main has not moved and no rebase is possible.
+
+## 2026-12-19 16:10 UTC | builder | issue #59 | done
+- Did: fixed the PR #64 review in ADR-0011. 50(1) and 50(5) are now stated as unmet on main until PR #63 merges. Grok via Converse `additionalModelRequestFields` is marked undocumented and untested, with a test recipe. The market date now comes from the owner's #19 answer (build phase, no live users), so the duties must be met before launch. Also: the title-summary tension added for a lawyer, para (148) quoted as a gap analysis (this ADR is not one yet), the label named as the 50(1) control (the prompt line is a backup), the Simulated-turn badge noted, and full Art 3(3) cited.
+- Verified (command and result): `bash scripts/check-adr.sh origin/main` "ADR check passed"; `npm test` 195 pass 0 fail; `git show --stat 20c54df` 46 files; SDK `dist/index.js:1582,2811,2926` read.
+- Not verified: whether the production deployment is public; Grok watermark via Converse.
+- Next: re-review of PR #64; owner answers #61 and accepts ADR-0011.
+- Problems seen (for the improver): none new.
+
+## 2026-12-19 18:10 UTC | builder | issue #59 | done
+- Did: merged origin/main (PROGRESS both sides, HANDOFF kept branch copy). ADR-0011: owner says `production` is public, so Art 50(1), (2), (5) apply now, not before launch. 50(1) met once PR #63 merges; 50(5) partly (drafts #67, exports #68 have no AI label); 50(2) open on #61 (unanswered), export marking #68 waits on it. Search rows record #45: AWS AgentCore Web Search, the model decides when to search.
+- Verified (command and result): `bash scripts/check-adr.sh origin/main` "ADR check passed"; `npm test` 207 pass 0 fail.
+- Not verified: when `production` first became public; everything already in ADR-0011 "Not verified".
+- Next: owner answers #61 and accepts ADR-0011; INTERVIEW.md rebuild.
+
+## 2026-12-19 18:15 UTC | builder | issue #42 | done
+- Did: deletion record and holds. Migration `20261219160000` (`deletion_records`, `holds`, RLS), `server/deletion.ts` (`emailHash`, `getUser` before deleting, record insert first in the deletion transaction, `skipHeld`, `purgeDeletionRecords`, `hash` command), `tests/deletion-record.test.mjs` (18 tests), `getUser` in the `tests/account-deletion.test.mjs` fake admin, ADR-0009.
+- Verified (command and result): `npm test` 225/225 pass; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed. Mutations each fail at least one test: purge ignores holds, `skipHeld` ignored, no `+tag` strip, any 404 treated as not found, purge off by a day, no record insert, no conflict clause, config fault throws. The new sign-up-date test failed on the first version (Postgres rejected a JS date string and rolled back the whole deletion) and passes after the fix. A Vite SSR bundle that imports `server/deletion.ts` starts normally (the `hash` command stays inert). CCPA §1798.105(d)(2) and §1798.140(ac)(2) read from cppa.ca.gov/regulations/pdf/ccpa_statute.pdf.
+- Not verified: the deployed backend's `get-user` answer for a missing user; real Postgres (PGlite only); CI; `docs/INTERVIEW.md` not rebuilt (outside the file list).
+- Next: review; owner accepts ADR-0009 and sets `TANDEM_EMAIL_HASH_KEY`; #29 and #25 follow-ups listed in the ADR.
+- Problems seen (for the improver): the repo has no prettier config, so a bare `npx prettier --write` reformats files to a style the code does not use.
+
+## 2026-12-19 18:39 UTC | builder | issue #42 | done
+- Did: PR #85 review fixes. ADR-0009 key setup now saves the key in a password manager first and sets it with `printf %s` (secrets can't be read back), the same value goes to the #30 Lambda, and the production key waits for the privacy notice (#27). `server/deletion.ts` trims the key where it's read, skips `getUser` when there is no key, applies NFC, and keeps a local part that starts with `+` whole. `holds.since` defaults to the UTC date.
+- Verified (command and result): `npm test` 239/239 pass; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed. Mutations each fail tests: key not trimmed (4), `getUser` before the key check (4), no NFC (1), leading `+` collapses (1).
+- Not verified: whether `var set --secret` strips a newline from stdin (the trim makes it not matter); the deployed `get-user` answer for a missing user; real Postgres.
+- Next: re-review; owner's written acceptance of the production-key ordering on PR #85.
+- Problems seen (for the improver): none new.
+
+## 2026-12-19 19:20 UTC | coordinator | PRs #51, #53, #63, #64, #85 | done
+- Did: moved these PRs' PROGRESS.md entries here and reset their PROGRESS.md and HANDOFF.md to main's, so merging one no longer conflicts with the others. Their HANDOFF.md text stays in each branch's history.
+- Verified (command and result): no line of main's PROGRESS.md removed.
+- Not verified: nothing else; no code changed.
+- Next: owner merges the code PRs in any order, and this one.
+- Problems seen (for the improver): agent branches editing shared PROGRESS.md/HANDOFF.md make every merge conflict with every open PR.
