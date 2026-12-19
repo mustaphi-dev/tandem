@@ -71,3 +71,10 @@ Format:
 - Next: review; #47 rebases on this.
 - Problems seen (for the improver): a mutation loop that restores with `git checkout -- <dir>` wipes uncommitted work, so commit before mutating. testing-strategy says not to assert on class names, but `sr-only` is what makes text screen-reader-only, so the test asserts on it.
 
+## 2026-12-19 15:38 UTC | builder | issue #60 | done
+- Did: made the PR #63 review's two should-fix items. The test now checks that the label sits beside the handle on a reply that has a role chip. The screen-reader text is now ", AI model", so it reads "Sarah, AI model".
+- Verified (command and result): `npm test` 199 pass 0 fail; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed. Reviewer's R1 (badge after the role chip) now fails the model-reply test. Restoring the old text without the comma fails the model-reply and streaming tests.
+- Not verified: a real screen reader; the live app.
+- Next: owner merge.
+- Problems seen (for the improver): overlap-notify adds `needs-rebase` when another agent branch changes PROGRESS.md or HANDOFF.md, even when origin/main has not moved and no rebase is possible.
+
