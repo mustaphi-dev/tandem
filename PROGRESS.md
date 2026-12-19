@@ -42,3 +42,10 @@ Format:
 - Not verified: what the Amplify sign-in client stores in the browser (left to the #20 builder); whether Bedrock stores or trains on prompts (the builder must cite AWS).
 - Next: builder on #20 (draft PR until #19 is answered); #16 merges after #20; then #21 and #11 (both touch Integrations.tsx, run them in sequence).
 - Problems seen (for the improver): there is no delete-account feature, so deletion rights depend on an email route (asked in #19, Q7). overlap-notify flags every PR because all of them append to PROGRESS.md.
+
+## 2026-12-19 11:10 UTC | builder | issue #24 | done
+- Did: Added `server/deletion.ts` (`deleteAccount`: data in one transaction, then the auth user; A1 and B1 from #23; returns `deleted` or `auth_failed`), `tests/account-deletion.test.mjs` (9 tests), ADR-0004, and `@aws-amplifygen3/auth-js` as a direct dependency.
+- Verified (command and result): `npm test` 198/198 pass; `npm run typecheck` clean; `bash scripts/check-adr.sh origin/main` passed. Five mutations (dropping the challenges, turns or member delete, the B1 update, or the 404 handling) each failed at least one test.
+- Not verified: whether the deployed role may call auth admin; the deployed JWT lifetime (15m is BetterAuth's default and matches `src/account.ts`); backup retention.
+- Next: review; `last_visit` goes into `deleteAccount` with whichever of #24 and #28 merges second; #25 adds the route and UI.
+- Problems seen (for the improver): the interview-explainer step can't run in a builder PR when `docs/INTERVIEW.md` isn't in the issue's file list.

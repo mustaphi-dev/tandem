@@ -1,7 +1,7 @@
-# Handoff: issue #9
+# Handoff: issue #24
 
-Branch: `agent/9-account-limits`
-Last updated: 2026-12-19 10:29 UTC by builder (Claude Code)
+Branch: `agent/24-account-deletion`
+Last updated: 2026-12-19 11:10 UTC by builder (Claude Code)
 
 ## State
 
@@ -9,35 +9,43 @@ done (PR open, waiting for review)
 
 ## Done so far
 
-- `GET /api/accounts/:id/limits` in `server/api.ts`: owner-scoped `loadKey`, calls OpenRouter
-  `GET /api/v1/key` with a 10 s timeout and `redirect: 'error'`, returns
-  `{ limit, limitRemaining, usage, expiresAt, isFreeTier }`. 404 for unknown or other user's id,
-  401 on OpenRouter 401 (stored key kept; owner decision on PR #15), 502 on network failure,
-  timeout, non-OK or malformed body. The route changes nothing.
-- `tests/account-limits.test.mjs`: 5 tests, mocked `fetch`, no network.
-- `docs/decisions/0003-openrouter-key-limits.md` (status: proposed).
+- `server/deletion.ts`: `deleteAccount(db, owner, admin = authAdmin())`. In one `db.atomic`
+  transaction it deletes every `owner` row from the nine `tandem` tables and the `members` rows where
+  `member = owner`, and sets `by`/`byId` to "Former member"/"former-member" on the user's turns in
+  other people's sessions (#23 A1, B1). It then calls `admin.deleteUser`. It returns `'deleted'`, or
+  `'auth_failed'` when the data is gone but the sign-in user is not. If the data step fails, it
+  throws and changes nothing. A 404 from the auth service counts as already deleted, so retries
+  are safe.
+- `tests/account-deletion.test.mjs`: 9 tests. They seed every table that has an `owner` column,
+  read from `information_schema`, so a table added later and not deleted fails the test.
+- `@aws-amplifygen3/auth-js` is now a direct dependency (it was already in the lockfile).
+- ADR-0004 (proposed).
 
 ## Next steps, in order
 
 1. Reviewer: review the PR.
-2. Owner: accept ADR-0003. Then rebuild `docs/INTERVIEW.md` with `interview-explainer`
-   (not in this issue's file list; see issue comment).
-3. A later issue shows these figures in the Accounts tab.
+2. Whichever of #24 and #28 merges second: add `last_visit` to `owned` in `server/deletion.ts` and
+   seed it in the test. The "every tandem table" test fails until then.
+3. Owner or ops: check on a preview that the server role can call auth admin (ADR-0004).
+4. Planner: decide how to close the 15-minute token window (ADR-0004: tombstone table, or a
+   second run after 15 minutes).
+5. Owner accepts ADR-0004, then someone rebuilds `docs/INTERVIEW.md`. That file is not in this
+   issue's file list, and the skill reads only accepted ADRs.
+6. #25: the route and the UI.
 
 ## Commands to resume
 
 ```
-git worktree add ../wt-9 agent/9-account-limits && cd ../wt-9 && npm ci
-node --test tests/account-limits.test.mjs
-npm test && npm run typecheck
-bash scripts/check-adr.sh origin/main
+git worktree add ../wt-24 agent/24-account-deletion && cd ../wt-24 && npm ci
+node --test tests/account-deletion.test.mjs
+npm test && npm run typecheck && bash scripts/check-adr.sh origin/main
 ```
 
 ## Tried and failed
 
-- `npx prettier --check` fails on `server/api.ts` on `origin/main` too (no prettier config in the
-  repo, defaults differ from house style). Did not reformat.
+- Nothing.
 
 ## Open questions
 
-- No privacy notice exists yet (pre-existing, tracked by prelaunch-audit per the spec).
+- Is the production role's `amplifygen3:Connect` enough for `/auth/admin/remove-user`? (unverified)
+- How long are Amplify Postgres backups kept? (unknown; this affects erasure)
