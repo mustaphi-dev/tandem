@@ -43,7 +43,7 @@ Format:
 - Next: builder on #20 (draft PR until #19 is answered); #16 merges after #20; then #21 and #11 (both touch Integrations.tsx, run them in sequence).
 - Problems seen (for the improver): there is no delete-account feature, so deletion rights depend on an email route (asked in #19, Q7). overlap-notify flags every PR because all of them append to PROGRESS.md.
 
-## 2026-12-19 15:00 UTC | planner | issue #36 | done
+## 2026-12-19 14:07 UTC | planner | issue #36 | done
 - Did: turned the owner decision "sign-ins should last for a day" into #36 (agent-ready, lane:frontend). Approach: before each token fetch, `src/account.ts` revokes sessions 24 h or older, using `listSessions` and `revokeSession`. It also adds tests/session-lifetime.test.mjs and ADR-0008. Asked on #20 for one privacy-notice sentence, to be added only once #36 ships.
 - Verified (command and result): the default session lifetime is 7 days, sliding with `updateAge` of 1 day (`node_modules/@aws-amplifygen3/auth-js/node_modules/better-auth/dist/context/create-context.mjs:147-149`, BetterAuth 1.7.7 in auth-js 1.0.0). `listSessions` returns `createdAt`/`token` and `revokeSession` exists (`auth-js dist/main/BackendAuthClient.d.ts:481-500`). Checked open PR files with `gh api repos/mustaphi-dev/tandem/pulls/N/files` for #16 #17 #22 #26 #27 #31 #32 #33 #35: none touch src/account.ts or the new files.
 - Not verified: whether `amplify.jsonc` `backend.auth` accepts a `session` key. The installed docs and docs.amplify.aws do not name one; the question for the owner is in #36. Also not verified: whether the hosted backend uses BetterAuth's defaults unchanged (a classmethod.jp blog also reports 7 days), and the real access-token `exp - iat`.
