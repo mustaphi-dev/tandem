@@ -1,15 +1,16 @@
 # Handoff: issue #59
 
 Branch: `agent/59-ai-act-adr`
-Last updated: 2026-12-19 15:30 UTC by builder (Claude Code)
+Last updated: 2026-12-19 16:10 UTC by builder (Claude Code)
 
 ## State
 
-done (ADR-0011 proposed; waiting for owner acceptance and #61)
+done: review changes on PR #64 addressed; waiting for re-review, owner acceptance and #61
 
 ## Done so far
 
 - `docs/decisions/0011-ai-act-classification.md`: role, one row per AI feature, duties table (Art 4, 5, 6/Annex III, 50(1)-(5)), marking facts, dates, UK and US position, "Not verified", "Revisit when".
+- PR #64 review (6424611433) fixed: 50(1)/(5) shown as unmet until PR #63 merges; Grok-through-Converse marked untested with a test recipe; market date taken from the owner's #19 answer (not live, duties due before launch); titles tension, para (148), para (40), Simulated badge and Art 3(3) wording fixed.
 - Read G1 (Art 50 guidelines), G2 (Code of Practice), G3 (Omnibus Council text), G4 (Bedrock watermarking), Anthropic's marking page, and OpenRouter's API reference and openapi.json.
 
 ## Next steps, in order
@@ -35,4 +36,5 @@ npm test
 ## Open questions
 
 - Does OpenRouter forward `x-openai-watermark` or a `watermark` body field? Not documented.
-- Was Tandem on the EU market before 2 Aug 2026? Repo history starts 2026-12-12.
+- Is the `production` Amplify deployment (README.md:57) reachable by the public? If yes, ADR-0011's "not on the market" section changes.
+- Does Bedrock Converse forward Grok's `watermark` via `additionalModelRequestFields`? Untested.

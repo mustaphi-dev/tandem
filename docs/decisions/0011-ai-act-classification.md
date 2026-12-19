@@ -69,15 +69,19 @@ instruction does not tell models to say they are AI when asked (`core/prompt.ts:
    and which duties are met or open. Later AI features add a row. Cons: it is long.
 2. **One ADR per feature.** Matches the rule's wording, but repeats the role and duties analysis
    each time and spreads the gaps across files.
-3. **Do nothing.** Breaks the repo rule, and leaves no written view of the role, which G1
-   para (148) expects from a provider that has not signed the Code of Practice.
+3. **Do nothing.** Breaks the repo rule, and leaves Tandem with nothing towards what G1
+   para (148) expects from a provider that has not signed the Code of Practice: a demonstration
+   of how it complies with Art 50(2), (4) and (5), for example a gap analysis against the Code.
 
 ## Decision
 
 Record the classification below as Tandem's position: Tandem is the **provider** of an
 interactive and text-generating AI system, nothing in it is prohibited or high-risk, and the
-Article 50(1), 50(2) and 50(5) duties apply. The AI label gap is fixed by #60. How to meet the
-marking duty is **open, pending the owner's answer in #61**. This ADR does not decide it.
+Article 50(1), 50(2) and 50(5) duties apply. **None of them is met on `main` today.** The AI
+label gap (50(1), 50(5)) will be fixed by #60 (PR #63, open and not merged on 2026-12-19); it is
+met only once PR #63 merges. How to meet the marking duty (50(2)) is **open, pending the owner's
+answer in #61**. This ADR does not decide it. All three must be met before Tandem goes live to
+people in the EU (see "Dates").
 
 ## Why
 
@@ -103,8 +107,12 @@ OpenRouter account.**
   which is about deployers, not a reason to move the provider role to the user. I found no
   paragraph in G1 that treats "bring your own key" differently. A lawyer should confirm this.
 
-**Not a provider of a general-purpose AI model.** The provider definition (G1 para (10); G5
-Art 3(3)) is about whoever develops the model or has it developed. Tandem trains, fine-tunes and
+**Not a provider of a general-purpose AI model.** The full Art 3(3) (G5, unofficial) reads:
+"'provider' means a natural or legal person, public authority, agency or other body that develops
+an AI system or a general-purpose AI model or that has an AI system or a general-purpose AI model
+developed and places it on the market or puts the AI system into service under its own name or
+trademark". (G1 para (10) quotes only the AI-system part.) So a model provider is whoever develops
+the model or has it developed. Tandem trains, fine-tunes and
 releases no model; it calls models others built. G1 para (11) adds that a company that modifies an
 existing system "e.g. with new training data" becomes a provider of the new system. Tandem does
 not do that either. So the model duties in Art 53 and 55 do not apply. (The planner cited G1
@@ -126,12 +134,12 @@ deployer if it used its own system for work, for example to publish AI-written t
 | Model replies, included Bedrock models | Art 50 transparency: interactive (50(1)) and text-generating (50(2)) | Interactive: people write, the system answers in turn. G1 para (30) needs an AI system that interacts directly with people "one-time exchange … or multi-turn"; chatbots are its first example (after para (31)). Generative: G1 para (57) covers systems "generating synthetic … text content". Not prohibited (no Art 5 practice). Not high-risk (no Annex III purpose; see Art 6 below) |
 | Model replies, own-account OpenRouter models | Same as above | Same system, same interface; see "Tandem's role" |
 | Synthesis drafts | Art 50(2) | The draft is a model's rewrite and summary of the conversation. G1 examples after para (92): "AI-generated summaries of text; paraphrasing or rewriting text that changes style, structure and meaning" need marking. Accepting tracked changes does not help: the standard-editing exception (para (90)) is for AI that only polishes "existing content", and the human-review exception exists only in 50(4) (para (130) iii) |
-| Session titles (#48, PR #53) | Outside 50(2) as short text; disclosure is covered by the reply row | G1 para (68): "Outputs generated in the form of a short sequence of numbers, symbols or letters (e.g. single words, image captions, alt-text, UI labels and icon-scale graphics, image captions and other data labels)" fall outside 50(2). Titles are capped at 6 words and 60 characters. G2 Sub-measure 1.1.2 also exempts "very short text" from watermarking. **PR #53 needs no change for the AI Act** |
+| Session titles (#48, PR #53) | Outside 50(2) as short text; disclosure is covered by the reply row | G1 para (68): "Outputs generated in the form of a short sequence of numbers, symbols or letters (e.g. single words, image captions, alt-text, UI labels and icon-scale graphics, image captions and other data labels)" fall outside 50(2). Titles are capped at 6 words and 60 characters. G2 Sub-measure 1.1.2 also exempts "very short text" from watermarking, and G2's glossary defines it as "text shorter than 200 tokens". One tension: PR #53's prompt asks for a title that "summarises the conversation" (`src/title.ts:8` on `agent/48-session-titles`), and G1's examples after para (92) list "AI-generated summaries of text" as needing marking. Para (68) and the 200-token line are the more specific rules for a 6-word output, so this ADR's position is: **PR #53 needs no change for the AI Act**. Listed for a lawyer under "Not verified" |
 | Search (Wikipedia today) | Not an AI system | Keyword lookup and list (`server/search.ts:4-19`). G1 para (30) i excludes non-AI rule-based mechanisms; even AI search that only retrieves is outside 50(1) (G1 list after para (31): "AI-enabled search and retrieval of information without generating or modifying content") and outside 50(2) (para (65): output that "merely reproduces existing content"). Replies that use the results are covered by the reply row |
 | Search, live web (#47, planned) | To be decided in ADR 0010 | If the provider returns page extracts, same as above. If Tandem shows an **AI-written** summary of results directly, that text is under 50(2). ADR 0010 must say which |
 | Photo input | No separate category | Input only; no image, audio or video output (`server/bedrock.ts:51-52`). The new Art 5(1)(ba) and (bb) bans (G3 Art 1 point (7)) concern systems that generate or manipulate intimate images of real people or child sexual abuse material. Tandem generates no images |
 | Imported transcripts | None | Text the user brings from elsewhere. Tandem does not generate it; G1 para (65) |
-| Old "Simulated" turns | None | Canned text, not an AI system (G1 para (30) i: "rule-based quick message answers"). No longer produced |
+| Old "Simulated" turns | None | Canned text, not an AI system (G1 para (30) i: "rule-based quick message answers"). No longer produced. PR #63 shows its "AI" badge on these turns too (`src/components/Transcript.tsx:89` on `agent/60-ai-label`). That over-labels canned text, which is harmless: the law asks for disclosure of AI, not for its absence on non-AI text |
 
 ### Duties
 
@@ -140,11 +148,11 @@ deployer if it used its own system for work, for example to publish AI-written t
 | **Art 4** AI literacy, as replaced by G3 Art 1 point (5) | Yes, to providers and deployers | Nothing written down | The rule now says providers "shall take measures to support the development of AI literacy of their staff and other persons dealing with the operation and use of AI systems on their behalf" and "does not require … any specific level". A short owner note is enough: #61, question 4 |
 | **Art 5** prohibited practices | No | No manipulation, social scoring, emotion recognition, biometric categorisation or image generation | None. New bans (ba), (bb) apply from 2 Dec 2026 (G3 Art 1 point (40)(a)) and do not touch text-only systems |
 | **Art 6 and Annex III** high-risk | No | Tandem's stated purpose is general collaboration with models (`GOAL.md`). It makes no decisions about people | None today. If a user uses Tandem for hiring or grading, that is the user's use. Tandem must not market it for an Annex III purpose: the intended purpose includes "promotional or sales materials and statements" (G5 Art 3(12), unofficial). Annex III rules apply from 2 Dec 2027 (G3 Art 1 point (40)(b)) |
-| **50(1)** tell people they are talking to AI | Yes | Handle, `aria-hidden` logo, "Live" badge; no "AI" text; models are not told to admit being AI | **#60.** G1 para (38) says unclear signals and "generic references to 'assistant'" are not enough. The "obvious" exception must be read "restrictively" (para (45)) and cannot be relied on where the public, including people with lower AI literacy, can use the system (para (45), second bullet). Its own list of cases where the exception fails includes "AI chatbots embedded in online platforms … they may perceive as human-generated". Para (40) requires disclosure "where the AI system is being asked questions relating to its nature". Invited people see AI replies next to human messages under user-chosen names, so this applies to them too (para (143): every person's first interaction counts) |
+| **50(1)** tell people they are talking to AI | Yes | **Not met on `main`.** Handle, `aria-hidden` logo, "Live" badge; no "AI" text; models are not told to admit being AI | **#60 (PR #63, not merged on 2026-12-19).** The visible "AI" label is the control that meets 50(1). PR #63's prompt sentence ("If anyone asks whether you are a person, say you are an AI model.") is a best-effort backup for para (40): a model may ignore an instruction, especially an own-account model Tandem does not control, and para (40) also covers questions about "the origin of the interaction" and people "likely to be misled", which one sentence does not guarantee. G1 para (38) says unclear signals and "generic references to 'assistant'" are not enough. The "obvious" exception must be read "restrictively" (para (45)) and cannot be relied on where the public, including people with lower AI literacy, can use the system (para (45), second bullet). Its own list of cases where the exception fails includes "AI chatbots embedded in online platforms … they may perceive as human-generated". Para (40) requires disclosure "where the AI system is being asked questions relating to its nature". Invited people see AI replies next to human messages under user-chosen names, so this applies to them too (para (143): every person's first interaction counts) |
 | **50(2)** machine-readable marking and detection of AI text | Yes, for replies and drafts | No marks. None of the 10 included models watermarks (see "Marking facts"). Exports carry no AI marker: the draft download (`DraftPanel.tsx:288`), the session Markdown export, which labels model turns "(live)" without saying AI (`src/session.ts:86-87`), and the workspace backup (`src/store.ts:389-395`) | **Open, pending the owner: #61.** Both parts are needed: a mark and a way to detect it (G1 para (70)) |
 | **50(3)** emotion recognition, biometric categorisation | No | Tandem does neither | None |
 | **50(4)** label deep fakes, and AI text published to inform the public on matters of public interest | Not Tandem's duty today | Falls on deployers (users) who publish (G1 para (111), (130)-(132)) | Becomes Tandem's duty if Tandem itself publishes AI-written text. #61 question 3 asks about an optional visible line in downloads to help users |
-| **50(5)** clear, distinguishable, accessible, at first interaction | Yes, to whatever 50(1) and 50(2) show | See 50(1) | #60 must be visible text with an accessible name. G1 para (142): information hidden in a manual or menus is not "clear"; para (144): no extra accessibility rules beyond existing law |
+| **50(5)** clear, distinguishable, accessible, at first interaction | Yes, to whatever 50(1) and 50(2) show | **Not met on `main`.** See 50(1) | #60 must be visible text with an accessible name. G1 para (142): information hidden in a manual or menus is not "clear"; para (144): no extra accessibility rules beyond existing law |
 
 ### Marking facts
 
@@ -160,11 +168,22 @@ are Nova 2 Sonic and Nova 2.5 Sonic, for speech.
 | GPT-5.5 (off unless in `TANDEM_MODELS`) | Yes, default Off | Only with header `x-openai-watermark: true` on each request. G4 says the header works on Converse and InvokeModel |
 | Grok 4.7 (off unless in `TANDEM_MODELS`) | Yes, default Off | Only with a top-level `watermark: true` body field, and never at temperature 0. G4 says the field works with "the Responses API and the Chat Completions API" |
 
-A new fact for #61 option B: Tandem calls Bedrock through `@ai-sdk/amazon-bedrock` 5.0.161, which
-posts to `/converse` and `/converse-stream` (checked in `node_modules/.../dist`). G4 lists Converse
-for the OpenAI header but not for the Grok field. So switching on Grok's watermark means calling
-Grok through a different Bedrock API, not adding one field. Tandem sets no temperature today
-(`server/bedrock.ts:128-133`, `server/api.ts:388-391`).
+For #61 option B: Tandem calls Bedrock through `@ai-sdk/amazon-bedrock` 5.0.161, which posts to
+`/converse` and `/converse-stream` (`node_modules/@ai-sdk/amazon-bedrock/dist/index.js:2811,2926`).
+G4 lists Converse for the OpenAI header. For the Grok field it names only "the Responses API and the
+Chat Completions API"; it does not say Converse fails. Converse accepts model-specific fields in
+`additionalModelRequestFields`, and the SDK exposes it (`dist/index.js:1582`). **Whether Bedrock
+passes `watermark` through Converse that way is undocumented and untested.** How to check: send one
+Grok 4.7 request with `providerOptions.amazonBedrock.additionalModelRequestFields = { watermark: true }`
+and see whether Bedrock rejects it (G4 says a non-Boolean value gets a 400, so a 200 is a weak sign
+it was accepted), then confirm the mark with xAI's detection once Tandem has access. The fallback
+is to call Grok through Bedrock's Chat Completions API, which G4 documents. Tandem sets no
+temperature today (`server/bedrock.ts:128-133`, `server/api.ts:388-391`), so the "no mark at
+temperature 0" limit does not bite.
+
+G2's glossary puts "very short text" at under 200 tokens, exempt from the watermark measure
+(Sub-measure 1.1.2). That covers titles and may cover some short replies. It does not cover drafts
+or longer replies.
 
 Detection for all three is limited: Anthropic, OpenAI and xAI each offer it to eligible or approved
 organisations only (G4; G6 "private preview"). G2 Sub-measure 2.1.2 allows restricted detection
@@ -195,17 +214,30 @@ provider keeps responsibility. G1 para (74) says the same.
 | 2 Dec 2026 | Marking (50(2)) deadline, but only for systems "placed on the market before 2 August 2026" (new Art 111(4), G3 Art 1 point (39)(b)). Art 5(1)(ba) and (bb) bans apply | G3; G1 para (153) |
 | 2 Dec 2027 | High-risk rules for Annex III systems | G3 Art 1 point (40)(b)(i) |
 
-The repo's first commit is 2026-12-12 (`git log --reverse`). If Tandem was not on the EU market
-before 2 August 2026, the 2 December extension never applied to it, and 50(1), 50(2) and 50(5)
-apply from the day it goes live. Both dates have passed, so the result is the same: the duties
-apply now.
+**Tandem is not on the EU market yet.** The owner's answers recorded on #19 on 2026-12-19
+(https://github.com/mustaphi-dev/tandem/issues/19#issuecomment-7865508632) say: "there is no company
+yet. Tandem is in its build phase, with no live users." So:
+
+- The Art 111(4) extension to 2 December 2026 does not help Tandem. It covers only systems
+  "placed on the market before 2 August 2026", and Tandem was not.
+- G1 para (11): providers must meet 50(1), (2) and (5) "at the latest when those systems are placed
+  on the market or put into service". For Tandem that is the day it goes live to people in the EU.
+- So 50(1), 50(2) and 50(5) **must be met before launch**. They are not a past breach today.
+
+(Repo history cannot show the market date: commit 20c54df, two minutes after the first commit,
+imports a finished app of 46 files. `README.md` describes a `production` Amplify environment, so if
+anyone in the EU can already use that deployment, this changes: 50(1) would have applied from the
+day it was reachable. The owner should confirm it is not public.)
 
 **Fines** (G1 para (152)): up to EUR 15 million or 3% of worldwide turnover; for SMEs and
 start-ups, "whichever is lower". G3 Art 1 point (38) extends the "whichever is lower" rule to small
 mid-caps. Authorities weigh the circumstances, including cooperation (para (152)), and commitments in line
 with an adequate code of practice can count as a mitigating factor (para (149)). A provider that has not signed is "expected to demonstrate
-how they have complied … through other adequate means", for example a gap analysis against the
-Code (para (148)). This ADR is the start of that.
+how they have complied with their obligations under Article 50(2), (4) and (5) AI Act through
+other adequate means", for example "a gap analysis that compares the measures they have implemented
+with the measures set out by a code of practice" (para (148)). This ADR is **not** that yet: it
+classifies features and lists gaps, but does not compare Tandem's measures with each of the Code's
+measures. It is a first step towards it.
 
 ### UK and US position
 
@@ -230,11 +262,13 @@ From the `uk-compliance` and `us-compliance` skills, run on 2026-12-19:
 
 ## Consequences
 
-- Good: one written position on role, categories and duties, which G1 para (148) expects from a
-  provider that has not signed the Code. PR #53 and #60 can proceed without waiting on this ADR.
-- Bad, and accepted: Tandem does not meet Art 50(2) for replies or drafts today, and may not be
-  able to for the 10 free models without changing them (#61 options C or D). This is a known,
-  recorded risk until the owner decides.
+- Good: one written position on role, categories and duties, a first step towards what G1
+  para (148) expects from a provider that has not signed the Code. PR #53 and #60 can proceed
+  without waiting on this ADR.
+- Bad, and accepted until launch: on `main` today Tandem meets none of Art 50(1), 50(2) and 50(5).
+  50(1) and 50(5) are met once PR #63 (#60) merges. 50(2) stays unmet for replies and drafts until
+  the owner decides #61, and may not be reachable for the 10 free models without changing them
+  (#61 options C or D). Tandem is not live yet, so these must be closed before launch, not after.
 - Follow-up work:
   - #60: visible "AI" label on every model reply and the "say you are AI when asked" instruction.
   - #61: owner decision on marking; the answer goes into this ADR or a successor.
@@ -275,8 +309,10 @@ the content. UK position as above: no AI-specific duty found.
   2026/1744 comes from `eu-law.md:65` and was not checked against the Official Journal.
 - **Own-account models keep Tandem as provider.** My reading of G1 para (11); no paragraph covers
   "bring your own key" directly. A lawyer should confirm.
-- **Whether Tandem was on the EU market before 2 August 2026.** Inferred from the repo's first
-  commit date only.
+- **That Tandem is not live to anyone in the EU.** From the owner's answers recorded on #19 ("no
+  live users"). Owner to confirm the `production` deployment in `README.md` is not public.
+- **Grok's `watermark` field through Converse** (`additionalModelRequestFields`): undocumented,
+  no request made. See "Marking facts" for the test.
 - **OpenRouter watermark pass-through** for OpenAI and Grok: unknown (see "Marking facts").
 - **Claude through OpenRouter carries the mark:** from G6's general statement, not tested.
 - **Whether detection access is available to Tandem** from Anthropic, OpenAI or xAI: not asked.
@@ -285,4 +321,7 @@ the content. UK position as above: no AI-specific duty found.
 - **For a lawyer:** the role question above; whether "technically feasible" (G1 para (81)) can
   excuse unmarked text from the free models, given that marked models exist on the same platform
   and para (81) says feasibility "is not dependent on the specific resources … of individual
-  providers"; and whether the "obvious" exception could ever apply to Tandem (this ADR assumes not).
+  providers"; whether the "obvious" exception could ever apply to Tandem (this ADR assumes not); and whether a
+6-word session title written to "summarise" the conversation is short text outside 50(2) (para (68),
+G2 under-200-token "very short text") or an "AI-generated summary" that needs marking (G1 examples
+after para (92)). This ADR takes the first view.

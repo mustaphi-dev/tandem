@@ -70,3 +70,10 @@ Format:
 - Not verified: official AI Act text (EUR-Lex HTTP 202); California statute (leginfo HTTP 403); OpenRouter watermark pass-through.
 - Next: owner answers #61 and accepts ADR-0011; INTERVIEW.md rebuild; improver updates eu-law.md G rows.
 - Problems seen (for the improver): eu-law.md G rows 65-67 are out of date; us-law.md H covers only automated decisions, not state AI-disclosure laws (California AI Transparency Act was amended by SB 1000 on 30 Sep 2026).
+
+## 2026-12-19 16:10 UTC | builder | issue #59 | done
+- Did: fixed the PR #64 review in ADR-0011. 50(1) and 50(5) are now stated as unmet on main until PR #63 merges. Grok via Converse `additionalModelRequestFields` is marked undocumented and untested, with a test recipe. The market date now comes from the owner's #19 answer (build phase, no live users), so the duties must be met before launch. Also: the title-summary tension added for a lawyer, para (148) quoted as a gap analysis (this ADR is not one yet), the label named as the 50(1) control (the prompt line is a backup), the Simulated-turn badge noted, and full Art 3(3) cited.
+- Verified (command and result): `bash scripts/check-adr.sh origin/main` "ADR check passed"; `npm test` 195 pass 0 fail; `git show --stat 20c54df` 46 files; SDK `dist/index.js:1582,2811,2926` read.
+- Not verified: whether the production deployment is public; Grok watermark via Converse.
+- Next: re-review of PR #64; owner answers #61 and accepts ADR-0011.
+- Problems seen (for the improver): none new.
