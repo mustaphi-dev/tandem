@@ -63,3 +63,10 @@ Format:
 - Not verified: deployed JWT lifetime; real Postgres.
 - Next: coordinator re-review; owner accepts ADR-0007.
 - Problems seen (for the improver): the ADR promised a retry the middleware refuses; when a check sits in front of every route, the ADR should name which routes must stay reachable.
+
+## 2026-12-19 14:50 UTC | reviewer | issue #24 | done
+- Did: re-reviewed PR #32 at a34cf59 (the follow-up since f0238e7, after #35 merged). Verdict: approve (review 6424279741, event COMMENT). Label `ready-for-owner` set. 0 blocking, 2 non-blocking: ADR-0004:63,70 says "closed" before #25 exists, and the line-69 collaborator race is not covered by the tombstone; the new tombstone test checks only the deleted user's own row.
+- Verified (command and result): ci-gate run 50499851639 passed. Merge 77cb176: `git diff --stat e7c1848 77cb176` shows only the branch's own files, and PROGRESS.md lost no line (`comm -23` empty; 4+2+3=9 entries). Fresh worktree at a34cf59: `npm ci` ok; `npm test` 207/207; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed. Mutations: `deleted_users` added to `owned`, 11 pass 1 fail; an unconditioned delete of `deleted_users`, 11 pass 1 fail; a delete of other owners' tombstones, 12/12 pass (not caught, and not a regression). Before the test fix (77cb176) the suite fails: "no seed row for ada in deleted_users".
+- Not verified: the auth admin permission and the JWT lifetime on a deployed backend (unchanged from f0238e7).
+- Next: owner decides on #32. Whichever of #31 and #32 merges second adds `last_visit` to `owned`. #42 starts after #32 merges.
+- Problems seen (for the improver): overlap-notify re-added `needs-rebase` to #32 at 14:46 because `agent/46-search-relevance` touched HANDOFF.md/PROGRESS.md, though main has not moved (e7c1848 is an ancestor of a34cf59). Overlaps on the shared log files alone produce false `needs-rebase` labels.
