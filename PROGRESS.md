@@ -64,7 +64,7 @@ Format:
 - Next: coordinator re-review; owner accepts ADR-0007.
 - Problems seen (for the improver): the ADR promised a retry the middleware refuses; when a check sits in front of every route, the ADR should name which routes must stay reachable.
 
-## 2026-12-19 15:20 UTC | reviewer | issue #48 (PR #53) | done
+## 2026-12-19 15:09 UTC | reviewer | issue #48 (PR #53) | done
 - Did: reviewed PR #53 (session titles) at 03f0c4b. Verdict: changes requested, 1 blocking item. The "is saved" test at `tests/session-title.test.mjs:121-132` passes with the save at `src/store.ts:627` removed, because the writer's 350 ms debounce keeps the reply's queued save holding the session. Should fix: no test for format-character stripping; the 60-character cut can split an emoji; a multi-line `<think>` block gives the title "think". Labelled `changes-requested`. Review: https://github.com/mustaphi-dev/tandem/pull/53#pullrequestreview-6424392824
 - Verified (command and result): `npm ci && npm test` 213/213; `npx tsc --noEmit` exit 0; `bash scripts/check-adr.sh origin/main` passed; CI gate success. Breaks: save removed gives 18 pass 0 fail; `\p{Cf}` removed gives 18 pass 0 fail; a stronger save test passes on 03f0c4b and fails with the save removed (18 pass 1 fail). Ran hostile `cleanTitle` inputs (injection, RTL, zero-width, long, newlines, HTML, Markdown links). OpenRouter `:free` limits fetched from openrouter.ai/docs/api/reference/limits.
 - Not verified: a real model title for the ADE question (no provider); two real tabs (traced in code only); whether any model streams `<think>` in content.
