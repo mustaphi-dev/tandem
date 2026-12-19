@@ -559,3 +559,10 @@ Format:
 - Not verified: `npm run dev` signed-in app, a real keyboard or screen reader run. The dark theme is unreadable because of #100, which exists on main and is not blocking.
 - Next: builder changes the privacy copy and its test assertion, then I re-review.
 - Problems seen (for the improver): issue #92 Done-when 4 asked for "Tandem does not contact the provider" copy without checking that the provider's models are reachable from sessions. Copy that makes privacy claims needs checking against the model catalogue.
+
+## 2026-12-19 18:25 UTC | builder | issue #82 | partial
+- Did: `amplify.jsonc` `backend.auth.session` `{ expiresIn: 86400, updateAge: 172800 }`; ADR-0015. Updated the recommendation because PR #38 merged mid-run. Draft PR.
+- Verified (command and result): `aws amplifygen3 local run` accepted the config; `list-sessions` `expiresAt - createdAt` = 86400.0 s; temporary 300/600: `expiresAt` unchanged at ~1 and ~4 min, gone at 5 min 3 s (list 401, get-session null, token 401); control 300/0 moved `expiresAt` by 60 s. `npm test` 218/218, typecheck exit 0, `check-adr.sh` passed.
+- Not verified: preview deploy (not run; README does not name preview as the default); hosted BetterAuth version; the sign-in screen in a real browser after expiry; `docs/INTERVIEW.md` not rebuilt (outside #82's Files list).
+- Next: owner runs the preview check from the PR body.
+- Problems seen (for the improver): PR #38 merged while #82 assumed it stayed open; planner recommendations that depend on another PR's state go stale fast.
