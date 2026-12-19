@@ -552,3 +552,10 @@ Format:
 - Not verified: screen reader, live app, 375px render, Space-key selection path.
 - Next: builder fixes the guest copy and its test (or the owner accepts the issue wording), then re-review.
 - Problems seen (for the improver): issue text can fix UI copy that the server code contradicts. Planners should check behaviour claims in copy against the server code, as point 10 did for the owner case.
+
+## 2026-12-19 21:15 UTC | reviewer | issue #92 | done
+- Did: reviewed PR #99 (shared-chat links show copy-and-paste steps, no early red error). Verdict: changes requested, 1 blocking. The privacy line "Tandem doesn't contact Claude/ChatGPT" (src/imports/sources.js:35) claims more than is true, because sessions can send imported messages to Claude (server/bedrock.ts:31, GOAL.md says Claude comes through OpenRouter). Suggested "Tandem doesn't open this link." 5 non-blocking items: aria-describedby from the textarea to the lead, keep `disabled` over `aria-disabled` (owner's call), an undefined name for a future share host, the placeholder repeats the label, and the DOM wiring has no tests. Posted as a COMMENT review, labelled `changes-requested`.
+- Verified (command and result): ci-gate run 50538440134 success on 7a55dd6. In a fresh worktree after `npm ci`: `npm test` 280/280, typecheck exit 0, import tests 18/18 including the unchanged never-fetch test. Mutation `ready:!!pasted` was caught (17 pass, 1 fail). Contrast recomputed: muted 4.80, lead 6.20, footnote 5.23 (light). Looked at 3 of the builder's harness screenshots.
+- Not verified: `npm run dev` signed-in app, a real keyboard or screen reader run. The dark theme is unreadable because of #100, which exists on main and is not blocking.
+- Next: builder changes the privacy copy and its test assertion, then I re-review.
+- Problems seen (for the improver): issue #92 Done-when 4 asked for "Tandem does not contact the provider" copy without checking that the provider's models are reachable from sessions. Copy that makes privacy claims needs checking against the model catalogue.
