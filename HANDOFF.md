@@ -1,7 +1,7 @@
 # Handoff: issue #24
 
 Branch: `agent/24-account-deletion`
-Last updated: 2026-12-19 11:10 UTC by builder (Claude Code)
+Last updated: 2026-12-19 11:40 UTC by builder (Claude Code)
 
 ## State
 
@@ -14,9 +14,11 @@ done (PR open, waiting for review)
   `member = owner`, and sets `by`/`byId` to "Former member"/"former-member" on the user's turns in
   other people's sessions (#23 A1, B1). It then calls `admin.deleteUser`. It returns `'deleted'`, or
   `'auth_failed'` when the data is gone but the sign-in user is not. If the data step fails, it
-  throws and changes nothing. A 404 from the auth service counts as already deleted, so retries
-  are safe.
-- `tests/account-deletion.test.mjs`: 9 tests. They seed every table that has an `owner` column,
+  throws and changes nothing. Only a 404 with code `USER_NOT_FOUND` counts as already deleted,
+  so retries are safe. An empty `owner` throws before anything runs.
+- Review fixes (PR #32 review): the `USER_NOT_FOUND` check; `dump()` orders by `t::text`, so it
+  works for any table; the empty-owner guard. There are now 11 tests.
+- `tests/account-deletion.test.mjs`: 11 tests. They seed every table that has an `owner` column,
   read from `information_schema`, so a table added later and not deleted fails the test.
 - `@aws-amplifygen3/auth-js` is now a direct dependency (it was already in the lockfile).
 - ADR-0004 (proposed).

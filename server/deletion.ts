@@ -30,6 +30,8 @@ export async function deleteAccount(
   owner: string,
   admin: Pick<ServerAdmin, 'deleteUser'> = authAdmin(),
 ): Promise<'deleted' | 'auth_failed'> {
+  // identify() returns owner '' for anonymous requests; never run the deletes with it.
+  if (!owner) throw new Error('deleteAccount needs a signed-in owner')
   await db.atomic([
     // Owned sessions go whole, with collaborators' turns in them (#23 A1).
     ...owned.map((table) => sql`delete from ${sql.raw('tandem.' + table)} where owner=${owner}`),
@@ -40,8 +42,8 @@ export async function deleteAccount(
   ])
   try {
     const { error } = await admin.deleteUser({ userId: owner })
-    // 404: a previous attempt already removed the user.
-    if (!error || error.status === 404) return 'deleted'
+    // A previous attempt already removed the user. Any other 404 (a wrong path, a proxy) is a failure.
+    if (!error || (error.status === 404 && error.code === 'USER_NOT_FOUND')) return 'deleted'
     console.error('Tandem account deletion: sign-in user not deleted', error.status, error.code)
   } catch (error) {
     console.error('Tandem account deletion: sign-in user not deleted', (error as Error).name)

@@ -49,7 +49,7 @@ async function dump(db) {
   const all = {}
   for (const table of await tables(db))
     [all[table]] = await db.atomic([
-      sql`select * from ${sql.raw('tandem.' + table)} order by ${sql.raw('owner')}, 2, 3`,
+      sql`select * from ${sql.raw('tandem.' + table)} t order by t::text`,
     ])
   return all
 }
@@ -65,7 +65,7 @@ const fakeAdmin = (results) => {
     },
   }
 }
-const failure = (status) => ({ data: { success: false }, error: { status, code: 'X' } })
+const failure = (status, code = 'X') => ({ data: { success: false }, error: { status, code } })
 const quiet = (t) => t.mock.method(console, 'error', () => {})
 
 test('every tandem table holds nothing of the deleted user afterwards', async () => {
@@ -174,7 +174,10 @@ test('when the auth step fails the data is gone, and a retry finishes the job', 
 
 test('running it twice is safe: an auth user already gone counts as deleted', async () => {
   const db = await setup()
-  const admin = fakeAdmin([{ data: { success: true }, error: null }, failure(404)])
+  const admin = fakeAdmin([
+    { data: { success: true }, error: null },
+    failure(404, 'USER_NOT_FOUND'),
+  ])
   assert.equal(await deleteAccount(db, 'ada', admin), 'deleted')
   const once = await dump(db)
   assert.equal(await deleteAccount(db, 'ada', admin), 'deleted')
@@ -204,4 +207,22 @@ test('the real admin client sends a signed remove-user request to the backend’
   assert.equal(requests[0].url, 'http://localhost:9999/auth/admin/remove-user')
   assert.match(requests[0].auth, /^AWS4-HMAC-SHA256 /)
   assert.deepEqual(JSON.parse(requests[0].body), { userId: 'ada' })
+})
+
+test('a 404 that is not "user not found" is not counted as deleted', async (t) => {
+  quiet(t)
+  const db = await setup()
+  const admin = fakeAdmin([failure(404, 'NOT_FOUND'), failure(404, null)])
+  assert.equal(await deleteAccount(db, 'ada', admin), 'auth_failed')
+  assert.equal(await deleteAccount(db, 'ada', admin), 'auth_failed')
+})
+
+test('an empty owner is refused before anything is deleted', async () => {
+  const db = await setup()
+  const before = await dump(db)
+  const admin = fakeAdmin([])
+  for (const owner of ['', undefined, null])
+    await assert.rejects(deleteAccount(db, owner, admin), /owner/)
+  assert.deepEqual(admin.calls, [])
+  assert.deepEqual(await dump(db), before)
 })
