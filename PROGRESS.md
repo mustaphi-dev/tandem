@@ -489,3 +489,10 @@ Format:
 - Not verified: nothing else; no code changed.
 - Next: owner merges the code PRs in any order, and this one.
 - Problems seen (for the improver): agent branches editing shared PROGRESS.md/HANDOFF.md make every merge conflict with every open PR.
+
+## 2026-12-19 20:40 UTC | reviewer | issue #77 | done
+- Did: reviewed PR #88 (owner save keeps a shared session's team, ADR-0013) at 9bc127d. Verdict: changes requested, 1 blocking. Posted as a COMMENT review, labelled `changes-requested`.
+- Verified (command and result): CI gate pass. `npm test` 285/285, typecheck exit 0, check-adr passed. New tests fail 3/7 on main's code. On real Postgres 18.4 the merge `UPDATE` waits on a concurrent guest write and keeps the guest's team, so it is atomic. Merge cost on a 512 KB row is 0.45-0.48 ms. B1: a lone surrogate escape (`\udXXX`) in stored metadata gives 500 on every later save, including the owner's turns, an edit guest's `/draft` and `records/settings`. Proven in PGlite and Postgres 18.4. On main the same calls return 200. A `regexp_replace` fix was checked locally (all cases 200, the PR's 7 tests pass).
+- Not verified: Aurora driver, live app.
+- Next: builder fixes B1 and adds tests. The planner may add `src/components/SettingsPage.tsx` and `src/store.ts` to #77 so the two missing `modelsChanged` calls (S1) ship in this PR.
+- Problems seen (for the improver): builders guard only the one Postgres JSON error they reproduced. The repo has no shared note that Postgres JSON parsing refuses both `\u0000` and lone surrogates.
