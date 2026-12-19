@@ -199,7 +199,7 @@
 [data-theme='dark'] .directory #sidebar .session.selected button {
   color: var(--ink);
 }
-[data-theme='dark'] :is(.dialog, .attachment-flyout, .attachment-flyout header, .sync-error) {
+[data-theme='dark'] :is(.dialog, dialog, .attachment-flyout, .attachment-flyout header, .sync-error) {
   background: var(--paper);
   color: var(--ink);
   border-color: var(--stroke);
@@ -208,8 +208,49 @@
   background: rgb(0 0 0 / 0.22);
   backdrop-filter: none;
 }
-[data-theme='dark'] .dialog {
+[data-theme='dark'] :is(.dialog, dialog) {
   box-shadow: 0 24px 70px rgb(0 0 0 / 0.45);
+}
+/* The importer is a native <dialog> styled in imports/import.css with light-only colours. */
+[data-theme='dark'] :is(.importer .labels a, .export-guides a) {
+  color: #8b74e8;
+}
+[data-theme='dark'] :is(.importer .support, .importer .import-private, .import-status, .export-guides, .review-turn small, .review-by time) {
+  color: var(--muted);
+}
+[data-theme='dark'] .turn-text {
+  color: var(--ink);
+}
+[data-theme='dark'] .review-turn.omitted .turn-text {
+  color: var(--muted);
+}
+[data-theme='dark'] .review-by small.match {
+  color: #e0b060;
+}
+[data-theme='dark'] .importer .import-error {
+  background: #3a2428;
+}
+[data-theme='dark'] .importer .drop {
+  background: var(--field);
+  border-color: var(--stroke);
+}
+[data-theme='dark'] :is(.importer .drop:hover, .importer .drop.over) {
+  background: var(--hover);
+  border-color: var(--accent);
+}
+[data-theme='dark'] .drop > span {
+  background: var(--lav);
+  color: var(--ink);
+}
+[data-theme='dark'] :is(.importer .source-summary, .review-turn.omitted) {
+  background: var(--field);
+  color: var(--muted);
+}
+[data-theme='dark'] .source-summary b {
+  color: var(--ink);
+}
+[data-theme='dark'] .importer ::placeholder {
+  color: var(--muted);
 }
 [data-theme='dark'] :is(.modal-head h2, .modal-body label, .modal-body p, .dialog .option, .keybinding, .panel-text strong) {
   color: var(--ink);
