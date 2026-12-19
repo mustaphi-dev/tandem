@@ -103,7 +103,7 @@ test('accents and the Turkish dotted İ do not stop a match', () => {
   assert.equal(wikiResults(wiki(['Zürich Hauptbahnhof', 'Station.']), 'zurich station').length, 1)
 })
 
-test('only wikipedia pages from the lookup can be cited', () => {
+test('wikipedia lookups become cited pages', () => {
   const found = wikiResults(
     {
       query: {
@@ -118,14 +118,23 @@ test('only wikipedia pages from the lookup can be cited', () => {
   assert.equal(found.length, 2)
   assert.equal(found[0].url, 'https://en.wikipedia.org/wiki/AI_agent')
   assert.equal(found[0].snippet, 'An agent that acts.')
+})
+
+test('only https links with a title and no username or password can be cited', () => {
   assert.deepEqual(
     safeSources([
-      ...found,
-      { title: 'Bad', url: 'javascript:alert(1)', snippet: 'no' },
-      { title: 'Elsewhere', url: 'https://example.com/post', snippet: 'no' },
+      { title: 'Kept', url: 'https://example.com/a', snippet: 'yes' },
+      { title: 'Plain', url: 'http://example.com/b', snippet: 'no' },
+      { title: 'Login', url: 'https://user:pass@example.com/c', snippet: 'no' },
+      { title: 'User only', url: 'https://user@example.com/d', snippet: 'no' },
+      { title: 'Script', url: 'javascript:alert(1)', snippet: 'no' },
+      { title: 'No link', snippet: 'no' },
+      { title: '', url: 'https://example.com/e', snippet: 'no' },
     ]).map((item) => item.url),
-    found.map((item) => item.url),
+    ['https://example.com/a'],
   )
+  const many = Array.from({ length: 12 }, (_, i) => ({ title: 'P' + i, url: 'https://example.com/' + i }))
+  assert.equal(safeSources(many).length, 10)
 })
 
 test('shared files and looked-up pages are part of the reply prompt', () => {
@@ -142,7 +151,7 @@ test('shared files and looked-up pages are part of the reply prompt', () => {
     time: 1,
     sources: [
       { title: 'Marketplace', url: 'https://en.wikipedia.org/wiki/Marketplace', snippet: 'A market.' },
-      { title: 'Off site', url: 'https://example.com', snippet: 'Ignore me.' },
+      { title: 'Not https', url: 'http://example.com', snippet: 'Ignore me.' },
     ],
   })
   const prompt = buildPrompt(s, s.team[0], 'reply', 'Ada')

@@ -28,7 +28,7 @@ export function sourcesText(sources: Source[]) {
   return sources.map((item, index) => `${index + 1}. ${item.title}\n${item.url}\n${item.snippet}`).join('\n\n')
 }
 
-// Only Wikipedia pages we asked for. A model, or a bad response, cannot add a link.
+// Only https links without a username or password, with a title. A bad result cannot add a script link.
 export function safeSources(value: unknown): Source[] {
   if (!Array.isArray(value)) return []
   const sources: Source[] = []
@@ -50,11 +50,9 @@ export function safeSources(value: unknown): Source[] {
     } catch {
       continue
     }
-    if (url.protocol !== 'https:' || url.hostname !== 'en.wikipedia.org' || !url.pathname.startsWith('/wiki/'))
-      continue
-    if (!title) continue
+    if (url.protocol !== 'https:' || url.username || url.password || !title) continue
     sources.push({ title, url: url.href, snippet })
-    if (sources.length === 4) break
+    if (sources.length === 10) break
   }
   return sources
 }
