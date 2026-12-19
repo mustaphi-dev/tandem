@@ -178,9 +178,7 @@ export function relay(
   return new ReadableStream<Uint8Array>({
     async start(controller) {
       let text = ''
-      let open = true
-      // A search can finish after a Stop has closed the stream.
-      const emit = (data: unknown) => open && controller.enqueue(event(data))
+      const emit = (data: unknown) => controller.enqueue(event(data))
       try {
         const result = streamText({
           model: languageModel,
@@ -207,7 +205,6 @@ export function relay(
           controller.enqueue(event({ error: { message: 'The model stopped unexpectedly.' } }))
         }
       } finally {
-        open = false
         controller.close()
       }
     },

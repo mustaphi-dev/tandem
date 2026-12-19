@@ -76,14 +76,16 @@ test('no model makes more than two searches in one reply', async () => {
   const env = await setup()
   let calls = 0
   const find = async () => [page(++calls)]
-  // Two parallel calls in the first step, a third in the next.
-  const languageModel = model([call('a', 'one'), call('b', 'two')], [call('c', 'three')], 'Done.')
+  // Three parallel calls in the first step, a fourth in the next.
+  const languageModel = model([call('a', '1'), call('b', '2'), call('c', '3')], [call('d', '4')], 'Done.')
   const list = await events(
     relay(languageModel, 'Go', undefined, 100, new AbortController().signal, async () => {}, { ...env, find }),
   )
   assert.equal(MAX_SEARCHES, 2)
   assert.equal(calls, 2)
-  assert.deepEqual(toolResults(languageModel, 2).at(-1), 'Search limit reached. Answer with what you have.')
+  const limited = 'Search limit reached. Answer with what you have.'
+  assert.deepEqual(toolResults(languageModel, 1).at(-1), limited)
+  assert.deepEqual(toolResults(languageModel, 2).at(-1), limited)
   assert.equal(list.filter((e) => e.tandem?.search).length, 2)
   assert.equal(reply(list), 'Done.')
   assert.equal((await usage(env.db, env.owner)).used, 2 * SEARCH_TOKENS)
