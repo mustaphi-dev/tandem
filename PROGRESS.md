@@ -105,3 +105,10 @@ Format:
 - Not verified: whether the production deployment is public; Grok watermark via Converse.
 - Next: re-review of PR #64; owner answers #61 and accepts ADR-0011.
 - Problems seen (for the improver): none new.
+
+## 2026-12-19 18:10 UTC | builder | issue #59 | done
+- Did: merged origin/main (PROGRESS both sides, HANDOFF kept branch copy). ADR-0011: owner says `production` is public, so Art 50(1), (2), (5) apply now, not before launch. 50(1) met once PR #63 merges; 50(5) partly (drafts #67, exports #68 have no AI label); 50(2) open on #61 (unanswered), export marking #68 waits on it. Search rows record #45: AWS AgentCore Web Search, the model decides when to search.
+- Verified (command and result): `bash scripts/check-adr.sh origin/main` "ADR check passed"; `npm test` 207 pass 0 fail.
+- Not verified: when `production` first became public; everything already in ADR-0011 "Not verified".
+- Next: owner answers #61 and accepts ADR-0011; INTERVIEW.md rebuild.
+- Problems seen (for the improver): none new.

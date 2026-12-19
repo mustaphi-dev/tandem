@@ -3,7 +3,8 @@
 - Status: proposed
 - Date: 2026-12-19
 - Deciders: owner (to accept), builder agent (proposed)
-- Issue: #59 (from the PR #53 review). Related: #60 (AI label), #61 (owner decision on marking)
+- Issue: #59 (from the PR #53 review). Related: #60 (AI label), #61 (owner decision on marking), #67 (AI label on drafts),
+  #68 (marking in exports)
 
 This is a compliance record written by an agent, not legal advice. Points a lawyer should confirm
 are listed under "Not verified".
@@ -48,7 +49,10 @@ published Omnibus were **not** read. Where this ADR quotes an article, the wordi
   `src/store.ts:594`). PR #53 adds a model-written title (`src/title.ts` on
   `agent/48-session-titles`), cut to at most 6 words and 60 characters (`src/title.ts:47-53` there).
 - **Search.** Today it is a keyword query to Wikipedia; no AI is involved (`server/search.ts:4-19`).
-  #46 fixes relevance. #47 plans a live web search service (blocked on #45).
+  #46 fixes relevance. The owner decided #45 on 2026-12-19
+  (https://github.com/mustaphi-dev/tandem/issues/45#issuecomment-7872000752): included models will
+  search the web through AWS AgentCore Web Search when the model decides to, with no Search button.
+  #47 builds it.
 - **Photo input.** Some models accept images. All models output text only
   (`server/bedrock.ts:51-52`, `output_modalities: ['text']`).
 - **Imported and simulated turns.** Imported transcripts are shown with an "Imported" badge
@@ -77,11 +81,16 @@ instruction does not tell models to say they are AI when asked (`core/prompt.ts:
 
 Record the classification below as Tandem's position: Tandem is the **provider** of an
 interactive and text-generating AI system, nothing in it is prohibited or high-risk, and the
-Article 50(1), 50(2) and 50(5) duties apply. **None of them is met on `main` today.** The AI
-label gap (50(1), 50(5)) will be fixed by #60 (PR #63, open and not merged on 2026-12-19); it is
-met only once PR #63 merges. How to meet the marking duty (50(2)) is **open, pending the owner's
-answer in #61**. This ADR does not decide it. All three must be met before Tandem goes live to
-people in the EU (see "Dates").
+Article 50(1), 50(2) and 50(5) duties apply. The `production` deployment is publicly reachable
+today (owner, 2026-12-19), so **these duties apply now** (see "Dates"). **None of them is met on
+`main` today.**
+
+- **Met once PR #63 merges** (#60, open and not merged on 2026-12-19): 50(1), through a visible
+  "AI" label on every chat reply, and 50(5) for those replies.
+- **Partly met even then:** 50(5) also covers what Tandem shows elsewhere. Synthesis drafts, draft
+  history and disagreements carry no "AI" label (#67), and neither do exports (#68).
+- **Open:** 50(2) marking, **pending the owner's answer in #61**, which the owner has not given
+  yet. This ADR does not decide it. Marking in exports (#68) waits on #61.
 
 ## Why
 
@@ -136,7 +145,7 @@ deployer if it used its own system for work, for example to publish AI-written t
 | Synthesis drafts | Art 50(2) | The draft is a model's rewrite and summary of the conversation. G1 examples after para (92): "AI-generated summaries of text; paraphrasing or rewriting text that changes style, structure and meaning" need marking. Accepting tracked changes does not help: the standard-editing exception (para (90)) is for AI that only polishes "existing content", and the human-review exception exists only in 50(4) (para (130) iii) |
 | Session titles (#48, PR #53) | Outside 50(2) as short text; disclosure is covered by the reply row | G1 para (68): "Outputs generated in the form of a short sequence of numbers, symbols or letters (e.g. single words, image captions, alt-text, UI labels and icon-scale graphics, image captions and other data labels)" fall outside 50(2). Titles are capped at 6 words and 60 characters. G2 Sub-measure 1.1.2 also exempts "very short text" from watermarking, and G2's glossary defines it as "text shorter than 200 tokens". One tension: PR #53's prompt asks for a title that "summarises the conversation" (`src/title.ts:8` on `agent/48-session-titles`), and G1's examples after para (92) list "AI-generated summaries of text" as needing marking. Para (68) and the 200-token line are the more specific rules for a 6-word output, so this ADR's position is: **PR #53 needs no change for the AI Act**. Listed for a lawyer under "Not verified" |
 | Search (Wikipedia today) | Not an AI system | Keyword lookup and list (`server/search.ts:4-19`). G1 para (30) i excludes non-AI rule-based mechanisms; even AI search that only retrieves is outside 50(1) (G1 list after para (31): "AI-enabled search and retrieval of information without generating or modifying content") and outside 50(2) (para (65): output that "merely reproduces existing content"). Replies that use the results are covered by the reply row |
-| Search, live web (#47, planned) | To be decided in ADR 0010 | If the provider returns page extracts, same as above. If Tandem shows an **AI-written** summary of results directly, that text is under 50(2). ADR 0010 must say which |
+| Search, live web (#47, planned: AWS AgentCore Web Search, called by the model when it decides to, #45) | To be decided in ADR 0010 | If the provider returns page extracts, same as above. The model's choice to search is part of the reply system, so the reply row covers it. If Tandem shows an **AI-written** summary of results directly, that text is under 50(2). ADR 0010 must say which |
 | Photo input | No separate category | Input only; no image, audio or video output (`server/bedrock.ts:51-52`). The new Art 5(1)(ba) and (bb) bans (G3 Art 1 point (7)) concern systems that generate or manipulate intimate images of real people or child sexual abuse material. Tandem generates no images |
 | Imported transcripts | None | Text the user brings from elsewhere. Tandem does not generate it; G1 para (65) |
 | Old "Simulated" turns | None | Canned text, not an AI system (G1 para (30) i: "rule-based quick message answers"). No longer produced. PR #63 shows its "AI" badge on these turns too (`src/components/Transcript.tsx:89` on `agent/60-ai-label`). That over-labels canned text, which is harmless: the law asks for disclosure of AI, not for its absence on non-AI text |
@@ -149,10 +158,10 @@ deployer if it used its own system for work, for example to publish AI-written t
 | **Art 5** prohibited practices | No | No manipulation, social scoring, emotion recognition, biometric categorisation or image generation | None. New bans (ba), (bb) apply from 2 Dec 2026 (G3 Art 1 point (40)(a)) and do not touch text-only systems |
 | **Art 6 and Annex III** high-risk | No | Tandem's stated purpose is general collaboration with models (`GOAL.md`). It makes no decisions about people | None today. If a user uses Tandem for hiring or grading, that is the user's use. Tandem must not market it for an Annex III purpose: the intended purpose includes "promotional or sales materials and statements" (G5 Art 3(12), unofficial). Annex III rules apply from 2 Dec 2027 (G3 Art 1 point (40)(b)) |
 | **50(1)** tell people they are talking to AI | Yes | **Not met on `main`.** Handle, `aria-hidden` logo, "Live" badge; no "AI" text; models are not told to admit being AI | **#60 (PR #63, not merged on 2026-12-19).** The visible "AI" label is the control that meets 50(1). PR #63's prompt sentence ("If anyone asks whether you are a person, say you are an AI model.") is a best-effort backup for para (40): a model may ignore an instruction, especially an own-account model Tandem does not control, and para (40) also covers questions about "the origin of the interaction" and people "likely to be misled", which one sentence does not guarantee. G1 para (38) says unclear signals and "generic references to 'assistant'" are not enough. The "obvious" exception must be read "restrictively" (para (45)) and cannot be relied on where the public, including people with lower AI literacy, can use the system (para (45), second bullet). Its own list of cases where the exception fails includes "AI chatbots embedded in online platforms … they may perceive as human-generated". Para (40) requires disclosure "where the AI system is being asked questions relating to its nature". Invited people see AI replies next to human messages under user-chosen names, so this applies to them too (para (143): every person's first interaction counts) |
-| **50(2)** machine-readable marking and detection of AI text | Yes, for replies and drafts | No marks. None of the 10 included models watermarks (see "Marking facts"). Exports carry no AI marker: the draft download (`DraftPanel.tsx:288`), the session Markdown export, which labels model turns "(live)" without saying AI (`src/session.ts:86-87`), and the workspace backup (`src/store.ts:389-395`) | **Open, pending the owner: #61.** Both parts are needed: a mark and a way to detect it (G1 para (70)) |
+| **50(2)** machine-readable marking and detection of AI text | Yes, for replies and drafts | No marks. None of the 10 included models watermarks (see "Marking facts"). Exports carry no AI marker: the draft download (`DraftPanel.tsx:288`), the session Markdown export, which labels model turns "(live)" without saying AI (`src/session.ts:86-87`), and the workspace backup (`src/store.ts:389-395`) | **Open, pending the owner: #61.** Both parts are needed: a mark and a way to detect it (G1 para (70)). Marking in the Markdown export is #68, which waits on #61 |
 | **50(3)** emotion recognition, biometric categorisation | No | Tandem does neither | None |
 | **50(4)** label deep fakes, and AI text published to inform the public on matters of public interest | Not Tandem's duty today | Falls on deployers (users) who publish (G1 para (111), (130)-(132)) | Becomes Tandem's duty if Tandem itself publishes AI-written text. #61 question 3 asks about an optional visible line in downloads to help users |
-| **50(5)** clear, distinguishable, accessible, at first interaction | Yes, to whatever 50(1) and 50(2) show | **Not met on `main`.** See 50(1) | #60 must be visible text with an accessible name. G1 para (142): information hidden in a manual or menus is not "clear"; para (144): no extra accessibility rules beyond existing law |
+| **50(5)** clear, distinguishable, accessible, at first interaction | Yes, to whatever 50(1) and 50(2) show | **Not met on `main`.** See 50(1) | #60 must be visible text with an accessible name. #60 covers chat replies only: synthesis drafts, draft history and disagreements have no "AI" label (#67), nor do exports (#68). G1 para (142): information hidden in a manual or menus is not "clear"; para (144): no extra accessibility rules beyond existing law |
 
 ### Marking facts
 
@@ -214,20 +223,21 @@ provider keeps responsibility. G1 para (74) says the same.
 | 2 Dec 2026 | Marking (50(2)) deadline, but only for systems "placed on the market before 2 August 2026" (new Art 111(4), G3 Art 1 point (39)(b)). Art 5(1)(ba) and (bb) bans apply | G3; G1 para (153) |
 | 2 Dec 2027 | High-risk rules for Annex III systems | G3 Art 1 point (40)(b)(i) |
 
-**Tandem is not on the EU market yet.** The owner's answers recorded on #19 on 2026-12-19
-(https://github.com/mustaphi-dev/tandem/issues/19#issuecomment-7865508632) say: "there is no company
-yet. Tandem is in its build phase, with no live users." So:
+**Tandem is publicly reachable now.** The owner answered on 2026-12-19, recorded on #19
+(https://github.com/mustaphi-dev/tandem/issues/19#issuecomment-7871699283) and on PR #64
+(https://github.com/mustaphi-dev/tandem/pull/64#issuecomment-7871699468): "the `production`
+deployment is reachable by the public today." This replaces the earlier note on #19
+(https://github.com/mustaphi-dev/tandem/issues/19#issuecomment-7865508632) that Tandem was "in its
+build phase, with no live users". So:
 
-- The Art 111(4) extension to 2 December 2026 does not help Tandem. It covers only systems
-  "placed on the market before 2 August 2026", and Tandem was not.
 - G1 para (11): providers must meet 50(1), (2) and (5) "at the latest when those systems are placed
-  on the market or put into service". For Tandem that is the day it goes live to people in the EU.
-- So 50(1), 50(2) and 50(5) **must be met before launch**. They are not a past breach today.
-
-(Repo history cannot show the market date: commit 20c54df, two minutes after the first commit,
-imports a finished app of 46 files. `README.md` describes a `production` Amplify environment, so if
-anyone in the EU can already use that deployment, this changes: 50(1) would have applied from the
-day it was reachable. The owner should confirm it is not public.)
+  on the market or put into service". A public deployment is in service, so 50(1), 50(2) and 50(5)
+  **apply now**. Every gap in "Duties" is a current gap, not a task for a later launch.
+- The Art 111(4) extension does not help either way. It covers only systems "placed on the market
+  before 2 August 2026", and even for those the 50(2) deadline was 2 December 2026, which has passed.
+- When the deployment first became public is not known. Repo history cannot show it: commit
+  20c54df, two minutes after the first commit, imports a finished app of 46 files. It does not
+  change what applies today; it changes only how long the gaps have been open.
 
 **Fines** (G1 para (152)): up to EUR 15 million or 3% of worldwide turnover; for SMEs and
 start-ups, "whichever is lower". G3 Art 1 point (38) extends the "whichever is lower" rule to small
@@ -265,13 +275,16 @@ From the `uk-compliance` and `us-compliance` skills, run on 2026-12-19:
 - Good: one written position on role, categories and duties, a first step towards what G1
   para (148) expects from a provider that has not signed the Code. PR #53 and #60 can proceed
   without waiting on this ADR.
-- Bad, and accepted until launch: on `main` today Tandem meets none of Art 50(1), 50(2) and 50(5).
-  50(1) and 50(5) are met once PR #63 (#60) merges. 50(2) stays unmet for replies and drafts until
-  the owner decides #61, and may not be reachable for the 10 free models without changing them
-  (#61 options C or D). Tandem is not live yet, so these must be closed before launch, not after.
+- Bad, and open now: on `main` today Tandem meets none of Art 50(1), 50(2) and 50(5), and the
+  `production` deployment is public, so these are current gaps. 50(1) is met once PR #63 (#60)
+  merges; 50(5) is then met for chat replies, but not for drafts (#67) or exports (#68). 50(2)
+  stays unmet for replies and drafts until the owner decides #61, and may not be reachable for the
+  10 free models without changing them (#61 options C or D).
 - Follow-up work:
   - #60: visible "AI" label on every model reply and the "say you are AI when asked" instruction.
   - #61: owner decision on marking; the answer goes into this ADR or a successor.
+  - #67: "AI" label on synthesis drafts, draft history and disagreements.
+  - #68: mark the AI-written parts of the Markdown export, after #61.
   - ADR 0010 (#47): say whether any AI-written search summary is shown directly.
   - Improver (`harness-change`): `eu-law.md` G rows are out of date (line 66 still says
     "proposed"; line 67 "not re-verified"). The sources above can update them.
@@ -309,8 +322,8 @@ the content. UK position as above: no AI-specific duty found.
   2026/1744 comes from `eu-law.md:65` and was not checked against the Official Journal.
 - **Own-account models keep Tandem as provider.** My reading of G1 para (11); no paragraph covers
   "bring your own key" directly. A lawyer should confirm.
-- **That Tandem is not live to anyone in the EU.** From the owner's answers recorded on #19 ("no
-  live users"). Owner to confirm the `production` deployment in `README.md` is not public.
+- **When the `production` deployment first became public.** The owner says it is public today; the
+  start date is unknown. It does not change which duties apply now.
 - **Grok's `watermark` field through Converse** (`additionalModelRequestFields`): undocumented,
   no request made. See "Marking facts" for the test.
 - **OpenRouter watermark pass-through** for OpenAI and Grok: unknown (see "Marking facts").
