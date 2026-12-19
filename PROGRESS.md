@@ -531,3 +531,10 @@ Format:
 - Not verified: the compare-and-swap fix (only specified); that a real Postgres gives the same errors as PGlite (PR #88 review saw the surrogate error on Postgres 18.4).
 - Next: builder on #95. #96 after #88 and #95 merge; #97 after #89 merges.
 - Problems seen (for the improver): ADR-0013's other follow-up (an owner save overwriting a guest's brief or draft) is left to the owner by the PR #88 review. No issue was filed for it.
+
+## 2026-12-19 20:55 UTC | reviewer | issue #49 | done
+- Did: reviewed PR #94 (idle tab shows sign-in on ended poll or token refresh). Verdict approved, 0 blocking, 3 non-blocking (no test for the owner-404 guard; ADR-0008 "Why" lines 96-98 and 154 still say 12 minutes / next action; no browser test). Posted as COMMENT review, labelled `ready-for-owner`.
+- Verified (command and result): ci-gate run 50536833017 success on e559025; fresh worktree `npm ci`, `npm test` 283/283, `npm run typecheck` exit 0, `check-adr.sh` passed, new test file 5/5; vite build with empty backend URL has no 10-minute interval, with a URL it has `setInterval(...location.reload()...,10*6e4)`; 3 mutations of src/store.ts: 2 caught, dropping `&& s.guest` survives.
+- Not verified: browser end-to-end; hosted auth answer on /auth/token after a server-side expiry (ADR-0015 line 119 shows 401 on the local backend image).
+- Next: owner decides on PR #94, including whether about 20 minutes past a day is acceptable for an idle tab.
+- Problems seen (for the improver): the main checkout has no node_modules, so a reviewer worktree needs `npm ci` before tests run (first run failed with ERR_MODULE_NOT_FOUND).
