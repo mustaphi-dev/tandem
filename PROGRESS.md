@@ -91,3 +91,11 @@ Format:
 - Not verified: CI on the new head; `docs/INTERVIEW.md` not rebuilt (ADR-0004 is still proposed and the file is outside #24's list).
 - Next: owner merges #32.
 - Problems seen (for the improver): none.
+
+## 2026-12-19 18:15 UTC | builder | issue #42 | done
+- Did: deletion record and holds. Migration `20261219160000` (`deletion_records`, `holds`, RLS), `server/deletion.ts` (`emailHash`, `getUser` before deleting, record insert first in the deletion transaction, `skipHeld`, `purgeDeletionRecords`, `hash` command), `tests/deletion-record.test.mjs` (18 tests), `getUser` in the `tests/account-deletion.test.mjs` fake admin, ADR-0009.
+- Verified (command and result): `npm test` 225/225 pass; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed. Mutations each fail at least one test: purge ignores holds, `skipHeld` ignored, no `+tag` strip, any 404 treated as not found, purge off by a day, no record insert, no conflict clause, config fault throws. The new sign-up-date test failed on the first version (Postgres rejected a JS date string and rolled back the whole deletion) and passes after the fix. A Vite SSR bundle that imports `server/deletion.ts` starts normally (the `hash` command stays inert). CCPA §1798.105(d)(2) and §1798.140(ac)(2) read from cppa.ca.gov/regulations/pdf/ccpa_statute.pdf.
+- Not verified: the deployed backend's `get-user` answer for a missing user; real Postgres (PGlite only); CI; `docs/INTERVIEW.md` not rebuilt (outside the file list).
+- Next: review; owner accepts ADR-0009 and sets `TANDEM_EMAIL_HASH_KEY`; #29 and #25 follow-ups listed in the ADR.
+- Problems seen (for the improver): the repo has no prettier config, so a bare `npx prettier --write` reformats files to a style the code does not use.
+
