@@ -367,3 +367,10 @@ Format:
 - Not verified: deployed `get-user` 404 shape; whether `aws amplifygen3 var set --secret` strips a piped trailing newline; real Postgres.
 - Next: builder fixes the ADR key procedure (secrets can't be read back, so the key must be generated into a password manager first); owner accepts in the PR that the production key is not set before the privacy notice (#27) is live.
 - Problems seen (for the improver): the issue's own key command (`openssl rand | var set --secret`) makes the key unrecoverable; planners should check `var get help` before writing secret procedures. PR #85 carries a stale `needs-rebase` label (0 commits behind main).
+
+## 2026-12-19 19:20 UTC | reviewer | issue #42 | done
+- Did: re-reviewed PR #85 at 934f6f8 against my review of 1c499b1. Blocking 1 (key can't be read back; newline) and all should-fix items except the #25 timeout are fixed. Posted a COMMENT review, "Verdict: approve once the owner accepts the production-key ordering"; label `ready-for-owner`.
+- Verified (command and result): `npm test` 239/239, `npm run typecheck` exit 0, `check-adr.sh` passed, ci-gate run 50524874487 success. Mutations: no key trim 4 fail, no key check before getUser 4 fail, no leading-`+` guard 1 fail, no NFC 1 fail.
+- Not verified: deployed `get-user` 404 shape; real Postgres.
+- Next: owner writes on PR #85 that the production key is not set until the privacy notice (#27) is live, and accepts ADR-0009; then merge.
+- Problems seen (for the improver): none new.
