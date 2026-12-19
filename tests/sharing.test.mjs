@@ -271,18 +271,25 @@ test('turns a member sends are stored without sources, so they cannot plant link
 })
 
 test('hostile authors are skipped, and a skipped batch still answers 200', async (t) => {
-  const { ada, bea, turn } = await setup()
+  const { ada, bea, turn, revision } = await setup()
   await call(bea, 'POST', 'join', { token: await share(ada), name: 'Bea' })
   t.mock.method(console, 'warn', () => {})
-  // A member can put a handle "you" in the team through /draft; it must not unlock case variants of You.
-  const drafted = await call(bea, 'POST', 'shared/ada/s1/draft', {
-    team: [
-      { family: 'GPT', handle: 'GPT' },
-      { family: 'Kimi', handle: 'kimi' },
-      { family: 'Odd', handle: 'you' },
-    ],
+  // /draft refuses the handle "you", but the owner's record write does not.
+  // A stored "you" must not unlock case variants of You.
+  const stored = await call(ada, 'PUT', 'records/s1', {
+    revision,
+    metadata: {
+      title: 'Launch plan',
+      team: [
+        { family: 'GPT', handle: 'GPT' },
+        { family: 'Kimi', handle: 'kimi' },
+        { family: 'Odd', handle: 'you' },
+      ],
+    },
+    messages: [],
+    versions: [],
   })
-  assert.equal(drafted.status, 200)
+  assert.equal(stored.status, 200)
   const hostile = [
     'you',
     'YOU',
