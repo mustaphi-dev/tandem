@@ -1,43 +1,48 @@
-# Handoff: issue #9
+# Handoff: issue #34
 
-Branch: `agent/9-account-limits`
-Last updated: 2026-12-19 10:29 UTC by builder (Claude Code)
+Branch: `agent/34-deletion-tombstone`
+Last updated: 2026-12-19 11:40 UTC by builder (Claude Code)
 
 ## State
 
-done (PR open, waiting for review)
+blocked. The code is done, but CI fails on one test file outside the issue's Files list.
 
 ## Done so far
 
-- `GET /api/accounts/:id/limits` in `server/api.ts`: owner-scoped `loadKey`, calls OpenRouter
-  `GET /api/v1/key` with a 10 s timeout and `redirect: 'error'`, returns
-  `{ limit, limitRemaining, usage, expiresAt, isFreeTier }`. 404 for unknown or other user's id,
-  401 on OpenRouter 401 (stored key kept; owner decision on PR #15), 502 on network failure,
-  timeout, non-OK or malformed body. The route changes nothing.
-- `tests/account-limits.test.mjs`: 5 tests, mocked `fetch`, no network.
-- `docs/decisions/0003-openrouter-key-limits.md` (status: proposed).
+- `migrations/20261219140000_deleted_users.sql`: creates `tandem.deleted_users (owner text primary key, deleted bigint not null)` with RLS on.
+- `server/tombstone.ts`:
+  - `markDeleted(db, owner, now)` is an upsert. On conflict it keeps `greatest(old, new)`, so it never shortens the window. It throws on an empty owner.
+  - `isDeleted(db, owner, now)` counts only rows newer than 24 h.
+- `server/api.ts`: the `api.use('*')` middleware returns `sessionEnded()` for a tombstoned owner. The check runs right after the `!c.env.owner` check. If the lookup fails, the request goes to `onError` and returns 500.
+- `tests/tombstone.test.mjs`: 6 tests. Seven mutations were tried and every one fails at least one test.
+- `docs/decisions/0007-deletion-tombstone.md` (proposed).
+
+## Blocker
+
+`tests/drive.test.mjs:19` calls `api.request(..., { owner })` with no `db`. The new lookup throws, so 4 drive tests get 500 where they expect 401, 403 or 200.
+
+The fix is one line: `{ owner, db: { atomic: async () => [[]] } }`. I tried it locally: `npm test` gave 195 pass, 0 fail. I reverted it and did not commit it, because the file is outside #34's Files list. Once the planner or owner adds it to the Files list, apply that line.
 
 ## Next steps, in order
 
-1. Reviewer: review the PR.
-2. Owner: accept ADR-0003. Then rebuild `docs/INTERVIEW.md` with `interview-explainer`
-   (not in this issue's file list; see issue comment).
-3. A later issue shows these figures in the Accounts tab.
+1. Wait for `tests/drive.test.mjs` to be added to #34's Files list (see the issue comment).
+2. Apply the one-line fixture change and run `npm test`.
+3. Mark the PR ready for review and remove the `blocked` label.
 
 ## Commands to resume
 
 ```
-git worktree add ../wt-9 agent/9-account-limits && cd ../wt-9 && npm ci
-node --test tests/account-limits.test.mjs
-npm test && npm run typecheck
-bash scripts/check-adr.sh origin/main
+cd ../wt-34 && npm ci
+node --test tests/tombstone.test.mjs
+npm test && npm run typecheck && bash scripts/check-adr.sh origin/main
 ```
 
 ## Tried and failed
 
-- `npx prettier --check` fails on `server/api.ts` on `origin/main` too (no prettier config in the
-  repo, defaults differ from house style). Did not reformat.
+- The mutation loop used `git checkout -- server/` to reset files. That does not reset untracked files and wiped the uncommitted `api.ts` edit. Commit first, then reset with `git checkout HEAD -- server/`.
+- The first version of the lookup-failure test failed every query. A swallowed error still returned 500, because the workspace read failed too. The fake now fails only queries that mention `deleted_users`.
 
 ## Open questions
 
-- No privacy notice exists yet (pre-existing, tracked by prelaunch-audit per the spec).
+- Deployed JWT lifetime: the BetterAuth 1.7.7 default is 15m, but the hosted config isn't visible. Check it on a preview with `exp - iat`.
+- Purging tombstones older than 24 h belongs to #29.
