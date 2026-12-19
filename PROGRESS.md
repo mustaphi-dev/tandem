@@ -63,3 +63,10 @@ Format:
 - Not verified: deployed JWT lifetime; real Postgres.
 - Next: coordinator re-review; owner accepts ADR-0007.
 - Problems seen (for the improver): the ADR promised a retry the middleware refuses; when a check sits in front of every route, the ADR should name which routes must stay reachable.
+
+## 2026-12-19 16:40 UTC | reviewer | issue #70 (PR #72) | done
+- Did: reviewed PR #72 at 4ecf7de (shared turn allow-list, ADR-0012). Verdict: changes requested, 1 blocking. The `.catch` on `/draft` (src/storage.ts:263) also swallows transient 5xx and network errors, so in an add-and-ask sync the reply is skipped and never re-sent. Fix: continue only on a 400. Should fix: the ADR leaves out the owner stale-save race that drops a guest-added model (saveDraft does not bump revision); brief limit mismatch as a follow-up. The allow-list held against every bypass probe. Label changes-requested on #72.
+- Verified (command and result): `npm ci`, `npm test` 200/200, `npm run typecheck` exit 0, `bash scripts/check-adr.sh origin/main` passed, CI gate and notify success. 6 deliberate breaks: 5 caught, `manual == true` not caught (nit). Probes: transient 503 on /draft -> stored [t1, ask], reply lost; owner stale PUT -> guest reply skipped:1. The deletion SQL in the test matches server/deletion.ts:43 on a34cf59.
+- Not verified: real Postgres (PGlite only); a real browser; AI Act Art 50 final text (not re-read on eur-lex).
+- Next: builder fixes Blocking 1 and updates the ADR; re-review. Planner: follow-up issues for the other free turn fields, server-reserved handles, importer stamp on manual turns, the owner/guest team lost update, and the brief limit mismatch.
+- Problems seen (for the improver): agent PRs are opened under the owner's account, so reviews must use event=COMMENT with a "Verdict:" first line. prompts/reviewer.md still says "Approve" / "Request changes".
