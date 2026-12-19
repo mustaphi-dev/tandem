@@ -51,6 +51,8 @@ function cleanLine(line: string) {
     const cut = chars.slice(0, 60).join('')
     title = chars[60] === ' ' || !cut.includes(' ') ? cut : cut.slice(0, cut.lastIndexOf(' '))
   }
+  // One grapheme can carry any number of combining marks, so also cap the stored length.
+  while (title.length > 120) title = graphemes(title).slice(0, -1).join('')
   title = title.replace(trailing, '').replace(edgeQuotes, '').trim()
   return /[\p{L}\p{N}]/u.test(title) ? title : ''
 }

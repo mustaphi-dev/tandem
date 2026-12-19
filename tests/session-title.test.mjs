@@ -129,6 +129,23 @@ test('cleanTitle never splits an emoji at the 60-character cut', () => {
   assert.equal(cleanTitle('a'.repeat(59) + '🇬🇧🇬🇧'), 'a'.repeat(59) + '🇬🇧')
 })
 
+test('cleanTitle caps the length of text made of stacked combining marks', () => {
+  // Each grapheme here is longer than the cap, so nothing is left and the fallback stays.
+  assert.equal(cleanTitle(('Z' + '\u0351'.repeat(500)).repeat(10)), '')
+  assert.equal(
+    cleanTitle(
+      Array(6)
+        .fill('Z' + '\u0351'.repeat(300))
+        .join(' '),
+    ),
+    '',
+  )
+  const short = cleanTitle(('Z' + '\u0351'.repeat(100)).repeat(3))
+  assert.ok(short.length <= 120 && short.isWellFormed(), String(short.length))
+  assert.equal(short, 'Z' + '\u0351'.repeat(100))
+  assert.equal(cleanTitle('Cafe\u0301 notes'), 'Cafe\u0301 notes')
+})
+
 test('cleanTitle skips a reasoning block before the title', () => {
   assert.equal(cleanTitle('<think>\nThe user wants a title.\n</think>\nTrending ADEs'), 'Trending ADEs')
   assert.equal(cleanTitle('<think>short</think>Trending ADEs'), 'Trending ADEs')
