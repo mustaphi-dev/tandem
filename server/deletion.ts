@@ -84,11 +84,14 @@ export async function deleteAccount(
 // let the deletion go ahead.
 function deletionRecord(owner: string, user: { email?: string; createdAt?: string } | null) {
   const key = process.env.TANDEM_EMAIL_HASH_KEY
+  // Sent to Postgres as ISO 8601: a date string JS reads but Postgres rejects would roll back
+  // the whole deletion.
+  const signedUp = new Date(user?.createdAt ?? '')
   const skip = !key
     ? 'no TANDEM_EMAIL_HASH_KEY'
     : !user?.email
       ? 'no email'
-      : Number.isNaN(Date.parse(user.createdAt ?? ''))
+      : Number.isNaN(signedUp.getTime())
         ? 'no sign-up date'
         : ''
   if (skip) {
@@ -99,7 +102,7 @@ function deletionRecord(owner: string, user: { email?: string; createdAt?: strin
   return {
     hash,
     insert: sql`insert into tandem.deletion_records(email_hash,signed_up,deleted,tokens_used,days_used)
-      select ${hash}, ${user!.createdAt}::timestamptz, (now() at time zone 'utc')::date, coalesce(sum(tokens),0), count(*)
+      select ${hash}, ${signedUp.toISOString()}::timestamptz, (now() at time zone 'utc')::date, coalesce(sum(tokens),0), count(*)
       from tandem.usage where owner=${owner}
       on conflict (email_hash,signed_up) do nothing`,
   }

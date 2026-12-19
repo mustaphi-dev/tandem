@@ -132,6 +132,14 @@ sweep (#29) call:
 - Bad, and accepted: if `TANDEM_EMAIL_HASH_KEY` is not set in an environment, no records are
   written there, and the only signal is the log line.
 - Bad, and accepted: if the key is lost or rotated, old hashes no longer match new ones.
+- Bad, and accepted: `skipHeld` finds a hold through the hash, so without the key (or when
+  `getUser` finds no user) the sweep can't see a hold and deletes the account. The hold check
+  is also a separate read before the deletion transaction, so a hold added in the same instant
+  as a sweep deletion can miss it. Holds are rare and set by hand; check the record after
+  setting one.
+- Bad, and accepted: the migration has no down step. Rolling back means
+  `drop table tandem.deletion_records, tandem.holds` and losing the records, which is what
+  rolling back the feature means anyway.
 - Follow-up work:
   - Owner: set `TANDEM_EMAIL_HASH_KEY` in preview and production (below), and in the sweep's
     Lambda (#30).

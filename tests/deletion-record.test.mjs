@@ -140,6 +140,16 @@ test('running it again never removes a record', async () => {
   assert.deepEqual(await records(db), once)
 })
 
+test('a sign-up date in a form JS reads but Postgres does not is still recorded', async () => {
+  const createdAt = new Date(SIGNED_UP).toString() // 'Wed Mar 04 2026 ... (Coordinated Universal Time)'
+  const { db, admin } = await setup('u-ada-1', { email: EMAIL, createdAt })
+  assert.equal(await deleteAccount(db, 'u-ada-1', admin), 'deleted')
+  const [[row]] = await db.atomic([
+    sql`select signed_up = ${SIGNED_UP}::timestamptz as same from tandem.deletion_records`,
+  ])
+  assert.equal(row.same, true)
+})
+
 test('two accounts with the same email give two records with the same hash', async () => {
   const db = await memoryDatabase()
   await seed(db, 'u-1')
