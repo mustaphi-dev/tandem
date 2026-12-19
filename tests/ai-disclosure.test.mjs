@@ -8,7 +8,9 @@ import { freshSession } from '../src/workspace.js'
 
 // AI Act Art 50(1): every model reply is labelled as AI in visible text that
 // screen readers also read, whatever handle the user gave the model.
-const label = /<span class="ai-badge"><span aria-hidden="true">AI<\/span><span class="sr-only">AI model<\/span><\/span>/g
+// Sighted users see "AI"; screen readers skip it and read "AI model" instead.
+const label = /<span aria-hidden="true">AI<\/span><span class="sr-only">AI model<\/span>/g
+const besideHandle = (name) => new RegExp('<b>' + name + '</b><span[^>]*><span aria-hidden="true">AI</span>')
 const disclose = 'If anyone asks whether you are a person, say you are an AI model.'
 
 async function render(t, messages, steps = new Map()) {
@@ -30,7 +32,7 @@ async function render(t, messages, steps = new Map()) {
   return renderToStaticMarkup(createElement(Transcript, { store }))
 }
 const turn = (fields) => ({ id: String(Math.random()), time: 1, text: 'Hello there', ...fields })
-const article = (html, id) => html.match(new RegExp('<article class="message" id="turn-' + id + '".*?</article>'))[0]
+const article = (html, id) => html.match(new RegExp('<article[^>]* id="turn-' + id + '".*?</article>'))[0]
 
 test('a model reply shows a visible AI label with an accessible name, even with a human-sounding handle', async (t) => {
   const html = await render(t, [
@@ -39,7 +41,7 @@ test('a model reply shows a visible AI label with an accessible name, even with 
   ])
   assert.equal(article(html, 'a').match(label)?.length, 1)
   assert.equal(article(html, 'b').match(label)?.length, 1)
-  assert.match(article(html, 'a'), /<b>Sarah<\/b><span class="ai-badge">/)
+  assert.match(article(html, 'a'), besideHandle('Sarah'))
 })
 
 test('own, invited and imported messages show no AI label', async (t) => {
@@ -49,7 +51,9 @@ test('own, invited and imported messages show no AI label', async (t) => {
     turn({ id: 'old', author: 'You' }),
     turn({ id: 'imported', author: 'ChatGPT', family: 'openai', manual: true }),
   ])
-  for (const id of ['mine', 'guest', 'old', 'imported']) assert.doesNotMatch(article(html, id), /ai-badge|AI model/, id)
+  for (const id of ['mine', 'guest', 'old', 'imported']) {
+    assert.doesNotMatch(article(html, id), />AI<|AI model/, id)
+  }
   assert.match(article(html, 'imported'), /Imported/)
 })
 
@@ -58,7 +62,7 @@ test('the streaming reply shows the AI label while it writes', async (t) => {
   const html = await render(t, [turn({ id: 'q', author: 'You', byId: 'owner' })], steps)
   const live = html.match(/<article class="message streaming">.*?<\/article>/)[0]
   assert.equal(live.match(label)?.length, 1)
-  assert.match(live, /<b>Sarah<\/b><span class="ai-badge">/)
+  assert.match(live, besideHandle('Sarah'))
 })
 
 test('reply prompts tell the model to say it is AI when asked; synthesis prompts do not', () => {
