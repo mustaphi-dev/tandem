@@ -1,3 +1,4 @@
+import { recordVisit } from './activity.ts'
 import { api, sessionEnded } from './api.ts'
 import { identifier, type Identity } from './identity.ts'
 import { postgres } from './postgres.ts'
@@ -28,6 +29,10 @@ export function createApiHandler({ hosted, secret, connect = postgres, identify 
         throw error
       })
       const db = await database
+      // Not awaited: a slow or failed visit record never delays or fails the request.
+      recordVisit(db, user.owner, new Date().toISOString().slice(0, 10)).catch((error) =>
+        console.error('Tandem visit not recorded', error instanceof Error ? error.name : 'Error'),
+      )
       stage = 'request'
       return await api.fetch(request, { ...user, db, hosted, secret: secret() })
     } catch (error) {

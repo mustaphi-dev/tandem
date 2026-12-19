@@ -42,3 +42,10 @@ Format:
 - Not verified: what the Amplify sign-in client stores in the browser (left to the #20 builder); whether Bedrock stores or trains on prompts (the builder must cite AWS).
 - Next: builder on #20 (draft PR until #19 is answered); #16 merges after #20; then #21 and #11 (both touch Integrations.tsx, run them in sequence).
 - Problems seen (for the improver): there is no delete-account feature, so deletion rights depend on an email route (asked in #19, Q7). overlap-notify flags every PR because all of them append to PROGRESS.md.
+
+## 2026-12-19 11:08 UTC | builder | issue #28 | done
+- Did: `tandem.last_visit` table + backfill (migration 20261219130000), `server/activity.ts` `recordVisit` (forward-only upsert, per-process daily cache), call from `server/runtime.ts` (not awaited, error name only), `tests/activity.test.mjs` (10 tests), ADR-0005 (proposed).
+- Verified (command and result): `npm test` 199 pass 0 fail; `npm run typecheck` exit 0; `node --test tests/activity.test.mjs` 10 pass; 12 single-line mutations each made a test fail; `bash scripts/check-adr.sh origin/main` passed.
+- Not verified: the migration against the real Amplify Postgres (PGlite only); whether Amplify compute freezes the process after a response (affects the fire-and-forget write).
+- Next: review; owner accepts ADR-0005, then rebuild `docs/INTERVIEW.md`; privacy notice (#20) lists the last-visit date; #24 and #29 use the table.
+- Problems seen (for the improver): issue backfill named `sessions` only, which would leave users with only accounts/usage/memberships without a row and never expiring; widened in the same file. `docs/INTERVIEW.md` rebuild again falls outside the issue file list.

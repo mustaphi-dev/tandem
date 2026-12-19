@@ -1,7 +1,7 @@
-# Handoff: issue #9
+# Handoff: issue #28
 
-Branch: `agent/9-account-limits`
-Last updated: 2026-12-19 10:29 UTC by builder (Claude Code)
+Branch: `agent/28-last-visit`
+Last updated: 2026-12-19 11:08 UTC by builder (Claude Code)
 
 ## State
 
@@ -9,35 +9,40 @@ done (PR open, waiting for review)
 
 ## Done so far
 
-- `GET /api/accounts/:id/limits` in `server/api.ts`: owner-scoped `loadKey`, calls OpenRouter
-  `GET /api/v1/key` with a 10 s timeout and `redirect: 'error'`, returns
-  `{ limit, limitRemaining, usage, expiresAt, isFreeTier }`. 404 for unknown or other user's id,
-  401 on OpenRouter 401 (stored key kept; owner decision on PR #15), 502 on network failure,
-  timeout, non-OK or malformed body. The route changes nothing.
-- `tests/account-limits.test.mjs`: 5 tests, mocked `fetch`, no network.
-- `docs/decisions/0003-openrouter-key-limits.md` (status: proposed).
+- `migrations/20261219130000_last_visit.sql`: `tandem.last_visit (owner text primary key, day date not null)`,
+  index on `day`, RLS on. Backfill: every owner in `sessions`, `accounts`, `usage` and every
+  `members.member` gets today's UTC date (wider than the issue's `sessions` only; see ADR-0005).
+- `server/activity.ts`: `recordVisit(db, owner, today)`. Forward-only upsert, per-process cache
+  (a `Set` for the current day), cache entry dropped on a failed write.
+- `server/runtime.ts`: calls `recordVisit` after `identify` and `connect` for signed-in users,
+  not awaited; errors logged by name only.
+- `tests/activity.test.mjs`: 10 tests, `memoryDatabase`, no live database. Each guarded line was
+  removed in turn and a test failed (results in the PR).
+- `docs/decisions/0005-last-visit.md` (status: proposed).
 
 ## Next steps, in order
 
 1. Reviewer: review the PR.
-2. Owner: accept ADR-0003. Then rebuild `docs/INTERVIEW.md` with `interview-explainer`
-   (not in this issue's file list; see issue comment).
-3. A later issue shows these figures in the Accounts tab.
+2. Owner: accept ADR-0005. Then rebuild `docs/INTERVIEW.md` with `interview-explainer` (not in this
+   issue's file list).
+3. #20 / PR #27: the privacy notice should list the last-visit date and its purpose.
+4. #24 adds `tandem.last_visit` to account deletion; #29 builds the sweep on this table.
 
 ## Commands to resume
 
 ```
-git worktree add ../wt-9 agent/9-account-limits && cd ../wt-9 && npm ci
-node --test tests/account-limits.test.mjs
+git worktree add ../wt-28 agent/28-last-visit && cd ../wt-28 && npm ci
+node --test tests/activity.test.mjs
 npm test && npm run typecheck
 bash scripts/check-adr.sh origin/main
 ```
 
 ## Tried and failed
 
-- `npx prettier --check` fails on `server/api.ts` on `origin/main` too (no prettier config in the
-  repo, defaults differ from house style). Did not reformat.
+- PGlite's `query()` takes one statement at a time, so the backfill test splits the migration on
+  `;` at line ends before running it again.
 
 ## Open questions
 
-- No privacy notice exists yet (pre-existing, tracked by prelaunch-audit per the spec).
+- Does Amplify Gen 3 compute freeze the Node process between requests? If it does, the
+  fire-and-forget write finishes on the next request or is lost (ADR-0005, Consequences).
