@@ -127,25 +127,6 @@ Format:
 - Next: owner merges #32.
 - Problems seen (for the improver): none.
 
-## 2026-12-19 15:30 UTC | builder | issue #59 | done
-- Did: ADR-0011 (proposed): Tandem is the provider (also for own-account OpenRouter models); replies are 50(1) and 50(2), drafts 50(2), titles outside 50(2) (G1 para (68)), search not an AI system; duties table with gaps #60 (label) and #61 (marking, open). New facts: Tandem's Bedrock calls go through Converse, where G4 lists no Grok watermark field; OpenRouter documents no text watermark option; the 2 Dec 2026 extension only covers systems on the market before 2 Aug 2026.
-- Verified (command and result): `bash scripts/check-adr.sh origin/main` "ADR check passed"; `npm test` 195 pass 0 fail. Sources fetched with curl and read as text (G1 51 pages, G3 102 pages).
-- Not verified: official AI Act text (EUR-Lex HTTP 202); California statute (leginfo HTTP 403); OpenRouter watermark pass-through.
-- Next: owner answers #61 and accepts ADR-0011; INTERVIEW.md rebuild; improver updates eu-law.md G rows.
-- Problems seen (for the improver): eu-law.md G rows 65-67 are out of date; us-law.md H covers only automated decisions, not state AI-disclosure laws (California AI Transparency Act was amended by SB 1000 on 30 Sep 2026).
-
-## 2026-12-19 16:10 UTC | builder | issue #59 | done
-- Did: fixed the PR #64 review in ADR-0011. 50(1) and 50(5) are now stated as unmet on main until PR #63 merges. Grok via Converse `additionalModelRequestFields` is marked undocumented and untested, with a test recipe. The market date now comes from the owner's #19 answer (build phase, no live users), so the duties must be met before launch. Also: the title-summary tension added for a lawyer, para (148) quoted as a gap analysis (this ADR is not one yet), the label named as the 50(1) control (the prompt line is a backup), the Simulated-turn badge noted, and full Art 3(3) cited.
-- Verified (command and result): `bash scripts/check-adr.sh origin/main` "ADR check passed"; `npm test` 195 pass 0 fail; `git show --stat 20c54df` 46 files; SDK `dist/index.js:1582,2811,2926` read.
-- Not verified: whether the production deployment is public; Grok watermark via Converse.
-- Next: re-review of PR #64; owner answers #61 and accepts ADR-0011.
-- Problems seen (for the improver): none new.
-
-## 2026-12-19 18:10 UTC | builder | issue #59 | done
-- Did: merged origin/main (PROGRESS both sides, HANDOFF kept branch copy). ADR-0011: owner says `production` is public, so Art 50(1), (2), (5) apply now, not before launch. 50(1) met once PR #63 merges; 50(5) partly (drafts #67, exports #68 have no AI label); 50(2) open on #61 (unanswered), export marking #68 waits on it. Search rows record #45: AWS AgentCore Web Search, the model decides when to search.
-- Verified (command and result): `bash scripts/check-adr.sh origin/main` "ADR check passed"; `npm test` 207 pass 0 fail.
-- Not verified: when `production` first became public; everything already in ADR-0011 "Not verified".
-- Next: owner answers #61 and accepts ADR-0011; INTERVIEW.md rebuild.
 ## 2026-12-19 10:21 UTC | reviewer | PR #13, #15, #16 (issues #8, #9) | done
 - Did: independent review of #13 (planner docs), #15 (issue #9, limits API), #16 (issue #8, OpenRouter for everyone). Verdicts: #13 approve (`ready-for-owner`); #15 request changes (`changes-requested`): `server/api.ts:313` GET unlinks a key on OpenRouter 401, against api-and-data "GET never changes anything", low impact, clears with owner acceptance or dropping the unlink; #16 request changes (`changes-requested`): no privacy notice while OpenRouter and model providers become recipients for all users (UK/EU area A FAIL), clears with owner acceptance in the PR or a privacy-notice issue landing first. Reviews posted as COMMENT because GitHub rejects APPROVE/REQUEST_CHANGES on the owner's own PRs (HTTP 422).
 - Verified (command and result): fresh detached worktrees; #15 `npm test` 189/189 pass, `npm run typecheck` exit 0; #16 `npm test` 186/186 pass, typecheck exit 0; CI gate success on all three heads. Mutation checks: each of 4 mutations to the #15 route and 2 to #16 made its tests fail. Contrast: dark `#a48bff` on `#151515` 6.71, old `#6846e9` 3.17.
