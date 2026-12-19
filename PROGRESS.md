@@ -617,3 +617,18 @@ Format:
 - Not verified: a phone with the on-screen keyboard (the start screen has no sheet placement like the composer's `fit()`); a real screen reader; the full app (`npm run dev` gives a 503 on /api/me without the Amplify local stack).
 - Next: owner decision on #105. Follow-ups: remove the dead `defaultMode` and `start` mode argument in main.tsx/welcome.js; fix the selected-row note contrast in team.css (4.19:1 / 4.27:1); consider sharing the slash keydown handler between Welcome and Composer.
 - Problems seen (for the improver): `npm run dev` cannot render the app without the Amplify local stack (React is served as raw CJS and /api returns 503), so every UI reviewer and builder writes their own plain-config harness. A committed review harness script would save repeated work.
+
+## 2026-12-19 22:20 UTC | reviewer | issue #103 (PR #108) | done
+- Did: reviewed PR #108 at 2869bb6 (coherent replies: latest message last, answer-first rule, small talk to the lead in `route()`, ADR-0016). Verdict: changes requested, 1 blocking. Posted as a COMMENT review with the label `changes-requested`.
+  - Blocking: a model given a turn by another model's `@Handle` (core/runner.ts:111-121) now reads the person's message last, and the instruction tells it to reply to that message. It re-answers the person instead of the question it was asked. The fix fits inside `buildPrompt`: write the caller's `@` turn last.
+  - Non-blocking: ADR Consequences should record this trade-off. Handoff mode's peer is no longer last. Open a follow-up issue for the empty Takeaway case.
+- Verified (command and result):
+  - CI gate SUCCESS. Clean `npm ci`: `npm test` 329/329, typecheck exit 0, ADR check passed. ai-disclosure test unchanged.
+  - Kept sentences: `grep -cF` gives 1 on both base and PR.
+  - Two mutations of my own each fail 1 new test.
+  - Live Bedrock (us-east-1, Mistral Large 3), @-handoff, 5 runs base vs PR: re-answer of the person's question 0/5 → 5/5, and 1/5 after ignores the @ question. Handoff mode, 3 runs: 3/3 → 1/3 continue GPT's step, and 1 run invented café data.
+  - `route()` probe: "hi, can you review my plan" and "Thanks! Now draft it" reach every model. Budget stress test: the prompt stays ≤ 24,000 with the request tail kept up to 14 attachments. Today's limit is 10.
+  - `server/bedrock.ts:149` untrusted-content line not in the diff.
+- Not verified: the DeepSeek B2B and hello runs (relied on the builder's raw final.json); OpenRouter models; the Composer label in the app; the Art 50 text was not re-fetched.
+- Next: builder fixes item 1 in core/prompt.ts (or the owner accepts the regression in writing), then re-review.
+- Problems seen (for the improver): the issue scoped `core/runner.ts` out and described `buildPrompt` changes as "request position and label only". So the builder treated a regression it found as out of scope, although the fix fits inside the allowed file. Planners could add a Done-when line: "no regression in model-to-model @ turns" whenever prompt order changes.
