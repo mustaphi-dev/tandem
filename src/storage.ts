@@ -258,11 +258,17 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
           draft.lead = metadata.lead || ''
         }
         try {
+          // The draft carries the team, so a model added in this sync is saved before its first reply.
+          // A draft the server refuses (400, such as an owner's brief over its limit) would be refused
+          // on every retry, so it must not hold back the turns. Any other failure retries with the draft first.
+          const drafted = await request(path + '/draft', draft).catch((e: Error) => e)
+          if (drafted instanceof Error && !(drafted instanceof RequestError && drafted.status === 400))
+            throw drafted
           if (fresh.length) {
             await request(path + '/turns', { messages: fresh, name: guestName })
             cursor.messages = messages.length
           }
-          await request(path + '/draft', draft)
+          if (drafted instanceof Error) throw drafted
           // A selection made while this save was in flight still has to go out.
           if (shareModels && !queue.has(id)) modelEdits.delete(session)
           cursor.draft = {
@@ -282,6 +288,14 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
         ? Object.fromEntries(Object.entries(images).filter(([, data]) => data))
         : undefined
       if (images) metadata.images = Object.fromEntries(Object.keys(images).map((id) => [id, '']))
+      // ADR-0013: a guest may have changed a shared session's models since this tab last polled.
+      // Without `team` the server keeps the stored model fields, so send them only when this person chose them.
+      if (metadata.shared && cursor.revision && !modelEdits.has(value as Session)) {
+        delete metadata.team
+        delete metadata.roles
+        delete metadata.lead
+        delete metadata.target
+      }
       const next = {
         revision: '',
         messages: messages.length,

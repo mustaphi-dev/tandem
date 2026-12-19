@@ -5,7 +5,7 @@ import { tidyMarkdown } from '../draft-markdown.ts'
 import type { Session } from '../../core/types.ts'
 import type { Store } from '../store.ts'
 import { accessOf } from '../session.ts'
-import { Markdown } from './Transcript'
+import { AIBadge, Markdown } from './Transcript'
 import { Button } from './ui/button'
 import './review.css'
 
@@ -14,7 +14,9 @@ export function Disagreements({ store, items }: { store: Store; items?: string[]
   const view = accessOf(store.session) === 'view'
   return (
     <aside className="disagreements" aria-label="Open disagreements">
-      <h3>Open disagreements</h3>
+      <h3>
+        Open disagreements <AIBadge />
+      </h3>
       <ul>
         {items.map((item) => {
           const body = item.replace(/\s*(?:-\s*){3,}$/, '').trim()

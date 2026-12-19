@@ -56,18 +56,34 @@ export const patchSchema = z.object({
   ),
 })
 export type Patch = z.infer<typeof patchSchema>
+// Also listed in writeRecord's SQL. saveDraft writes these together (server/sharing.ts).
+const modelFields = ['team', 'roles', 'lead', 'target']
 export async function writeRecord(db: Database, user: string, id: string, patch: Patch) {
   const token = crypto.randomUUID(),
     now = Date.now(),
     expected = patch.revision
   const metadata = patch.metadata && JSON.stringify(patch.metadata)
   const match = and(eq(sessions.owner, user), eq(sessions.id, id), eq(sessions.revision, token))
+  // ADR-0013: a save without `team` keeps the stored model fields, read in the same UPDATE.
+  // The patch is spliced in as text. Postgres JSON functions refuse \u0000 and lone surrogate
+  // escapes (\ud800-\udfff), which JSON.stringify writes, so only the stored row is parsed, with
+  // those escapes read as \ufffd. JSON.stringify writes valid pairs as raw UTF-8, never escaped.
+  // The regex does not know about escapes: a model field whose text is a literal backslash and
+  // "u0000" (stored as \\u0000) comes back as the text \ufffd. Not an exact round trip.
+  let update: string | SQL | null = metadata
+  if (patch.metadata && !Object.hasOwn(patch.metadata, 'team')) {
+    const rest = JSON.stringify(
+      Object.fromEntries(Object.entries(patch.metadata).filter(([key]) => !modelFields.includes(key))),
+    )
+    const tail = rest === '{}' ? '}' : ',' + rest.slice(1)
+    update = sql`coalesce((select '{' || string_agg(to_json(key)::text || ':' || value::text, ',') || ${tail} from json_each(regexp_replace(${sessions.metadata}, '\\\\u(0000|[dD][89a-fA-F][0-9a-fA-F]{2})', '\\\\ufffd', 'g')::json) where key in ('team','roles','lead','target')), ${rest})`
+  }
   // The CAS and dependent writes execute in one transaction. The random
   // revision guards every statement, including deletes from a stale tab.
   const first = expected
     ? db.orm
         .update(sessions)
-        .set({ revision: token, metadata, updated: now })
+        .set({ revision: token, metadata: update, updated: now })
         .where(and(eq(sessions.owner, user), eq(sessions.id, id), eq(sessions.revision, expected)))
         .returning({ revision: sessions.revision })
     : db.orm

@@ -219,19 +219,39 @@ export async function appendTurns(
   session: string,
   user: string,
   name: string,
-  messages: { author: string }[],
+  messages: { author: string; manual?: unknown }[],
 ) {
   const role = await roleOf(db, owner, session, user)
   if (role !== 'edit' && role !== 'owner') return role === 'view' ? 'view' : null
-  // A member's own messages always carry their identity, whatever the client sent.
+  const [[record]] = await db.atomic([
+    sql`select metadata from tandem.sessions where owner=${owner} and id=${session} and metadata is not null`,
+  ])
+  const team = record ? (parse(record.metadata) as { team?: unknown }).team : undefined
+  const handles = new Set(
+    (Array.isArray(team) ? team : []).map((agent) => handleKey(agent?.handle)).filter(Boolean),
+  )
+  // ADR-0012: only 'You', a handle in the saved team, or an imported turn is stored.
+  const kept = messages.filter((m) => {
+    if (m.author === 'You' || m.manual === true) return true
+    const key = handleKey(m.author)
+    return !!key && key !== 'you' && handles.has(key)
+  })
+  const skipped = messages.length - kept.length
+  if (skipped) console.warn('Tandem shared turns: skipped', skipped, 'in session', session)
+  // A member's own messages always carry their identity, whatever the client sent. Sources are dropped:
+  // only Tandem's own search may put links under a reply, so a member cannot plant them (ADR 0010).
   const rows = JSON.stringify(
-    messages.map((m) => (m.author === 'You' ? { ...m, by: name, byId: user } : m)),
+    kept.map((m) => ({ ...m, sources: undefined, ...(m.author === 'You' && { by: name, byId: user }) })),
   )
   const [inserted] = await db.atomic([
     sql`insert into tandem.turns(owner,session,id,body) select ${owner}::text,${session}::text,t.value->>'id',t.value::text from json_array_elements(${rows}::json) with ordinality as t(value,n) where exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata is not null) and ${allowed(owner, session, user)} order by t.n on conflict do nothing returning id`,
   ])
-  return inserted.length
+  return { saved: inserted.length, skipped }
 }
+// Case-insensitive over printable ASCII only. Handles are ASCII (src/models.ts:62, sharedHandle in
+// api.ts), and toLowerCase alone would let the Kelvin sign U+212A match "k". Spaces never match.
+const handleKey = (value: unknown) =>
+  typeof value === 'string' && /^[\x21-\x7e]+$/.test(value) ? value.toLowerCase() : ''
 
 export async function access(db: Database, owner: string, session: string, user: string) {
   const [[row]] = await db.atomic([

@@ -17,7 +17,7 @@ import { commitDraft, beginEdit, discardDraft, synthesisState } from '../editor.
 import { SynthesisAction } from './SynthesisAction'
 import { Disagreements, Review, useReview } from './Review'
 import type { Store } from '../store.ts'
-import { Markdown } from './Transcript'
+import { AIBadge, Markdown } from './Transcript'
 import { Button, IconButton } from './ui/button'
 const CodeEditor = lazy(() => import('./CodeEditor'))
 export function DraftPanel({ store }: { store: Store }) {
@@ -188,7 +188,9 @@ export function DraftPanel({ store }: { store: Store }) {
           <Review store={store} />
         ) : generating !== undefined ? (
           <div className="paper prose document">
-            <p role="status">Writing draft…</p>
+            <p role="status">
+              Writing draft… <AIBadge />
+            </p>
             <Markdown text={generating} />
           </div>
         ) : v ? (
@@ -196,6 +198,7 @@ export function DraftPanel({ store }: { store: Store }) {
             {cover}
             <div className="doc-title">
               <small>{v.tag}</small>
+              {v.tag.startsWith('Synthesis') && <AIBadge />}
               {s.guest?.role !== 'view' && (
                 <IconButton label="Edit synthesis" onClick={edit}>
                   <Pencil size={17} />

@@ -4,7 +4,7 @@ import { Check, ChevronDown, ChevronRight } from 'lucide-react'
 import { Dialog } from './ui/dialog'
 import { Button } from './ui/button'
 import { Avatar } from './Avatar'
-import { Markdown } from './Transcript'
+import { AIBadge, Markdown } from './Transcript'
 import type { Store } from '../store.ts'
 import { memberNames } from '../models.ts'
 import { accessOf } from '../session.ts'
@@ -235,6 +235,7 @@ export function Dialogs({ store }: { store: Store }) {
               <details key={v.number}>
                 <summary>
                   <ChevronRight size={15} />v{v.number} · {v.tag}
+                  {v.tag.startsWith('Synthesis') && <AIBadge />}
                   <small>{new Date(v.time).toLocaleDateString()}</small>
                 </summary>
                 <div className="prose">

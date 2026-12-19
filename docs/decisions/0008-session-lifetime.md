@@ -93,10 +93,12 @@ an unexpected token shape must not sign people out.
 
 - It meets the owner's decision with calls the installed client documents, without guessing a
   config key (option 2) or relying on an unverified claim (option 3).
-- `src/main.tsx` refreshes the token every 10 minutes and the token is cached for 12, so the
-  session ends **on the server** within about 12 minutes of reaching 24 hours. The tab shows
-  sign-in at the user's next action that goes through `request()` (`src/openrouter.ts`). A
-  tab opened after 24 hours is signed out on its first `/api` call.
+- `src/main.tsx` refreshes the token every 10 minutes and the token is cached for 12, so an
+  idle tab mints a token, and runs the revoke, about every 20 minutes (sooner when the user
+  acts, because `request()` mints once the cache runs out). The session ends **on the
+  server** within about 20 minutes of reaching 24 hours, and that same refresh shows sign-in
+  in the tab (see Consequences). A tab opened after 24 hours is signed out on its first `/api`
+  call.
 - Using the token's `iat` costs nothing extra: the normal path is still two auth calls (token
   and session list); a third and fourth (revoke, re-mint) happen only when something is stale.
 - The sign-out path already exists: an empty token clears the `tandem_token` cookie, the
@@ -114,13 +116,13 @@ an unexpected token shape must not sign people out.
   alive, unless a Tandem tab of that user runs the revoke first. A server-side cap (option 2)
   closes this; it waits on the owner's answer on #36.
 - Bad, and accepted: one extra `GET /auth/list-sessions` per token refresh.
-- **Known gap: an idle open tab keeps showing the workspace after its session ends.** The
-  10-minute refresh in `src/main.tsx` discards its result, and `Store.poll`
-  (`src/store.ts:320-323`) uses a raw `fetch` that ignores `X-Tandem-Session: ended`. So the
-  workspace stays on screen until the user does something that goes through `request()`.
-  While such a tab shows a shared or guest session, each 4-second poll makes one failing
-  `/auth/token` call and one `401` `/api` call until the reload, because an empty token is not
-  cached. Fixing `Store.poll` is outside #36's files; a follow-up issue tracks it.
+- **An idle open tab shows sign-in once its sign-in has ended** (issue #49). `Store.poll`
+  goes through `request()`, so a `401` with `X-Tandem-Session: ended` reloads the tab to the
+  sign-in page at the next 4-second poll while a shared or guest session is open. The
+  10-minute refresh in `src/main.tsx` reloads the tab when `accessToken()` returns `''`; a
+  network error is ignored and retried at the next refresh. Because the token is cached for
+  12 minutes, an idle tab asks the auth service about every 20 minutes, so it shows sign-in
+  up to about 20 minutes after the sign-in ends. With no backend URL there is no refresh.
 - The age check uses server time (`iat`) and server `createdAt`, so the device clock does
   not matter. A token with no `iat` or an unreadable payload revokes nothing (fails open).
 - **The access token must stay well under 24 hours.** ADR-0007 (PR #35, issue #34) refuses a
@@ -134,7 +136,6 @@ an unexpected token shape must not sign people out.
   - On a preview, decode a real token: confirm `iat` is present (the cap depends on it; with
     no `iat` nothing is revoked) and measure `exp - iat`.
   - Privacy notice (`public/privacy.html`, PR #27 / #20) must say sign-ins last one day.
-  - Make `Store.poll` honour `X-Tandem-Session: ended` (the known gap above).
 
 ## Security and UK compliance impact
 
@@ -152,6 +153,6 @@ time. The privacy notice must state the one-day sign-in (follow-up above).
   a token without `iat` or that cannot be decoded revokes nothing; a failed session list
   revokes nothing; a revoke whose response is lost still returns no token.
 - On a preview: sign in, wait past 24 hours (changing the device clock no longer has any
-  effect), and the next action shows sign-in.
+  effect) with the tab left idle, and the tab shows sign-in within about 20 minutes.
 - Revisit when the owner answers the `amplify.jsonc` question, or if the access-token
   lifetime changes.

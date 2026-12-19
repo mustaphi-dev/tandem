@@ -16,6 +16,7 @@ import { savedCover } from '../core/images.ts'
 import { searchQuery, wantsSources } from '../core/search.ts'
 import { readCommand, snapshot, titleFrom } from './workspace.js'
 import { lookup } from './search.ts'
+import { suggestTitle } from './title.ts'
 import { combineTakeaways } from './editor.ts'
 import { apply, changes, compare } from '../core/review.ts'
 import {
@@ -27,7 +28,7 @@ import {
   selectModels,
 } from './library.js'
 import { member, route, type Range } from './models.ts'
-import { accountModels, complete, request, supportsImages } from './openrouter.ts'
+import { accountModels, complete, request, RequestError, supportsImages } from './openrouter.ts'
 import { applyShared, createWriter, openWorkspace, sharedPath, type SharedData } from './storage.ts'
 import { panelState } from './shortcuts.js'
 import { openImporter } from './imports/dialog.js'
@@ -55,6 +56,10 @@ export function download(data: unknown, name: string) {
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 3000)
 }
+// The token refresh that runs while the workspace is open. accessToken() returns '' once the
+// sign-in has ended (ADR-0008). A thrown error is a network fault: the next refresh retries.
+export const refreshSignIn = (ended: () => void, token = accessToken) =>
+  token().then((value) => void (value || ended()), () => {})
 const compact = () => matchMedia('(max-width:1080px)').matches
 const mobile = () => matchMedia('(max-width:820px)').matches
 export class Store {
@@ -318,16 +323,8 @@ export class Store {
     this.polling = true
     try {
       const path = sharedPath(s.guest?.owner || this.db.user, s.id)
-      const response = await fetch('/api/' + path + '?after=' + (this.remote.get(s.id) ?? 0), {
-        headers: { Authorization: 'Bearer ' + (await accessToken()) },
-        cache: 'no-store',
-      })
-      if (response.status === 404 && s.guest) {
-        this.forget(s)
-        if (this.db.active === s.id) this.reopen()
-        return this.toast(s.guest.name + ' stopped sharing “' + s.title + '”')
-      }
-      if (!response.ok) return
+      // request() shows sign-in when the server says the sign-in ended (ADR-0008).
+      const response = await request(path + '?after=' + (this.remote.get(s.id) ?? 0))
       const data: SharedData = await response.json()
       this.remote.set(s.id, data.total)
       const known = new Set(s.messages.map((m) => m.id))
@@ -339,7 +336,12 @@ export class Store {
       }
       applyShared(s, data, { pending: this.writer.pending(), keepModels: this.writer.modelsPending(s) })
       this.refresh()
-    } catch {
+    } catch (e) {
+      if (e instanceof RequestError && e.status === 404 && s.guest) {
+        this.forget(s)
+        if (this.db.active === s.id) this.reopen()
+        return this.toast(s.guest.name + ' stopped sharing “' + s.title + '”')
+      }
       // A missed poll is retried on the next tick.
     } finally {
       this.polling = false
@@ -590,8 +592,13 @@ export class Store {
         this.toast('Search is unavailable, so this reply has no links.')
       }
     }
-    if (s.title === 'New session')
-      s.title = titleFrom(user.text ? user.request : user.attachments?.[0]?.name || user.request)
+    const subject = (user.text ? user.request : user.attachments?.[0]?.name || user.request) || ''
+    // The word-trimmed title shows at once. A model title replaces it later, unless the user renamed it.
+    let fallback = ''
+    if (s.title === 'New session') {
+      s.title = titleFrom(subject)
+      if (!s.guest) fallback = s.title
+    }
     s.messages.push(user)
     s.updated = Date.now()
     s.input = ''
@@ -612,6 +619,15 @@ export class Store {
             s.messages.push(event.done)
             s.updated = Date.now()
             this.save(s)
+            if (fallback && !event.done.error) {
+              const expected = fallback
+              fallback = ''
+              void suggestTitle(event.agent, subject, event.done.text).then((title) => {
+                if (!title || s.title !== expected || !this.db.sessions.includes(s)) return
+                s.title = title
+                this.save(s)
+              })
+            }
           } else {
             const started = !run.steps.has(event.index)
             run.steps.set(event.index, event)
