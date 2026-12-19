@@ -283,9 +283,12 @@ test('hostile authors are skipped, and a skipped batch still answers 200', async
   assert.deepEqual(await ids(ada), ['t1'])
   // A truthy manual flag that is not the boolean true does not count as imported.
   const fake = await call(bea, 'POST', 'shared/ada/s1/turns', {
-    messages: [{ ...turn('m1', 'Sarah'), manual: 'true' }],
+    messages: [
+      { ...turn('m1', 'Sarah'), manual: 'true' },
+      { ...turn('m2', 'Sarah'), manual: 1 },
+    ],
   })
-  assert.deepEqual(await fake.json(), { saved: true, skipped: 1 })
+  assert.deepEqual(await fake.json(), { saved: true, skipped: 2 })
 })
 
 test('turns rewritten to "Former member" still load, and the name cannot be claimed by a new turn', async (t) => {
@@ -385,4 +388,43 @@ test('a draft the server refuses does not hold back a guest’s turns', async (t
   assert.equal(reports.length, 1)
   assert.notEqual(reports[0], '')
   assert.equal(writer.pending(), true)
+})
+
+test('a draft that fails for a passing reason is retried before the turns, so the new model’s reply is kept', async (t) => {
+  const { ada, bea, turn } = await setup()
+  await call(bea, 'POST', 'join', { token: await share(ada), name: 'Bea' })
+  let busy = true
+  t.mock.method(globalThis, 'fetch', async (path, init) => {
+    if (busy && path.endsWith('/draft')) {
+      busy = false
+      return Response.json({ error: 'busy' }, { status: 503 })
+    }
+    return api.request(path, init, bea)
+  })
+  const reports = []
+  const writer = createWriter(
+    [{ id: 's1', revision: '', metadata: {}, messages: [turn('t1')], versions: [] }],
+    (message) => reports.push(message),
+  )
+  writer.name('Bea')
+  const session = {
+    id: 's1',
+    guest: { owner: 'ada', name: 'Ada Lovelace', role: 'edit' },
+    messages: [turn('t1'), turn('ask'), turn('reply', 'Kimi')],
+    versions: [],
+    team: [
+      { family: 'GPT', handle: 'GPT' },
+      { family: 'Kimi', handle: 'Kimi', accountId: 'tandem' },
+    ],
+    roles: {},
+    lead: 'GPT',
+  }
+  writer.modelsChanged(session)
+  writer.session(session)
+  await writer.flush()
+  assert.deepEqual(await ids(ada), ['t1'])
+  assert.equal(writer.pending(), true)
+  await writer.flush()
+  assert.deepEqual(reports, ['busy', ''])
+  assert.deepEqual(await ids(ada), ['t1', 'ask', 'reply'])
 })
