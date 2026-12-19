@@ -29,10 +29,10 @@ const shareNames={GPT:'ChatGPT',Claude:'Claude'};
 // Share pages are never fetched: the providers' terms forbid automated access.
 // `ready` gates Review messages until real text, not just a link, is pasted.
 export function shareGuide(info,text=''){
-  const name=shareNames[info.provider],pasted=text.trim();
+  const name=shareNames[info.provider]||info.provider,pasted=text.trim();
   return {name,
     lead:`${name} doesn't let other apps read shared chats, so copy the messages yourself.`,
-    privacy:`Tandem doesn't contact ${name}. Selected messages are saved to your workspace.`,
+    privacy:"Tandem doesn't open this link. Selected messages are saved to your workspace.",
     ready:!!pasted&&!/^https?:\/\/\S+$/i.test(pasted)};
 }
 async function readLimited(stream,limit){

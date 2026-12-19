@@ -110,11 +110,11 @@ export function openImporter({icon,active,available=active.team,preferNew,commit
     $('#import-submit').disabled=shared&&!guide.ready;
     if(!shared){box.innerHTML='';note.textContent=fileNote;return;}
     note.textContent=guide.privacy;
-    box.innerHTML=`<p>${esc(guide.lead)}</p>
+    box.innerHTML=`<p id="share-lead">${esc(guide.lead)}</p>
       <ol>
         <li><a class="bordered" href="${esc(info.url)}" target="_blank" rel="noopener noreferrer">Open the shared chat${icon('ExternalLink',14)}<span class="sr-only"> (opens in a new tab)</span></a></li>
         <li>Select and copy the messages</li>
-        <li><label for="shared-text">Paste them here</label><textarea id="shared-text" rows="5" placeholder="Paste the messages from ${esc(guide.name)}">${esc(sharedText)}</textarea></li>
+        <li><label for="shared-text">Paste them here</label><textarea id="shared-text" rows="5" aria-describedby="share-lead">${esc(sharedText)}</textarea></li>
       </ol>`;
     $('#shared-text').oninput=e=>{
       sharedText=e.target.value;fail('');

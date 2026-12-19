@@ -237,8 +237,10 @@ test('Share links are classified per provider and ask for a copy and paste', () 
     const guide = shareGuide(info)
     assert.equal(guide.name, name)
     assert.equal(guide.lead, `${name} doesn't let other apps read shared chats, so copy the messages yourself.`)
-    assert.match(guide.privacy, new RegExp(`^Tandem doesn't contact ${name}\\.`))
+    assert.equal(guide.privacy, "Tandem doesn't open this link. Selected messages are saved to your workspace.")
   }
+  assert.equal(shareGuide({ provider: 'Gemini' }).name, 'Gemini')
+  assert.doesNotMatch(shareGuide({ provider: 'Gemini' }).lead, /undefined/)
 })
 test('Review stays disabled until share messages are pasted', () => {
   const info = linkInfo('https://claude.ai/share/01234567-abcd')
