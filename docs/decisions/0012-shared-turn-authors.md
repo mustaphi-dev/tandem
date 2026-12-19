@@ -59,11 +59,14 @@ The route answers `200 { saved: true, skipped: <n> }`. A skipped turn never caus
 log line records the count and the session id, never the author or the text.
 
 The guest sync posts `/draft` (which carries the team when models changed) before `/turns`, so a
-model added in the same sync is in the saved team before its first reply arrives. If the server
-refuses the draft, the turns are still posted, and the draft error is then reported and the
-session requeued as before. Without this, one refused draft would stop all of a guest's turns:
-the owner's own save has no brief limit, the shared draft route allows 8000 characters
-(`server/api.ts`, `draftFields`), and the guest re-sends the brief on every sync.
+model added in the same sync is in the saved team before its first reply arrives. If the draft
+fails for a passing reason (network error, 502/503/504 or any status other than 400), the sync
+stops before the turns, requeues and reports, so the retry still sends the draft first. Only when
+the server refuses the draft with 400, which will repeat on every retry, are the turns posted
+anyway, and the draft error is then reported and the session requeued. Without that, one refused
+draft would stop all of a guest's turns: the owner's own save has no brief limit, the shared
+draft route allows 8000 characters (`server/api.ts`, `draftFields`), and the guest re-sends the
+brief on every sync.
 
 How each hostile author is decided (tests in `tests/sharing.test.mjs`):
 
@@ -110,15 +113,29 @@ only new writes. Reads (`readShared`) are unchanged, so sessions that hold such 
   - If a guest removes a model from the team in the same sync as that model's reply (the writer
     batches saves for 350 ms, or longer while offline), the draft now saves the smaller team
     first and the reply is skipped on the server. The guest still sees it until they reload. The
-    same happens if the owner removes the model while the guest is asking it. Before this change
-    the reverse case lost data: a model added and asked in one sync. Adding and asking is the
-    common path.
-  - If the draft is refused in the same sync that adds a model, that model's reply is skipped.
-    That was already the case before this change, when turns went first.
+    same happens if the owner removes the model while the guest is asking it. With the allow-list
+    and the old turns-first order, the reverse case would lose replies instead: a model added and
+    asked in one sync. Adding and asking is the common path, so the draft goes first. Before this
+    ADR no turn was ever skipped.
+  - If the draft is refused with 400, a model added in that sync is not saved, so its replies are
+    skipped for as long as the draft is refused. A passing draft failure does not cause this: it
+    requeues before the turns are sent.
+  - The owner's routine save can drop a model a guest just added, and that model's reply is then
+    skipped. `saveDraft` updates `metadata` without changing `revision` (`server/sharing.ts:204`),
+    so the owner's next `PUT /api/records/:id` passes its revision check
+    (`server/database.ts:62-72`) and writes the owner's whole local metadata. Its team is stale
+    until the owner's 4-second poll picks up the guest's change, and the owner saves on every
+    composer keystroke (350 ms debounce). So this is the likeliest way to lose a reply under this
+    ADR. The lost team update existed before; what is new is that the reply is now skipped too.
+    The skip log line will show it. A follow-up issue will fix it, either by making the owner's
+    write merge the team or by making `saveDraft` change the revision. It is not fixed here.
   - The guest's browser does not show a skipped count. It is in the response and the server log.
 - Follow-up work:
   - Other turn fields a member can still set freely through `.passthrough()`: `live`, `role`,
     `request`, `error`, `takeaway`, `by`/`byId` on non-`You` turns. Each needs its own issue.
+  - The stale owner save above: merge the team on the owner's write, or bump the revision in
+    `saveDraft`.
+  - The brief limit mismatch: the owner's save has no limit on `brief`, `/draft` caps it at 8000.
   - If the skipped-on-removal case shows up in the log, post the turns before and after the
     draft, or keep removed handles allowed for a short time.
 
@@ -132,7 +149,8 @@ PR for #70.
 ## How we will know it was right
 
 `tests/sharing.test.mjs` covers each row of the table above, the guest add-and-ask sync, and a
-refused draft that must not hold back turns.
+refused (400) draft that must not hold back turns, and a 503 draft that must requeue before the
+turns so the new model's reply is kept.
 Watch the server log for `Tandem shared turns: skipped`. Real clients should almost never cause
 it, so a steady count means either an attack or the removal case above. Revisit if option 3
 (server-recorded replies) is built.
