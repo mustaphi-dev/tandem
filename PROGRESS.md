@@ -119,3 +119,10 @@ Format:
 - Next: review; owner accepts ADR-0009 and sets `TANDEM_EMAIL_HASH_KEY`; #29 and #25 follow-ups listed in the ADR.
 - Problems seen (for the improver): the repo has no prettier config, so a bare `npx prettier --write` reformats files to a style the code does not use.
 
+## 2026-12-19 18:39 UTC | builder | issue #42 | done
+- Did: PR #85 review fixes. ADR-0009 key setup now saves the key in a password manager first and sets it with `printf %s` (secrets can't be read back), the same value goes to the #30 Lambda, and the production key waits for the privacy notice (#27). `server/deletion.ts` trims the key where it's read, skips `getUser` when there is no key, applies NFC, and keeps a local part that starts with `+` whole. `holds.since` defaults to the UTC date.
+- Verified (command and result): `npm test` 239/239 pass; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed. Mutations each fail tests: key not trimmed (4), `getUser` before the key check (4), no NFC (1), leading `+` collapses (1).
+- Not verified: whether `var set --secret` strips a newline from stdin (the trim makes it not matter); the deployed `get-user` answer for a missing user; real Postgres.
+- Next: re-review; owner's written acceptance of the production-key ordering on PR #85.
+- Problems seen (for the improver): none new.
+

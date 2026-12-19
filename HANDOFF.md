@@ -1,11 +1,11 @@
 # Handoff: issue #42
 
 Branch: `agent/42-deletion-record`
-Last updated: 2026-12-19 18:15 UTC by builder (Claude Code)
+Last updated: 2026-12-19 18:39 UTC by builder (Claude Code)
 
 ## State
 
-done (PR open, awaiting review and the owner's acceptance of ADR-0009)
+done (PR #85 review fixes pushed; awaiting re-review and the owner's written acceptance of the production-key ordering)
 
 ## Done so far
 
@@ -14,14 +14,18 @@ done (PR open, awaiting review and the owner's acceptance of ADR-0009)
 - `server/deletion.ts`: `emailHash`, `getUser` before deleting, the record insert as the first
   statement of the deletion transaction, `skipHeld` / `'held'`, `purgeDeletionRecords`, and
   `node server/deletion.ts hash <email>`.
-- `tests/deletion-record.test.mjs` (18 tests); `tests/account-deletion.test.mjs` fake admin has
+- PR #85 review fixes: key trimmed where read; no `getUser` without a key; NFC and leading-`+`
+  normalisation; `holds.since` in UTC; ADR key setup saves the key first and sets it with
+  `printf %s`; the production key waits for the privacy notice.
+- `tests/deletion-record.test.mjs` (15 tests, 21 with subtests); `tests/account-deletion.test.mjs` fake admin has
   `getUser`, the real-admin test checks both signed requests.
 - `docs/decisions/0009-deletion-record.md`.
 
 ## Next steps, in order
 
 1. Review the PR.
-2. Owner: accept ADR-0009; set `TANDEM_EMAIL_HASH_KEY` per environment (commands in the ADR).
+2. Owner: accept ADR-0009 and, in writing on PR #85, that the production key is not set until
+   the notice (#20 / PR #27) is live; save and set the key per the ADR.
 3. #29 calls `purgeDeletionRecords` and passes `{ skipHeld: true }`; #25 adds a timeout to the
    admin calls and maps a thrown `deleteAccount` to a 500.
 4. Rebuild `docs/INTERVIEW.md` once ADR-0009 is accepted (outside this issue's file list).
