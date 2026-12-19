@@ -63,3 +63,11 @@ Format:
 - Not verified: deployed JWT lifetime; real Postgres.
 - Next: coordinator re-review; owner accepts ADR-0007.
 - Problems seen (for the improver): the ADR promised a retry the middleware refuses; when a check sits in front of every route, the ADR should name which routes must stay reachable.
+
+## 2026-12-19 15:25 UTC | builder | issue #60 | done
+- Did: visible "AI" label (screen readers read "AI model") on every model reply and on the streaming reply. Own, invited and imported messages get none. One sentence added to `instruction.reply`. One CSS rule using `--ink` and `--muted`. New `tests/ai-disclosure.test.mjs`.
+- Verified (command and result): `npm test` 199 pass 0 fail; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` exit 0. Seven mutations (label removed from Message, label on human messages, label removed from LiveReply, prompt line removed, line added to synthesis, sr text removed, visible text not aria-hidden) each fail a test. Contrast computed for light and dark.
+- Not verified: the live app (needs Docker and AWS sign-in); screenshots are of server-rendered markup with the app CSS. A real screen reader was not run. Whether models obey the new prompt line.
+- Next: review; #47 rebases on this.
+- Problems seen (for the improver): a mutation loop that restores with `git checkout -- <dir>` wipes uncommitted work, so commit before mutating. testing-strategy says not to assert on class names, but `sr-only` is what makes text screen-reader-only, so the test asserts on it.
+
