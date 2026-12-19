@@ -1,11 +1,11 @@
 # Handoff: issue #36
 
 Branch: `agent/36-session-lifetime`
-Last updated: 2026-12-19 14:26 UTC by builder (Claude Code)
+Last updated: 2026-12-19 14:36 UTC by builder (Claude Code)
 
 ## State
 
-done (PR #38: review 6424165182 addressed, waiting for re-review)
+done (PR #38 approved; merged origin/main e7c1848, waiting for owner)
 
 ## Done so far
 
@@ -24,7 +24,7 @@ done (PR #38: review 6424165182 addressed, waiting for re-review)
 1. Review of the PR.
 2. Owner: answer on #36 whether `backend.auth.session.expiresIn` / `disableSessionRefresh` is a
    supported `amplify.jsonc` key. If yes, a follow-up adds the server-side cap.
-3. On a preview: sign in, decode `tandem_token`, record `exp - iat`; check `listSessions`
+3. On a preview: sign in, decode `tandem_token`, confirm `iat` is present, record `exp - iat`; check `listSessions`
    returns `createdAt` and that revoking the current session shows the sign-in page.
 4. Follow-up issue (coordinator): make `Store.poll` honour `X-Tandem-Session: ended`.
 5. Privacy notice line "sign-ins last one day" (PR #27 / #20).

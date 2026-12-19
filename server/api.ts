@@ -23,6 +23,7 @@ import {
 import { BUDGET } from '../core/prompt.ts'
 import { model, modelList, record, relay, usage, usageHistory } from './bedrock.ts'
 import { searchWeb } from './search.ts'
+import { isDeleted } from './tombstone.ts'
 import { builtin as included } from '../core/types.ts'
 // Replies on the included account run on this deployment's Bedrock access within a daily allowance.
 const builtin = included.id
@@ -68,6 +69,8 @@ api.use('*', async (c, next) => {
   c.header('Cache-Control', 'no-store')
   c.header('Referrer-Policy', 'no-referrer')
   if (!c.env.owner) return sessionEnded()
+  // A deleted account's token stays valid until it expires; refuse it on every route.
+  if (await isDeleted(c.env.db, c.env.owner, Date.now())) return sessionEnded()
   if (rejectedOrigin(c.req.raw.headers, c.req.method, c.req.url))
     return c.json({ error: 'Invalid origin.' }, 403)
   await next()

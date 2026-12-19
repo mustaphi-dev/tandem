@@ -131,7 +131,8 @@ an unexpected token shape must not sign people out.
 - Follow-up work:
   - Owner: confirm whether `backend.auth.session.expiresIn` (and `disableSessionRefresh`) is
     supported. If yes, a one-line `amplify.jsonc` change adds the server-side cap.
-  - Measure `exp - iat` on a real token from a preview.
+  - On a preview, decode a real token: confirm `iat` is present (the cap depends on it; with
+    no `iat` nothing is revoked) and measure `exp - iat`.
   - Privacy notice (`public/privacy.html`, PR #27 / #20) must say sign-ins last one day.
   - Make `Store.poll` honour `X-Tandem-Session: ended` (the known gap above).
 
