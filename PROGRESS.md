@@ -63,3 +63,11 @@ Format:
 - Not verified: deployed JWT lifetime; real Postgres.
 - Next: coordinator re-review; owner accepts ADR-0007.
 - Problems seen (for the improver): the ADR promised a retry the middleware refuses; when a check sits in front of every route, the ADR should name which routes must stay reachable.
+
+## 2026-12-19 15:56 UTC | builder | issue #70 | done
+- Did: `appendTurns` stores a shared turn only as `You` (stamped), `manual: true`, or an exact-apart-from-ASCII-case team handle; skips the rest and returns `skipped`. Route answers 200 `{ saved, skipped }`. Guest sync posts `/draft` before `/turns`, and a refused draft no longer blocks turns. ADR-0012 (proposed). 5 new tests.
+- Verified (command and result): `npm test` 200 pass 0 fail; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` "ADR check passed". 10 mutations each fail at least one test (list in the PR).
+- Not verified: real Postgres (PGlite only); a real browser sync; CI at time of writing.
+- Next: review; owner accepts ADR-0012, then rebuild `docs/INTERVIEW.md`; follow-up issues for other forgeable turn fields.
+- Problems seen (for the improver): the issue said "order only" for `src/storage.ts`, but strict draft-first would let one refused draft (owner brief over 8000 chars, which the owner's own save allows) block all guest turns. Planners should check what can make the first request in a reordered pair fail.
+
