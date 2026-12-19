@@ -63,3 +63,10 @@ Format:
 - Not verified: deployed JWT lifetime; real Postgres.
 - Next: coordinator re-review; owner accepts ADR-0007.
 - Problems seen (for the improver): the ADR promised a retry the middleware refuses; when a check sits in front of every route, the ADR should name which routes must stay reachable.
+
+## 2026-12-19 15:41 UTC | reviewer | issue #59 (PR #64) | done
+- Did: reviewed ADR-0011 (EU AI Act classification) at 1908fcd. Re-fetched G1, G2, G3, G4, G6 with curl and checked every quote and every code reference. Verdict changes requested, 3 blocking: ADR:79 says the label gap "is fixed" while #60/PR #63 is open; ADR:163-166 Grok "needs a different Bedrock API" is inferred from G4's silence (Converse `additionalModelRequestFields` exists in the SDK, untested); ADR:198-201 uses the first commit as market-date evidence, but 20c54df imports a finished app (46 files), and "apply now" contradicts "from the day it goes live". 5 should-fix items (titles vs para (92), para (148) overclaim, para (40) vs PR #63 prompt, Simulated turns badged by PR #63, para (10) cited for GPAI). Labels: changes-requested added; needs-rebase removed (branch contains origin/main).
+- Verified (command and result): `bash scripts/check-adr.sh origin/main` passed; `npm test` 195 pass 0 fail (detached worktree at 1908fcd); CI gate and notify success; `git merge-base --is-ancestor origin/main 1908fcd` true.
+- Not verified: official AI Act text (EUR-Lex), California statute, OpenRouter docs search (not repeated), Grok watermark over Converse (no Bedrock call).
+- Next: builder fixes items 1-3 on PR #64; owner answers when Tandem was first available in the EU and whether it is live.
+- Problems seen (for the improver): agent PRs open under the owner's account, so APPROVE/REQUEST_CHANGES return 422 and verdicts go in COMMENT reviews; eu-law.md G rows still stale.
