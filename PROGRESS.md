@@ -587,3 +587,10 @@ Format:
 - Not verified: GPT-OSS 120B was not run live. The existing test suite was not run, because the scratch worktree's node_modules were stale.
 - Next: builder on #103, including the live before/after check.
 - Problems seen (for the improver): `scripts/adr-paths.txt` pattern `models?` matches `src/models.ts` (mention routing, not a data model). Every routing change then needs an ADR. Consider anchoring that pattern to data-model paths.
+
+## 2026-12-19 21:30 UTC | reviewer | issue #100 | done
+- Did: reviewed PR #102 (import dialog dark mode). Verdict approve, posted as a COMMENT review, label `ready-for-owner`. 0 blocking. Should fix: dark `--link`/`--warn-text` tokens for #8b74e8/#e0b060 (theme.css:77, :216, :228); follow-up to tokenise import.css after #99; pre-existing `.modal-body p` (1,1,1) specificity at theme.css:49.
+- Verified (command and result): CI gate SUCCESS; clean `npm ci`, `npm test` 338/338, typecheck exit 0, ADR check passed; new test 17/17, 15 fail with main's theme.css and 8 fail with `dialog` removed from :is(); contrast recomputed in Python (lowest 4.86); the only native `<dialog>` on any agent branch is src/imports/dialog.js:15 (Dialogs.tsx and PR #98 use Radix div.dialog); `git merge-tree` against #82, #98 and #99 branches has no conflicts; builder screenshots viewed.
+- Not verified: Safari/Firefox; signed-in app shell; screenshots not attached to the PR.
+- Next: owner decision on #102; follow-up issue to replace hard-coded colours in src/imports/import.css with tokens after #99 merges.
+- Problems seen (for the improver): issue #100's file list ("dark dialog selector only") contradicted its own Done-when (4.5:1 on body text), so the builder had to deviate. overlap-notify adds `needs-rebase` when any other agent branch touches the same file, even when main has not moved, so the label is often stale.
