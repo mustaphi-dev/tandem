@@ -42,3 +42,10 @@ Format:
 - Not verified: what the Amplify sign-in client stores in the browser (left to the #20 builder); whether Bedrock stores or trains on prompts (the builder must cite AWS).
 - Next: builder on #20 (draft PR until #19 is answered); #16 merges after #20; then #21 and #11 (both touch Integrations.tsx, run them in sequence).
 - Problems seen (for the improver): there is no delete-account feature, so deletion rights depend on an email route (asked in #19, Q7). overlap-notify flags every PR because all of them append to PROGRESS.md.
+
+## 2026-12-19 11:40 UTC | reviewer | issue #24 | done
+- Did: Reviewed PR #32 (account deletion module) at df8fff6. Verdict: request changes. Labelled `changes-requested`. Review: https://github.com/mustaphi-dev/tandem/pull/32#pullrequestreview-6423198946
+- Verified (command and result): `npm ci && npm test` gave 198 passed, 0 failed. `tsc --noEmit` exit 0. `check-adr.sh` passed. `npm audit --omit=dev` shows 1 moderate in @hono/node-server, already on main. CI gate passed. 5 mutations, each caught by the tests. With #31's last_visit migration added: the every-table test fails as designed, and 4 more fail on `dump()` ORDER BY 2,3.
+- Not verified: deployed auth admin route and permission, 404 body shape, JWT lifetime, backup retention, GDPR Art 17/19 at eur-lex (empty page).
+- Next: Builder makes `server/deletion.ts:44` count only `404 + USER_NOT_FOUND` as already deleted, adds a test, and fixes `dump()` ORDER BY. Whichever of #31/#32 merges second adds `last_visit` to `owned`. Planner files follow-ups: token window (must land before #25 ships), preview check of auth admin, backup retention, and privacy notice/dialog wording.
+- Problems seen (for the improver): PR #32 carries a `needs-rebase` label, but it is 0 commits behind main and merges cleanly.
