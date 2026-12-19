@@ -1,11 +1,11 @@
 # Handoff: issue #34
 
 Branch: `agent/34-deletion-tombstone`
-Last updated: 2026-12-19 14:05 UTC by builder (Claude Code)
+Last updated: 2026-12-19 14:30 UTC by builder (Claude Code)
 
 ## State
 
-done. Ready for review.
+done. Ready for review; `changes-requested` stays on until the coordinator re-reviews.
 
 ## Done so far
 
@@ -19,6 +19,8 @@ done. Ready for review.
 
 - `tests/drive.test.mjs:19`: the fake env is now `{ owner, db: { atomic: async () => [[]] } }` (approved on #34, 2026-12-19). `npm test` 195/195.
 - ADR-0007 now says plainly that the 24 h window assumes the access token lives well under 24 h. The owner's "sign-ins should last for a day" (2026-12-19) is the login session, not the token; a separate planner issue covers it. Any token-lifetime change must revisit ADR-0007.
+
+- Review fixes (PR #35 review 6424132544), docs only: ADR-0007 now records the exact `DELETE /api/account` exemption that #25 adds (option a), that `deleteAccount` must never delete from `deleted_users` and #35 merges before #32, the corrected cost and failure text for `/api/search` and `/api/drive`, and the token-lifetime paragraph moved into Context. PR body rewritten for the current head.
 
 ## Next steps, in order
 

@@ -33,6 +33,11 @@ So **the deployed lifetime is unknown**. 15 minutes is the library default and w
 assumes. To check it, sign in on a preview, decode the token from `tandem_token`, and read
 `exp - iat`.
 
+**This window assumes the access token lives well under 24 hours.** The owner's decision of
+2026-12-19 that sign-ins last a day is about the login session, not the access token; the
+access token stays at about 15 minutes. Any change to the access token's lifetime has to
+revisit the 24-hour window here.
+
 System-design problems in play:
 
 - 5, reliability across two systems: the database and the auth service are deleted in
@@ -50,11 +55,6 @@ Not in play: read or write volume, real-time, search.
 | Ask the auth service on every request (`getUser`) | Yes | A network call on every request | Rejected: latency, cost, and an outage of the auth service would take down the API |
 | Do nothing | No | Nothing | Rejected: the PR #32 review blocks #25 without a fix |
 
-**This window assumes the access token lives well under 24 hours.** The owner's decision of
-2026-12-19 that sign-ins last a day is about the login session, not the access token; the
-access token stays at about 15 minutes. Any change to the access token's lifetime has to
-revisit the 24-hour window here.
-
 ## Decision
 
 A table `tandem.deleted_users (owner text primary key, deleted bigint not null)` with RLS on.
@@ -65,21 +65,34 @@ requests do not trigger a lookup.
 
 **Order #25 must use:** `markDeleted` first, then `deleteAccount` (data, then the auth user).
 
+**One exemption, added by #25:** the check skips exactly `DELETE /api/account`, matching the
+method and the full path, not a prefix. Without it, a retry of the delete after `auth_failed`
+would get the 401 and never reach the handler. The exemption is safe because `deleteAccount`
+can run twice and touches only the caller's own rows. This PR does not add the exemption,
+because the route does not exist yet; #25 owns `server/api.ts` for that change (decision
+recorded on #25, 2026-12-19, from the PR #35 review, finding 1).
+
+**`deleteAccount` must never delete from `deleted_users`.** The tombstone has to survive the
+deletion it protects.
+
 ## Why
 
-- **Tombstone first.** Once the row exists, no request from that `sub` reaches a handler, so
-  nothing can be written back while data is being deleted. If `deleteAccount` then fails, the
-  user can't use the API for 24 hours, but their data is still there. Retrying #25 is safe
-  because `markDeleted` can run twice.
+- **Tombstone first.** Once the row exists, no request from that `sub` reaches a handler other
+  than `DELETE /api/account`, so nothing can be written back while data is being deleted. If
+  `deleteAccount` then fails, the user can't use the rest of the API for 24 hours, but they
+  can retry the delete through the exemption. A retry is safe because `markDeleted` and
+  `deleteAccount` can both run twice.
 - **24 hours.** The tombstone only has to outlive any token issued before deletion. That is
   15 minutes by the library default, and the deployed value is unknown (see Context). 24 hours
   is 96 times the default, so a deployment configured for up to a day is still covered. Once
   every token issued before deletion has expired, a tombstone protects nothing, so keeping it
   longer would hold a user id for no purpose (storage limitation, see below). Tokens can't be
   issued after the auth user is deleted, so later tokens are not a risk. One exception: if the
-  auth step fails, #25 returns `auth_failed` and the user retries. The retry calls
-  `markDeleted` again, and the window restarts from the retry (`greatest(...)` never shortens
-  it).
+  auth step fails, #25 returns `auth_failed`, and the auth user and its tokens still exist.
+  The user retries `DELETE /api/account`, which reaches the handler only through the
+  exemption above. The retry calls `markDeleted` again, and the window restarts from the
+  retry (`greatest(...)` never shortens it). Without that exemption the retry is refused, so
+  #25 must add it.
 - **`greatest(old, new)` on conflict.** A second `markDeleted` with an older `now` (clock skew
   between servers) can't shorten the window.
 - **Fail closed.** If the lookup throws, the error reaches the existing `api.onError` and the
@@ -91,8 +104,9 @@ requests do not trigger a lookup.
 
 - **Per signed-in `/api` request:** one indexed primary-key lookup on `deleted_users`, through
   the existing `db.atomic`. On Postgres (`server/postgres.ts`) that is a pool checkout plus
-  `begin`, the `select`, and `commit`: three round trips on a connection already open to the
-  database the request uses anyway. There is no new service and no new network destination.
+  `begin`, the `select`, and `commit`: three round trips. Most routes use the database
+  anyway. `POST /api/search` and `POST /api/drive` did not use it before; they now need a pool
+  connection for the lookup. There is no new service and no new network destination.
 - **Table size:** one row per account deleted in the last day, plus older rows until #29
   purges them. The lookup stays an index probe at any size.
 - **Deferred:** folding the lookup into a single round trip, or into the route's own
@@ -104,15 +118,22 @@ requests do not trigger a lookup.
 - Good: no write can recreate rows for a deleted account. Reads stop too, so another tab can't
   show the deleted workspace.
 - Good: the check covers every current and future route under `/api`, because it lives in the
-  shared middleware.
+  shared middleware. The one exemption, `DELETE /api/account`, comes with #25.
 - Bad, and accepted: every signed-in request pays for the lookup above.
-- Bad, and accepted: if the database is down, every request already fails. This check adds no
-  new failure mode.
+- Bad, and accepted: if the database is down, signed-in requests to `POST /api/search` and
+  `POST /api/drive` now fail with a 500, where before they did not touch the database. That is
+  intended: they fail closed rather than serve a possibly deleted account. Every other route
+  already failed when the database was down.
 - Bad, and accepted: rows older than 24 hours stay in the table until #29 adds a purge. They
   are ignored by the check, hold only a random id, and are not served anywhere.
 - Follow-up work:
   - #25 calls `markDeleted` before `deleteAccount` and tests that a second request with the
-    same token gets a 401.
+    same token gets a 401 on every other route. It adds the exact `DELETE /api/account`
+    exemption and tests that a tombstoned owner can still call it and get a 204.
+  - `deleteAccount` must never delete from `deleted_users`. Merge #35 before #32. After that,
+    #32 gets a follow-up in `tests/account-deletion.test.mjs`: leave `deleted_users` out of the
+    every-owner-table check, and test that `deleteAccount` leaves the tombstone in place
+    (comment on #32, 2026-12-19). `server/deletion.ts` must not add `deleted_users` to `owned`.
   - #29 adds `delete from tandem.deleted_users where deleted < now - 24h` to the retention
     sweep.
   - Confirm the deployed JWT lifetime (`exp - iat`) on a preview. Revisit 24 hours if it is
@@ -152,6 +173,7 @@ requests do not trigger a lookup.
   - a failed lookup gives a 500;
   - signed-out requests make no lookup.
 - Removing the middleware check fails the tests.
-- After #25 ships, its route test shows a second request with the same token gets a 401.
+- After #25 ships, its route test shows a second request with the same token gets a 401, and
+  a retried `DELETE /api/account` still reaches the handler.
 - Revisit if the measured token lifetime is longer than about 12 hours, or if the lookup shows
   up in latency traces.

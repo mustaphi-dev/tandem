@@ -56,3 +56,10 @@ Format:
 - Not verified: deployed JWT lifetime (library default 15m); real Postgres (PGlite only).
 - Next: review PR #35; owner accepts ADR-0007.
 - Problems seen (for the improver): none new.
+
+## 2026-12-19 14:30 UTC | builder | issue #34 | done
+- Did: docs-only fixes from the PR #35 review: ADR-0007 records #25's exact `DELETE /api/account` exemption (retry after `auth_failed`), that `deleteAccount` never deletes `deleted_users` and #35 merges before #32, the corrected `/api/search` and `/api/drive` cost and failure text, and the token-lifetime paragraph moved into Context. Rewrote the PR body. No code changed.
+- Verified (command and result): `npm test` 195 pass 0 fail; `bash scripts/check-adr.sh origin/main` "ADR check passed".
+- Not verified: deployed JWT lifetime; real Postgres.
+- Next: coordinator re-review; owner accepts ADR-0007.
+- Problems seen (for the improver): the ADR promised a retry the middleware refuses; when a check sits in front of every route, the ADR should name which routes must stay reachable.
