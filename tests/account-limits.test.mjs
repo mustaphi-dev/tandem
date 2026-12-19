@@ -93,12 +93,12 @@ test('another user or an unknown id gets 404 and OpenRouter is not called', asyn
   assert.equal(calls.length, 0)
 })
 
-test('OpenRouter 401 unlinks only that account and returns 401', async (t) => {
+test('OpenRouter 401 returns 401 and leaves the stored key in place', async (t) => {
   const { get, db, secret } = await setup(t, () => new Response('', { status: 401 }))
   const res = await get('work')
   assert.equal(res.status, 401)
   assert.doesNotMatch(await res.text(), /key-work/)
-  assert.equal(await loadKey(db, 'alice', 'work', secret), undefined)
+  assert.equal((await loadKey(db, 'alice', 'work', secret))?.value, 'key-work')
   assert.ok(await loadKey(db, 'alice', 'home', secret))
 })
 

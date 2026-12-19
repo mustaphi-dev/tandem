@@ -1,7 +1,7 @@
 # Handoff: issue #9
 
 Branch: `agent/9-account-limits`
-Last updated: 2026-12-19 10:05 UTC by builder (Claude Code)
+Last updated: 2026-12-19 10:29 UTC by builder (Claude Code)
 
 ## State
 
@@ -12,7 +12,8 @@ done (PR open, waiting for review)
 - `GET /api/accounts/:id/limits` in `server/api.ts`: owner-scoped `loadKey`, calls OpenRouter
   `GET /api/v1/key` with a 10 s timeout and `redirect: 'error'`, returns
   `{ limit, limitRemaining, usage, expiresAt, isFreeTier }`. 404 for unknown or other user's id,
-  401 + unlink on OpenRouter 401, 502 on network failure, timeout, non-OK or malformed body.
+  401 on OpenRouter 401 (stored key kept; owner decision on PR #15), 502 on network failure,
+  timeout, non-OK or malformed body. The route changes nothing.
 - `tests/account-limits.test.mjs`: 5 tests, mocked `fetch`, no network.
 - `docs/decisions/0003-openrouter-key-limits.md` (status: proposed).
 

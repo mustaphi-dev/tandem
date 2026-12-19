@@ -309,10 +309,8 @@ api.get('/accounts/:id/limits', async (c) => {
   } catch {
     return c.json({ error: 'OpenRouter is unreachable or timed out.' }, 502)
   }
-  if (result.status === 401) {
-    await unlink(db, owner, id, key.sealed)
-    return c.json({ error: 'Sign in to OpenRouter again.' }, 401)
-  }
+  // A GET changes nothing: the stored key stays even if OpenRouter rejects it.
+  if (result.status === 401) return c.json({ error: 'Sign in to OpenRouter again.' }, 401)
   const info = keyInfo.safeParse(result.ok ? await result.json().catch(() => null) : null)
   if (!info.success) return c.json({ error: 'OpenRouter could not complete this request.' }, 502)
   const data = info.data.data
