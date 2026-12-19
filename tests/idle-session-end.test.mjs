@@ -64,6 +64,15 @@ test('a poll for a guest session the host stopped sharing still forgets it', asy
   assert.equal(ended(), 0)
 })
 
+test('a 404 on the owner’s own shared session does not forget it', async (t) => {
+  const { store } = await workspace(t, () => Response.json({ error: 'Not found.' }, { status: 404 }))
+  const s = store.session
+  s.shared = true
+  await store.poll()
+  assert.ok(store.db.sessions.includes(s))
+  assert.equal(store.notice, '')
+})
+
 test('a poll that fails another way changes nothing', async (t) => {
   const { store, ended } = await workspace(t, () => Response.json({ error: 'Busy.' }, { status: 503 }))
   const s = store.session

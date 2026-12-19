@@ -93,10 +93,12 @@ an unexpected token shape must not sign people out.
 
 - It meets the owner's decision with calls the installed client documents, without guessing a
   config key (option 2) or relying on an unverified claim (option 3).
-- `src/main.tsx` refreshes the token every 10 minutes and the token is cached for 12, so the
-  session ends **on the server** within about 12 minutes of reaching 24 hours. The tab shows
-  sign-in at the user's next action that goes through `request()` (`src/openrouter.ts`). A
-  tab opened after 24 hours is signed out on its first `/api` call.
+- `src/main.tsx` refreshes the token every 10 minutes and the token is cached for 12, so an
+  idle tab mints a token, and runs the revoke, about every 20 minutes (sooner when the user
+  acts, because `request()` mints once the cache runs out). The session ends **on the
+  server** within about 20 minutes of reaching 24 hours, and that same refresh shows sign-in
+  in the tab (see Consequences). A tab opened after 24 hours is signed out on its first `/api`
+  call.
 - Using the token's `iat` costs nothing extra: the normal path is still two auth calls (token
   and session list); a third and fourth (revoke, re-mint) happen only when something is stale.
 - The sign-out path already exists: an empty token clears the `tandem_token` cookie, the
@@ -151,6 +153,6 @@ time. The privacy notice must state the one-day sign-in (follow-up above).
   a token without `iat` or that cannot be decoded revokes nothing; a failed session list
   revokes nothing; a revoke whose response is lost still returns no token.
 - On a preview: sign in, wait past 24 hours (changing the device clock no longer has any
-  effect), and the next action shows sign-in.
+  effect) with the tab left idle, and the tab shows sign-in within about 20 minutes.
 - Revisit when the owner answers the `amplify.jsonc` question, or if the access-token
   lifetime changes.
