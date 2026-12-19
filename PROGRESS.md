@@ -594,3 +594,19 @@ Format:
 - Not verified: Safari/Firefox; signed-in app shell; screenshots not attached to the PR.
 - Next: owner decision on #102; follow-up issue to replace hard-coded colours in src/imports/import.css with tokens after #99 merges.
 - Problems seen (for the improver): issue #100's file list ("dark dialog selector only") contradicted its own Done-when (4.5:1 on body text), so the builder had to deviate. overlap-notify adds `needs-rebase` when any other agent branch touches the same file, even when main has not moved, so the label is often stale.
+
+## 2026-12-19 21:50 UTC | reviewer | issue #95 | done
+- Did: reviewed PR #104 (`saveDraft` compare-and-swap on the metadata text). Verdict: approved. Posted as a COMMENT review with label `ready-for-owner`. Blocking: 0. Optional notes:
+  1. `server/sharing.ts:218` sends the full `written` metadata once per version insert (at most 20). A single CTE statement would send it once.
+  2. ADR-0012:124 still cites the old `sharing.ts:204`.
+  3. INTERVIEW.md rebuild (AGENTS.md §6) is outside the issue's file list. Owner to decide on a follow-up.
+- Verified (command and result):
+  - CI gate SUCCESS on eb78be7.
+  - Clean `npm ci`: `npm test` 323/323, typecheck exit 0, ADR check passed.
+  - `tests/draft-race.test.mjs` fails 2/2 with main's sharing.ts.
+  - A throwaway PGlite race test with NUL and lone surrogates in the owner and guest fields passed. The CAS held, versions were stored once, and a resend stayed at 1 row. The metadata column is `text` with no collation.
+  - On 3 lost tries, the client shows a 500 alert with Retry, and the draft stays queued (storage.ts:279-281, main.tsx:318-323).
+  - The warn line logs only the randomUUID session id.
+- Not verified: the production pg pool and the database collation (I ran PGlite only).
+- Next: owner decision on #104. After it merges, unblock #76 and #96, which both touch server/sharing.ts.
+- Problems seen (for the improver): the main checkout has no node_modules, so a reviewer worktree needs its own `npm ci`. AGENTS.md §6 requires an INTERVIEW.md rebuild when an ADR changes, but planners leave INTERVIEW.md out of issue file lists, so builders must choose between the two rules.
