@@ -174,6 +174,45 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
     </div>
   )
 }
+// The slash command list, shared by the session composer and the start screen.
+export function CommandList({
+  items,
+  index,
+  choose,
+}: {
+  items: { name: string; description: string }[]
+  index: number
+  choose: (i: number) => void
+}) {
+  return (
+    <div
+      id="mentions"
+      className="commands"
+      role="listbox"
+      aria-label="How this message runs"
+      onMouseDown={(e) => e.preventDefault()}
+    >
+      {items.map((item, i) => (
+        <button
+          key={item.name}
+          type="button"
+          tabIndex={-1}
+          role="option"
+          id={'suggest-' + i}
+          aria-selected={index === i}
+          onClick={() => choose(i)}
+        >
+          <strong>/{item.name}</strong>
+          <span className="command-note">{item.description}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+export function insertCommand(text: string, slash: Range, name: string) {
+  const value = text.slice(0, slash.start) + '/' + name + ' ' + text.slice(slash.end).replace(/^\s*/, '')
+  return { value, caret: slash.start + name.length + 2 }
+}
 export function Composer({ store }: { store: Store }) {
   const s = store.session,
     pool = store.pool,
@@ -248,13 +287,7 @@ export function Composer({ store }: { store: Store }) {
   function chooseSlash(i: number) {
     const choice = slashItems[i]
     if (!slash || !choice) return
-    const value =
-      s.input.slice(0, slash.start) +
-      '/' +
-      choice.name +
-      ' ' +
-      s.input.slice(slash.end).replace(/^\s*/, '')
-    const caret = slash.start + choice.name.length + 2
+    const { value, caret } = insertCommand(s.input, slash, choice.name)
     setSlash(null)
     store.input(value, caret)
     requestAnimationFrame(() => {
@@ -291,27 +324,7 @@ export function Composer({ store }: { store: Store }) {
     <div id="composer" ref={composer}>
       {store.picker !== null && <Picker store={store} close={close} />}
       {slash && store.picker === null && !!slashItems.length && (
-        <div
-          id="mentions"
-          className="commands"
-          role="listbox"
-          aria-label="How this message runs"
-          onMouseDown={(e) => e.preventDefault()}
-        >
-          {slashItems.map((item, i) => (
-            <button
-              key={item.name}
-              tabIndex={-1}
-              role="option"
-              id={'suggest-' + i}
-              aria-selected={index === i}
-              onClick={() => chooseSlash(i)}
-            >
-              <strong>/{item.name}</strong>
-              <span className="command-note">{item.description}</span>
-            </button>
-          ))}
-        </div>
+        <CommandList items={slashItems} index={index} choose={chooseSlash} />
       )}
       {range && !slash && store.picker === null && (
         <div
