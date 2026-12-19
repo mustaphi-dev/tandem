@@ -292,6 +292,7 @@ export function SettingsPage({ store }: { store: Store }) {
                   const session = store.session
                   if (lead && member(session, lead)) {
                     session.lead = lead
+                    store.writer.modelsChanged(session)
                     store.save(session)
                   }
                   void preferences({ defaults: { ...db.defaults, lead } })

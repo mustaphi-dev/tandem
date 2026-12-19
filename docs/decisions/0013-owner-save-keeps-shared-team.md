@@ -27,7 +27,11 @@ The guest side already follows a rule for this: its writer sends `team`/`roles`/
 `modelEdits` holds the session, meaning this person chose the models (`src/storage.ts`, guest
 branch of `drain`). The owner's model choices already call `modelsChanged`
 (`src/store.ts` `input`, `choose`, `configured`, `send`; `src/components/Dialogs.tsx` "Save
-roles"), and the owner's poll keeps a pending choice (`keepModels`, `src/store.ts` `poll`).
+roles"), and the owner's poll keeps a pending choice (`keepModels`, `src/store.ts` `poll`). One did
+not: "First to respond" in Settings also sets the open session's lead
+(`src/components/SettingsPage.tsx`). This ADR adds the call there. Importing a chat into an
+existing session does not change its models: `makeSession` copies the target's team, roles, lead
+and target unchanged (`src/imports/session.js`, `{...target, ...}`), so it needs no call.
 
 `target` is part of the same group. It is only set by `migrate` and `addMember`
 (`src/models.ts`), by `prepareWorkspace` on load (`src/library.js`) and by `saveDraft` on a guest's
@@ -54,10 +58,17 @@ the same revision-checked statement. There is no separate read, so nothing can c
 check and the write. When `team` is present, the patch wins as before. Inserting a new session is
 unchanged.
 
-The merge is done on JSON text, not `jsonb`: Postgres JSON functions refuse the `\u0000` escape
-(checked with PGlite: "unsupported Unicode escape sequence"), and `metadata` can hold any text the
-owner typed. Only the stored row is parsed, with `\u0000` read as `\ufffd`, and only the four model
-fields are taken from it. The rest of the new `metadata` is the patch text as sent.
+The merge is done on JSON text, not `jsonb`. Postgres JSON functions refuse two kinds of escape
+that `JSON.stringify` writes: `\u0000` (PGlite: "unsupported Unicode escape sequence") and a lone
+UTF-16 surrogate, `\ud800` to `\udfff` (Postgres 18.4, found in the PR #88 review: "Unicode low
+surrogate must follow a high surrogate"). `metadata` can hold any text the owner or an edit guest
+typed, and settings saves (no top-level `team`) take the same path. So only the stored row is
+parsed, after `regexp_replace` turns each such escape into `\ufffd`, and only the four model fields
+are taken from it. The rest of the new `metadata` is the patch text as sent, byte for byte.
+`JSON.stringify` writes a valid surrogate pair as raw UTF-8, never as escapes, so the pattern only
+matches text Postgres would refuse. The regex does not know about escapes: a model field whose text
+holds a literal backslash followed by `u0000` comes back as the text `\ufffd`. Only the four model
+fields can change this way, and only for that unusual text.
 
 This supersedes the "owner's routine save" loss case accepted in ADR-0012.
 
@@ -85,13 +96,13 @@ This supersedes the "owner's routine save" loss case accepted in ADR-0012.
     but a guest's edit to the brief or the draft can be. This is older than ADR-0012.
   - "Stop sharing" sets `shared: false` and saves, so that save sends the owner's team. If a guest
     changed it in the last few seconds, the owner's copy wins. No member can post after that.
-  - Two owner model changes do not call `modelsChanged`, so for a shared session they stay in the
-    owner's tab and the next poll puts the stored ones back: setting "First to respond" in
-    Settings also sets the open session's lead (`src/components/SettingsPage.tsx`), and importing
-    a chat into an existing session replaces its team (`importChat`, `src/store.ts`). No reply is
-    lost. Both are outside this issue's files.
+  - A model change made somewhere that forgets to call `modelsChanged` stays in the owner's tab
+    for a shared session, and the next poll puts the stored one back. No reply is lost. Every
+    writer of the four fields in `src` was checked for this ADR (see Context).
 - Follow-up work:
-  - Call `modelsChanged` in the two places above.
+  - Owner turns are a separate, older case of the same Postgres limit: a turn whose text holds
+    `\u0000` or a lone surrogate makes the owner's save fail (`json_array_elements` in the turns
+    insert). It needs its own issue.
   - If guest edits to the brief or draft are lost in practice, apply the same rule to those fields
     or add a real merge.
 

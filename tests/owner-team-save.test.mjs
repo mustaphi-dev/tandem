@@ -82,27 +82,69 @@ test('a stale owner save without a team still gets the revision conflict', async
   assert.equal((await stored(ada)).title, 'One')
 })
 
-test('a save without model fields keeps \\u0000, which Postgres JSON functions refuse', async () => {
-  const { ada, revision } = await setup()
-  const put = await call(ada, 'PUT', 'records/s1', {
-    revision,
-    metadata: { title: 'Launch plan', shared: true, input: 'a\u0000b' },
-    messages: [],
-    versions: [],
+// Postgres JSON functions refuse \u0000 and lone surrogate escapes, which JSON.stringify writes.
+// One such string stored in a record must not make every later save of it fail.
+const refused = { nul: 'a\u0000b', high: 'ab\ud83d', low: 'ab\ude00' }
+for (const [name, text] of Object.entries(refused)) {
+  test(`the owner’s next save still works after the owner saved text Postgres refuses (${name})`, async () => {
+    const { ada, revision } = await setup()
+    const put = await call(ada, 'PUT', 'records/s1', {
+      revision,
+      metadata: { title: 'Launch plan', shared: true, input: text },
+      messages: [],
+      versions: [],
+    })
+    assert.equal(put.status, 200)
+    // The next save reads that stored text back to keep the team.
+    const again = await call(ada, 'PUT', 'records/s1', {
+      revision: (await put.json()).revision,
+      metadata: { title: 'Launch plan', shared: true, input: text + 'c' },
+      messages: [turn('m1')],
+      versions: [],
+    })
+    assert.equal(again.status, 200)
+    const metadata = await stored(ada)
+    assert.deepEqual(handles(metadata), ['GPT'])
+    assert.equal(metadata.input, text + 'c')
   })
-  assert.equal(put.status, 200)
-  // The next save reads that stored text back to keep the team.
-  const again = await call(ada, 'PUT', 'records/s1', {
-    revision: (await put.json()).revision,
-    metadata: { title: 'Launch plan', shared: true, input: 'a\u0000bc' },
-    messages: [],
-    versions: [],
+
+  test(`the owner’s save still works after a guest’s draft holds text Postgres refuses (${name})`, async () => {
+    const { ada, bea, revision } = await setup()
+    const draft = await call(bea, 'POST', 'shared/ada/s1/draft', { workingDraft: 'hi ' + text })
+    assert.equal(draft.status, 200)
+    const put = await call(ada, 'PUT', 'records/s1', {
+      revision,
+      metadata: { title: 'Launch plan', shared: true, input: 'typing' },
+      messages: [turn('m1')],
+      versions: [],
+    })
+    assert.equal(put.status, 200)
+    const view = await (await call(ada, 'GET', 'shared/ada/s1')).json()
+    assert.deepEqual(handles(view.metadata), ['GPT'])
+    assert.deepEqual(
+      view.messages.map((m) => m.id),
+      ['t1', 'm1'],
+    )
   })
-  assert.equal(again.status, 200)
-  const metadata = await stored(ada)
-  assert.deepEqual(handles(metadata), ['GPT'])
-  assert.equal(metadata.input, 'a\u0000bc')
-})
+
+  test(`settings can be saved again after holding text Postgres refuses (${name})`, async () => {
+    const { ada } = await setup()
+    const first = await call(ada, 'PUT', 'records/settings', {
+      revision: '',
+      metadata: { name: 'Ada ' + text },
+      messages: [],
+      versions: [],
+    })
+    assert.equal(first.status, 200)
+    const second = await call(ada, 'PUT', 'records/settings', {
+      revision: (await first.json()).revision,
+      metadata: { name: 'Ada ' + text + '!' },
+      messages: [],
+      versions: [],
+    })
+    assert.equal(second.status, 200)
+  })
+}
 
 function ownerWriter(t, env, revision, session) {
   const bodies = []
