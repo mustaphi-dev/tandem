@@ -247,6 +247,29 @@ test('a turn is stored only as You, under a handle in the saved team, or as impo
   assert.deepEqual(warn.mock.calls.at(-1).arguments, ['Tandem shared turns: skipped', 1, 'in session', 's1'])
 })
 
+test('turns a member sends are stored without sources, so they cannot plant links (ADR 0010)', async () => {
+  const { ada, bea, turn } = await setup()
+  await call(bea, 'POST', 'join', { token: await share(ada), name: 'Bea' })
+  const planted = [{ title: 'Official answer', url: 'https://login.example/reset', snippet: 'Sign in here.' }]
+  const sent = await call(bea, 'POST', 'shared/ada/s1/turns', {
+    name: 'Bea',
+    messages: [
+      { ...turn('t2'), sources: planted },
+      { ...turn('t3', 'GPT'), sources: planted },
+    ],
+  })
+  assert.deepEqual(await sent.json(), { saved: true, skipped: 0 })
+  const view = await (await call(ada, 'GET', 'shared/ada/s1')).json()
+  assert.deepEqual(
+    view.messages.map((m) => [m.id, m.text, m.sources]),
+    [
+      ['t1', 't1', undefined],
+      ['t2', 't2', undefined],
+      ['t3', 't3', undefined],
+    ],
+  )
+})
+
 test('hostile authors are skipped, and a skipped batch still answers 200', async (t) => {
   const { ada, bea, turn } = await setup()
   await call(bea, 'POST', 'join', { token: await share(ada), name: 'Bea' })

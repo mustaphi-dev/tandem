@@ -21,8 +21,8 @@ import {
   stopSharing,
 } from './sharing.ts'
 import { BUDGET } from '../core/prompt.ts'
-import { model, modelList, record, relay, usage, usageHistory } from './bedrock.ts'
-import { searchWeb } from './search.ts'
+import { model, modelList, record, relay, searchable, usage, usageHistory } from './bedrock.ts'
+import { searchWeb, webSearch } from './search.ts'
 import { isDeleted } from './tombstone.ts'
 import { builtin as included } from '../core/types.ts'
 // Replies on the included account run on this deployment's Bedrock access within a daily allowance.
@@ -362,6 +362,7 @@ for (const kind of ['reply', 'synthesis', 'models']) {
           kind === 'reply' ? 3000 : 8000,
           AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(120000)]),
           (tokens) => record(db, owner, tokens),
+          kind === 'reply' && searchable(input.model) ? { db, owner, find: webSearch } : undefined,
         ),
         {
           headers: {
