@@ -139,6 +139,25 @@ only new writes. Reads (`readShared`) are unchanged, so sessions that hold such 
   - If the skipped-on-removal case shows up in the log, post the turns before and after the
     draft, or keep removed handles allowed for a short time.
 
+## Draft saves check the row they read
+
+Added for #95 (follow-up 3 from the PR #88 review). `saveDraft` read `metadata` in one call and
+wrote the whole patched object back in a second, unchecked. An owner `PUT /api/records/:id` (or
+another guest's `/draft`) landing between the two was overwritten by the guest's stale copy of
+every other field, such as the title.
+
+The write now runs only if the row still holds the exact text that was read
+(`... and metadata=<text read> returning id`). If no row is updated, `saveDraft` reads again and
+re-applies the patch, up to 3 tries, then throws. The route answers 500, and the guest writer
+requeues and retries as it does for any failed request. The comparison is on the `text` column,
+not `jsonb`, because Postgres JSON parsing refuses the `\u0000` and lone surrogate escapes
+JSON.stringify can write (ADR-0013). Version inserts run in the same transaction and only when
+the row holds the text just written, so a save that loses every try leaves no version behind.
+`revision` is still not changed (ADR-0013: it would lock the owner out with 409s).
+
+Not fixed: the other direction. An owner's routine save can still overwrite a guest's brief or
+draft (ADR-0013 accepts it until it is seen in practice). Test: `tests/draft-race.test.mjs`.
+
 ## Security and UK compliance impact
 
 Smaller attack surface: a member can forge fewer authors. No new personal data. The log line
