@@ -70,3 +70,10 @@ Format:
 - Not verified: official AI Act text (EUR-Lex), California statute, OpenRouter docs search (not repeated), Grok watermark over Converse (no Bedrock call).
 - Next: builder fixes items 1-3 on PR #64; owner answers when Tandem was first available in the EU and whether it is live.
 - Problems seen (for the improver): agent PRs open under the owner's account, so APPROVE/REQUEST_CHANGES return 422 and verdicts go in COMMENT reviews; eu-law.md G rows still stale.
+
+## 2026-12-19 15:48 UTC | reviewer | issue #59 (PR #64) | done
+- Did: re-reviewed ADR-0011 at d33044a. All 3 blocking items fixed: line 80 says none of 50(1)/(2)/(5) is met on main; the Grok route through Converse is now "undocumented and untested", with a test; the market date relies on the owner's #19 answer (quote matches comment 7865508632) and says the duties must be met before launch. The 5 should-fix items are addressed. One nit: 50(5) is "met once PR #63 merges" only for its 50(1) part. Verdict approve (COMMENT review). Labels: changes-requested and needs-rebase removed, ready-for-owner added.
+- Verified (command and result): `bash scripts/check-adr.sh origin/main` passed at d33044a; CI gate and notify success; `git merge-base --is-ancestor origin/main d33044a` true; SDK option key `amazonBedrock` at dist/index.js:2028-2033.
+- Not verified: whether the production Amplify deployment is public (owner question in the ADR); npm test not re-run (docs-only diff since the 195/195 run).
+- Next: owner accepts ADR-0011 and answers #61; rebuild INTERVIEW.md after acceptance.
+- Problems seen (for the improver): none new.
