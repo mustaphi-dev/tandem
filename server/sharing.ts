@@ -221,7 +221,8 @@ export async function saveDraft(
     const [updated] = await db.atomic(queries)
     if (updated.length) return 'saved'
   }
-  throw new Error('Draft save lost to concurrent writes in session ' + session)
+  console.warn('Tandem draft save: lost every try in session', session)
+  throw new Error('Draft save lost to concurrent writes')
 }
 
 export async function appendTurns(

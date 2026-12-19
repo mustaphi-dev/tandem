@@ -148,7 +148,8 @@ every other field, such as the title.
 
 The write now runs only if the row still holds the exact text that was read
 (`... and metadata=<text read> returning id`). If no row is updated, `saveDraft` reads again and
-re-applies the patch, up to 3 tries, then throws. The route answers 500, and the guest writer
+re-applies the patch, up to 3 tries, then logs `Tandem draft save: lost every try` with the
+session id and throws. The route answers 500, and the guest writer
 requeues and retries as it does for any failed request. The comparison is on the `text` column,
 not `jsonb`, because Postgres JSON parsing refuses the `\u0000` and lone surrogate escapes
 JSON.stringify can write (ADR-0013). Version inserts run in the same transaction and only when
