@@ -122,12 +122,14 @@
 .session-menu .delete-session[data-highlighted] {
   background: #fff2f2;
 }
-.delete-prompt {
-  padding: 8px 10px;
-  font-size: 0.89rem;
-  line-height: 1.45;
-  font-weight: 550;
-  overflow-wrap: anywhere;
+/* White text 5.69:1 on #bc343b, 6.80:1 on #a82d33 (hover). Same red in dark mode. */
+.primary.danger-confirm {
+  background: #bc343b;
+  box-shadow: none;
+}
+.primary.danger-confirm:hover:not(:disabled) {
+  background: #a82d33;
+  box-shadow: none;
 }
 #topbar .title[data-state='open'],
 .session .iconbtn[data-state='open'] {

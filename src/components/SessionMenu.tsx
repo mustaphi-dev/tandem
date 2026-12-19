@@ -1,5 +1,5 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useRef, useState, type Ref } from 'react'
 import {
   BookOpen,
   ChevronDown,
@@ -16,15 +16,64 @@ import type { Session } from '../../core/types.ts'
 import { exportTranscript } from '../imports/session.js'
 import { sessionMarkdown } from '../session.ts'
 import { download, type Store } from '../store.ts'
+import { Button } from './ui/button'
+import { Dialog } from './ui/dialog'
 import './message-menu.css'
 import './session-menu.css'
 
 type Props = { store: Store; session: Session; sidebar?: boolean }
 
+// Owner decision on #23: deleting a shared session also removes it for everyone invited.
+export function deleteCopy(session: Pick<Session, 'guest' | 'shared' | 'members'>) {
+  if (session.guest)
+    return {
+      title: 'Leave session?',
+      body: 'You’ll lose access to this session. You need a new invite to rejoin.',
+      action: 'Leave',
+    }
+  const shared = session.shared || !!session.members?.length
+  return {
+    title: 'Delete session?',
+    body:
+      'This session and its drafts will be permanently deleted' +
+      (shared ? ' for you and everyone you invited' : '') +
+      '. This can’t be undone.',
+    action: 'Delete',
+  }
+}
+
+export function DeleteActions({
+  action,
+  busy,
+  cancel,
+  confirm,
+  cancelRef,
+}: {
+  action: string
+  busy: boolean
+  cancel: () => void
+  confirm: () => void
+  cancelRef?: Ref<HTMLButtonElement>
+}) {
+  return (
+    <footer className="modal-footer">
+      <Button ref={cancelRef} variant="outline" type="button" onClick={cancel}>
+        Cancel
+      </Button>
+      <Button className="danger-confirm" type="button" disabled={busy} onClick={confirm}>
+        {action}
+      </Button>
+    </footer>
+  )
+}
+
 export function SessionMenu({ store, session, sidebar }: Props) {
   const [renaming, setRenaming] = useState(false)
+  const [confirming, setConfirming] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
+  const cancel = useRef<HTMLButtonElement>(null)
   const rename = useRef(false)
+  const remove = useRef(false)
   const title = session.title
 
   if (renaming) {
@@ -87,6 +136,11 @@ export function SessionMenu({ store, session, sidebar }: Props) {
               rename.current = false
               setRenaming(true)
             }
+            // Open after the menu has returned focus to its trigger, so closing the dialog goes back there.
+            if (remove.current) {
+              remove.current = false
+              setConfirming(true)
+            }
           }}
         >
           <SessionActions
@@ -95,12 +149,42 @@ export function SessionMenu({ store, session, sidebar }: Props) {
             onRename={() => {
               rename.current = true
             }}
+            onDelete={() => {
+              remove.current = true
+            }}
           />
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>
   )
-  if (!sidebar) return menu
+  const copy = deleteCopy(session)
+  const confirm = confirming && (
+    <Dialog
+      title={copy.title}
+      description={copy.body}
+      role="alertdialog"
+      initialFocus={cancel}
+      close={() => setConfirming(false)}
+    >
+      <DeleteActions
+        action={copy.action}
+        busy={store.run?.id === session.id}
+        cancelRef={cancel}
+        cancel={() => setConfirming(false)}
+        confirm={() => {
+          setConfirming(false)
+          store.deleteSession(session)
+        }}
+      />
+    </Dialog>
+  )
+  if (!sidebar)
+    return (
+      <>
+        {menu}
+        {confirm}
+      </>
+    )
   return (
     <div className={'session' + (session === store.session ? ' selected' : '')}>
       <button
@@ -113,37 +197,18 @@ export function SessionMenu({ store, session, sidebar }: Props) {
         {session.pinned && <Pin size={14} className="pin-mark" />}
       </button>
       {menu}
+      {confirm}
     </div>
   )
 }
 
-function SessionActions({ store, session, onRename }: Props & { onRename: () => void }) {
-  const [confirming, setConfirming] = useState(false)
-  const cancel = useRef<HTMLDivElement>(null)
+function SessionActions({
+  store,
+  session,
+  onRename,
+  onDelete,
+}: Props & { onRename: () => void; onDelete: () => void }) {
   const busy = store.run?.id === session.id
-  useLayoutEffect(() => {
-    if (confirming) cancel.current?.focus({ preventScroll: true })
-  }, [confirming])
-
-  if (confirming)
-    return (
-      <>
-        <Menu.Label className="delete-prompt">
-          {session.guest
-            ? 'Leave “' + session.title + '”? You need a new invite to rejoin.'
-            : 'Delete “' + session.title + '” and its drafts?'}
-        </Menu.Label>
-        <Menu.Separator />
-        <Menu.Item ref={cancel}>Cancel</Menu.Item>
-        <Menu.Item
-          className="delete-session"
-          disabled={busy}
-          onSelect={() => store.deleteSession(session)}
-        >
-          {session.guest ? <LogOut /> : <Trash2 />} {session.guest ? 'Leave' : 'Delete'}
-        </Menu.Item>
-      </>
-    )
   return (
     <>
       <Menu.Item onSelect={() => store.pin(session)}>
@@ -164,10 +229,7 @@ function SessionActions({ store, session, onRename }: Props & { onRename: () => 
       <Menu.Item
         className="delete-session"
         disabled={busy}
-        onSelect={(event) => {
-          event.preventDefault()
-          setConfirming(true)
-        }}
+        onSelect={onDelete}
       >
         {session.guest ? (
           <>
