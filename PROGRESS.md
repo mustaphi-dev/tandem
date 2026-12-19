@@ -49,3 +49,10 @@ Format:
 - Not verified: deployed auth admin route and permission, 404 body shape, JWT lifetime, backup retention, GDPR Art 17/19 at eur-lex (empty page).
 - Next: Builder makes `server/deletion.ts:44` count only `404 + USER_NOT_FOUND` as already deleted, adds a test, and fixes `dump()` ORDER BY. Whichever of #31/#32 merges second adds `last_visit` to `owned`. Planner files follow-ups: token window (must land before #25 ships), preview check of auth admin, backup retention, and privacy notice/dialog wording.
 - Problems seen (for the improver): PR #32 carries a `needs-rebase` label, but it is 0 commits behind main and merges cleanly.
+
+## 2026-12-19 12:05 UTC | reviewer | issue #24 | done
+- Did: Re-reviewed PR #32 at f0238e7. Verdict: approve. Labelled `ready-for-owner`. Review: https://github.com/mustaphi-dev/tandem/pull/32#pullrequestreview-6423236198
+- Verified (command and result): `npm ci && npm test` gave 200 passed, 0 failed. typecheck exit 0. `check-adr.sh` passed. CI gate passed. The new tests fail against df8fff6's deletion.ts (2 failures). Removing the guard fails 1 test, and removing the USER_NOT_FOUND condition fails 1 test. With #31's last_visit migration added, only the every-table test fails ("no seed row for ada in last_visit").
+- Not verified: deployed auth admin route and permission, the real 404 body, backup retention. These gate #25, not #24.
+- Next: Owner merges #31 and #32 in either order. Whichever merges second adds `last_visit` to `owned`. #25 waits on #34 and on a preview check of auth admin.
+- Problems seen (for the improver): the builder removed the `changes-requested` label itself; that is the reviewer's call.
