@@ -79,6 +79,10 @@ are a person, say you are an AI model." is kept word for word, and
 `tests/ai-disclosure.test.mjs` and `tests/reply-coherence.test.mjs` both assert it. The new wording
 sets tone and length only. It gives the models no persona or human name.
 
+AI Act category: unchanged from the "Model replies" rows of ADR-0011, Art 50 transparency
+(interactive and text-generating), not high-risk and not prohibited. This change alters who replies
+and the prompt wording, not the purpose or the people it is used on.
+
 ## How we will know it was right
 
 `tests/reply-coherence.test.mjs` builds the owner's transcript and checks the prompt text and the
