@@ -51,19 +51,22 @@ The primary key is `(email_hash, signed_up)`. A retry of the same deletion adds 
 **Not kept:** content, IP addresses, display name, user id, session or sign-in data. "Former
 member" turns (#23 B1) are not linked to the record: the record holds no user id.
 
-**Holds.** `tandem.holds (email_hash text primary key, since date not null default current_date)`,
-RLS on. A hold is keyed by email hash, so one hold covers that email's past records and its
+**Holds.** `tandem.holds (email_hash text primary key, since date not null)`, where `since`
+defaults to today in UTC like `deleted`. RLS on. A hold is keyed by email hash, so one hold covers that email's past records and its
 live account.
 
 **How it is written.** Inside `deleteAccount`, which both the route (#25) and the inactivity
 sweep (#29) call:
 
-1. `admin.getUser({ id: owner })` before anything is deleted.
+1. If `TANDEM_EMAIL_HASH_KEY` is unset or blank, there is nothing to record: one log line
+   (`Tandem deletion record skipped: no TANDEM_EMAIL_HASH_KEY`), no call to the auth service,
+   and the deletion goes ahead. Otherwise `admin.getUser({ id: owner })` before anything is
+   deleted.
    - `404 USER_NOT_FOUND`: no record (nothing to hash); the deletion goes ahead. This is the
      normal path for a retry after `auth_failed`.
    - Any other error, or a throw: `deleteAccount` throws and nothing is deleted. The route
      returns its 500; the sweep counts the user as failed and retries next run.
-   - No `TANDEM_EMAIL_HASH_KEY`, no email, or a missing or unparseable `createdAt`: no record.
+   - No email, or a missing or unparseable `createdAt`: no record.
      One log line without ids (`Tandem deletion record skipped: <reason>`), and the deletion
      goes ahead.
 2. The insert is the first statement in the same `db.atomic` transaction as the deletes, so it
@@ -91,8 +94,13 @@ sweep (#29) call:
 - **Keyed hash.** It matches a returning email without storing the address. Without the key, a
   database dump can't be checked against a list of emails. The key is the main safeguard, so it
   lives only in the environment, never in the database, logs or repo.
-- **Normalisation.** Case and surrounding spaces don't change who the address belongs to, and
-  `+tag` is the cheapest way to make "a new" address at most providers. Dots in Gmail local
+- **Normalisation.** Unicode NFC first, so an accented letter typed as one code point or as a
+  letter plus a combining accent hashes the same. Case and surrounding spaces don't change who
+  the address belongs to, and `+tag` is the cheapest way to make "a new" address at most
+  providers. A local part that starts with `+` is kept whole, so it can't collapse to
+  `@domain` and match every such address there. The key is trimmed where it is read (the
+  deletion and the `hash` command), so a trailing newline from however the secret was set
+  can't make the server's hashes differ from the owner's. Dots in Gmail local
   parts are not removed: that rule is Gmail-only, and applying it to every domain would merge
   different people.
 - **In `deleteAccount`, not the route.** Both callers (route #25, sweep #29) go through it, so
@@ -130,7 +138,8 @@ sweep (#29) call:
 - Bad, and accepted: a hash is still personal data (below). It needs a notice, a lawful basis,
   rights handling and retention, like any other.
 - Bad, and accepted: if `TANDEM_EMAIL_HASH_KEY` is not set in an environment, no records are
-  written there, and the only signal is the log line.
+  written there, and the only signal is the log line. In production this is deliberate until
+  the notice is live (see "Production ordering").
 - Bad, and accepted: if the key is lost or rotated, old hashes no longer match new ones.
 - Bad, and accepted: `skipHeld` finds a hold through the hash, so without the key (or when
   `getUser` finds no user) the sweep can't see a hold and deletes the account. The hold check
@@ -141,8 +150,8 @@ sweep (#29) call:
   `drop table tandem.deletion_records, tandem.holds` and losing the records, which is what
   rolling back the feature means anyway.
 - Follow-up work:
-  - Owner: set `TANDEM_EMAIL_HASH_KEY` in preview and production (below), and in the sweep's
-    Lambda (#30).
+  - Owner: save and set `TANDEM_EMAIL_HASH_KEY` in preview, and in production only after the
+    notice is live (below); the same production value goes to the sweep's Lambda (#30).
   - #29: call `purgeDeletionRecords(db)` in the daily sweep, and pass `{ skipHeld: true }`
     to `deleteAccount`.
   - #25: a timeout on the admin calls (see Cost); the route maps a thrown `deleteAccount` to
@@ -153,22 +162,41 @@ sweep (#29) call:
 
 ## Operating it
 
-**Setting the key (owner, per environment; agents do not set secrets).**
+**Setting the key (owner, per environment; agents do not set secrets).** A secret can't be read
+back once set: `aws amplifygen3 var get help` says a secret "is shown as ************; its
+value cannot be revealed", and `var download` writes secrets with an empty value. The owner
+needs the production key for every step below, so **save it before setting it**:
 
-```
-openssl rand -base64 32 | aws amplifygen3 var set TANDEM_EMAIL_HASH_KEY --secret --env preview
-openssl rand -base64 32 | aws amplifygen3 var set TANDEM_EMAIL_HASH_KEY --secret --env production
-```
+1. Generate one key per environment, e.g. `openssl rand -base64 32`, and save each in a
+   password manager (or another store outside AWS that only the owner can open) as
+   "Tandem TANDEM_EMAIL_HASH_KEY preview" and "... production". Use a different value for each.
+2. Set each from the saved value, typed or pasted at a hidden prompt, with no trailing newline:
 
-Use a different value per environment. Scope stays `ALL`: `BACKEND` reaches only the auth
-backend, not the Node server. The sweep's Lambda (#30) needs the same production value.
+   ```
+   read -rs K && printf %s "$K" | aws amplifygen3 var set TANDEM_EMAIL_HASH_KEY --secret --env preview; unset K
+   read -rs K && printf %s "$K" | aws amplifygen3 var set TANDEM_EMAIL_HASH_KEY --secret --env production; unset K
+   ```
 
-**Back it up** somewhere outside AWS that only the owner can open (a password manager). **Never
-rotate it casually:** after a rotation, hashes of returning emails no longer match records made
+   (`var set help`: with `--secret` the value "is read from a hidden prompt, or from standard
+   input when piped". The server trims the key anyway.)
+3. The sweep's Lambda (#30) gets **the same saved production value**, set the same way when
+   #30 is built.
+
+Scope stays `ALL`: `BACKEND` reaches only the auth backend, not the Node server.
+
+**Production ordering.** The production key is **not set until the privacy notice (#20 /
+PR #27) is live** with the purpose, the legitimate interest, the 12 months, that held records
+can be kept longer, and a separate right-to-object statement (Art 21(4)). Until then no
+production deletion writes a record (no key means no record, tested), so the processing the
+notice must describe does not happen. The owner accepts this ordering in writing on PR #85.
+Production is publicly reachable, so this ordering is what keeps it compliant. Preview may get
+its key earlier: only test accounts are deleted there.
+
+**Never rotate the key casually:** after a rotation, hashes of returning emails no longer match records made
 with the old key. If it must change (a leak), accept that older records stop matching, or keep
 the old key to hash lookups against older records until they age out.
 
-**Getting the hash for an email.** The key is typed, not pasted into a command, so it stays out
+**Getting the hash for an email.** Paste the saved key at the hidden prompt, so it stays out
 of shell history:
 
 ```
@@ -229,7 +257,9 @@ Not legal advice. Full UK, EU and US checks are in the PR.
 
 - `tests/deletion-record.test.mjs`: one record with the right hash, dates and totals and no
   other columns; no email or user id anywhere in `tandem` afterwards; one record after a retry;
-  two records for two accounts with one email; hash normalisation and key dependence; the
+  two records for two accounts with one email; hash normalisation (case, spaces, `+tag`, NFC,
+  a leading `+`) and key dependence; a key with a trailing newline hashes like the trimmed key;
+  no `getUser` call without a key; the
   `getUser` not-found, error and throw paths; the skip paths and their id-free log line; reruns
   never remove a record; the 12-month boundary and holds in the purge; `skipHeld`; the
   `hash` command.
