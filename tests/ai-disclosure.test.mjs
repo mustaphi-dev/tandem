@@ -74,3 +74,86 @@ test('reply prompts tell the model to say it is AI when asked; synthesis prompts
   assert.ok(buildPrompt(session, agent, 'reply').includes(disclose))
   assert.ok(!buildPrompt(session, agent, 'synthesis').includes(disclose))
 })
+
+// Art 50(5): synthesis drafts and the disagreements list are model-written, so they carry the same label.
+// Radix renders dialogs into a portal, which renders nothing on the server, so the test shows the dialog body inline.
+const inlineDialog = {
+  name: 'inline-dialog',
+  enforce: 'pre',
+  resolveId: (id) => (id === './ui/dialog' ? '\0inline-dialog' : undefined),
+  load: (id) =>
+    id === '\0inline-dialog'
+      ? 'export function Dialog({ children }) { return children }'
+      : undefined,
+}
+async function load(t, path) {
+  const vite = await createServer({
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [inlineDialog],
+    server: { middlewareMode: true, hmr: false, watch: null },
+    optimizeDeps: { noDiscovery: true, include: [] },
+    esbuild: { jsx: 'automatic' },
+  })
+  t.after(() => vite.close())
+  return vite.ssrLoadModule(path)
+}
+const version = (number, tag, extra = {}) => ({ number, tag, text: 'Draft ' + number, time: 1, at: 0, ...extra })
+function draftStore(session, active) {
+  return {
+    session: { ...freshSession(), ...session },
+    db: { user: 'owner', library: [] },
+    active,
+    viewOnly: () => false,
+  }
+}
+async function draft(t, session, active) {
+  const { DraftPanel } = await load(t, '/src/components/DraftPanel.tsx')
+  return renderToStaticMarkup(createElement(DraftPanel, { store: draftStore(session, active) }))
+}
+async function history(t, versions) {
+  const { Dialogs } = await load(t, '/src/components/Dialogs.tsx')
+  const store = { ...draftStore({ versions }), modal: 'history', activeRole: '' }
+  return renderToStaticMarkup(createElement(Dialogs, { store }))
+}
+
+test('the streaming draft shows the AI label next to "Writing draft…"', async (t) => {
+  const html = await draft(t, { messages: [turn({ author: 'You' })] }, { draft: 'First lines' })
+  assert.match(html, /<p role="status">Writing draft…\s*<span class="ai-badge"><span aria-hidden="true">AI<\/span><span class="sr-only">, AI model<\/span><\/span><\/p>/)
+})
+
+test('a saved synthesis shows the AI label beside its tag, even with a human-sounding handle', async (t) => {
+  const html = await draft(t, { versions: [version(1, 'Synthesis · @Sarah')] })
+  const title = html.match(/<div class="doc-title">.*?<\/div>/)[0]
+  assert.equal(title.match(label)?.length, 1)
+  assert.match(title, /<small>Synthesis · @Sarah<\/small><span class="ai-badge">/)
+})
+
+test('manual and restored versions show no AI label in the draft panel', async (t) => {
+  for (const tag of ['Manual edit', 'Restored v1']) {
+    const html = await draft(t, { versions: [version(1, tag)] })
+    assert.doesNotMatch(html, />AI<|AI model/, tag)
+  }
+})
+
+test('version history labels synthesis rows only', async (t) => {
+  const html = await history(t, [
+    version(1, 'Synthesis · @Sarah'),
+    version(2, 'Manual edit'),
+    version(3, 'Restored v1'),
+  ])
+  const row = (n) => html.match(new RegExp('<summary>(?:(?!</summary>).)*v' + n + ' · .*?</summary>'))[0]
+  assert.equal(row(1).match(label)?.length, 1)
+  assert.match(row(1), /Synthesis · @Sarah\s*<span class="ai-badge">/)
+  assert.doesNotMatch(row(2), />AI<|AI model/)
+  assert.doesNotMatch(row(3), />AI<|AI model/)
+})
+
+test('the disagreements block shows the AI label once, in its heading', async (t) => {
+  const html = await draft(t, {
+    versions: [version(1, 'Manual edit', { disagreements: ['Price is too high', 'Launch date is unclear'] })],
+  })
+  const block = html.match(/<aside class="disagreements".*?<\/aside>/)[0]
+  assert.equal(block.match(label)?.length, 1)
+  assert.match(block, /<h3>Open disagreements\s*<span class="ai-badge">/)
+})
