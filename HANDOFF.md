@@ -1,7 +1,7 @@
 # Handoff: issue #24
 
 Branch: `agent/24-account-deletion`
-Last updated: 2026-12-19 14:40 UTC by builder (Claude Code)
+Last updated: 2026-12-19 15:30 UTC by builder (Claude Code)
 
 ## State
 
@@ -26,10 +26,14 @@ done (PR open, waiting for review)
   `deleted_users`, and a new test calls `markDeleted`, then `deleteAccount`, and checks the
   tombstone is still there (12 tests). `server/deletion.ts` has a comment that `deleted_users` must
   never go in `owned` (ADR-0007). ADR-0004 now says the token window is closed by ADR-0007.
+- Owner-requested fixes before merge: ADR-0004 says the token window is closed only once #25
+  ships (until then nothing calls `markDeleted`), and the "Not covered" list again has the token
+  window and the collaborator `appendTurns` race. The tombstone test also tombstones `bea` and checks
+  that deletion leaves it alone.
 
 ## Next steps, in order
 
-1. Coordinator: re-review the PR (the `blocked` label is off; `ready-for-owner` is not set).
+1. Owner: merge PR #32 (approved, `ready-for-owner`).
 2. Whichever of #24 and #28 merges second: add `last_visit` to `owned` in `server/deletion.ts` and
    seed it in the test. The "every tandem table" test fails until then.
 3. Owner or ops: check on a preview that the server role can call auth admin (ADR-0004).

@@ -84,3 +84,10 @@ Format:
 - Not verified: the auth admin permission on a deployed backend; the deployed JWT lifetime; backups.
 - Next: coordinator re-review; `last_visit` goes in with whichever of #31 and #32 merges second.
 - Problems seen (for the improver): none new.
+
+## 2026-12-19 15:30 UTC | builder | issue #24 | done
+- Did: owner-requested reviewer nits on PR #32. ADR-0004 now says the token window is closed once #25 ships, not today, and the "Not covered" list again has the token window and the collaborator `appendTurns` race (wording recovered from df8fff6). The tombstone test in `tests/account-deletion.test.mjs` also tombstones `bea` and checks it survives `ada`'s deletion.
+- Verified (command and result): `npm test` 207/207 pass. `npm run typecheck` exit 0. Branch already contained origin/main (e7c1848), so no merge was needed.
+- Not verified: CI on the new head; `docs/INTERVIEW.md` not rebuilt (ADR-0004 is still proposed and the file is outside #24's list).
+- Next: owner merges #32.
+- Problems seen (for the improver): none.

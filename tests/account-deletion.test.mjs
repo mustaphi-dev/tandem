@@ -230,10 +230,12 @@ test('an empty owner is refused before anything is deleted', async () => {
   assert.deepEqual(await dump(db), before)
 })
 
-test('the tombstone written before deletion stays afterwards (ADR-0007)', async () => {
+test('deletion keeps its own tombstone and leaves other users\' tombstones alone (ADR-0007)', async () => {
   const db = await setup()
   const now = Date.now()
   await markDeleted(db, 'ada', now)
+  await markDeleted(db, 'bea', now)
   assert.equal(await deleteAccount(db, 'ada', fakeAdmin([])), 'deleted')
   assert.equal(await isDeleted(db, 'ada', now), true)
+  assert.equal(await isDeleted(db, 'bea', now), true)
 })

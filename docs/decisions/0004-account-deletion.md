@@ -60,14 +60,14 @@ Admin calls are SigV4-signed. The backend treats a caller as `service_role` when
 
 I could not verify this. I don't know whether that grant is scoped in a way that excludes the auth admin routes, and I did not call a deployed backend. To check, deploy a preview and call `authAdmin().getUser({ id: <a test user> })` from the server. A `403` or a `signing_failed` error means the role needs the permission. Until someone checks, every deletion in production could return `auth_failed`. That result is safe, because the data is gone and the user can retry, but it is not done.
 
-## The token window (closed by ADR-0007)
+## The token window (closed by ADR-0007 once #25 ships)
 
 `server/identity.ts` verifies the JWT locally against the JWKS and does not ask the auth service whether the session still exists. Deleting the auth user stops new tokens from being minted. It does not invalidate one that has already been issued. A tab that already holds a token can keep calling `/api` until that token expires, and can write new rows for the deleted `owner`, for example through `PUT /api/records/:id`, a turn in a shared session (`appendTurns`), usage, or an OpenRouter challenge.
 
 - **The ceiling is 15 minutes.** BetterAuth's JWT plugin defaults to `expirationTime: "15m"` (`better-auth/dist/plugins/jwt/sign.mjs:81`). The client caches the token for 12 minutes and sets the `tandem_token` cookie with `Max-Age=900` (`src/account.ts:40-44`). The deployed backend's JWT setting has not been checked.
 - **What can be left behind.** Rows written in that window sit under a `sub` that can never sign in again. A turn written in someone else's session in that window keeps the user's name.
 - **A smaller race of the same kind.** A collaborator's `appendTurns` can run while the delete transaction is still open, because its `exists` check does not lock the session row. It can then leave a turn under the deleted `owner` with no session around it. No one can read that turn. Calling `deleteAccount` again removes it.
-- **Closed by [ADR-0007](0007-deletion-tombstone.md)** (#34, merged in #35). #25's route calls `markDeleted` before `deleteAccount`, and the `/api` middleware refuses any owner in `tandem.deleted_users` for 24 hours. `deleteAccount` never deletes `deleted_users`, because that row must outlive the data. `tests/account-deletion.test.mjs` checks this.
+- **Closed by [ADR-0007](0007-deletion-tombstone.md) once #25 ships.** The tombstone from #34 is merged (#35): the `/api` middleware refuses any owner in `tandem.deleted_users` for 24 hours (`server/api.ts:73`). Until #25 ships, nothing in the app calls `markDeleted`, so a deleted user's still-valid access token is refused only if a tombstone was written for them; otherwise the window above stays open. #25's route calls `markDeleted` before `deleteAccount`, and adds `DELETE /api/account` as the one route the middleware exempts (ADR-0007). `deleteAccount` never deletes `deleted_users`, because that row must outlive the data. `tests/account-deletion.test.mjs` checks this.
 
 ## Consequences
 
@@ -89,7 +89,9 @@ I could not verify this. I don't know whether that grant is scoped in a way that
 - **User rights.** This implements the right to erasure (UK GDPR and EU GDPR Art 17) for the database and the sign-in user.
 - **Not covered:**
   - database backups (how long Amplify keeps them is unknown);
-  - keys at OpenRouter, which Tandem cannot revoke.
+  - keys at OpenRouter, which Tandem cannot revoke;
+  - the token window above, until #25 ships;
+  - the collaborator `appendTurns` race above, which the tombstone does not stop because the collaborator is not deleted. Calling `deleteAccount` again removes the orphan turn.
 
 ## How we will know it was right
 
