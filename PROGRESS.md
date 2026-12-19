@@ -63,3 +63,10 @@ Format:
 - Not verified: deployed JWT lifetime; real Postgres.
 - Next: coordinator re-review; owner accepts ADR-0007.
 - Problems seen (for the improver): the ADR promised a retry the middleware refuses; when a check sits in front of every route, the ADR should name which routes must stay reachable.
+
+## 2026-12-19 16:00 UTC | planner | issue #67-#70 | done
+- Did: follow-ups from the PR #63 review (#60). Created #67 (AI label on synthesis drafts, history, disagreements; blocked by #60/PR #63), #68 ("AI" in Markdown export; own issue blocked by #61, since #61 option B and Q3 change the same functions), #69 (`.live-badge` dark contrast via a token; blocked by #60/PR #63, `src/team.css`), #70 (shared-turn author allow-list in `appendTurns`, ADR 0012; agent-ready, lane:backend). Commented on #59, #60, #61.
+- Verified (command and result): files of every open PR via `gh api repos/mustaphi-dev/tandem/pulls/N/files` (#16-#66); #70's files (server/sharing.ts, server/api.ts turns route, src/storage.ts, tests/sharing.test.mjs, ADR 0012) are in no open PR and no agent-ready issue; `server/api.ts` is also in blocked #25 and #47. ADR 0012 is free (`git ls-tree` on every `origin/*` branch). Client author values traced on e7c1848: `src/store.ts:550-560`, `core/runner.ts:35-37`, `src/imports/session.js:60-64`; guest sync posts /turns before /draft (`src/storage.ts:260-265`) and requeues on error (`:273-276`).
+- Not verified: whether the owner's own turns in a shared session go through `appendTurns` (left to the #70 builder as a first step); whether guests can import into a shared session in the UI (no guard found in `importChat`, `src/store.ts:409-433`).
+- Next: #70 can start now. #67 and #69 after PR #63 merges (they do not overlap each other). #68 after the owner answers #61.
+- Problems seen (for the improver): planner issue creation with `gh api -f labels[]=...` passed through a shell variable lost the labels silently; labels were added afterwards via the labels endpoint.
