@@ -1,0 +1,36 @@
+name: stale-claims
+
+# Marks claimed issues as 'paused' when their branch has had no commits for 24 hours.
+# Paused work is not reassigned. It shows up in the daily report.
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  mark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Mark paused claims
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          cutoff=$(date -u -d '24 hours ago' +%s)
+          gh issue list --repo "$REPO" --state open --limit 200 --json number,labels \
+            --jq '.[] | select([.labels[].name] | any(startswith("in-progress:"))) | .number' |
+          while read -r n; do
+            branch=$(gh api "repos/$REPO/branches" --paginate --jq ".[] | select(.name | startswith(\"agent/$n-\")) | .name" | head -1)
+            if [ -z "$branch" ]; then continue; fi
+            last=$(gh api "repos/$REPO/commits?sha=$branch&per_page=1" --jq '.[0].commit.committer.date')
+            if [ "$(date -u -d "$last" +%s)" -lt "$cutoff" ]; then
+              gh issue edit "$n" --repo "$REPO" --add-label paused
+              echo "paused #$n ($branch, last commit $last)"
+            fi
+          done

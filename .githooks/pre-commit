@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Runs for every commit, whatever agent or tool made it.
+# Enable once per clone: git config core.hooksPath .githooks
+set -euo pipefail
+
+staged="$(git diff --cached --name-only --diff-filter=ACM)"
+[[ -z "$staged" ]] && exit 0
+
+# 1. No commits straight to main.
+branch="$(git symbolic-ref --short HEAD 2>/dev/null || echo detached)"
+if [[ "$branch" == "main" && "${ALLOW_MAIN_COMMIT:-0}" != "1" ]]; then
+  echo "pre-commit: do not commit to main. Use a branch (AGENTS.md section 2)." >&2
+  exit 1
+fi
+
+# 2. No env files.
+if grep -E '(^|/)\.env($|\.)' <<<"$staged" | grep -v '\.env\.example$'; then
+  echo "pre-commit: .env files must not be committed." >&2
+  exit 1
+fi
+
+# 3. No large files (over 5 MB).
+while IFS= read -r f; do
+  [[ -f "$f" ]] || continue
+  size=$(wc -c <"$f")
+  if (( size > 5242880 )); then echo "pre-commit: $f is over 5 MB." >&2; exit 1; fi
+done <<<"$staged"
+
+# 4. Secret scan on staged changes, if gitleaks is installed. CI runs it anyway.
+if command -v gitleaks >/dev/null; then
+  gitleaks git --staged --redact --no-banner --exit-code 1 >&2 || {
+    echo "pre-commit: possible secret found. Remove it before committing." >&2; exit 1; }
+else
+  # Fallback: obvious private keys and common token prefixes.
+  if git diff --cached -U0 | grep -E '^\+' | grep -E -- '-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|sk_live_[A-Za-z0-9]{10,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}'; then
+    echo "pre-commit: possible secret found. Remove it before committing." >&2
+    exit 1
+  fi
+fi
+
+exit 0

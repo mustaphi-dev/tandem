@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../tokens.css"><style>
+body{margin:0} .shell{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+aside{background:var(--surface);border-right:1px solid var(--border);padding:var(--space-4)}
+aside a{display:flex;gap:var(--space-2);align-items:center;height:var(--control-h);padding:0 var(--space-3);border-radius:var(--radius-md);color:var(--text-muted);text-decoration:none;font-size:var(--text-sm);font-weight:var(--weight-medium)}
+aside a.on{background:var(--accent-subtle);color:var(--text)}
+main{padding:var(--space-8);max-width:var(--content-app)}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-6)}
+h1{margin:0} .muted{color:var(--text-muted);font-size:var(--text-sm);margin:var(--space-1) 0 0}
+.btn{height:var(--control-h);padding:0 var(--space-4);border-radius:var(--radius-md);font:inherit;font-weight:var(--weight-medium);border:1px solid var(--border-strong);background:var(--surface-raised);color:var(--text)}
+.btn.primary{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:var(--space-6);margin-bottom:var(--space-6)}
+label{display:block;font-size:var(--text-sm);font-weight:var(--weight-medium);margin-bottom:var(--space-1)}
+input{height:var(--control-h);width:100%;max-width:360px;box-sizing:border-box;padding:0 var(--space-3);border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font:inherit}
+.err{color:var(--danger);font-size:var(--text-sm);margin-top:var(--space-1)}
+table{width:100%;border-collapse:collapse;font-size:var(--text-sm)} th,td{text-align:left;padding:var(--space-3);border-bottom:1px solid var(--border)} th{color:var(--text-muted);font-weight:var(--weight-medium)} td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;padding:2px var(--space-2);border-radius:var(--radius-full);font-size:var(--text-xs);font-weight:var(--weight-medium);background:var(--accent-subtle);color:var(--text)}
+a.link{color:var(--accent)} svg{width:var(--icon-md);height:var(--icon-md)}
+@media (max-width:640px){.shell{grid-template-columns:1fr} aside{display:none} main{padding:var(--space-4)} .head{flex-direction:column;align-items:flex-start;gap:var(--space-3)}}
+</style></head><body><div class="shell">
+<aside><a class="on" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Dashboard</a><a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>Invoices</a><a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a></aside>
+<main><div class="head"><div><h1>Invoices</h1><p class="muted">12 sent this month. 2 overdue.</p></div><div style="display:flex;gap:8px"><button class="btn">Export</button><button class="btn primary">New invoice</button></div></div>
+<div class="card"><label for="c">Client email</label><input id="c" value="hello@example"><div class="err">Enter an email address like name@example.com</div></div>
+<div class="card"><table><thead><tr><th>Client</th><th>Status</th><th class="n">Amount</th></tr></thead><tbody>
+<tr><td>Northwind Ltd</td><td><span class="badge">Sent</span></td><td class="n">£1,250.00</td></tr>
+<tr><td>Brightside Studio</td><td><span class="badge">Draft</span></td><td class="n">£480.50</td></tr>
+<tr><td>Oakfield Partners</td><td><span class="badge">Overdue</span></td><td class="n">£3,900.00</td></tr></tbody></table>
+<p class="muted" style="margin-top:16px">Need help? <a class="link" href="#">Read the invoicing guide</a></p></div></main></div></body></html>

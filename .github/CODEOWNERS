@@ -1,0 +1,12 @@
+# Changes to the harness need the owner's review.
+# Replace the username when installing into another project.
+/AGENTS.md            @mustaphi-dev
+/CLAUDE.md            @mustaphi-dev
+/GOAL.md              @mustaphi-dev
+/prompts/             @mustaphi-dev
+/.claude/             @mustaphi-dev
+/.github/             @mustaphi-dev
+/.githooks/           @mustaphi-dev
+/scripts/             @mustaphi-dev
+/skills.lock.json     @mustaphi-dev
+/docs/decisions/      @mustaphi-dev
