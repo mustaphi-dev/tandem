@@ -36,21 +36,15 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
   const turnText = (turn: Turn) => [turn.text, ...(turn.attachments || []).map(referenceText)].join('\n')
   const attached = [...(context.files || []), ...(request?.attachments || [])].map(referenceText)
   const cited = sourcesText(safeSources(request?.sources))
-  // The model turn this reply answers is shown last, after the person's message: a model that
-  // wrote @ and this handle, or, with no quote, the previous speaker in Critique and Handoff.
-  const last = messages.at(-1)
-  const called = !!last && mentionedModels(session, last.text).includes(agent.handle)
-  const peer =
-    request &&
-    last &&
-    last !== request &&
-    last !== quote &&
-    !last.error &&
-    last.author !== 'You' &&
-    last.author !== agent.handle &&
-    (called || (!quote && (mode === 'Critique' || mode === 'Handoff')))
-      ? last
-      : undefined
+  // The model turn this reply answers is shown last, after the person's message: the latest model
+  // that wrote @ and this handle (in its text or takeaway, as the runner reads it), or, with no
+  // quote, the previous speaker in Critique and Handoff.
+  const spoken = (m: Turn) => [m.text, m.takeaway].filter(Boolean).join('\n')
+  const after = request ? messages.slice(messages.indexOf(request) + 1) : []
+  const model = (m?: Turn) => !!m && !m.error && m !== quote && m.author !== 'You' && m.author !== agent.handle
+  const caller = after.findLast((m) => model(m) && mentionedModels(session, spoken(m)).includes(agent.handle))
+  const last = after.at(-1)
+  const peer = caller || (!quote && (mode === 'Critique' || mode === 'Handoff') && model(last) ? last : undefined)
   const range = messages
     .slice(kind === 'synthesis' ? previous?.at || 0 : 0)
     .filter((m) => !m.error && m !== quote && m !== request && m !== peer)
@@ -110,8 +104,14 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
       4500,
     ],
     [
-      peer ? 'Latest message, from ' + label(peer) + (called ? ', addressed to you' : '') : '',
-      peer ? turnText(peer) : '',
+      peer ? 'Latest message, from ' + label(peer) + (caller ? ', addressed to you' : '') : '',
+      // Takeaways are not in the transcript, so show one when only it holds the @.
+      peer
+        ? turnText(peer) +
+          (caller?.takeaway && !mentionedModels(session, caller.text).includes(agent.handle)
+            ? '\nTakeaway: ' + caller.takeaway
+            : '')
+        : '',
       6000,
     ],
     ...attached.map((text): [string, string, number] => [

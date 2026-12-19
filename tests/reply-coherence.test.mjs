@@ -144,3 +144,21 @@ test('small talk sent with attachments reaches every model', () => {
   s.attachments = [{ kind: 'file', id: 'f', name: 'plan.md', text: 'Sell bread to cafés' }]
   assert.deepEqual(route(s, 'hi').keys, ['GPT', 'DeepSeek', 'Mistral'])
 })
+
+test('the @ caller is found even when another model spoke after it', () => {
+  // The person asks GPT and DeepSeek; GPT calls @Mistral; DeepSeek replies before Mistral's turn.
+  const two = t('You', bakery, { request: bakery, recipients: ['GPT', 'DeepSeek'] })
+  const after = t('DeepSeek', 'Price per loaf should cover delivery too.')
+  const prompt = at(session(), [two, call, after], 'Mistral')
+  assert.ok(prompt.endsWith('\n\nLatest message, from GPT, addressed to you\n' + call.text), prompt.slice(-300))
+  assert.match(prompt, /Transcript\nDeepSeek — Price per loaf/)
+})
+
+test('an @ written only in the caller\'s takeaway counts, as it does in the runner', () => {
+  const quiet = t('GPT', 'List five nearby cafés and price one loaf.', { takeaway: 'Ask @Mistral about oven capacity.' })
+  const prompt = at(session(), [task, quiet], 'Mistral')
+  assert.ok(
+    prompt.endsWith('\n\nLatest message, from GPT, addressed to you\n' + quiet.text + '\nTakeaway: Ask @Mistral about oven capacity.'),
+    prompt.slice(-300),
+  )
+})
