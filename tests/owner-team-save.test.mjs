@@ -82,7 +82,7 @@ test('a stale owner save without a team still gets the revision conflict', async
   assert.equal((await stored(ada)).title, 'One')
 })
 
-test('a save without model fields keeps text Postgres jsonb would refuse', async () => {
+test('a save without model fields keeps \\u0000, which Postgres JSON functions refuse', async () => {
   const { ada, revision } = await setup()
   const put = await call(ada, 'PUT', 'records/s1', {
     revision,

@@ -1,0 +1,110 @@
+# ADR-0013: The owner's save sends a shared session's models only when the owner chose them
+
+- Status: proposed
+- Date: 2026-12-19
+- Deciders: owner (to accept), builder agent (proposed)
+- Issue: #77 (from the PR #72 review, should-fix S1)
+
+## Context
+
+ADR-0012 stores a shared turn under a model handle only if that handle is in the saved team.
+It accepted one known way to lose a reply, "the owner's routine save":
+
+- A guest's `POST /api/shared/:owner/:id/draft` (`saveDraft`, `server/sharing.ts`) rewrites the
+  session's `metadata`, including `team`, `roles`, `lead` and `target`, without changing
+  `revision`.
+- The owner's next `PUT /api/records/:id` (`writeRecord`, `server/database.ts`) therefore passes
+  its revision check and writes the owner's whole local `metadata`. The owner's team is stale until
+  their 4-second poll (`src/main.tsx`) sees the guest's change, and the owner saves on every
+  composer keystroke (350 ms debounce, `enqueue` in `src/storage.ts`).
+- So a model the guest just added is removed again, and the guest's reply from that model is then
+  skipped by `appendTurns`. The PR #72 review reproduced it: owner `PUT` 200, guest reply
+  `{ saved: true, skipped: 1 }`. On `main` before this ADR, the new test
+  `tests/owner-team-save.test.mjs` shows the same loss: the owner's save without a team leaves the
+  stored session with no team at all.
+
+The guest side already follows a rule for this: its writer sends `team`/`roles`/`lead` only when
+`modelEdits` holds the session, meaning this person chose the models (`src/storage.ts`, guest
+branch of `drain`). The owner's model choices already call `modelsChanged`
+(`src/store.ts` `input`, `choose`, `configured`, `send`; `src/components/Dialogs.tsx` "Save
+roles"), and the owner's poll keeps a pending choice (`keepModels`, `src/store.ts` `poll`).
+
+`target` is part of the same group. It is only set by `migrate` and `addMember`
+(`src/models.ts`), by `prepareWorkspace` on load (`src/library.js`) and by `saveDraft` on a guest's
+model change. Every one of those is a model change or a reset to `all`, so it follows the team.
+
+## Options considered
+
+| Option | Stops the overwrite? | Cost | Verdict |
+|---|---|---|---|
+| `saveDraft` changes `revision`, so the owner gets a 409 and merges | Yes, but nothing merges on a 409. The route answers "Edited in another tab. Download your copy before reloading." (`server/api.ts`). The owner's writer reports it and requeues with the same old revision, so every later owner save also gets a 409 until reload. Every guest edit would lock the owner out | A new 409 refetch-and-merge path in the client | Rejected |
+| **The owner's save sends the model fields only when the owner chose the models. The server keeps the stored ones when they are left out** | Yes, for the team | A few lines in the writer, plus the merge inside the existing `UPDATE` | **Chosen** |
+| The server merges the two teams (union) | No: it cannot tell a removal from a stale copy | - | Rejected |
+| Do nothing | No. ADR-0012's likeliest reply loss stays | - | Rejected |
+
+## Decision
+
+A writer sends a session's model fields (`team`, `roles`, `lead`, `target`) only when this person
+chose them. For the owner this applies to sessions with `shared: true` that already have a
+revision. Unshared sessions send them on every save, as before.
+
+On the server, `writeRecord` treats a patch with no `team` key as "keep the stored model fields".
+The `UPDATE` reads them from the row it is updating and splices them into the new `metadata`, in
+the same revision-checked statement. There is no separate read, so nothing can change between the
+check and the write. When `team` is present, the patch wins as before. Inserting a new session is
+unchanged.
+
+The merge is done on JSON text, not `jsonb`: Postgres JSON functions refuse the `\u0000` escape
+(checked with PGlite: "unsupported Unicode escape sequence"), and `metadata` can hold any text the
+owner typed. Only the stored row is parsed, with `\u0000` read as `\ufffd`, and only the four model
+fields are taken from it. The rest of the new `metadata` is the patch text as sent.
+
+This supersedes the "owner's routine save" loss case accepted in ADR-0012.
+
+## Why
+
+- It is the rule the guest writer already follows, so both sides of a shared session behave the
+  same.
+- It needs no new client path: a 409 would lock the owner out (see the table).
+- It also stops the owner's tab publishing a smaller team it worked out locally. `reconcileSession`
+  (`src/library.js`) drops models that are not ready for this user before a send. A model a guest
+  added with their own connection is not ready for the owner (`isReady` needs it in the owner's
+  own library), so before this ADR the owner's next send removed it from the shared session and
+  the guest's replies from it were skipped. This is from reading the code; no test runs it.
+
+## Consequences
+
+- Good: a guest's model change survives the owner's typing, and that model's replies are stored.
+- Good: the owner's poll then shows the guest's team, because `keepModels` is false for a session
+  the owner did not model-edit.
+- Bad, and accepted (still last-writer-wins):
+  - Two deliberate model choices at once (owner and guest, or two guests) are last-writer-wins.
+    The earlier choice is lost, and replies from a model it added can be skipped.
+  - The brief (`context`), `workingDraft`, `proposal` and `decisions` are still sent on every owner
+    save and still overwrite a guest's edit made since the owner's last poll. No reply is lost,
+    but a guest's edit to the brief or the draft can be. This is older than ADR-0012.
+  - "Stop sharing" sets `shared: false` and saves, so that save sends the owner's team. If a guest
+    changed it in the last few seconds, the owner's copy wins. No member can post after that.
+  - Two owner model changes do not call `modelsChanged`, so for a shared session they stay in the
+    owner's tab and the next poll puts the stored ones back: setting "First to respond" in
+    Settings also sets the open session's lead (`src/components/SettingsPage.tsx`), and importing
+    a chat into an existing session replaces its team (`importChat`, `src/store.ts`). No reply is
+    lost. Both are outside this issue's files.
+- Follow-up work:
+  - Call `modelsChanged` in the two places above.
+  - If guest edits to the brief or draft are lost in practice, apply the same rule to those fields
+    or add a real merge.
+
+## Security and UK compliance impact
+
+No new route, field or personal data. The owner's `PUT` is still scoped to the signed-in owner and
+checked by revision; the merge only reads the row the same statement updates. It reduces accidental
+loss of user content (UK and EU GDPR Art 5(1)(f), "protection against ... accidental loss"), since
+a guest's turns are no longer dropped by an owner's unrelated save.
+
+## How we will know it was right
+
+- `tests/owner-team-save.test.mjs` passes, and the reviewer's repro answers `skipped: 0`.
+- The `Tandem shared turns: skipped` server log line (ADR-0012) should show no skips from this
+  case. If skips still show up, check whether two people chose models at once.
+- Revisit if lost brief or draft edits are reported.
