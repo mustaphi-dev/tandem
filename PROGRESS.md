@@ -70,3 +70,10 @@ Format:
 - Not verified: a real model title for the ADE question (no provider); two real tabs (traced in code only); whether any model streams `<think>` in content.
 - Next: builder fixes the save test; planner or owner decides on a product-wide AI Act ADR (`eu-law.md:70`; `docs/decisions/` is outside #48's Files); #55 rebases after #53 (adjacent hunk in `begin`).
 - Problems seen (for the improver): `eu-law.md:70` requires an AI Act ADR for every AI feature, but `check-adr.sh` and planner issues do not enforce it, and the skill makes only areas A to C blocking. CI does not run `npm run typecheck`.
+
+## 2026-12-19 15:25 UTC | reviewer | issue #48 (PR #53, re-review) | done
+- Did: re-reviewed PR #53 at e4def18. All 8 first-review items are fixed and tested. New blocking item: the grapheme cut (`src/title.ts:48-53`) dropped the 60-unit bound, so a zalgo reply gives a 5,010-unit title (the server does not check metadata size, `server/database.ts:37`). Fix: a 120-unit cap after the cut, tested locally and reverted. Verdict: changes requested, 1 blocking. Removed `needs-rebase` (the branch contains origin/main) and kept `changes-requested`. Review: https://github.com/mustaphi-dev/tandem/pull/53#pullrequestreview-6424489486
+- Verified (command and result): `npm test` 216/216; `npx tsc --noEmit` exit 0; `check-adr` passed. Breaks: save removed gives 20 pass 1 fail; the unclosed-think case gives 20/1; the tag strip deleted gives 20/1. Hostile inputs: no output contains `<` or `>`, and empty output falls back.
+- Not verified: a real model title; whether every place that shows the title clips overflow.
+- Next: builder adds the length cap and one test; AI Act ADR in #59.
+- Problems seen (for the improver): a `sed "${n}d"` with an empty `n` deletes the whole file. Guard line-number breaks with `[ -n "$n" ]`.
