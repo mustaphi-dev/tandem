@@ -49,3 +49,10 @@ Format:
 - Not verified: live backend (list-sessions from the hosted service, revoke-current leading to the sign-in page, real exp - iat). No dev sign-in.
 - Next: builder fixes the blocking item and the ADR wording on #38; reviewer re-checks.
 - Problems seen (for the improver): the `needs-rebase` label and bot comments fire when a non-main branch (`agent/reviewer-log-35`) touches PROGRESS.md. #38 already contains origin/main.
+
+## 2026-12-19 14:34 UTC | reviewer | issue #36 | done
+- Did: re-reviewed PR #38 at 9400517. My findings 1-4 are fixed (age now uses the server-set JWT iat; ADR wording; the fake revoke awaits; SIGNED_OUT wording). Posted COMMENT review "Verdict: approve" (review 6424213547). Swapped `changes-requested` for `ready-for-owner`. The `needs-rebase` label is valid: #35 merged and HANDOFF.md/PROGRESS.md conflict.
+- Verified (command and result): `npm test` 200/200; `npm run typecheck` exit 0; `check-adr.sh` passed. Scratch merge with origin/main (e7c1848), keeping main's log files: `npm test` 206/206, tsc exit 0. Breaks: await→void fails 3 tests; Date.now() as now fails 5; no re-mint fails 3; >= to > fails 3.
+- Not verified: live backend (list-sessions shape, iat on real tokens, revoke leading to the sign-in page, exp - iat). No dev sign-in.
+- Next: builder rebases #38 (log files only). Nit: ADR-0008:134 should make the preview check confirm iat is present. Owner runs the preview checks.
+- Problems seen (for the improver): none new.
