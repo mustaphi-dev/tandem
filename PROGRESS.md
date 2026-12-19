@@ -49,3 +49,10 @@ Format:
 - Not verified: real Postgres (PGlite only); deployed JWT exp - iat; GDPR text on eur-lex (fetch returned an empty page).
 - Next: builder on #34 updates ADR-0007 (retry path, #32 follow-up, cost text) and the PR body; owner/planner picks the retry design and amends #25.
 - Problems seen (for the improver): builders pasted senior-review/unslop once and did not re-run them after later commits, so the PR body went stale. overlap-notify adds `needs-rebase` for PROGRESS.md/HANDOFF.md overlaps even when the branch already contains origin/main.
+
+## 2026-12-19 14:23 UTC | reviewer | issue #34 (PR #35) | done
+- Did: Re-reviewed PR #35 at 3b1cfe0. Verdict: approve (review 6424166201, event=COMMENT). Swapped `changes-requested` for `ready-for-owner`. All 5 findings from review 6424132544 are resolved in ADR-0007 (exact `DELETE /api/account` exemption owned by #25 at :68-73; `deleteAccount` must never delete `deleted_users` and #35 merges before #32 at :75-76 and :133-136; /search and /drive cost text at :106-109 and :123-126; token paragraph moved to Context at :36-39) and in the PR body.
+- Verified (command and result): `git diff c3e92b8 3b1cfe0` touches only the ADR, HANDOFF.md and PROGRESS.md (0 code lines); `npm test` 195/195; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed; CI gate and notify succeeded on 3b1cfe0.
+- Not verified: real Postgres; deployed JWT exp - iat; the exemption itself (it ships with #25).
+- Next: owner accepts ADR-0007 and merges #35, then #32 rebases with the test follow-up. #25 adds the exact exemption; its handler must write nothing except markDeleted and the deletes.
+- Problems seen (for the improver): none new.
