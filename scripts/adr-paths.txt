@@ -1,0 +1,16 @@
+# Extended regexes matched against changed file paths.
+# A change to any matching path needs an ADR in docs/decisions/.
+# Edit per project.
+(^|/)(auth|authn|authz|session|sessions|login|oauth|sso)(/|\.|_)
+(^|/)(middleware|security)(/|\.)
+(^|/)(cookie|cookies|consent|tracking|analytics)(/|\.|_)
+(^|/)(payment|payments|billing|checkout|stripe|subscription|subscriptions|webhook|webhooks)(/|\.|_)
+(^|/)(migrations?|schema|prisma/schema\.prisma|models?)(/|\.)
+(^|/)(docker-compose|Dockerfile|terraform|infra|k8s|helm)(/|\.|$)
+(^|/)(\.env\.example)$
+(^|/)(upload|uploads|storage)(/|\.|_)
+# Tandem-specific
+^server/(oauth|identity|sharing|database|postgres|bedrock|openrouter|drive|memory|runtime)\.ts$
+^migrations/
+^amplify\.jsonc$
+^src/(openrouter|account|storage)\.ts$
