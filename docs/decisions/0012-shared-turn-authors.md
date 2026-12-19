@@ -1,0 +1,131 @@
+# ADR-0012: Store a shared turn only as You, under a team model handle, or as imported
+
+- Status: proposed
+- Date: 2026-12-19
+- Deciders: owner (to accept), builder agent (proposed)
+- Issue: #70 (from the PR #63 review, "Human messages never labelled")
+
+## Context
+
+In a shared session, members with `edit` access post turns to
+`POST /api/shared/:owner/:id/turns`. The route checks `author` only as `z.string().max(80)`
+(`server/api.ts:36`), and `appendTurns` (`server/sharing.ts`) stored every turn it received. It
+stamped `by`/`byId` from the signed-in user only when `author === 'You'`. Since #60, a turn whose
+author is not `You` shows an "AI" label to everyone in the session. So a member could post
+hand-written text under any name, such as `Sarah`, and everyone would see it labelled AI.
+
+What the client sends (checked on `origin/main` e7c1848):
+
+- Own messages: `author: 'You'` (`src/store.ts:550-560`).
+- Model replies: `author: agent.handle` (`core/runner.ts:35-37`).
+- Imported chats: `manual: true` with any author from the file (`src/imports/session.js:60-64`).
+  They render as "Imported", never "AI".
+
+Who calls `appendTurns`: only the guest branch of the sync (`src/storage.ts:233-279`,
+`metadata.guest`, which is set only for sessions joined through an invite, `src/storage.ts:170`).
+The owner's own turns, including their models' replies, go through `PUT /api/records/:id` and
+`writeRecord` (`src/storage.ts:291-299`, `server/api.ts:133-141`). This ADR does not change that
+path. If the owner calls the shared route directly, the same rule applies to them.
+
+On any failed request, the guest sync puts the whole session back in the queue, reports the error
+and stops (`src/storage.ts:273-276` before this change). The batch is retried on the next save,
+on the Retry button (`src/main.tsx:323`) and when the tab is hidden (`src/store.ts:135-143`). So a
+`400` for one bad turn would block every later turn in that session from syncing.
+
+## Options considered
+
+1. **Allow-list in `appendTurns`, skip the rest, answer 200.** Store a turn if its author is
+   exactly `You`, matches a handle in the session's saved `metadata.team`, or it has
+   `manual: true`. Drop any other turn and return the count. Small and server-side. Cons: a
+   member can still post hand-written text under a real team handle, and model text as `You`.
+2. **Allow-list, reject the batch with 400.** Clearer to a hand-written client. But the
+   real client requeues the whole batch on any error, so one bad turn would stop the session
+   syncing for that guest, and their real turns would never reach the others.
+3. **Server records or signs model replies.** The only way to prove a turn came from a model.
+   It needs the server to run or witness every reply, including replies from a guest's own
+   accounts. Too large for this fix; it would need its own ADR.
+4. **Do nothing.** Any editor can make human text show the AI label to everyone.
+
+## Decision
+
+Option 1. `appendTurns` stores a turn only when one of these holds, and skips it otherwise:
+
+- `author === 'You'` exactly. It is then stamped with the member's own `by`/`byId`, whatever the
+  client sent.
+- `manual === true` (the boolean). Any author. It renders as Imported.
+- `author` equals a handle in the saved `metadata.team`, ignoring ASCII case only.
+
+The route answers `200 { saved: true, skipped: <n> }`. A skipped turn never causes a 400. One
+log line records the count and the session id, never the author or the text.
+
+The guest sync posts `/draft` (which carries the team when models changed) before `/turns`, so a
+model added in the same sync is in the saved team before its first reply arrives.
+
+How each hostile author is decided (tests in `tests/sharing.test.mjs`):
+
+| Author sent | Result | Why |
+|---|---|---|
+| `You` | stored, stamped with the sender | the only human author |
+| `you`, `YOU` | skipped, even if the team holds a handle `you` | the client reserves `you` as a handle (`src/models.ts:63`), but the server's `sharedHandle` does not, so a member could add one through `/draft`. Only the exact `You` is human |
+| `GPT `, ` GPT`, `You ` | skipped | no trimming. A handle never contains a space |
+| `''` (empty) | skipped | never a handle |
+| `Former member` | skipped | contains a space, so never a handle. It is the `by` name account deletion writes (PR #32) and must not be claimable |
+| `KImi` with the Kelvin sign U+212A | skipped | `toLowerCase` would turn it into `kimi`. Matching is over printable ASCII only |
+| `GРT` with Cyrillic Er, `GPT` + zero-width space | skipped | not ASCII |
+| `GP`, `GPTX` | skipped | whole-string match, never prefix or substring |
+| `Sarah` with `manual: 'true'` (a string) | skipped | only the boolean `true` counts as imported |
+| any author with `manual: true` | stored | renders as Imported, not AI |
+| a `You` turn sent with `by: 'Former member'` | stored, `by`/`byId` replaced with the sender's | the stamp always wins |
+
+Account deletion (PR #32, `server/deletion.ts`) rewrites a deleted member's stored turns to
+`by: 'Former member'`, `byId: 'former-member'` and leaves `author` as `You`. This ADR filters
+only new writes. Reads (`readShared`) are unchanged, so sessions that hold such turns still load.
+
+## Why
+
+- Skipping instead of rejecting keeps the guest's real turns flowing. The client requeues a
+  failed batch whole (Context), so a 400 would make one bad turn block all later ones.
+- Matching handles exactly apart from case follows `cleanTeam`, which already treats handles
+  that differ only in case as the same model (`server/sharing.ts:132-135`). Limiting the case
+  fold to ASCII is safe because handles are ASCII on both sides (`src/models.ts:62`,
+  `sharedHandle` in `server/api.ts`). It also closes the one Unicode character whose lower case
+  is an ASCII letter (U+212A).
+- Imported turns are allowed with any author because they never show the AI label, and imports
+  carry names from other tools that are not in the team.
+
+## Consequences
+
+- Good: an editor can no longer make text under an arbitrary name show the AI label to the
+  session. Hostile authors are not stored.
+- Bad, and accepted:
+  - Model text posted as `You` cannot be detected without option 3. It is stamped with the
+    sender's own name, so it claims nothing about anyone else.
+  - A member can add a handle to the team through `/draft` and post hand-written text under it.
+    Every turn under that handle is then labelled AI. That over-discloses AI rather than hiding
+    it, and the handle shows in the session's model list.
+  - If a guest removes a model from the team in the same sync as that model's reply (the writer
+    batches saves for 350 ms, or longer while offline), the draft now saves the smaller team
+    first and the reply is skipped on the server. The guest still sees it until they reload. The
+    same happens if the owner removes the model while the guest is asking it. Before this change
+    the reverse case lost data: a model added and asked in one sync. Adding and asking is the
+    common path.
+  - The guest's browser does not show a skipped count. It is in the response and the server log.
+- Follow-up work:
+  - Other turn fields a member can still set freely through `.passthrough()`: `live`, `role`,
+    `request`, `error`, `takeaway`, `by`/`byId` on non-`You` turns. Each needs its own issue.
+  - If the skipped-on-removal case shows up in the log, post the turns before and after the
+    draft, or keep removed handles allowed for a short time.
+
+## Security and UK compliance impact
+
+Smaller attack surface: a member can forge fewer authors. No new personal data. The log line
+holds a count and a session id, not the author name or the text. Transparency improves: human
+text under an arbitrary name can no longer carry the AI label. UK, EU and US results are in the
+PR for #70.
+
+## How we will know it was right
+
+`tests/sharing.test.mjs` covers each row of the table above and the guest add-and-ask sync.
+Watch the server log for `Tandem shared turns: skipped`. Real clients should almost never cause
+it, so a steady count means either an attack or the removal case above. Revisit if option 3
+(server-recorded replies) is built.
