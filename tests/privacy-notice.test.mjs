@@ -49,6 +49,15 @@ test('the privacy notice names every recipient and browser storage key', () => {
     assert.ok(notice.includes('<code>' + key + '</code>'), key)
 })
 
+test('the privacy notice says what deletion keeps', () => {
+  const start = notice.indexOf('>What deletion keeps</h3>')
+  assert.ok(start > 0, 'What deletion keeps')
+  const section = notice.slice(start, notice.indexOf('<h2', start))
+  assert.match(section, /“Former member”/)
+  assert.match(section, /backups/)
+  assert.match(section, /href="https:\/\/openrouter\.ai\/keys"/)
+})
+
 // Owner facts from issue #19. This fails until every one is filled in.
 test('the privacy notice has no unanswered owner questions', () => {
   const open = notice.split('{{OWNER:').length - 1
