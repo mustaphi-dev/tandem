@@ -60,16 +60,14 @@ Admin calls are SigV4-signed. The backend treats a caller as `service_role` when
 
 I could not verify this. I don't know whether that grant is scoped in a way that excludes the auth admin routes, and I did not call a deployed backend. To check, deploy a preview and call `authAdmin().getUser({ id: <a test user> })` from the server. A `403` or a `signing_failed` error means the role needs the permission. Until someone checks, every deletion in production could return `auth_failed`. That result is safe, because the data is gone and the user can retry, but it is not done.
 
-## The token window (open, with a ceiling)
+## The token window (closed by ADR-0007)
 
 `server/identity.ts` verifies the JWT locally against the JWKS and does not ask the auth service whether the session still exists. Deleting the auth user stops new tokens from being minted. It does not invalidate one that has already been issued. A tab that already holds a token can keep calling `/api` until that token expires, and can write new rows for the deleted `owner`, for example through `PUT /api/records/:id`, a turn in a shared session (`appendTurns`), usage, or an OpenRouter challenge.
 
 - **The ceiling is 15 minutes.** BetterAuth's JWT plugin defaults to `expirationTime: "15m"` (`better-auth/dist/plugins/jwt/sign.mjs:81`). The client caches the token for 12 minutes and sets the `tandem_token` cookie with `Max-Age=900` (`src/account.ts:40-44`). The deployed backend's JWT setting has not been checked.
 - **What can be left behind.** Rows written in that window sit under a `sub` that can never sign in again. A turn written in someone else's session in that window keeps the user's name.
 - **A smaller race of the same kind.** A collaborator's `appendTurns` can run while the delete transaction is still open, because its `exists` check does not lock the session row. It can then leave a turn under the deleted `owner` with no session around it. No one can read that turn. Calling `deleteAccount` again removes it.
-- **Not closed here**, because closing it needs a file outside this issue's list. There are two ways to close it, and both are for the planner:
-  - a small `tandem.deleted` tombstone table, which `deleteAccount` writes and `identify` checks (one indexed lookup per request);
-  - or #25's route calls `deleteAccount` a second time after 15 minutes. That is cheap, because the function is idempotent, but it needs a scheduler (#30).
+- **Closed by [ADR-0007](0007-deletion-tombstone.md)** (#34, merged in #35). #25's route calls `markDeleted` before `deleteAccount`, and the `/api` middleware refuses any owner in `tandem.deleted_users` for 24 hours. `deleteAccount` never deletes `deleted_users`, because that row must outlive the data. `tests/account-deletion.test.mjs` checks this.
 
 ## Consequences
 
@@ -83,7 +81,6 @@ I could not verify this. I don't know whether that grant is scoped in a way that
   - #25: the route, the typed confirmation, and clearing the browser (`tandem_token` cookie, `sessionStorage`, auth session).
   - Whichever of #24 and #28 merges second adds `tandem.last_visit` to `deleteAccount`. The test that seeds every table fails until it does.
   - Verify the auth admin permission on a preview.
-  - Close the token window.
 
 ## Security and UK compliance impact
 
@@ -92,11 +89,10 @@ I could not verify this. I don't know whether that grant is scoped in a way that
 - **User rights.** This implements the right to erasure (UK GDPR and EU GDPR Art 17) for the database and the sign-in user.
 - **Not covered:**
   - database backups (how long Amplify keeps them is unknown);
-  - keys at OpenRouter, which Tandem cannot revoke;
-  - the token window above.
+  - keys at OpenRouter, which Tandem cannot revoke.
 
 ## How we will know it was right
 
-- `tests/account-deletion.test.mjs` seeds every `tandem` table that has an `owner` column, read from `information_schema`. It fails if a table is added and not deleted.
+- `tests/account-deletion.test.mjs` seeds every `tandem` table that has an `owner` column, read from `information_schema`, except the `deleted_users` tombstone. It fails if a table is added and not deleted, and fails if `deleteAccount` deletes the tombstone.
 - In production, count `auth_failed` log lines. Any at all means the permission or the backend needs a look.
 - Revisit this ADR if a table gets foreign keys, if JWT verification moves to the auth service, or if the owner wants a grace period.
