@@ -16,6 +16,6 @@ alter table tandem.deletion_records enable row level security;
 -- sweep skips a held live account (ADR-0009, "Operating it").
 create table tandem.holds (
   email_hash text primary key,
-  since date not null default current_date
+  since date not null default (now() at time zone 'utc')::date
 );
 alter table tandem.holds enable row level security;

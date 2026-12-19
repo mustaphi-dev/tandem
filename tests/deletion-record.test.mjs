@@ -178,6 +178,15 @@ test('the hash ignores case, surrounding spaces and a +tag, and depends on the k
   assert.notEqual(emailHash('ada@example.com', 'other-key'), base)
 })
 
+test('the hash treats composed and decomposed accents alike, and keeps a leading + local part whole', () => {
+  // 'é' as one code point (NFC) and as 'e' plus a combining accent (NFD).
+  assert.equal(emailHash('jos\u00e9@example.com', KEY), emailHash('jose\u0301@example.com', KEY))
+  const domain = emailHash('@example.com', KEY)
+  for (const email of ['+@example.com', '+a@example.com', '+b@example.com'])
+    assert.notEqual(emailHash(email, KEY), domain, email)
+  assert.notEqual(emailHash('+a@example.com', KEY), emailHash('+b@example.com', KEY))
+})
+
 test('a sign-in user that is already gone: no record, and the deletion goes ahead', async () => {
   const db = await memoryDatabase()
   await seed(db, 'u-ada-1')
@@ -207,6 +216,7 @@ test('no key, email or sign-up date: no record, the deletion goes ahead, the log
   for (const [why, key, user] of [
     ['key unset', undefined, { email: EMAIL, createdAt: SIGNED_UP }],
     ['key empty', '', { email: EMAIL, createdAt: SIGNED_UP }],
+    ['key only whitespace', ' \n', { email: EMAIL, createdAt: SIGNED_UP }],
     ['no email', KEY, { createdAt: SIGNED_UP }],
     ['no createdAt', KEY, { email: EMAIL }],
     ['bad createdAt', KEY, { email: EMAIL, createdAt: 'yesterday' }],
@@ -221,8 +231,18 @@ test('no key, email or sign-up date: no record, the deletion goes ahead, the log
       assert.equal(logged.length, 1)
       assert.match(logged[0], /^Tandem deletion record skipped: /)
       for (const id of ['u-ada-1', 'ada', 'example']) assert.ok(!logged[0].includes(id), logged[0])
+      // Without a key there is nothing to record, so the auth service is not asked.
+      assert.deepEqual(admin.calls.getUser, key?.trim() ? ['u-ada-1'] : [])
     })
   }
+})
+
+test('a key with surrounding whitespace hashes like the trimmed key', async (t) => {
+  withEnv(t, 'TANDEM_EMAIL_HASH_KEY', KEY + '\n')
+  const { db, admin } = await setup()
+  await deleteAccount(db, 'u-ada-1', admin)
+  const [row] = await records(db)
+  assert.equal(row.email_hash, emailHash('ada.lovelace@example.com', KEY))
 })
 
 // Rows inserted directly, `months` and `days` before today (UTC).
@@ -285,6 +305,8 @@ test('node server/deletion.ts hash <email> prints the hash under the key from th
   const ok = run({ TANDEM_EMAIL_HASH_KEY: KEY }, ' Ada+x@Example.com')
   assert.equal(ok.status, 0, ok.stderr)
   assert.equal(ok.stdout, emailHash('ada@example.com', KEY) + '\n')
+  const newline = run({ TANDEM_EMAIL_HASH_KEY: KEY + '\n' }, 'ada@example.com')
+  assert.equal(newline.stdout, ok.stdout)
   const noKey = run({}, 'ada@example.com')
   assert.equal(noKey.status, 1)
   assert.equal(noKey.stdout, '')
