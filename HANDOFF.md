@@ -1,7 +1,7 @@
-# Handoff: issue #9
+# Handoff: issue #36
 
-Branch: `agent/9-account-limits`
-Last updated: 2026-12-19 10:29 UTC by builder (Claude Code)
+Branch: `agent/36-session-lifetime`
+Last updated: 2026-12-19 14:12 UTC by builder (Claude Code)
 
 ## State
 
@@ -9,35 +9,43 @@ done (PR open, waiting for review)
 
 ## Done so far
 
-- `GET /api/accounts/:id/limits` in `server/api.ts`: owner-scoped `loadKey`, calls OpenRouter
-  `GET /api/v1/key` with a 10 s timeout and `redirect: 'error'`, returns
-  `{ limit, limitRemaining, usage, expiresAt, isFreeTier }`. 404 for unknown or other user's id,
-  401 on OpenRouter 401 (stored key kept; owner decision on PR #15), 502 on network failure,
-  timeout, non-OK or malformed body. The route changes nothing.
-- `tests/account-limits.test.mjs`: 5 tests, mocked `fetch`, no network.
-- `docs/decisions/0003-openrouter-key-limits.md` (status: proposed).
+- `src/account.ts`: `SIGN_IN_LIFETIME` (24 h) and `sessionToken(auth, now)`. It lists the
+  user's sessions, revokes each with `createdAt` 24 h old or more, then mints a JWT.
+  `accessToken()` calls it when its 12-minute cache runs out. A failed list revokes nothing.
+- `tests/session-lifetime.test.mjs`: 6 tests with a fake auth client (boundary at exactly 24 h
+  and 24 h − 1 min, current session revoked gives `''`, only stale among several, failed and
+  refused list).
+- `docs/decisions/0008-session-lifetime.md` (status: proposed).
 
 ## Next steps, in order
 
-1. Reviewer: review the PR.
-2. Owner: accept ADR-0003. Then rebuild `docs/INTERVIEW.md` with `interview-explainer`
-   (not in this issue's file list; see issue comment).
-3. A later issue shows these figures in the Accounts tab.
+1. Review of the PR.
+2. Owner: answer on #36 whether `backend.auth.session.expiresIn` / `disableSessionRefresh` is a
+   supported `amplify.jsonc` key. If yes, a follow-up adds the server-side cap.
+3. On a preview: sign in, decode `tandem_token`, record `exp - iat`; check `listSessions`
+   returns `createdAt` and that revoking the current session shows the sign-in page.
+4. Privacy notice line "sign-ins last one day" (PR #27 / #20).
+5. Once ADR-0008 is accepted, rebuild `docs/INTERVIEW.md` (interview-explainer reads only
+   accepted ADRs).
 
 ## Commands to resume
 
 ```
-git worktree add ../wt-9 agent/9-account-limits && cd ../wt-9 && npm ci
-node --test tests/account-limits.test.mjs
-npm test && npm run typecheck
+cd /Users/lovefist/dev/wt-36
+npm ci
+node --test tests/session-lifetime.test.mjs
+npm test
+npm run typecheck
 bash scripts/check-adr.sh origin/main
 ```
 
 ## Tried and failed
 
-- `npx prettier --check` fails on `server/api.ts` on `origin/main` too (no prettier config in the
-  repo, defaults differ from house style). Did not reformat.
+- Nothing failed. No dev sign-in was available, so nothing was checked against a live backend.
 
 ## Open questions
 
-- No privacy notice exists yet (pre-existing, tracked by prelaunch-audit per the spec).
+- Server-side session expiry key in `amplify.jsonc` (owner, #36).
+- Whether the hosted service puts `amr` timestamps in the JWT (not verified).
+- The check uses the device clock; a clock a day or more fast ends each new sign-in at once
+  (recorded in ADR-0008).
