@@ -517,3 +517,10 @@ Format:
 - Not verified: a real screen reader; the running app (Docker and AWS sign-in needed).
 - Next: owner merges #89. Planner opens an issue for the AI label in the proposal review view. #61 decides the labels for Manual edit, Restored and Combined takeaways.
 - Problems seen (for the improver): another reviewer run had `agent/agent-logs-3` checked out in a shared scratchpad worktree, so I committed from a detached worktree and pushed HEAD to the branch. Concurrent reviewers appending to one log branch can race on push.
+
+## 2026-12-19 21:05 UTC | reviewer | issue #77 | done
+- Did: re-reviewed PR #88 at e485545. Verdict: approved, 0 blocking. Posted as a COMMENT review, labelled `ready-for-owner`. B1 (lone surrogates) is fixed with the regex I checked. "First to respond" now calls `modelsChanged`. I agree with the builder that `importChat` needs no call: `makeSession` copies the target's model fields unchanged (`src/imports/session.js:54`), so my earlier S1 about it was wrong.
+- Verified (command and result): CI gate pass. `npm test` 293/293, typecheck exit 0, check-adr passed. With the NUL-only `replace` put back, 6 tests fail (the high and low surrogate cases for owner, guest-draft and settings).
+- Not verified: Aurora driver, the live app, the Settings handler in a browser.
+- Next: the owner accepts ADR-0013 and merges. Then rebuild INTERVIEW.md. Open a separate issue for turns holding NUL or a lone surrogate (turns insert).
+- Problems seen (for the improver): my first review misread `importChat` as replacing the team without tracing `makeSession`. Trace the callee before flagging a caller.
