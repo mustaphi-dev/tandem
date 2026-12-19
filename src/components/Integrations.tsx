@@ -11,7 +11,7 @@ import {
   ExternalLink,
 } from 'lucide-react'
 import { catalogue, memberNames, nextHandle, addMember, removeMember } from '../models.ts'
-import { accountModels, connect, connected, developer, disconnect, type Variant } from '../openrouter.ts'
+import { accountModels, accountName, connect, connected, disconnect, type Variant } from '../openrouter.ts'
 import { role, roles, manualPrompt } from '../workspace.js'
 import { manualSession, profileStatus } from '../library.js'
 import type { Store } from '../store.ts'
@@ -25,7 +25,6 @@ export function Integrations({ store }: { store: Store }) {
   const { db, setup } = store,
     { accounts, library } = db
   const fromSettings = store.page === 'accounts'
-  const dev = developer()
   const [tab, setTab] = useState(fromSettings || setup?.status === 'signin' ? 'Accounts' : 'Explore')
   const [search, setSearch] = useState(''),
     [limit, setLimit] = useState(36)
@@ -36,7 +35,8 @@ export function Integrations({ store }: { store: Store }) {
     setup?.status === 'configure' ? catalogue.find((a) => a.family === setup.agent.family) : undefined,
   )
   const [pending, setPending] = useState<AbortController>(),
-    [error, setError] = useState('')
+    [error, setError] = useState(''),
+    [disconnected, setDisconnected] = useState(false)
   const [selecting, setSelecting] = useState(!!setup)
   const account = (id?: string) => accounts.find((a) => a.id === id)
   const active = source && connected(source) ? source : ''
@@ -62,6 +62,7 @@ export function Integrations({ store }: { store: Store }) {
     setLimit(36)
     setSelecting(false)
     setError('')
+    setDisconnected(false)
     page.current?.scrollTo(0, 0)
   }
   function browse(id: string, family = '') {
@@ -88,6 +89,7 @@ export function Integrations({ store }: { store: Store }) {
     setTab('Accounts')
     setPending(controller)
     setError('')
+    setDisconnected(false)
     try {
       await connect(a.id, controller.signal)
       if (!account(a.id)) accounts.push(a)
@@ -194,7 +196,7 @@ export function Integrations({ store }: { store: Store }) {
       <div className="hub-view">
         <div className="hub-heading">
           <h1>Integrations</h1>
-          {dev && tab !== 'Accounts' && !detail && (
+          {tab !== 'Accounts' && !detail && (
             <Button onClick={() => change('Accounts')}>
               <Plug size={16} />
               Connect account
@@ -202,7 +204,7 @@ export function Integrations({ store }: { store: Store }) {
           )}
         </div>
         <div className="hub-tabs">
-          {['Explore', 'team', ...(dev ? ['Accounts'] : [])].map((t) => (
+          {['Explore', 'team', 'Accounts'].map((t) => (
             <button key={t} disabled={!!pending} aria-pressed={t === tab} onClick={() => change(t)}>
               {t === 'team' ? (
                 <>My models {library.team.length > 0 && <span>{memberNames(library).length}</span>}</>
@@ -241,7 +243,7 @@ export function Integrations({ store }: { store: Store }) {
                         Live · {a.name}
                       </option>
                     ))}
-                    {dev && <option value="connect">Connect account…</option>}
+                    <option value="connect">Connect account…</option>
                   </select>
                   <ChevronDown size={15} className="icon" />
                 </label>
@@ -382,9 +384,13 @@ export function Integrations({ store }: { store: Store }) {
                     disabled={!!store.run || !!pending}
                     variant="ghost"
                     onClick={async () => {
+                      setError('')
+                      setDisconnected(false)
                       try {
-                        if (connected(a.id)) await disconnect(a.id)
-                        else {
+                        if (connected(a.id)) {
+                          await disconnect(a.id)
+                          setDisconnected(true)
+                        } else {
                           if (library.team.some((m) => m.accountId === a.id))
                             return setError('Remove this account’s saved models first.')
                           await disconnect(a.id)
@@ -407,34 +413,34 @@ export function Integrations({ store }: { store: Store }) {
                 <p>Suggested key limit $1 · Expires in 1 day by default</p>
               </div>
             </div>
-            {pending ? (
-              <div className="connect-form">
-                <span role="status">Waiting for OpenRouter…</span>
-                <Button variant="outline" onClick={() => pending.abort()}>
-                  Cancel
+            <div className="connect-form">
+              {pending ? (
+                <>
+                  <span role="status">Waiting for OpenRouter…</span>
+                  <Button variant="outline" onClick={() => pending.abort()}>
+                    Cancel
+                  </Button>
+                </>
+              ) : (
+                <Button onClick={() => authorize({ id: crypto.randomUUID(), name: accountName(accounts) })}>
+                  Connect OpenRouter
                 </Button>
-              </div>
-            ) : (
-              <form
-                className="connect-form"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  const name = String(new FormData(e.currentTarget).get('name')).trim()
-                  if (!name || accounts.some((a) => a.name.toLowerCase() === name.toLowerCase()))
-                    return setError('Choose a unique account name.')
-                  void authorize({ id: crypto.randomUUID(), name })
-                }}
-              >
-                <label>
-                  Account name
-                  <input name="name" maxLength={32} placeholder="Personal or work" required />
-                </label>
-                <Button>Connect with OpenRouter</Button>
-              </form>
+              )}
+              <p>
+                Prompts to these models go to OpenRouter and the model’s provider, and OpenRouter bills
+                the usage.
+              </p>
+            </div>
+            {disconnected && (
+              <p className="account-hint" role="status">
+                Disconnected. The key still exists on OpenRouter until you delete it there.{' '}
+                <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">
+                  Delete it on OpenRouter
+                </a>
+              </p>
             )}
             <p className="account-hint">
-              Check both settings on OpenRouter. API usage is billed separately from chat subscriptions.
-              Keys are encrypted on the server.
+              Check both settings on OpenRouter. Keys are encrypted on the server.
             </p>
             <div className="account-links">
               <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">

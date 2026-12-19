@@ -8,9 +8,14 @@ export type Variant = ReturnType<typeof liveModels>[number]
 const catalogues = new Map<string, Variant[]>()
 export const connected = (id: string) => catalogues.has(id)
 export const accountModels = (id: string) => catalogues.get(id) || []
-// Personal OpenRouter accounts are a development tool. Set localStorage tandem.dev=1 to show them.
-export const developer = () =>
-  !!import.meta.env?.DEV || globalThis.localStorage?.getItem('tandem.dev') === '1'
+// First account is "OpenRouter", then "OpenRouter 2", "OpenRouter 3"… skipping names already used.
+export function accountName(accounts: { name: string }[]) {
+  const taken = new Set(accounts.map((a) => a.name.toLowerCase()))
+  const name = (n: number) => (n > 1 ? 'OpenRouter ' + n : 'OpenRouter')
+  let n = 1
+  while (taken.has(name(n).toLowerCase())) n++
+  return name(n)
+}
 export class RequestError extends Error {
   status: number
   constructor(message: string, status: number) {

@@ -64,8 +64,12 @@
 .detail-title .avatar,.router-symbol{width:36px;height:36px;flex-shrink:0}
 .router-symbol{border-radius:14px;background:var(--lav);display:grid;place-items:center;color:var(--accent)}
 .profile-form,.connect-form{display:flex;align-items:flex-end;gap:14px;margin-top:20px;flex-wrap:wrap}
-.profile-form label,.connect-form label{font-size:.89rem;font-weight:550;flex:1;min-width:min(175px,100%)}
-.profile-form input,.profile-form select,.connect-form input{height:43px;font-size:.94rem}
+.profile-form label{font-size:.89rem;font-weight:550;flex:1;min-width:min(175px,100%)}
+.profile-form input,.profile-form select{height:43px;font-size:.94rem}
+.connect-form{align-items:center}
+.connect-form p{flex:1;min-width:min(260px,100%);max-width:62ch}
+.account-hint a{color:var(--accent);font-weight:510}
+[data-theme=dark] .accounts a{color:#a48bff}
 .handle-field{margin-top:7px}
 .handle-field input{margin-top:0;padding-left:33px}
 .account-links{gap:5px;color:var(--muted);margin-top:27px;font-size:.89rem;flex-wrap:wrap}

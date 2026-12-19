@@ -16,7 +16,7 @@ import {
   Workflow,
 } from 'lucide-react'
 import { modes } from '../workspace.js'
-import { connected, developer, request } from '../openrouter.ts'
+import { connected, request } from '../openrouter.ts'
 import { currentUser, signOut } from '../account.ts'
 import { isReady } from '../library.js'
 import { member } from '../models.ts'
@@ -340,20 +340,18 @@ export function SettingsPage({ store }: { store: Store }) {
         </section>
         <section>
           <h2>Account &amp; data</h2>
-          {developer() && (
-            <Row icon={<Plug />} label="Model accounts">
-              <div className="account-action">
-                {!!count && <span>{count} connected</span>}
-                <Button
-                  variant="outline"
-                  aria-label={count ? 'Manage accounts' : 'Connect account'}
-                  onClick={() => store.navigate('accounts')}
-                >
-                  {count ? 'Manage' : 'Connect'}
-                </Button>
-              </div>
-            </Row>
-          )}
+          <Row icon={<Plug />} label="Model accounts">
+            <div className="account-action">
+              {!!count && <span>{count} connected</span>}
+              <Button
+                variant="outline"
+                aria-label={count ? 'Manage accounts' : 'Connect account'}
+                onClick={() => store.navigate('accounts')}
+              >
+                {count ? 'Manage' : 'Connect'}
+              </Button>
+            </div>
+          </Row>
           <Row icon={<Download />} label="Download workspace">
             <Button variant="outline" aria-label="Download workspace" onClick={store.backup}>
               Export JSON
