@@ -43,6 +43,20 @@ Format:
 - Next: builder on #20 (draft PR until #19 is answered); #16 merges after #20; then #21 and #11 (both touch Integrations.tsx, run them in sequence).
 - Problems seen (for the improver): there is no delete-account feature, so deletion rights depend on an email route (asked in #19, Q7). overlap-notify flags every PR because all of them append to PROGRESS.md.
 
+## 2026-12-19 11:10 UTC | builder | issue #24 | done
+- Did: Added `server/deletion.ts` (`deleteAccount`: data in one transaction, then the auth user; A1 and B1 from #23; returns `deleted` or `auth_failed`), `tests/account-deletion.test.mjs` (9 tests), ADR-0004, and `@aws-amplifygen3/auth-js` as a direct dependency.
+- Verified (command and result): `npm test` 198/198 pass; `npm run typecheck` clean; `bash scripts/check-adr.sh origin/main` passed. Five mutations (dropping the challenges, turns or member delete, the B1 update, or the 404 handling) each failed at least one test.
+- Not verified: whether the deployed role may call auth admin; the deployed JWT lifetime (15m is BetterAuth's default and matches `src/account.ts`); backup retention.
+- Next: review; `last_visit` goes into `deleteAccount` with whichever of #24 and #28 merges second; #25 adds the route and UI.
+- Problems seen (for the improver): the interview-explainer step can't run in a builder PR when `docs/INTERVIEW.md` isn't in the issue's file list.
+
+## 2026-12-19 11:24 UTC | builder | issue #24 | done
+- Did: Fixed the PR #32 review findings. "Already deleted" now needs a 404 with code `USER_NOT_FOUND`. `deleteAccount` throws on an empty owner. The test `dump()` orders by `t::text`. ADR-0004 is updated.
+- Verified (command and result): the two new tests failed on the old code (2 fail, 9 pass) and pass after the fix. `npm test` 200/200 pass; `npm run typecheck` clean.
+- Not verified: the same open items as the earlier entry (the auth admin permission on a deployed backend, the JWT lifetime, backups).
+- Next: re-review.
+- Problems seen (for the improver): none.
+
 ## 2026-12-19 11:40 UTC | builder | issue #34 | blocked
 - Did: tombstone table, `markDeleted`/`isDeleted` (24 h), `/api` middleware 401 for deleted owners, 6 tests, ADR-0007 (proposed). Draft PR.
 - Verified (command and result): `node --test tests/tombstone.test.mjs` 6/6 pass. Mutations caught: check removed, no 24 h filter, no upsert, upsert without `greatest`, lookup error swallowed, lookup before owner check, empty-owner guard removed. `npm run typecheck` exit 0. `bash scripts/check-adr.sh origin/main` passed. `npm test` 191/195; the 4 failures are in `tests/drive.test.mjs`, which passes no `db`.
@@ -63,3 +77,17 @@ Format:
 - Not verified: deployed JWT lifetime; real Postgres.
 - Next: coordinator re-review; owner accepts ADR-0007.
 - Problems seen (for the improver): the ADR promised a retry the middleware refuses; when a check sits in front of every route, the ADR should name which routes must stay reachable.
+
+## 2026-12-19 14:40 UTC | builder | issue #24 | done
+- Did: merged origin/main (#35's tombstone). `tests/account-deletion.test.mjs` leaves `deleted_users` out of the every-owner-table check and adds a test that `deleteAccount` keeps a tombstone written by `markDeleted`. `server/deletion.ts` comment: never add `deleted_users` to `owned` (ADR-0007). ADR-0004 points to ADR-0007 for the token window.
+- Verified (command and result): `npm test` 207 pass 0 fail; `npm run typecheck` exit 0; `bash scripts/check-adr.sh origin/main` passed. Mutation: adding `'deleted_users'` to `owned` fails the new test (11 pass, 1 fail).
+- Not verified: the auth admin permission on a deployed backend; the deployed JWT lifetime; backups.
+- Next: coordinator re-review; `last_visit` goes in with whichever of #31 and #32 merges second.
+- Problems seen (for the improver): none new.
+
+## 2026-12-19 15:30 UTC | builder | issue #24 | done
+- Did: owner-requested reviewer nits on PR #32. ADR-0004 now says the token window is closed once #25 ships, not today, and the "Not covered" list again has the token window and the collaborator `appendTurns` race (wording recovered from df8fff6). The tombstone test in `tests/account-deletion.test.mjs` also tombstones `bea` and checks it survives `ada`'s deletion.
+- Verified (command and result): `npm test` 207/207 pass. `npm run typecheck` exit 0. Branch already contained origin/main (e7c1848), so no merge was needed.
+- Not verified: CI on the new head; `docs/INTERVIEW.md` not rebuilt (ADR-0004 is still proposed and the file is outside #24's list).
+- Next: owner merges #32.
+- Problems seen (for the improver): none.
