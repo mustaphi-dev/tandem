@@ -208,6 +208,8 @@ const sharedHandle = z
   .string()
   .regex(/^[A-Za-z][\w-]{0,23}$/)
   .refine((value) => !['__proto__', 'constructor', 'prototype'].includes(value))
+  // Same reserved names as the client's addMember (src/models.ts:63). tests/shared-handles.test.mjs pins the two lists.
+  .refine((value) => !/^(you|all|assistant|user|bot|me|model|ai|human)$/i.test(value))
 const sharedAgent = z.object({
   family: z.string().min(1).max(40),
   handle: sharedHandle,
