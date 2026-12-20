@@ -179,38 +179,50 @@ export async function saveDraft(
   // An editor can save the draft they are writing. Only the owner can put an older version back.
   if (role !== 'owner' && (patch.versions || []).some((version) => /^Restored\b/i.test(version.tag)))
     return 'restore'
-  const [[row]] = await db.atomic([
-    sql`select metadata from tandem.sessions where owner=${owner} and id=${session} and metadata is not null`,
-  ])
-  if (!row) return null
-  const metadata = parse(row.metadata) as Record<string, unknown>
-  if (patch.context) metadata.context = patch.context
-  if (typeof patch.workingDraft === 'string') metadata.workingDraft = patch.workingDraft
-  else if (patch.workingDraft === null) delete metadata.workingDraft
-  if (patch.proposal) metadata.proposal = patch.proposal
-  else if (patch.proposal === null) {
-    delete metadata.proposal
-    delete metadata.decisions
+  // Read, patch, then write only if the row still holds the text that was read, so an owner save
+  // landing in between is kept, not overwritten (ADR-0012). Compared as text: Postgres JSON parsing
+  // refuses the \u0000 and lone surrogate escapes JSON.stringify can write (ADR-0013).
+  // ponytail: 3 tries, then throw (a 500; the guest writer requeues and retries). A session
+  // rewritten faster than that needs a merge in SQL or a per-session lock.
+  for (let tries = 0; tries < 3; tries++) {
+    const [[row]] = await db.atomic([
+      sql`select metadata from tandem.sessions where owner=${owner} and id=${session} and metadata is not null`,
+    ])
+    if (!row) return null
+    const read = String(row.metadata)
+    const metadata = parse(read) as Record<string, unknown>
+    if (patch.context) metadata.context = patch.context
+    if (typeof patch.workingDraft === 'string') metadata.workingDraft = patch.workingDraft
+    else if (patch.workingDraft === null) delete metadata.workingDraft
+    if (patch.proposal) metadata.proposal = patch.proposal
+    else if (patch.proposal === null) {
+      delete metadata.proposal
+      delete metadata.decisions
+    }
+    if (Array.isArray(patch.decisions) && patch.proposal) metadata.decisions = patch.decisions
+    if (Array.isArray(patch.team)) {
+      const models = cleanTeam(patch.team, patch.roles, patch.lead)
+      metadata.team = models.team
+      metadata.roles = models.roles
+      metadata.lead = models.lead
+      metadata.target = 'all'
+    }
+    const written = JSON.stringify(metadata)
+    const queries = [
+      sql`update tandem.sessions set metadata=${written}, updated=${Date.now()}::bigint where owner=${owner} and id=${session} and metadata=${read} returning id`,
+    ]
+    // Versions land only with the draft they belong to. A retry repeats them harmlessly.
+    for (const version of patch.versions || []) {
+      const body = JSON.stringify(version)
+      queries.push(
+        sql`insert into tandem.versions(owner,session,number,tag,created,body) select ${owner}::text,${session}::text,${version.number}::int,${version.tag}::text,${version.time}::bigint,${body}::text where exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata=${written}) on conflict (owner,session,number) do nothing`,
+      )
+    }
+    const [updated] = await db.atomic(queries)
+    if (updated.length) return 'saved'
   }
-  if (Array.isArray(patch.decisions) && patch.proposal) metadata.decisions = patch.decisions
-  if (Array.isArray(patch.team)) {
-    const models = cleanTeam(patch.team, patch.roles, patch.lead)
-    metadata.team = models.team
-    metadata.roles = models.roles
-    metadata.lead = models.lead
-    metadata.target = 'all'
-  }
-  const queries = [
-    sql`update tandem.sessions set metadata=${JSON.stringify(metadata)}, updated=${Date.now()}::bigint where owner=${owner} and id=${session}`,
-  ]
-  for (const version of patch.versions || []) {
-    const body = JSON.stringify(version)
-    queries.push(
-      sql`insert into tandem.versions(owner,session,number,tag,created,body) values (${owner},${session},${version.number}::int,${version.tag},${version.time}::bigint,${body}) on conflict (owner,session,number) do nothing`,
-    )
-  }
-  await db.atomic(queries)
-  return 'saved'
+  console.warn('Tandem draft save: lost every try in session', session)
+  throw new Error('Draft save lost to concurrent writes')
 }
 
 export async function appendTurns(
