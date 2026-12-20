@@ -655,3 +655,10 @@ Format:
   - A NUL in a display name gives a one-off 500 on invite/join (sharing.ts:11 and :38, api.ts:183).
   - `metadata.images` keys are not validated (database.ts:105).
 - Problems seen (for the improver): GitHub refuses APPROVE because builder and reviewer share one account, so verdicts go out as COMMENT reviews with a label.
+
+## 2026-12-20 11:46 UTC | reviewer | issue #110 | done
+- Did: reviewed PR #113 (head 6f63c60). Verdict approved, posted as a COMMENT review with the label `ready-for-owner` (https://github.com/mustaphi-dev/tandem/pull/113#pullrequestreview-6429988993).
+- Verified (command and result): ci-gate run 50620286982 on 6f63c60 passed. In a separate worktree after `npm ci`: `npm test` 382/382, `npx tsc --noEmit` exit 0, `check-adr.sh` passed. I put main's copy of runner.ts, workspace.js, team.css and api.ts back one at a time, and each new test failed. `prototype` as a handle is safe: every container keyed by a handle is a plain object or comes from JSON (I grepped server, core and src, and checked in node). Item 4 changes no behaviour (Welcome.tsx:125 never passed a mode; store.ts:520 applies the Settings default). The hover fix stays inside `#mentions.commands`. Selected+hovered light row is 5.97:1.
+- Not verified: computed styles in a real browser (I relied on the CSS and the test); real model output with an empty Takeaway.
+- Next: owner merges #113. Follow-up issue for the same dark hover bug in the @mention list (team.css:18).
+- Problems seen (for the improver): the contrast test models the CSS cascade by hand, so it will not catch future specificity changes.
