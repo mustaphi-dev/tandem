@@ -1,6 +1,6 @@
 import {esc} from '../markup.js';
 import {compact} from '../workspace.js';
-import {linkInfo} from './sources.js';
+import {linkInfo,shareGuide} from './sources.js';
 import {markDuplicates,reviewRows,selectedStats,suggestedTitle,maxMessages,maxCharacters} from './session.js';
 
 const tabs=[['paste','ClipboardPaste','Paste'],['file','FileText','File'],['link','Link2','Link']];
@@ -9,6 +9,7 @@ const prettyTime=t=>new Date(t).toLocaleString('en-GB',{day:'numeric',month:'sho
 const sizeLabel=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 
 const fileTypes='.md,.markdown,.txt,.json,.zip';
+const fileNote='Direct file links contact the file host.';
 
 export function openImporter({icon,active,available=active.team,preferNew,commit}){
   const roles=['You',...available.map(m=>m.handle)];
@@ -65,10 +66,10 @@ export function openImporter({icon,active,available=active.team,preferNew,commit
       </div>`:
       `<label>Shared chat or direct file link<input id="import-url" type="url" placeholder="https://…" value="${esc(url)}" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
       <div class="share-instructions" id="share-box" hidden></div>
-      <p id="url-guide" class="support">Use a ChatGPT or Claude share link, or a direct link to a text, Markdown or JSON file.</p>`;
+      <p id="url-guide" class="support">Use a direct link to a text, Markdown or JSON file. For a ChatGPT or Claude share link, you copy and paste the messages.</p>`;
     render('Import conversation',`<div class="import-tabs" role="group" aria-label="Import method">${tabs.map(([id,ic,label])=>`<button type="button" aria-pressed="${tab===id}" data-tab="${id}">${icon(ic,17)}${label}</button>`).join('')}</div>
       <div class="source-content">${body}</div>
-      <div class="import-private">${icon('Info',15)}<span>${tab==='link'?'Direct file links contact the file host.':'Selected messages are saved to your workspace.'}</span></div>`,
+      <div class="import-private">${icon('Info',15)}<span>${tab==='link'?fileNote:'Selected messages are saved to your workspace.'}</span></div>`,
       'Review messages',null,read);
     for(const button of dialog.querySelectorAll('[data-tab]')){
       button.onclick=()=>{if(tab!==button.dataset.tab){tab=button.dataset.tab;sourceView();$('[data-tab="'+tab+'"]').focus();}};
@@ -103,15 +104,22 @@ export function openImporter({icon,active,available=active.team,preferNew,commit
   function showLink(){
     let info;
     try{info=linkInfo(url);}catch{}
-    const box=$('#share-box'),shared=info?.kind==='share';
-    box.hidden=!shared;$('#url-guide').hidden=shared;$('.import-private').hidden=shared;
-    if(!shared){box.innerHTML='';return;}
-    const label=info.provider==='GPT'?'ChatGPT':'Claude';
-    box.innerHTML=`<div class="labels"><strong>${label} shared chat</strong>
-      <a href="${esc(info.url)}" target="_blank" rel="noopener noreferrer">Open source ${icon('ExternalLink',14)}</a></div>
-      <p class="support">Paste the messages below. Tandem keeps the link as a reference.</p>
-      <label>Conversation text<textarea id="shared-text" rows="5" placeholder="Paste the messages from ${label} here">${esc(sharedText)}</textarea></label>`;
-    $('#shared-text').oninput=e=>{sharedText=e.target.value;fail('');};
+    const box=$('#share-box'),shared=info?.kind==='share',note=$('.import-private span');
+    const guide=shared&&shareGuide(info,sharedText);
+    box.hidden=!shared;$('#url-guide').hidden=shared;
+    $('#import-submit').disabled=shared&&!guide.ready;
+    if(!shared){box.innerHTML='';note.textContent=fileNote;return;}
+    note.textContent=guide.privacy;
+    box.innerHTML=`<p id="share-lead">${esc(guide.lead)}</p>
+      <ol>
+        <li><a class="bordered" href="${esc(info.url)}" target="_blank" rel="noopener noreferrer">Open the shared chat${icon('ExternalLink',14)}<span class="sr-only"> (opens in a new tab)</span></a></li>
+        <li>Select and copy the messages</li>
+        <li><label for="shared-text">Paste them here</label><textarea id="shared-text" rows="5" aria-describedby="share-lead">${esc(sharedText)}</textarea></li>
+      </ol>`;
+    $('#shared-text').oninput=e=>{
+      sharedText=e.target.value;fail('');
+      $('#import-submit').disabled=!shareGuide(info,sharedText).ready;
+    };
   }
   function busy(state){
     const button=$('#import-submit');
@@ -123,13 +131,14 @@ export function openImporter({icon,active,available=active.team,preferNew,commit
     let request;
     try{
       if(tab==='paste'&&/^https?:\/\/\S+$/i.test(paste.trim())){
-        tab='link';url=paste.trim();paste='';sourceView();return;
+        tab='link';url=paste.trim();paste='';sourceView();($('#shared-text')||$('#import-url')).focus();return;
       }
       if(tab==='link'){
         const info=linkInfo(url);
         if(info.kind==='share'){
-          if(!sharedText.trim()||/^https?:\/\/\S+$/i.test(sharedText.trim()))throw new Error('Copy the conversation text from the shared page and paste it below the link.');
-          source={kind:'share',label:info.provider==='GPT'?'ChatGPT shared chat':'Claude shared chat',url:info.url};
+          const guide=shareGuide(info,sharedText);
+          if(!guide.ready)return;
+          source={kind:'share',label:guide.name+' shared chat',url:info.url};
           request={type:'paste',text:sharedText};
         }else{
           source={kind:'link',label:info.host};

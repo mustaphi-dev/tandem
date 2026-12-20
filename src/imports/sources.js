@@ -25,6 +25,16 @@ export function linkInfo(input){
   url.hash='';
   return {kind:'file',url:url.href,host};
 }
+const shareNames={GPT:'ChatGPT',Claude:'Claude'};
+// Share pages are never fetched: the providers' terms forbid automated access.
+// `ready` gates Review messages until real text, not just a link, is pasted.
+export function shareGuide(info,text=''){
+  const name=shareNames[info.provider]||info.provider,pasted=text.trim();
+  return {name,
+    lead:`${name} doesn't let other apps read shared chats, so copy the messages yourself.`,
+    privacy:"Tandem doesn't open this link. Selected messages are saved to your workspace.",
+    ready:!!pasted&&!/^https?:\/\/\S+$/i.test(pasted)};
+}
 async function readLimited(stream,limit){
   const reader=stream.getReader(),blocks=[];
   let total=0;

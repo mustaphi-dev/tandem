@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateRawSync, crc32 } from 'node:zlib'
 import { parseTranscript } from '../src/imports/parse.ts'
-import { linkInfo, readSource, readLink } from '../src/imports/sources.js'
+import { linkInfo, readSource, readLink, shareGuide } from '../src/imports/sources.js'
 import {
   makeSession,
   reviewRows,
@@ -224,6 +224,30 @@ test('Consumer links are never fetched automatically and private chat URLs are r
   ]) {
     assert.throws(() => linkInfo(bad))
   }
+})
+test('Share links are classified per provider and ask for a copy and paste', () => {
+  for (const [link, provider, name] of [
+    ['https://chatgpt.com/share/abcdef-123456', 'GPT', 'ChatGPT'],
+    ['https://chat.openai.com/share/abcdef-123456', 'GPT', 'ChatGPT'],
+    ['https://claude.ai/share/01234567-abcd-4ef0-9876-0123456789ab', 'Claude', 'Claude'],
+  ]) {
+    const info = linkInfo(link)
+    assert.equal(info.kind, 'share')
+    assert.equal(info.provider, provider)
+    const guide = shareGuide(info)
+    assert.equal(guide.name, name)
+    assert.equal(guide.lead, `${name} doesn't let other apps read shared chats, so copy the messages yourself.`)
+    assert.equal(guide.privacy, "Tandem doesn't open this link. Selected messages are saved to your workspace.")
+  }
+  assert.equal(shareGuide({ provider: 'Gemini' }).name, 'Gemini')
+  assert.doesNotMatch(shareGuide({ provider: 'Gemini' }).lead, /undefined/)
+})
+test('Review stays disabled until share messages are pasted', () => {
+  const info = linkInfo('https://claude.ai/share/01234567-abcd')
+  for (const text of [undefined, '', '  \n ', 'https://claude.ai/share/01234567-abcd', ' https://x.org/a '])
+    assert.equal(shareGuide(info, text).ready, false, JSON.stringify(text))
+  assert.equal(shareGuide(info, 'User: hi\nClaude: hello').ready, true)
+  assert.equal(shareGuide(info, 'See https://claude.ai/share/x for more').ready, true)
 })
 test('Explicit raw file downloads omit cookies, reject redirects and validate content', async () => {
   const link = 'https://files.example.org/shared.md'
