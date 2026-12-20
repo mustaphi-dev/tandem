@@ -10,6 +10,8 @@
   --lav: #3a3a3a;
   --chart-line: #373737;
   --live: #4db39a;
+  --link: #8b74e8;
+  --warn-text: #e0b060;
   color: var(--ink);
   scrollbar-color: #5a5a5a transparent;
 }
@@ -46,7 +48,11 @@
   color: var(--ink);
 }
 [data-theme='dark']
-  :is(.navitem svg, .session svg, .title svg, #history h2, .by time, .option small, .modal-body p) {
+  :is(.navitem svg, .session svg, .title svg, .by time, .option small, .modal-body p) {
+  color: var(--muted);
+}
+/* Kept apart: an ID inside :is() would give every selector in the list ID specificity. */
+[data-theme='dark'] #history h2 {
   color: var(--muted);
 }
 [data-theme='dark'] :is(#pop, #mentions, .share-panel, .action-menu) {
@@ -74,10 +80,13 @@
   border-color: var(--stroke);
 }
 [data-theme='dark'] .pick-filter input:focus {
-  border-color: #8b74e8;
+  border-color: var(--link);
 }
-[data-theme='dark'] .pick-filter input::placeholder {
+/* #input outranks style.css's #input::placeholder; the other selector ties .model-search's and wins on order. */
+[data-theme='dark'] :is(input, textarea)::placeholder,
+[data-theme='dark'] #input::placeholder {
   color: var(--muted);
+  opacity: 1;
 }
 [data-theme='dark'] .session:hover,
 [data-theme='dark'] .session:focus-within {
@@ -211,11 +220,8 @@
 [data-theme='dark'] :is(.dialog, dialog) {
   box-shadow: 0 24px 70px rgb(0 0 0 / 0.45);
 }
-/* The importer is a native <dialog> styled in imports/import.css with light-only colours. */
-[data-theme='dark'] :is(.importer .labels a, .export-guides a) {
-  color: #8b74e8;
-}
-[data-theme='dark'] :is(.importer .support, .importer .import-private, .import-status, .export-guides, .review-turn small, .review-by time) {
+/* The importer is a native <dialog> styled in imports/import.css; these cover its light-only greys and surfaces. */
+[data-theme='dark'] :is(.importer .support, .importer .import-private, .import-status, .export-guides, .review-turn > small, .review-by time) {
   color: var(--muted);
 }
 [data-theme='dark'] .turn-text {
@@ -224,11 +230,9 @@
 [data-theme='dark'] .review-turn.omitted .turn-text {
   color: var(--muted);
 }
-[data-theme='dark'] .review-by small.match {
-  color: #e0b060;
-}
 [data-theme='dark'] .importer .import-error {
   background: #3a2428;
+  color: #f0a8a8;
 }
 [data-theme='dark'] .importer .drop {
   background: var(--field);
@@ -249,10 +253,7 @@
 [data-theme='dark'] .source-summary b {
   color: var(--ink);
 }
-[data-theme='dark'] .importer ::placeholder {
-  color: var(--muted);
-}
-[data-theme='dark'] :is(.modal-head h2, .modal-body label, .modal-body p, .dialog .option, .keybinding, .panel-text strong) {
+[data-theme='dark'] :is(.modal-head h2, .modal-body label, .dialog .option, .keybinding, .panel-text strong) {
   color: var(--ink);
 }
 [data-theme='dark'] :is(.panel-text > span, .panel-tabs button, .view-switch button, .import-tabs button, .format-bar button, .text-sizes button, .share-roles button) {
