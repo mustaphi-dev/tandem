@@ -226,6 +226,7 @@ export function Dialogs({ store }: { store: Store }) {
             <p>
               {m?.author} · {s.imports?.[m?.importId || '']?.label || 'Imported reply'}
             </p>
+            {m?.by && <p>Imported by {m.by}</p>}
           </div>
         )
       case 'history':
