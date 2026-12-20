@@ -662,3 +662,10 @@ Format:
 - Not verified: computed styles in a real browser (I relied on the CSS and the test); real model output with an empty Takeaway.
 - Next: owner merges #113. Follow-up issue for the same dark hover bug in the @mention list (team.css:18).
 - Problems seen (for the improver): the contrast test models the CSS cascade by hand, so it will not catch future specificity changes.
+
+## 2026-12-20 UTC | reviewer | issue #106 | done
+- Did: reviewed PR #114 (head 65e432a). Verdict approved, 0 blocking, posted as a COMMENT review with the label `ready-for-owner` (https://github.com/mustaphi-dev/tandem/pull/114#pullrequestreview-6430019290). Two owner decisions: (A) the six raw importer greys and darks kept to hold light mode steady; two of them already fail AA in light (#777785 4.41:1, #898995 3.46:1), so tokenising the greys would improve light mode; (B) the selected-session icon turns ink in dark mode (theme.css:99 now applies, same as light).
+- Verified (command and result): CI `gate` passed. In a detached worktree: `node --test tests/*.test.mjs` 387/387. With main's three CSS files, the two new or changed test files fail 15 of 30. I built my own 100-probe headless-Chrome computed-colour diff (real dialog markup: delete, importInfo, cost, roles, mode, search, history, help, importer, sidebar, auth). It found exactly the 8 differences the builder reported, and no dialog paragraph changed. I grepped every colour rule on the de-ID'd selectors: only theme.css:99 is in the specificity gap. Contrast recomputed and matches the PR.
+- Not verified: Firefox and Safari; the signed-in app shell.
+- Next: owner decides A and B and merges. Follow-ups: tokenise the importer greys (fixes a light AA failure), fix the ID inside :is() at theme.css:58, add a `--danger` token.
+- Problems seen (for the improver): the PR body said one review-stage screenshot was stuck on "Reading…". Three of four were, so there is no dark screenshot of the review stage. Builders should open their screenshots before describing them.
