@@ -259,6 +259,8 @@ export async function appendTurns(
       sources: undefined,
       by: undefined,
       byId: undefined,
+      // Readers treat any truthy manual as imported, so only the boolean the filter accepted is kept.
+      manual: m.manual === true || undefined,
       ...((m.author === 'You' || m.manual === true) && { by: name, byId: user }),
     })),
   )

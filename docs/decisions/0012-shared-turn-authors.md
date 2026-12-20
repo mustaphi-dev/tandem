@@ -170,7 +170,12 @@ exactly as sent on every turn that was not `You`.
 
 **Decision.** `appendTurns` first removes any `by`/`byId` the client sent from every turn. It then
 stamps `by: <display name>, byId: <signed-in user>` on `You` turns, as before, and on
-`manual: true` turns. Other turns are stored with neither field. The import details dialog
+`manual: true` turns. Other turns are stored with neither field. A `manual` value other than the
+boolean `true` (such as `1` or `'yes'`) is removed before storing. The filter already counts only
+`true` as imported, but every reader treats any truthy value as imported (the badge in
+`src/components/Transcript.tsx:76`, `core/prompt.ts:29`), so without this a member could store an
+"Imported" turn under a team handle with no importer, which looks like the owner's own import. The
+real client only ever sends `true` (`src/imports/session.js:62`). The import details dialog
 (`src/components/Dialogs.tsx`, `importInfo`) adds "Imported by <by>" when the turn has `by`.
 
 No new field (such as `importedBy`) is added:

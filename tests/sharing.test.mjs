@@ -256,22 +256,27 @@ test('an import is stamped with the member who sent it, and forged by/byId on ot
     messages: [
       { ...turn('imported', 'Ada'), manual: true, ...forged },
       { ...turn('team', 'GPT'), ...forged },
+      // Truthy but not true: stored as an ordinary team turn, never as an import with no importer.
+      { ...turn('one', 'GPT'), manual: 1, ...forged },
+      { ...turn('yes', 'GPT'), manual: 'yes', ...forged },
     ],
   })
   assert.deepEqual(await sent.json(), { saved: true, skipped: 0 })
   const view = async () =>
-    (await (await call(ada, 'GET', 'shared/ada/s1')).json()).messages.map((m) => [m.id, m.by, m.byId])
+    (await (await call(ada, 'GET', 'shared/ada/s1')).json()).messages.map((m) => [m.id, m.manual, m.by, m.byId])
   assert.deepEqual(await view(), [
-    ['t1', undefined, undefined],
-    ['imported', 'Bea', 'bea'],
-    ['team', undefined, undefined],
+    ['t1', undefined, undefined, undefined],
+    ['imported', true, 'Bea', 'bea'],
+    ['team', undefined, undefined, undefined],
+    ['one', undefined, undefined, undefined],
+    ['yes', undefined, undefined, undefined],
   ])
   // The same rewrite deleteAccount (server/deletion.ts) applies to a deleted member's turns.
   const anonymous = JSON.stringify({ by: 'Former member', byId: 'former-member' })
   await db.atomic([
     sql`update tandem.turns set body=(body::jsonb || ${anonymous}::jsonb)::text where body::jsonb->>'byId'='bea'`,
   ])
-  assert.deepEqual((await view())[1], ['imported', 'Former member', 'former-member'])
+  assert.deepEqual((await view())[1], ['imported', true, 'Former member', 'former-member'])
 })
 
 test('turns a member sends are stored without sources, so they cannot plant links (ADR 0010)', async () => {
