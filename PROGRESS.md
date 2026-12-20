@@ -669,3 +669,10 @@ Format:
 - Not verified: Firefox and Safari; the signed-in app shell.
 - Next: owner decides A and B and merges. Follow-ups: tokenise the importer greys (fixes a light AA failure), fix the ID inside :is() at theme.css:58, add a `--danger` token.
 - Problems seen (for the improver): the PR body said one review-stage screenshot was stuck on "Reading…". Three of four were, so there is no dark screenshot of the review stage. Builders should open their screenshots before describing them.
+
+## 2026-12-20 UTC | reviewer | issue #76 | done
+- Did: reviewed PR #116 (head 3f63fc0). Verdict: changes requested, 1 blocking item. Posted as a COMMENT review with the label `changes-requested` (https://github.com/mustaphi-dev/tandem/pull/116#pullrequestreview-6431050089). Blocking: `server/sharing.ts:247,262` stamps only `manual === true`, but `.passthrough()` stores `manual: 1` as sent and the badge (`Transcript.tsx:76`) treats any truthy value as imported. A member can still post an "Imported" turn with no importer, which looks like the owner's own import. Fix: normalise `manual` in the same map, and add a test.
+- Verified (command and result): CI `gate` success. In a fresh worktree after `npm ci`: `npm test` 410/410, `npx tsc --noEmit` exit 0, `check-adr.sh` passed. I undid the strip, the stamp and the dialog line in turn, and each made a test fail. A probe test showed `manual: 1` stored with no by/byId (`{"id":"probe","author":"GPT",...,"manual":1}`).
+- Not verified: production rows with a forged `by` on manual turns (no database access). The owner should run the count query in the review.
+- Next: the builder fixes item 1, then re-review. Owner: decide on the old-rows cleanup (follow-up, not blocking). The owner path not stripping `by` is acceptable: the owner could already set `by` on `You` turns, which the transcript shows.
+- Problems seen (for the improver): the issue specified `manual: true` where the client checks for truthy. Planners should check how readers test a flag before writing the server rule.
