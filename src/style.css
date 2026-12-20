@@ -1,5 +1,5 @@
 @font-face{font-family:Inter;src:url('/assets/inter.woff2') format('woff2');font-style:normal;font-weight:100 900;font-display:swap}
-:root{font-family:Inter,system-ui,sans-serif;color:#21212a;--muted:#71717f;--ink:#202028;--stroke:#e7e7ee;--bg:#f8f8fb;--paper:#fff;--chart-line:#e6e6ee;--hover:#f1f1f6;--accent:#6846e9;--live:#146f5b;--lav:#efebff;--pad:clamp(20px,2.2vw,40px);--inset:clamp(16px,1.6vw,28px);--head:52px;--bar:48px;-webkit-font-smoothing:antialiased;font-synthesis:none}
+:root{font-family:Inter,system-ui,sans-serif;color:#21212a;--muted:#71717f;--ink:#202028;--stroke:#e7e7ee;--bg:#f8f8fb;--paper:#fff;--chart-line:#e6e6ee;--hover:#f1f1f6;--accent:#6846e9;--link:#6746df;--warn-text:#8d611b;--live:#146f5b;--lav:#efebff;--pad:clamp(20px,2.2vw,40px);--inset:clamp(16px,1.6vw,28px);--head:52px;--bar:48px;-webkit-font-smoothing:antialiased;font-synthesis:none}
 *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#d7d6e0 transparent}
 body,h1,h2,h3,p,ul{margin:0}
 body{background:var(--paper);height:100dvh;overflow:hidden;letter-spacing:-.012em}
