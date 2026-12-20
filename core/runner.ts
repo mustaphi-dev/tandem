@@ -85,10 +85,12 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
         onStep?.({ agent, index, text })
       }
       if (signal.aborted) return
-      const match = /\n+\s*(?:\*\*)?Takeaway\s*:(?:\*\*)?\s*(.+)\s*$/i.exec(text)
+      const match = /\n+\s*(?:\*\*)?Takeaway\s*:(?:\*\*)?\s*(.*)\s*$/i.exec(text)
       turn.text = (match ? text.slice(0, match.index) : text).trim()
       if (!turn.text) throw new Error('No text returned.')
-      turn.takeaway = takeaway(match?.[1] || turn.text)
+      // An empty or "none" Takeaway line is dropped; the reply's first sentence stands in.
+      const note = match?.[1].replace(/[*_.\s]/g, '')
+      turn.takeaway = takeaway(note && !/^none$/i.test(note) ? match![1] : turn.text)
     } catch (error) {
       if (signal.aborted) return
       turn.error = errorText(error)

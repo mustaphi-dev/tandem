@@ -7,8 +7,7 @@ import { takeIdea, keepIdea } from './idea.ts'
 // returning home doesn't interrupt an active conversation.
 /**
  * @param {{open: () => void, home: () => void, title: () => string, signedOut?: boolean,
- * begin?: (text: string, mode?: string) => void,
- * defaults?: () => {defaultMode: string, families: string[]}}} options
+ * begin?: (text: string) => void, defaults?: () => {families: string[]}}} options
  */
 export function mountWelcome({ open, begin, home, title, signedOut = false, defaults }) {
   const page = document.getElementById('welcome')
@@ -36,10 +35,10 @@ export function mountWelcome({ open, begin, home, title, signedOut = false, defa
         ...defaults?.(),
         draft,
         enter,
-        start(text, mode) {
-          if (signedOut) keepIdea(sessionStorage, text, mode)
+        start(text) {
+          if (signedOut) keepIdea(sessionStorage, text)
           enter()
-          if (!signedOut) begin?.(text, mode)
+          if (!signedOut) begin?.(text)
         },
       }),
     )

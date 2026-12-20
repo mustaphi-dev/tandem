@@ -31,7 +31,16 @@ test('the slash menu is only the command at the start of the draft', () => {
   assert.equal(commandRange('/critique the lock', 12), null)
   assert.deepEqual(
     commandChoices('cr').map((item) => item.name),
+    ['Critique', 'Co-create'],
+  )
+  // Tab takes the first row, so a prefix of the mode's name beats the `create` alias (#110).
+  assert.deepEqual(
+    commandChoices('c').map((item) => item.name),
     ['Co-create', 'Critique'],
+  )
+  assert.deepEqual(
+    commandChoices('').map((item) => item.name),
+    ['Co-create', 'Parallel', 'Critique', 'Handoff'],
   )
   assert.deepEqual(
     commandChoices('rev').map((item) => item.name),

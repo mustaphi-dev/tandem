@@ -82,3 +82,27 @@ test('a stored team that already holds a reserved name is left alone', async () 
     ['Human'],
   )
 })
+
+// The built-in object property names (src/models.ts:64), plus near misses, must get the same
+// answer from the client and the server (#110).
+test('the server and the client refuse the same built-in property names', async () => {
+  const { bea, team } = await setup()
+  const before = await team()
+  const names = [...Object.getOwnPropertyNames(Object.prototype), 'prototype', 'ToString', 'Scout']
+  const refused = { client: [], server: [] }
+  for (const name of names) {
+    try {
+      addMember({ team: [], roles: {} }, { family: 'GPT', handle: name }, {})
+    } catch {
+      refused.client.push(name)
+    }
+    const sent = await draft(bea, { team: [{ family: 'GPT', handle: name }] })
+    if (sent.status === 400) refused.server.push(name)
+    else assert.equal(sent.status, 200, name)
+  }
+  assert.deepEqual(refused.server, refused.client)
+  for (const name of ['toString', 'constructor', 'hasOwnProperty', 'valueOf'])
+    assert.ok(refused.server.includes(name), name)
+  assert.ok(!refused.server.includes('Scout'))
+  assert.notDeepEqual(await team(), before)
+})
