@@ -47,13 +47,13 @@ test('a mixed round streams real text before later speakers read it and extracts
 test('a bare message reaches every selected model and the prompt keeps the person’s name out', () => {
   const s = round()
   assert.deepEqual(
-    recipients(s, 'hello').map((a) => a.handle),
+    recipients(s, 'Plan the launch').map((a) => a.handle),
     ['GPT', 'Claude', 'Gemini'],
   )
   add(s, 'GPT', 'Three levers: recommendations, pricing, and cross-sell.')
   const prompt = buildPrompt(s, s.team[0], 'reply', 'Ada')
   assert.match(prompt, /Your earlier lines are labeled I/)
-  assert.match(prompt, /name them if you are building on or answering their point/)
+  assert.match(prompt, /Name one only to answer, agree or disagree with a specific point it made/)
   assert.match(prompt, /write @Handle/)
   assert.match(prompt, /Participants\nClaude, Gemini/)
   assert.match(prompt, /I —/)

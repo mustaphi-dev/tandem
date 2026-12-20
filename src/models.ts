@@ -1,5 +1,5 @@
 import type { Agent, Team, Role } from '../core/types.ts'
-type Pool = Team & { setup?: { agent: Agent }[] }
+type Pool = Team & { setup?: { agent: Agent }[]; attachments?: unknown[] }
 type Model = {
   id: string
   name?: string
@@ -142,6 +142,9 @@ function scanMentions(
     return visit(resolve(s, tag), tag, at) ? space : value
   })
 }
+// ponytail: English greetings, thanks and goodbyes only. Small talk in other languages still reaches every model; add words here if that matters.
+const smallTalk =
+  /^(?:(?:hi|hello|hey|hiya|howdy|greetings|good (?:morning|afternoon|evening|day)|how are you(?: doing)?|how's it going|what's up|thanks|thank you|thx|ty|cheers|bye|goodbye|see you)(?: (?:there|all|everyone|again|so much|very much|a lot))?[\s!.,?]*)+$/i
 export function route(s: Pool, text: string) {
   const tags = new Set<string>(),
     unknown = new Set<string>()
@@ -157,10 +160,19 @@ export function route(s: Pool, text: string) {
     .trim()
   // No @ reaches every selected model, lead first, including follow-ups.
   // A target that names one model narrows that message. @name and @all still choose.
+  // Small talk without @ or attachments goes to the lead only, so "hello" gets one reply, not three.
   const everyone = tags.has(all)
   const session = [s.lead, ...memberNames(s).filter((n) => n !== s.lead)].filter((x): x is string => !!x)
   const addressed = member(s, s.target)
-  const keys = !everyone && tags.size ? [...tags] : !everyone && addressed ? [addressed.handle] : session
+  const keys = everyone
+    ? session
+    : tags.size
+      ? [...tags]
+      : addressed
+        ? [addressed.handle]
+        : !s.attachments?.length && smallTalk.test(text.trim())
+          ? session.slice(0, 1)
+          : session
   return {
     keys,
     unknown: [...unknown],
