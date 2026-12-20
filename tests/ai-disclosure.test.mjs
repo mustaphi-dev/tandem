@@ -155,5 +155,31 @@ test('the disagreements block shows the AI label once, in its heading', async (t
   })
   const block = html.match(/<aside class="disagreements".*?<\/aside>/)[0]
   assert.equal(block.match(label)?.length, 1)
-  assert.match(block, /<h3>Open disagreements\s*<span class="ai-badge">/)
+  assert.match(block, /<h3[^>]*>Open disagreements\s*<span class="ai-badge">/)
+})
+
+// A rewrite of an existing draft waits as a proposal. Its tracked changes are model-written,
+// so the review head labels the model as AI even when there is no disagreements box.
+async function review(t, proposal) {
+  const { Review } = await load(t, '/src/components/Review.tsx')
+  const store = draftStore({ versions: [version(1, 'Manual edit')], proposal: { ...version(2, ''), ...proposal } })
+  return renderToStaticMarkup(createElement(Review, { store }))
+}
+
+test('a proposal with no disagreements shows the AI label next to the model handle', async (t) => {
+  for (const tag of ['Synthesis · @Sarah', 'Synthesis · @Sarah · Simulated']) {
+    const html = await review(t, { tag, disagreements: [] })
+    const head = html.match(/<div class="review-head">.*?<\/div>/)[0]
+    assert.equal(head.match(label)?.length, 1, tag)
+    assert.match(head, /from @Sarah(?: · Simulated)? <span class="ai-badge">/, tag)
+    assert.doesNotMatch(html, /<aside/, tag)
+  }
+})
+
+test('the disagreements box takes its name from its heading', async (t) => {
+  const html = await review(t, { tag: 'Synthesis · @Sarah', disagreements: ['Price is too high'] })
+  const id = html.match(/<aside class="disagreements" aria-labelledby="([^"]+)">/)?.[1]
+  assert.ok(id, 'aside is named by aria-labelledby')
+  assert.doesNotMatch(html, /aria-label="Open disagreements"/)
+  assert.match(html, new RegExp('<h3 id="' + id + '">Open disagreements'))
 })
