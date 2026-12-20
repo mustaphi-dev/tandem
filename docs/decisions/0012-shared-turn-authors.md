@@ -159,6 +159,52 @@ the row holds the text just written, so a save that loses every try leaves no ve
 Not fixed: the other direction. An owner's routine save can still overwrite a guest's brief or
 draft (ADR-0013 accepts it until it is seen in practice). Test: `tests/draft-race.test.mjs`.
 
+## Amendment, 2026-12-20: who imported a turn, and forged `by`/`byId`
+
+Added for #76 (decisions 2 and 6 of the PR #72 review). This closes the `by`/`byId` item under
+"Follow-up work" and decides the other fields in it.
+
+Before this, a member with edit access could store a `manual: true` turn under any author, even
+another member's name, and nobody could tell who imported it. `appendTurns` also kept `by`/`byId`
+exactly as sent on every turn that was not `You`.
+
+**Decision.** `appendTurns` first removes any `by`/`byId` the client sent from every turn. It then
+stamps `by: <display name>, byId: <signed-in user>` on `You` turns, as before, and on
+`manual: true` turns. Other turns are stored with neither field. The import details dialog
+(`src/components/Dialogs.tsx`, `importInfo`) adds "Imported by <by>" when the turn has `by`.
+
+No new field (such as `importedBy`) is added:
+
+- `by`/`byId` already mean "the member who put this turn in the session" (`core/types.ts:43-45`).
+- The transcript and prompts read them only when `author === 'You'`
+  (`core/prompt.ts:28`, `src/components/Transcript.tsx`), so rendering does not change.
+- Account deletion already rewrites every turn whose `byId` is the deleted user
+  (`server/deletion.ts:69`), so a stamped import is anonymised with no change there. A separate
+  field would have been missed by that statement and kept personal data after deletion.
+
+The owner's own writes (`PUT /api/records/:id`) are not stamped: the owner controls their own
+session, and imports there are theirs. Their imports, and turns stored before this change, show
+the dialog without an "Imported by" line. If the owner posts to the shared `/turns` route
+directly, the same stamp applies to them.
+
+The other fields a member can still send through `.passthrough()` (`server/api.ts:33-39`):
+
+| Field | What a member can do with it | Changed here? |
+|---|---|---|
+| `by`/`byId` on a turn that is neither `You` nor imported | Stored, never shown | **Yes, removed.** It costs nothing, and it stops a later change from showing a forged name |
+| `live` | Switches the Live/Simulated chip, and the "(simulated)" mark in prompts (`core/prompt.ts:29-33`) | No. The member can already post any text under a team handle (see Consequences) |
+| `role` | Sets the role chip's text (React escapes it) | No, for the same reason |
+| `request` | Hidden text on a `You` turn. It reaches simulated draft notes (`core/simulation.ts:39`) and the "Reviewing"/"Replying to" wording (`core/runner.ts:50-62`) | No. An editor can already write the draft directly through `/draft` |
+| `error` | Shows "Reply failed · <text>" (`src/components/Transcript.tsx:135`) and keeps the turn out of prompts (`core/prompt.ts:44,50`) | No. It is visible to everyone, like `text` |
+| `takeaway` | Feeds "Combined takeaways" (`src/editor.ts:4`) and the simulated summary (`src/workspace.js:434-437`) | No, for the same reason as `request` |
+
+Personal data: the importer's display name and user id are now stored on imported turns. These
+are the same two fields already stored on `You` turns, visible to the same session members, and
+removed by the same deletion statement.
+
+Tests: `tests/sharing.test.mjs` ("an import is stamped with the member who sent it ...") and
+`tests/import-attribution.test.mjs`.
+
 ## Security and UK compliance impact
 
 Smaller attack surface: a member can forge fewer authors. No new personal data. The log line

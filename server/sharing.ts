@@ -250,10 +250,17 @@ export async function appendTurns(
   })
   const skipped = messages.length - kept.length
   if (skipped) console.warn('Tandem shared turns: skipped', skipped, 'in session', session)
-  // A member's own messages always carry their identity, whatever the client sent. Sources are dropped:
-  // only Tandem's own search may put links under a reply, so a member cannot plant them (ADR 0010).
+  // by/byId always come from the signed-in member, never the client: on their own messages and on
+  // turns they import (ADR-0012), and on nothing else. Sources are dropped: only Tandem's own search
+  // may put links under a reply, so a member cannot plant them (ADR 0010).
   const rows = wellFormedJson(
-    kept.map((m) => ({ ...m, sources: undefined, ...(m.author === 'You' && { by: name, byId: user }) })),
+    kept.map((m) => ({
+      ...m,
+      sources: undefined,
+      by: undefined,
+      byId: undefined,
+      ...((m.author === 'You' || m.manual === true) && { by: name, byId: user }),
+    })),
   )
   const [inserted] = await db.atomic([
     sql`insert into tandem.turns(owner,session,id,body) select ${owner}::text,${session}::text,t.value->>'id',t.value::text from json_array_elements(${rows}::json) with ordinality as t(value,n) where exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata is not null) and ${allowed(owner, session, user)} order by t.n on conflict do nothing returning id`,
