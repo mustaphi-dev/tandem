@@ -645,3 +645,13 @@ Format:
 - Not verified: OpenRouter models; the Composer label in the app.
 - Next: owner decision on #108. Follow-ups: `findLast` for the caller and the Takeaway @ scan in core/prompt.ts; the empty-Takeaway case in core/runner.ts:88.
 - Problems seen (for the improver): none new.
+
+## 2026-12-20 11:50 UTC | reviewer | issue #96 (PR #112) | done
+- Did: reviewed PR #112 at 931234a. Verdict: approved, 0 blocking. Posted as a COMMENT review, labelled `ready-for-owner`. `wellFormedJson` (server/database.ts:135) covers the turns, versions and guest turns inserts. The saveDraft metadata compare is unchanged. `appendTurns` still drops sources and overwrites `by`/`byId`.
+- Verified (command and result): CI gate success on head. With a clean `npm ci`: `npm test` 384/384, tsc no errors, ADR check passed. The new test file against main's server files: 9 fail, 1 pass (the guard). PGlite probes: a guest turn with a forged by/byId/sources is stored as Bea with no sources and U+FFFD. Bench at 4.3 MB: 5.1 ms vs 7.8 ms.
+- Not verified: real Aurora Postgres (PGlite only).
+- Next: owner decision on #112. Follow-ups outside the scope of #96:
+  - `saveDraft` version body still uses `JSON.stringify` (server/sharing.ts:216). The escapes are stored, but nothing parses them in SQL.
+  - A NUL in a display name gives a one-off 500 on invite/join (sharing.ts:11 and :38, api.ts:183).
+  - `metadata.images` keys are not validated (database.ts:105).
+- Problems seen (for the improver): GitHub refuses APPROVE because builder and reviewer share one account, so verdicts go out as COMMENT reviews with a label.
