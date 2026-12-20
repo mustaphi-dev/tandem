@@ -213,7 +213,7 @@ export async function saveDraft(
     ]
     // Versions land only with the draft they belong to. A retry repeats them harmlessly.
     for (const version of patch.versions || []) {
-      const body = JSON.stringify(version)
+      const body = wellFormedJson(version)
       queries.push(
         sql`insert into tandem.versions(owner,session,number,tag,created,body) select ${owner}::text,${session}::text,${version.number}::int,${version.tag}::text,${version.time}::bigint,${body}::text where exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata=${written}) on conflict (owner,session,number) do nothing`,
       )

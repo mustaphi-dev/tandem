@@ -110,7 +110,10 @@ This supersedes the "owner's routine save" loss case accepted in ADR-0012.
     the JSON text, so an escaped backslash before `u0000` stays as typed. Object keys are not
     rewritten: turn and version keys are fixed names in the client, never user text.
     Accepted: the sender's own tab keeps the original character until it reloads; then it shows
-    U+FFFD. `tests/json-text.test.mjs` covers all three inserts and all three characters.
+    U+FFFD. An editor's draft version (`saveDraft`, `server/sharing.ts`) never failed, because it
+    is bound as text, but it stored the escapes; it uses the same helper, so every stored turn and
+    version is valid JSON for Postgres. `tests/json-text.test.mjs` covers all four writes and all
+    three characters.
   - If guest edits to the brief or draft are lost in practice, apply the same rule to those fields
     or add a real merge.
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { sql } from 'drizzle-orm'
 import { memoryDatabase } from '../server/memory.ts'
 import { writeRecord } from '../server/database.ts'
-import { appendTurns, invite, join } from '../server/sharing.ts'
+import { appendTurns, invite, join, saveDraft } from '../server/sharing.ts'
 
 // Postgres refuses these escapes when it parses JSON, so each one used to fail the whole save.
 const bad = { NUL: 'a\0b', 'lone high surrogate': 'a\ud800b', 'lone low surrogate': 'a\udc00b' }
@@ -58,6 +58,14 @@ for (const [name, text] of Object.entries(bad)) {
     assert.deepEqual(await read('versions'), [{ ...version, text: 'a\ufffdb' }])
   })
 
+  test(`an editor's draft version holding a ${name} is saved with U+FFFD`, async () => {
+    const { db, read } = await setup()
+    await join(db, 'bea', 'Bea', await invite(db, 'ada', 's1', 'Ada'))
+    const version = { number: 1, tag: 'Draft', time: 5, text }
+    assert.equal(await saveDraft(db, 'ada', 's1', 'bea', { versions: [version] }), 'saved')
+    assert.deepEqual(await read('versions'), [{ ...version, text: 'a\ufffdb' }])
+  })
+
   test(`a guest turn holding a ${name} is saved with U+FFFD`, async () => {
     const { db, read } = await setup()
     await join(db, 'bea', 'Bea', await invite(db, 'ada', 's1', 'Ada'))
@@ -71,7 +79,7 @@ for (const [name, text] of Object.entries(bad)) {
   })
 }
 
-test('emoji and an escaped backslash round-trip exactly in turns, versions and guest turns', async () => {
+test('emoji and an escaped backslash round-trip exactly in turns, versions, guest turns and editor versions', async () => {
   const { db, token, read } = await setup()
   const turn = { id: 't1', author: 'You', text: emoji }
   const version = { number: 1, tag: 'Draft', time: 5, text: emoji }
@@ -85,7 +93,9 @@ test('emoji and an escaped backslash round-trip exactly in turns, versions and g
   )
   await join(db, 'bea', 'Bea', await invite(db, 'ada', 's1', 'Ada'))
   await appendTurns(db, 'ada', 's1', 'bea', 'Bea', [{ id: 'g1', author: 'You', text: emoji }])
-  assert.deepEqual(await read('versions'), [version])
+  const edited = { ...version, number: 2 }
+  assert.equal(await saveDraft(db, 'ada', 's1', 'bea', { versions: [edited] }), 'saved')
+  assert.deepEqual(await read('versions'), [version, edited])
   assert.deepEqual(await read('turns'), [
     turn,
     { id: 'g1', author: 'You', text: emoji, by: 'Bea', byId: 'bea' },
