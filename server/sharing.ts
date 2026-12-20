@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import type { Database } from './database.ts'
+import { wellFormedJson, type Database } from './database.ts'
 
 const parse = (value: unknown) => JSON.parse(String(value))
 
@@ -252,7 +252,7 @@ export async function appendTurns(
   if (skipped) console.warn('Tandem shared turns: skipped', skipped, 'in session', session)
   // A member's own messages always carry their identity, whatever the client sent. Sources are dropped:
   // only Tandem's own search may put links under a reply, so a member cannot plant them (ADR 0010).
-  const rows = JSON.stringify(
+  const rows = wellFormedJson(
     kept.map((m) => ({ ...m, sources: undefined, ...(m.author === 'You' && { by: name, byId: user }) })),
   )
   const [inserted] = await db.atomic([
