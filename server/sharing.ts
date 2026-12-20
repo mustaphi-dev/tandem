@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import type { Database } from './database.ts'
+import { wellFormedJson, type Database } from './database.ts'
 
 const parse = (value: unknown) => JSON.parse(String(value))
 
@@ -213,7 +213,7 @@ export async function saveDraft(
     ]
     // Versions land only with the draft they belong to. A retry repeats them harmlessly.
     for (const version of patch.versions || []) {
-      const body = JSON.stringify(version)
+      const body = wellFormedJson(version)
       queries.push(
         sql`insert into tandem.versions(owner,session,number,tag,created,body) select ${owner}::text,${session}::text,${version.number}::int,${version.tag}::text,${version.time}::bigint,${body}::text where exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata=${written}) on conflict (owner,session,number) do nothing`,
       )
@@ -252,7 +252,7 @@ export async function appendTurns(
   if (skipped) console.warn('Tandem shared turns: skipped', skipped, 'in session', session)
   // A member's own messages always carry their identity, whatever the client sent. Sources are dropped:
   // only Tandem's own search may put links under a reply, so a member cannot plant them (ADR 0010).
-  const rows = JSON.stringify(
+  const rows = wellFormedJson(
     kept.map((m) => ({ ...m, sources: undefined, ...(m.author === 'You' && { by: name, byId: user }) })),
   )
   const [inserted] = await db.atomic([

@@ -126,11 +126,23 @@ export async function writeRecord(db: Database, user: string, id: string, patch:
   const [result] = await db.atomic(queries)
   return result.length ? token : null
 }
+// Postgres refuses the \u0000 and lone surrogate escapes JSON.stringify writes for these characters,
+// and one such turn would fail every later save. Fix the strings, not the JSON text: a regex on the
+// text mistakes an escaped backslash before "u0000" for a NUL (ADR-0013).
+// ponytail: tsconfig lib is ES2023, which lacks String#toWellFormed (ES2024, Node 20+); drop the
+// cast once lib moves to ES2024.
+type WellFormed = { toWellFormed(): string }
+export const wellFormedJson = (value: unknown) =>
+  JSON.stringify(value, (_, v) =>
+    typeof v === 'string'
+      ? (v as unknown as WellFormed).toWellFormed().replaceAll('\0', '\ufffd')
+      : v,
+  )
 function* chunks(rows: unknown[]) {
   let size = 0,
     items: string[] = []
   for (const row of rows) {
-    const data = JSON.stringify(row)
+    const data = wellFormedJson(row)
     if (items.length && size + data.length > 420000) {
       yield '[' + items.join(',') + ']'
       items = []

@@ -100,9 +100,20 @@ This supersedes the "owner's routine save" loss case accepted in ADR-0012.
     for a shared session, and the next poll puts the stored one back. No reply is lost. Every
     writer of the four fields in `src` was checked for this ADR (see Context).
 - Follow-up work:
-  - Owner turns are a separate, older case of the same Postgres limit: a turn whose text holds
-    `\u0000` or a lone surrogate makes the owner's save fail (`json_array_elements` in the turns
-    insert). It needs its own issue.
+  - Done in #96: owner turns, versions and guest turns were a separate, older case of the same
+    Postgres limit. A turn or version whose text held `\u0000` or a lone surrogate failed the
+    `json_array_elements` insert, and the owner's writer retried it forever. `wellFormedJson`
+    (`server/database.ts`) now serializes all three inserts (`writeRecord` turns and versions,
+    `appendTurns` in `server/sharing.ts`) with a `JSON.stringify` replacer that turns each string
+    into `toWellFormed()` with NUL replaced, so those characters are stored as U+FFFD. Valid
+    surrogate pairs and every other character are unchanged; it works on string values, not on
+    the JSON text, so an escaped backslash before `u0000` stays as typed. Object keys are not
+    rewritten: turn and version keys are fixed names in the client, never user text.
+    Accepted: the sender's own tab keeps the original character until it reloads; then it shows
+    U+FFFD. An editor's draft version (`saveDraft`, `server/sharing.ts`) never failed, because it
+    is bound as text, but it stored the escapes; it uses the same helper, so every stored turn and
+    version is valid JSON for Postgres. `tests/json-text.test.mjs` covers all four writes and all
+    three characters.
   - If guest edits to the brief or draft are lost in practice, apply the same rule to those fields
     or add a real merge.
 
