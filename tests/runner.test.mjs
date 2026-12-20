@@ -337,3 +337,25 @@ test('event parsing handles split UTF-8, keepalives, provider errors and incompl
   await assert.rejects(parse(first), /closed/)
   await assert.rejects(parse('data: {"error":{"message":"not disclosed"}}\n'), /interrupted/)
 })
+test('an empty or "none" Takeaway line is dropped and the reply stands in for it (#110)', async () => {
+  const endings = ['\nTakeaway:', '\nTakeaway: none', '\n**Takeaway:** None.', '\n**Takeaway: none**', '\nTakeaway:  \n']
+  for (const ending of endings) {
+    const s = round()
+    const [turn] = await runRound(s, [s.team[0]], {
+      signal,
+      live: async function* () {
+        yield 'Cut the payments step first.' + ending
+      },
+    })
+    assert.equal(turn.text, 'Cut the payments step first.', JSON.stringify(ending))
+    assert.equal(turn.takeaway, 'Cut the payments step first.', JSON.stringify(ending))
+  }
+  const s = round()
+  const [kept] = await runRound(s, [s.team[0]], {
+    signal,
+    live: async function* () {
+      yield 'Cut the payments step first.\nTakeaway:\nNone of the other steps matter yet.'
+    },
+  })
+  assert.equal(kept.takeaway, 'None of the other steps matter yet.')
+})

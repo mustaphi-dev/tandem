@@ -45,14 +45,16 @@ export function commandRange(text, caret) {
   if (caret > end) return null
   return { start, end, query: commandKey(word) }
 }
+// A prefix of the mode's own name ranks above a prefix of an alias: /cr is Critique, not create.
 export function commandChoices(query) {
+  const named = ([name]) => commandKey(name).startsWith(query)
   return Object.entries(modes)
     .filter(
-      ([name]) =>
-        !query ||
-        commandKey(name).startsWith(query) ||
-        Object.entries(commandNames).some(([key, value]) => value === name && key.startsWith(query)),
+      (row) =>
+        named(row) ||
+        Object.entries(commandNames).some(([key, value]) => value === row[0] && key.startsWith(query)),
     )
+    .sort((a, b) => named(b) - named(a))
     .map(([name, row]) => ({ name, description: row[1] }))
 }
 export const roles = {

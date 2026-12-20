@@ -207,8 +207,8 @@ api.post('/shared/:owner/:id/turns', async (c) => {
 const sharedHandle = z
   .string()
   .regex(/^[A-Za-z][\w-]{0,23}$/)
-  .refine((value) => !['__proto__', 'constructor', 'prototype'].includes(value))
-  // The client's reserved names (src/models.ts:63); tests/shared-handles.test.mjs pins both lists.
+  // The client's built-in and reserved names (src/models.ts:63-64); tests/shared-handles.test.mjs pins both lists.
+  .refine((value) => !Object.hasOwn(Object.prototype, value))
   .refine((value) => !/^(you|all|assistant|user|bot|me|model|ai|human)$/i.test(value))
 const sharedAgent = z.object({
   family: z.string().min(1).max(40),

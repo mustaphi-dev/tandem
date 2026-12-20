@@ -150,10 +150,7 @@ function App({ store }: { store: Store }) {
       title: () => store.pageTitle + ' · Tandem',
       home: () => store.show(null),
       open: store.openRoute,
-      defaults: () => ({
-        defaultMode: store.db.defaults.mode,
-        families: [...new Set(store.pool.team.map((agent) => agent.family))],
-      }),
+      defaults: () => ({ families: [...new Set(store.pool.team.map((agent) => agent.family))] }),
       begin: store.create,
     })
     const pending = takeIdea(sessionStorage)
