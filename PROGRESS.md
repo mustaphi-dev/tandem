@@ -489,3 +489,159 @@ Format:
 - Not verified: nothing else; no code changed.
 - Next: owner merges the code PRs in any order, and this one.
 - Problems seen (for the improver): agent branches editing shared PROGRESS.md/HANDOFF.md make every merge conflict with every open PR.
+
+## 2026-12-19 20:40 UTC | reviewer | issue #77 | done
+- Did: reviewed PR #88 (owner save keeps a shared session's team, ADR-0013) at 9bc127d. Verdict: changes requested, 1 blocking. Posted as a COMMENT review, labelled `changes-requested`.
+- Verified (command and result): CI gate pass. `npm test` 285/285, typecheck exit 0, check-adr passed. New tests fail 3/7 on main's code. On real Postgres 18.4 the merge `UPDATE` waits on a concurrent guest write and keeps the guest's team, so it is atomic. Merge cost on a 512 KB row is 0.45-0.48 ms. B1: a lone surrogate escape (`\udXXX`) in stored metadata gives 500 on every later save, including the owner's turns, an edit guest's `/draft` and `records/settings`. Proven in PGlite and Postgres 18.4. On main the same calls return 200. A `regexp_replace` fix was checked locally (all cases 200, the PR's 7 tests pass).
+- Not verified: Aurora driver, live app.
+- Next: builder fixes B1 and adds tests. The planner may add `src/components/SettingsPage.tsx` and `src/store.ts` to #77 so the two missing `modelsChanged` calls (S1) ship in this PR.
+- Problems seen (for the improver): builders guard only the one Postgres JSON error they reproduced. The repo has no shared note that Postgres JSON parsing refuses both `\u0000` and lone surrogates.
+
+## 2026-12-19 20:40 UTC | planner | issue #92, #93 | done
+- Did: filed the owner's two UI reports of 2026-12-19. #92 (agent-ready, lane:frontend): don't fetch share links. Instead, say up front that Claude and ChatGPT shared chats must be copied, with Open, Copy and Paste steps, and no red error before the user acts. #93 (agent-ready, lane:frontend, accessibility): delete or leave a session in a centred Radix dialog (`ui/dialog.tsx`), with matching Cancel and Delete buttons, focus on Cancel, alertdialog semantics, dark mode, and shared-session text from #23 A1. #93 also lists the other destructive actions with no confirmation, and the five hard-coded reds.
+- Verified (command and result): import code `src/imports/sources.js` `readLink` refuses `kind:'share'` by design; `dialog.js:131` throws the red error. `curl` on claude.ai/share/<random uuid>: 200 app shell (`document_variant;desc=shell`, `x-robots-tag: none`, CORP same-origin, Cloudflare `challenge-platform` script), with messages loaded from an internal `/api/chat_snapshots/` path that robots.txt disallows for `*`. chatgpt.com/share/<random>: 404, no challenge. Terms that forbid automated access: Anthropic Consumer Terms §3, OpenAI Terms of Use (ROW and EU) "What you cannot do", Google Terms "Don't abuse our services". Overlap: `gh api .../pulls/N/files` for #16 #22 #27 #31 #86 #88 #89 #90 #91 and the Files lists of all open issues. No overlap with either new issue, or between them.
+- Not verified: a real ChatGPT share page's content (no public example in OpenAI's docs; the owner's link was not used). What a copy from a share page looks like to `parseTranscript`. Whether deleting a shared session removes invitees' access (#93 makes the builder confirm this before coding).
+- Next: builders on #92 and #93 in parallel. After PR #91 merges: a `--danger` token, then confirmations for Stop sharing, Remove person and Disconnect.
+- Problems seen (for the improver): `src/store.ts` names the cost check `'confirm'`, which reads like a generic confirm modal. A clearer name (for example `'cost'`) would stop agents trying to reuse it.
+
+## 2026-12-19 20:55 UTC | reviewer | issue #47 (PR #90) | done
+- Did: reviewed draft PR #90 (head 99b4678): Done-when list, senior-review, api-and-data, system-design, trusted-stack for `@aws-sdk/client-bedrock-agentcore`, CI, owner IAM steps. Posted the review as a COMMENT with "Verdict: changes requested" (3 blocking, plus 1 security item that needs a fix or the owner's acceptance) and labelled it `changes-requested`.
+- Verified (command and result): `npm test` 287/287 pass; `npm run typecheck` 0; `check-adr.sh` passed; ci-gate run 50535407413 success; `npm audit` same 2 as main. Mock-model probe: when the step limit stops the loop, the client gets "Let me check." with finish_reason `tool-calls` after 4 model calls (blocking 1); `onUsage` 208 = 4×52, so usage is summed across steps. AI SDK default onError logs `APICallError`, but inspect depth hides `requestBodyValues`, so no prompt or query is logged.
+- Not verified: the live model check and the IAM steps (no AWS account access); the `prepareStep` fix option against the Bedrock provider.
+- Next: builder fixes blocking 1-3 and should-fix 1-2. Owner or planner decides on blocking 4 (shared-turn sources, tracked on #79) and on the production gap before the permission. Owner then runs the corrected steps.
+- Problems seen (for the improver): the builder wrote an IAM policy without the aws-amplify skill's role-first reference. That reference has the scoped `amplifygen3:Connect` ARN and the log statements a hand-made role needs. Point builders at it for any IAM or role change.
+
+## 2026-12-19 20:40 UTC | reviewer | issue #67 | done
+- Did: reviewed PR #89 (AI label on synthesis drafts, version history and the disagreements heading). Verdict APPROVE, posted as a comment, label `ready-for-owner`. Blocking 0, should-fix 0, optional 4: use aria-labelledby on the disagreements `<aside>` (Review.tsx:16); duplicated createServer helper in the test; no test for a partly accepted `Synthesis · … · N of M changes` tag; a gap that predates this PR, where the pending-proposal view ("N changes from @Sarah", Review.tsx:66) has no AI label when there are no disagreements. No issue tracks that gap; the planner should open one.
+- Verified (command and result): fresh `npm ci` on 11725bb. `npm test` 283/283. `npm run typecheck` exit 0. 5 mutations, each fails at least 1 test (9/9 baseline). `vite build` exit 0 and `grep -rl inline-dialog build` finds 0 files (the test plugin does not leak). CI gate/notify success. All tag writers listed (workspace.js:105 callers, runner.ts:162, store.ts:723): the `startsWith('Synthesis')` rule separates model and human tags. Headless screenshots of server-rendered markup at 1280px light and dark and at 375px light.
+- Not verified: a real screen reader; the running app (Docker and AWS sign-in needed).
+- Next: owner merges #89. Planner opens an issue for the AI label in the proposal review view. #61 decides the labels for Manual edit, Restored and Combined takeaways.
+- Problems seen (for the improver): another reviewer run had `agent/agent-logs-3` checked out in a shared scratchpad worktree, so I committed from a detached worktree and pushed HEAD to the branch. Concurrent reviewers appending to one log branch can race on push.
+
+## 2026-12-19 21:05 UTC | reviewer | issue #77 | done
+- Did: re-reviewed PR #88 at e485545. Verdict: approved, 0 blocking. Posted as a COMMENT review, labelled `ready-for-owner`. B1 (lone surrogates) is fixed with the regex I checked. "First to respond" now calls `modelsChanged`. I agree with the builder that `importChat` needs no call: `makeSession` copies the target's model fields unchanged (`src/imports/session.js:54`), so my earlier S1 about it was wrong.
+- Verified (command and result): CI gate pass. `npm test` 293/293, typecheck exit 0, check-adr passed. With the NUL-only `replace` put back, 6 tests fail (the high and low surrogate cases for owner, guest-draft and settings).
+- Not verified: Aurora driver, the live app, the Settings handler in a browser.
+- Next: the owner accepts ADR-0013 and merges. Then rebuild INTERVIEW.md. Open a separate issue for turns holding NUL or a lone surrogate (turns insert).
+- Problems seen (for the improver): my first review misread `importChat` as replacing the team without tracing `makeSession`. Trace the callee before flagging a caller.
+
+## 2026-12-19 21:00 UTC | planner | issue #95, #96, #97 | done
+- Did: filed follow-ups from PR #88 (ADR-0013 and its review) and PR #89. #95 (agent-ready, lane:backend): `saveDraft` reads then writes `metadata` with no check, so an owner save in between is overwritten; fix with a compare-and-swap on the text column, plus an ADR-0012 section. #96 (blocked by #88 and #95, lane:backend): U+0000 or a lone surrogate in a turn or version makes every save fail (turns, versions and `appendTurns` inserts); fix by replacing them with U+FFFD in one stringify helper. #97 (blocked by #89, lane:frontend): the proposal heading "N changes from @Sarah" has no AI badge when there are no disagreements; also `aria-labelledby` on the disagreements aside. Commented on #76, PR #88 and PR #89.
+- Verified (command and result): PGlite `json_array_elements($1::json)`: NUL "unsupported Unicode escape sequence", lone high and lone low "invalid input syntax for type json", emoji pair ok, `toWellFormed()` and NUL replacement ok. Code: `server/sharing.ts:161-212` (two `db.atomic` calls, unguarded update), `server/database.ts:103,107`, `server/sharing.ts:246`, `Review.tsx:66` on the PR #89 branch. Overlap: files of PRs #16 #22 #27 #31 #86 #88 #89 #90 #91 and open issue file lists. #95 overlaps none (#76 is blocked and now waits for it).
+- Not verified: the compare-and-swap fix (only specified); that a real Postgres gives the same errors as PGlite (PR #88 review saw the surrogate error on Postgres 18.4).
+- Next: builder on #95. #96 after #88 and #95 merge; #97 after #89 merges.
+- Problems seen (for the improver): ADR-0013's other follow-up (an owner save overwriting a guest's brief or draft) is left to the owner by the PR #88 review. No issue was filed for it.
+
+## 2026-12-19 20:55 UTC | reviewer | issue #49 | done
+- Did: reviewed PR #94 (idle tab shows sign-in on ended poll or token refresh). Verdict approved, 0 blocking, 3 non-blocking (no test for the owner-404 guard; ADR-0008 "Why" lines 96-98 and 154 still say 12 minutes / next action; no browser test). Posted as COMMENT review, labelled `ready-for-owner`.
+- Verified (command and result): ci-gate run 50536833017 success on e559025; fresh worktree `npm ci`, `npm test` 283/283, `npm run typecheck` exit 0, `check-adr.sh` passed, new test file 5/5; vite build with empty backend URL has no 10-minute interval, with a URL it has `setInterval(...location.reload()...,10*6e4)`; 3 mutations of src/store.ts: 2 caught, dropping `&& s.guest` survives.
+- Not verified: browser end-to-end; hosted auth answer on /auth/token after a server-side expiry (ADR-0015 line 119 shows 401 on the local backend image).
+- Next: owner decides on PR #94, including whether about 20 minutes past a day is acceptable for an idle tab.
+- Problems seen (for the improver): the main checkout has no node_modules, so a reviewer worktree needs `npm ci` before tests run (first run failed with ERR_MODULE_NOT_FOUND).
+
+## 2026-12-19 21:40 UTC | reviewer | issue #47 (PR #90) re-review | done
+- Did: re-reviewed head eab168b against my review at 99b4678. All 4 blocking items and should-fix 1-4 are fixed. INTERVIEW.md is recorded as follow-up. Posted a COMMENT with "Verdict: approve — safe to merge with search off; live check gates turning it on" and labelled it `ready-for-owner`. Commented on #79: `appendTurns` now drops member-sent `sources`, so #79 needs a server-trusted way to store reply links.
+- Verified (command and result): `npm test` 290/290; typecheck 0; build 0; `check-adr.sh` passed; ci-gate run 50537568781 success on eab168b. Owner-step CLI fields checked against `aws amplifygen3 var help` and the aws-amplify references (`EnvironmentRoleArn`, `EnvironmentRolePermissionMode`, var takes effect on the next deploy).
+- Not verified: live model check, IAM steps, policy JSON against the IAM validator (no AWS access).
+- Next: owner merges if they want to (search stays off), then runs owner steps 1-5 in preview. The builder fills the ADR model table and sets `search: false` on failing models. Production gets `TANDEM_WEB_SEARCH=on` only after #79. A `docs/INTERVIEW.md` rebuild issue is still needed.
+- Problems seen (for the improver): none new.
+
+## 2026-12-19 20:51 UTC | reviewer | issue #93 | done
+- Did: reviewed PR #98 (delete/leave a session in a centred alertdialog). Verdict: changes requested, 1 blocking. The guest copy "You need a new invite to rejoin" is false: the invite token is stable per session (server/sharing.ts:7-13), and join() accepts it again after leave() (server/sharing.ts:29-47). Suggested "You’ll need its invite link to rejoin." 3 non-blocking items: shared and dark screenshots missing from the coordinator's folder, the role/initialFocus/description wiring is untested, and the dialog does not name the session. Posted as a COMMENT review, labelled `changes-requested`.
+- Verified (command and result): CI `gate` success on b408316. Fresh worktree, `npm ci`: `npm test` 282/282, `npm run typecheck` exit 0, delete-confirm tests 4/4. 2 mutations, each caught (3 pass, 1 fail). Radix 1.3.4 source (index.mjs:261, 285-290) shows the role override works and existing dialogs are unchanged. Delete is idempotent (store.ts:369). The shared-delete wording matches server/database.ts:80-84. Mobile footer layout checked from the CSS (react.css:65, style.css:224/298, react.css:245).
+- Not verified: screen reader, live app, 375px render, Space-key selection path.
+- Next: builder fixes the guest copy and its test (or the owner accepts the issue wording), then re-review.
+- Problems seen (for the improver): issue text can fix UI copy that the server code contradicts. Planners should check behaviour claims in copy against the server code, as point 10 did for the owner case.
+
+## 2026-12-19 21:15 UTC | reviewer | issue #92 | done
+- Did: reviewed PR #99 (shared-chat links show copy-and-paste steps, no early red error). Verdict: changes requested, 1 blocking. The privacy line "Tandem doesn't contact Claude/ChatGPT" (src/imports/sources.js:35) claims more than is true, because sessions can send imported messages to Claude (server/bedrock.ts:31, GOAL.md says Claude comes through OpenRouter). Suggested "Tandem doesn't open this link." 5 non-blocking items: aria-describedby from the textarea to the lead, keep `disabled` over `aria-disabled` (owner's call), an undefined name for a future share host, the placeholder repeats the label, and the DOM wiring has no tests. Posted as a COMMENT review, labelled `changes-requested`.
+- Verified (command and result): ci-gate run 50538440134 success on 7a55dd6. In a fresh worktree after `npm ci`: `npm test` 280/280, typecheck exit 0, import tests 18/18 including the unchanged never-fetch test. Mutation `ready:!!pasted` was caught (17 pass, 1 fail). Contrast recomputed: muted 4.80, lead 6.20, footnote 5.23 (light). Looked at 3 of the builder's harness screenshots.
+- Not verified: `npm run dev` signed-in app, a real keyboard or screen reader run. The dark theme is unreadable because of #100, which exists on main and is not blocking.
+- Next: builder changes the privacy copy and its test assertion, then I re-review.
+- Problems seen (for the improver): issue #92 Done-when 4 asked for "Tandem does not contact the provider" copy without checking that the provider's models are reachable from sessions. Copy that makes privacy claims needs checking against the model catalogue.
+
+## 2026-12-19 18:25 UTC | builder | issue #82 | partial
+- Did: `amplify.jsonc` `backend.auth.session` `{ expiresIn: 86400, updateAge: 172800 }`; ADR-0015. Updated the recommendation because PR #38 merged mid-run. Draft PR.
+- Verified (command and result): `aws amplifygen3 local run` accepted the config; `list-sessions` `expiresAt - createdAt` = 86400.0 s; temporary 300/600: `expiresAt` unchanged at ~1 and ~4 min, gone at 5 min 3 s (list 401, get-session null, token 401); control 300/0 moved `expiresAt` by 60 s. `npm test` 218/218, typecheck exit 0, `check-adr.sh` passed.
+- Not verified: preview deploy (not run; README does not name preview as the default); hosted BetterAuth version; the sign-in screen in a real browser after expiry; `docs/INTERVIEW.md` not rebuilt (outside #82's Files list).
+- Next: owner runs the preview check from the PR body.
+- Problems seen (for the improver): PR #38 merged while #82 assumed it stayed open; planner recommendations that depend on another PR's state go stale fast.
+
+## 2026-12-19 21:16 UTC | planner | issue #103 | done
+- Did: The owner reported an incoherent transcript ("hello", then "@DeepSeek what is B2B?"). I rebuilt the exact reply prompts with `buildPrompt` on origin/main 7c4d61e and found 6 causes:
+  - The latest request sits before the Transcript, and the @mention is stripped with no "addressed to you" label.
+  - "Add a different point", the Co-create mode line "Build on prior contributions" and the "name them if you are building on" rules force recaps and extra questions.
+  - The vague-idea question rule fires on "hello". Format "Product brief" and the role tasks assume a product.
+  - `route()` sends any message without @ to all selected models.
+  - There is no voice or format guidance, only list mechanics.
+  - "Takeaway:" is forced on every reply.
+  - Created #103 (agent-ready, lane:backend). Files: `core/prompt.ts`, `src/models.ts` `route()`, `tests/reply-coherence.test.mjs` (new), `tests/runner.test.mjs` lines 47-64, ADR 0016, INTERVIEW.md if changed.
+  - The issue includes the EU AI Act check: the Art 50(1) sentence stays word for word.
+  - Commented on #79 about the shared test file.
+- Verified (command and result):
+  - `node build.mjs ds2`: full prompt pasted in #103.
+  - Live Bedrock us-east-1 `converse` with the built prompt:
+    - DeepSeek V3.2, 3 runs: 1 run did not answer "what is B2B?". The other 2 answered, then recapped every model and added a question ("To avoid repeating and continue co-creating… a different point would be").
+    - Mistral Large 3 as second speaker after "hello": no greeting, two bare bullets.
+  - Overlap: `gh api pulls/N/files` for #16, #22, #27, #31, #86, #98, #99 and #102, plus open issue Files lists. None touch the planned files. #79 (blocked) shares `tests/runner.test.mjs`.
+- Not verified: GPT-OSS 120B was not run live. The existing test suite was not run, because the scratch worktree's node_modules were stale.
+- Next: builder on #103, including the live before/after check.
+- Problems seen (for the improver): `scripts/adr-paths.txt` pattern `models?` matches `src/models.ts` (mention routing, not a data model). Every routing change then needs an ADR. Consider anchoring that pattern to data-model paths.
+
+## 2026-12-19 21:30 UTC | reviewer | issue #100 | done
+- Did: reviewed PR #102 (import dialog dark mode). Verdict approve, posted as a COMMENT review, label `ready-for-owner`. 0 blocking. Should fix: dark `--link`/`--warn-text` tokens for #8b74e8/#e0b060 (theme.css:77, :216, :228); follow-up to tokenise import.css after #99; pre-existing `.modal-body p` (1,1,1) specificity at theme.css:49.
+- Verified (command and result): CI gate SUCCESS; clean `npm ci`, `npm test` 338/338, typecheck exit 0, ADR check passed; new test 17/17, 15 fail with main's theme.css and 8 fail with `dialog` removed from :is(); contrast recomputed in Python (lowest 4.86); the only native `<dialog>` on any agent branch is src/imports/dialog.js:15 (Dialogs.tsx and PR #98 use Radix div.dialog); `git merge-tree` against #82, #98 and #99 branches has no conflicts; builder screenshots viewed.
+- Not verified: Safari/Firefox; signed-in app shell; screenshots not attached to the PR.
+- Next: owner decision on #102; follow-up issue to replace hard-coded colours in src/imports/import.css with tokens after #99 merges.
+- Problems seen (for the improver): issue #100's file list ("dark dialog selector only") contradicted its own Done-when (4.5:1 on body text), so the builder had to deviate. overlap-notify adds `needs-rebase` when any other agent branch touches the same file, even when main has not moved, so the label is often stale.
+
+## 2026-12-19 21:50 UTC | reviewer | issue #95 | done
+- Did: reviewed PR #104 (`saveDraft` compare-and-swap on the metadata text). Verdict: approved. Posted as a COMMENT review with label `ready-for-owner`. Blocking: 0. Optional notes:
+  1. `server/sharing.ts:218` sends the full `written` metadata once per version insert (at most 20). A single CTE statement would send it once.
+  2. ADR-0012:124 still cites the old `sharing.ts:204`.
+  3. INTERVIEW.md rebuild (AGENTS.md §6) is outside the issue's file list. Owner to decide on a follow-up.
+- Verified (command and result):
+  - CI gate SUCCESS on eb78be7.
+  - Clean `npm ci`: `npm test` 323/323, typecheck exit 0, ADR check passed.
+  - `tests/draft-race.test.mjs` fails 2/2 with main's sharing.ts.
+  - A throwaway PGlite race test with NUL and lone surrogates in the owner and guest fields passed. The CAS held, versions were stored once, and a resend stayed at 1 row. The metadata column is `text` with no collation.
+  - On 3 lost tries, the client shows a 500 alert with Retry, and the draft stays queued (storage.ts:279-281, main.tsx:318-323).
+  - The warn line logs only the randomUUID session id.
+- Not verified: the production pg pool and the database collation (I ran PGlite only).
+- Next: owner decision on #104. After it merges, unblock #76 and #96, which both touch server/sharing.ts.
+- Problems seen (for the improver): the main checkout has no node_modules, so a reviewer worktree needs its own `npm ci`. AGENTS.md §6 requires an INTERVIEW.md rebuild when an ADR changes, but planners leave INTERVIEW.md out of issue file lists, so builders must choose between the two rules.
+
+## 2026-12-19 21:34 UTC | reviewer | issue #101 (PR #105) | done
+- Did: reviewed PR #105 at cc623fd (start screen: the mode dropdown is replaced by the composer's slash command list). Verdict: approved, 0 blocking. Posted as a COMMENT review with the label `ready-for-owner`. Traced the Settings default: Welcome.tsx:125 `start(idea.trim())` → welcome.js:42 → `store.create` (store.ts:356-362, no mode) → `newSession`/`applyDefaults` (session.ts:27-36, resynced at store.ts:213) → `readCommand(s.input.trim(), s.mode)` at store.ts:520. The default applies. The Composer refactor (`CommandList`, `insertCommand`, `type="button"`) does not change behaviour, because the composer has no `<form>`. The draft `mode` → `/Mode text` conversion is correct and tested.
+- Verified (command and result): CI gate and notify pass. In a fresh worktree with `npm ci`: `npm test` 329 pass 0 fail; `npx tsc --noEmit` exit 0; `node --test tests/welcome-command.test.mjs` 8 pass. Mutation: changing `start(idea.trim(), 'Co-create')` makes tsc fail with TS2554, so the type guards the wiring that has no DOM test. Chrome harness (plain Vite config, `mountWelcome`, `begin` stubbed, not committed): `plain idea` + Enter recorded `begin("plain idea", undefined)` and `pendingMode` null; `/` opened the four-row list. In iframes the list stayed on screen at 740x360, 375x420 and 375x667, overlapping the nav by about 10px at 740x360.
+- Not verified: a phone with the on-screen keyboard (the start screen has no sheet placement like the composer's `fit()`); a real screen reader; the full app (`npm run dev` gives a 503 on /api/me without the Amplify local stack).
+- Next: owner decision on #105. Follow-ups: remove the dead `defaultMode` and `start` mode argument in main.tsx/welcome.js; fix the selected-row note contrast in team.css (4.19:1 / 4.27:1); consider sharing the slash keydown handler between Welcome and Composer.
+- Problems seen (for the improver): `npm run dev` cannot render the app without the Amplify local stack (React is served as raw CJS and /api returns 503), so every UI reviewer and builder writes their own plain-config harness. A committed review harness script would save repeated work.
+
+## 2026-12-19 22:20 UTC | reviewer | issue #103 (PR #108) | done
+- Did: reviewed PR #108 at 2869bb6 (coherent replies: latest message last, answer-first rule, small talk to the lead in `route()`, ADR-0016). Verdict: changes requested, 1 blocking. Posted as a COMMENT review with the label `changes-requested`.
+  - Blocking: a model given a turn by another model's `@Handle` (core/runner.ts:111-121) now reads the person's message last, and the instruction tells it to reply to that message. It re-answers the person instead of the question it was asked. The fix fits inside `buildPrompt`: write the caller's `@` turn last.
+  - Non-blocking: ADR Consequences should record this trade-off. Handoff mode's peer is no longer last. Open a follow-up issue for the empty Takeaway case.
+- Verified (command and result):
+  - CI gate SUCCESS. Clean `npm ci`: `npm test` 329/329, typecheck exit 0, ADR check passed. ai-disclosure test unchanged.
+  - Kept sentences: `grep -cF` gives 1 on both base and PR.
+  - Two mutations of my own each fail 1 new test.
+  - Live Bedrock (us-east-1, Mistral Large 3), @-handoff, 5 runs base vs PR: re-answer of the person's question 0/5 → 5/5, and 1/5 after ignores the @ question. Handoff mode, 3 runs: 3/3 → 1/3 continue GPT's step, and 1 run invented café data.
+  - `route()` probe: "hi, can you review my plan" and "Thanks! Now draft it" reach every model. Budget stress test: the prompt stays ≤ 24,000 with the request tail kept up to 14 attachments. Today's limit is 10.
+  - `server/bedrock.ts:149` untrusted-content line not in the diff.
+- Not verified: the DeepSeek B2B and hello runs (relied on the builder's raw final.json); OpenRouter models; the Composer label in the app; the Art 50 text was not re-fetched.
+- Next: builder fixes item 1 in core/prompt.ts (or the owner accepts the regression in writing), then re-review.
+- Problems seen (for the improver): the issue scoped `core/runner.ts` out and described `buildPrompt` changes as "request position and label only". So the builder treated a regression it found as out of scope, although the fix fits inside the allowed file. Planners could add a Done-when line: "no regression in model-to-model @ turns" whenever prompt order changes.
+
+## 2026-12-19 22:45 UTC | reviewer | issue #103 (PR #108, re-review) | done
+- Did: re-reviewed PR #108 at 1e9d8ba. Verdict: approved, 0 blocking. Posted as a COMMENT review with the label `ready-for-owner`. My earlier blocking item is fixed: `buildPrompt` writes the @-calling model's turn, or the previous speaker in Critique and Handoff, after the person's message. Two non-blocking gaps remain:
+  1. The caller is found only via `messages.at(-1)`, so a caller that is not the last speaker is missed. The fix is `findLast` after the request.
+  2. An @ written only in a Takeaway line is not detected.
+- Verified (command and result):
+  - CI green. Clean `npm ci`: `npm test` 332/332, tsc exit 0, ADR check passed. ai-disclosure test unchanged.
+  - The must-keep sentences give `grep -cF` 1 on both base and head.
+  - Live on Bedrock (Mistral Large 3), 3 runs: the @-call is answered first 3/3, and the person is re-answered 0/3. Handoff continues 2/3 clearly.
+  - Probes count each turn exactly once in Critique and Handoff, with a quote, after an errored turn and with a stale @. The budget holds with a 20,000-character call turn.
+- Not verified: OpenRouter models; the Composer label in the app.
+- Next: owner decision on #108. Follow-ups: `findLast` for the caller and the Takeaway @ scan in core/prompt.ts; the empty-Takeaway case in core/runner.ts:88.
+- Problems seen (for the improver): none new.
