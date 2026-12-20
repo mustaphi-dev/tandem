@@ -24,7 +24,8 @@
 #mentions.commands button{flex-direction:column;align-items:flex-start;white-space:normal;height:auto;min-height:54px;gap:2px}
 #mentions.commands strong{max-width:none}
 #mentions.commands .command-note{color:var(--muted);font-size:.86rem;font-weight:430;white-space:normal;text-align:left;line-height:1.4}
-#mentions.commands button[aria-selected=true] .command-note{color:inherit}
+#mentions.commands button:hover{background:var(--hover)}
+#mentions.commands button:is([aria-selected=true],:hover) .command-note{color:inherit}
 #composer[data-placement='sheet'] #mentions.commands{position:absolute;top:auto;bottom:calc(100% - 2px);left:var(--pad);right:var(--pad);width:auto;transform:none}
 #mentions .add-models{color:#6542d6;padding-left:15px;gap:14px}
 .model-selector{display:flex;align-items:center;gap:7px;overflow:auto;scrollbar-width:thin;padding:2px 1px 7px}
