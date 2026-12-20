@@ -8,12 +8,17 @@ export function Dialog({
   children,
   initialFocus,
   wide = false,
+  description,
+  role = 'dialog',
 }: {
   title: string
   close: () => void
   children: ReactNode
   initialFocus?: RefObject<HTMLElement | null>
   wide?: boolean
+  // Read with the title when the dialog opens.
+  description?: ReactNode
+  role?: 'dialog' | 'alertdialog'
 }) {
   const opener = useRef<HTMLElement | null>(null)
   return (
@@ -27,6 +32,7 @@ export function Dialog({
         <Primitive.Overlay className="overlay" />
         <Primitive.Content
           className={'dialog' + (wide ? ' wide' : '')}
+          role={role}
           aria-describedby={undefined}
           onOpenAutoFocus={(event) => {
             if (!initialFocus?.current) return
@@ -48,6 +54,11 @@ export function Dialog({
               </IconButton>
             </Primitive.Close>
           </div>
+          {description && (
+            <div className="modal-body">
+              <Primitive.Description>{description}</Primitive.Description>
+            </div>
+          )}
           {children}
         </Primitive.Content>
       </Primitive.Portal>
