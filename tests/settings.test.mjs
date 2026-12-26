@@ -39,8 +39,9 @@ test('preferences persist per owner, apply to new sessions, and leave existing w
   const loaded = await openWorkspace()
   assert.equal(loaded.hosted, true)
   assert.equal(loaded.db.name, 'Edited')
+  // The format belongs to each session, so an old saved default is ignored.
   assert.deepEqual(preferences(loaded.db), {
-    defaults: { ...defaults, lead: '' },
+    defaults: { mode: 'Parallel', format: 'Summary', lead: '' },
     timestamps: false,
     textSize: 'Large',
     pins: [],
@@ -49,7 +50,7 @@ test('preferences persist per owner, apply to new sessions, and leave existing w
   assert.deepEqual(loaded.db.sessions[0], existing)
   const s = newSession(loaded.db.defaults)
   assert.equal(s.mode, 'Parallel')
-  assert.equal(s.context.format, 'Action plan')
+  assert.equal(s.context.format, 'Summary')
   assert.ok(isUntouched(s))
   s.mode = 'Co-create'
   assert.ok(!isUntouched(s))

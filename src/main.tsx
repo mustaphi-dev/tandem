@@ -31,6 +31,7 @@ import { SettingsPage } from './components/SettingsPage'
 import { SessionList } from './components/SessionList'
 import { SessionMenu } from './components/SessionMenu'
 import { ShareMenu } from './components/ShareMenu'
+import { Usage } from './components/Usage'
 import { Dialogs } from './components/Dialogs'
 import { Avatar } from './components/Avatar'
 import { Button, IconButton } from './components/ui/button'
@@ -88,6 +89,7 @@ function Sidebar({ store }: { store: Store }) {
         </button>
       </div>
       <SessionList store={store} />
+      <Usage store={store} />
       <div className="bottomnav">
         <button
           className="me"

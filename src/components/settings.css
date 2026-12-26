@@ -139,7 +139,7 @@
   font-size: var(--text-sm);
   line-height: 1.5;
 }
-.usage-today progress {
+:is(.usage-today, .usage) progress {
   appearance: none;
   display: block;
   width: 100%;
@@ -150,14 +150,14 @@
   overflow: hidden;
   background: var(--active);
 }
-.usage-today progress::-webkit-progress-bar {
+:is(.usage-today, .usage) progress::-webkit-progress-bar {
   background: var(--active);
 }
-.usage-today progress::-webkit-progress-value {
+:is(.usage-today, .usage) progress::-webkit-progress-value {
   background: var(--accent);
   border-radius: 3px;
 }
-.usage-today progress::-moz-progress-bar {
+:is(.usage-today, .usage) progress::-moz-progress-bar {
   background: var(--accent);
 }
 .usage-chart {

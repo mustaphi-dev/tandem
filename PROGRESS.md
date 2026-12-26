@@ -844,3 +844,24 @@ Format:
 - Not verified: an invited editor using the panel, a screen reader, Safari, Firefox, a real phone.
 - Next: review. On preview only.
 - Problems seen (for the improver): `autoFocus` does nothing inside a popover that opens after it renders.
+
+## 2026-12-26 20:44 UTC | builder | issue #128 | done
+- Did: owner feedback. Synthesis format moved from Settings to each session, beside the synthesis button. Today's token use shows above the divider at the bottom of the sidebar.
+- Verified (command and result): test files run in two halves: 493 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1440, 1280 (dark, allowance used up) and 375 px: one session's format leaves others alone, a new session starts as Summary, the meter updates after a reply.
+- Not verified: real token counts on a signed-in account, a screen reader, Safari, Firefox, a real phone.
+- Next: review. On preview only.
+- Problems seen (for the improver): none.
+
+## 2026-12-26 20:51 UTC | builder | issue #128 | done
+- Did: owner feedback. The synthesis format can be chosen before anything is written and while editing. It was hidden until a draft was saved or a message was sent.
+- Verified (command and result): test files run in two halves: 493 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1440 and 375 px (dark): choose in an empty session, reload, choose while writing, save.
+- Not verified: a screen reader, Safari, Firefox, a real phone.
+- Next: review. On preview only.
+- Problems seen (for the improver): none.
+
+## 2026-12-26 20:58 UTC | builder | issue #128 | done
+- Did: owner feedback. The synthesis button is as wide as its label, on the right, instead of filling the footer.
+- Verified (command and result): test files run in two halves: 493 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Measured in Chrome: 137 to 141 px wide at 1440 and 375 px.
+- Not verified: Safari, Firefox, a real phone.
+- Next: review. On preview only.
+- Problems seen (for the improver): none.

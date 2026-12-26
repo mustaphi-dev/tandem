@@ -510,6 +510,33 @@ main,
 .directory #sidebar .session.selected:not(:hover, :focus-within) .iconbtn {
   display: none;
 }
+.usage {
+  flex: none;
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 6px;
+  padding: 8px;
+  text-align: left;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--muted);
+}
+.usage span {
+  display: flex;
+  justify-content: space-between;
+}
+.usage small {
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.usage progress {
+  margin: 7px 0 0;
+  height: 4px;
+}
+.usage.spent span {
+  color: var(--warn-text);
+}
 .bottomnav {
   display: flex;
   align-items: center;
