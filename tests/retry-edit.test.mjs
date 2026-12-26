@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { current, latestRound } from '../core/turns.ts'
+import { current, latestRound, setAside } from '../core/turns.ts'
 import { buildPrompt } from '../core/prompt.ts'
 import { Store } from '../src/store.ts'
 import { openWorkspace } from '../src/storage.ts'
@@ -143,4 +143,40 @@ test('a collaborator can replace replies and their own messages, not other peopl
   await add([turn('b2', 'You', ['b'])])
   const { messages } = await readShared(db, 'ada', 's1', 'ada', 0)
   assert.equal(ids(current(messages)), 'q a2 b2 x')
+})
+
+test('choosing an answer leaves the others out of later prompts until it is undone', async (t) => {
+  const { store, prompts } = await workspace(t, (n) => sse('Answer ' + n + '.'))
+  store.choose(['GPT', 'Mistral'])
+  store.input('/parallel Plan a trip')
+  store.send()
+  await idle(store)
+  const s = store.session
+  const [asked, ...replies] = s.messages
+  assert.equal(asked.parallel, true)
+  const kept = replies.find((m) => m.author === 'Mistral')
+  const other = replies.find((m) => m.author === 'GPT')
+  store.pick(asked, kept)
+  store.input('@GPT Go on')
+  store.send()
+  await idle(store)
+  assert.ok(prompts.at(-1).includes(kept.text) && !prompts.at(-1).includes(other.text))
+  assert.ok(!buildPrompt(s, s.team[0], 'synthesis').includes(other.text))
+  store.pick(asked)
+  assert.ok(buildPrompt(s, s.team[0], 'synthesis').includes(other.text))
+  // A choice whose reply is gone hides nothing.
+  assert.equal(setAside(s.messages, { [asked.id]: 'missing' }).size, 0)
+})
+test('trying the chosen answer again keeps it chosen', async (t) => {
+  const { store } = await workspace(t, (n) => sse('Answer ' + n + '.'))
+  store.choose(['GPT', 'Mistral'])
+  store.input('/parallel Plan a trip')
+  store.send()
+  await idle(store)
+  const s = store.session
+  store.pick(s.messages[0], s.messages[1])
+  store.redo(s.messages[1])
+  await idle(store)
+  assert.equal(s.picks[s.messages[0].id], s.messages.at(-1).id)
+  assert.equal(setAside(current(s.messages), s.picks).size, 1)
 })

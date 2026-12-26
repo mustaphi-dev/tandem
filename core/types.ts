@@ -44,6 +44,8 @@ export type Turn = {
   recipients?: string[]
   // Earlier turns this one stands in for: a retried reply or an edited message (ADR-0022).
   replaces?: string[]
+  // Sent in Parallel to several models, so the answers show side by side.
+  parallel?: boolean
   section?: number
   // Who wrote a message in a shared session.
   by?: string
@@ -85,6 +87,8 @@ export type Session = Team & {
   versions: Version[]
   // One per round, by the ID of the round's last reply.
   comparisons?: Record<string, Comparison>
+  // The answer the person chose to continue from, by the ID of their message.
+  picks?: Record<string, string>
   quoteId?: string
   cover?: boolean
   draftCover?: Cover

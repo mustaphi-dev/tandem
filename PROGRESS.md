@@ -893,3 +893,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-26 23:40 UTC | builder | issue #132 | done
+- Did: Parallel answers show side by side, with Use this one and Show all answers (ADR-0023).
+- Verified (command and result): test files run in two halves: 507 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1440, 1100 (dark) and 375 px: columns while writing, choose, reload, undo.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

@@ -1,7 +1,7 @@
-# Handoff: issue #134
+# Handoff: issue #132
 
-Branch: `agent/134-retry-and-edit`
-Last updated: 2026-12-26 23:37 UTC by builder (Claude Code)
+Branch: `agent/132-side-by-side`
+Last updated: 2026-12-26 23:40 UTC by builder (Claude Code)
 
 ## State
 
@@ -12,6 +12,7 @@ done
 - After a round, `compareReplies` in `src/compare.ts` makes one model call and `src/components/Compare.tsx` shows the card. Saved in `session.comparisons` (ADR-0021).
 - This branch also holds #130 (PR #131), which was not merged yet.
 - #134: `current()` in `core/turns.ts` hides replaced turns; `redo` and `edit` are in `src/store.ts` (ADR-0022).
+- #132: Parallel rounds render as columns in `src/components/Transcript.tsx`; `picks` and `setAside()` keep the chosen answer (ADR-0023).
 
 ## Next steps, in order
 

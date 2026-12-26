@@ -1,0 +1,43 @@
+/* Answers to one Parallel message, next to each other when the conversation is wide enough. */
+#feed:has(.answers) {
+  container-type: inline-size;
+}
+.answers {
+  display: grid;
+  gap: 8px 32px;
+  margin-bottom: 28px;
+}
+.answers .message {
+  margin-bottom: 0;
+}
+/* "Independent take" is what the columns already show. */
+:is(.answers, .picked) div.note {
+  display: none;
+}
+.answers .retry {
+  margin: 6px 0 24px 40px;
+}
+.retry.all {
+  margin: -16px 0 32px 40px;
+}
+@container (min-width: 760px) {
+  .answers {
+    --wide: min(100cqi - var(--pad) * 4, var(--n) * 380px);
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    width: max(100%, var(--wide));
+    margin-inline: min(0px, (100% - var(--wide)) / 2);
+  }
+  /* The logo sits beside the name, so the text gets the full width of its column. */
+  .answers .message {
+    position: relative;
+  }
+  .answers .message > .avatar {
+    position: absolute;
+  }
+  .answers .by {
+    padding-left: 34px;
+  }
+  .answers .retry {
+    margin-left: 0;
+  }
+}

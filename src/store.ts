@@ -558,6 +558,7 @@ export class Store {
       request: result.prompt || text || 'Review the attached material.',
       replyTo: s.quoteId,
       recipients: agents.map((a) => a.handle),
+      parallel: (asked.mode === 'Parallel' && agents.length > 1) || undefined,
       ...((s.guest || s.shared) && { by: this.db.name, byId: this.db.user }),
     }
     const added = chats.flatMap((item) => chatTurns(item))
@@ -571,6 +572,15 @@ export class Store {
         s.imports = { ...s.imports, ...Object.fromEntries(chats.map((c) => [c.id, { label: c.name }])) }
       void this.begin(s, view, user, agents, added)
     })
+  }
+  // Continue from one answer. The others are left out of the page and of later prompts until it is undone.
+  pick = (asked: Turn, reply?: Turn) => {
+    if (this.viewOnly()) return
+    const picks = { ...this.session.picks }
+    if (reply) picks[asked.id] = reply.id
+    else delete picks[asked.id]
+    this.session.picks = picks
+    this.save()
   }
   // The message being edited, and what was in the box before.
   editing?: { id: string; input: string; attachments?: Session["attachments"]; quoteId?: string }
@@ -645,6 +655,7 @@ export class Store {
     s.messages.push({ ...done, replaces: [old.id], replyTo: old.replyTo, note: old.note })
     s.updated = Date.now()
     for (const m of round) delete s.comparisons?.[m.id]
+    if (s.picks?.[asked.id] === old.id) s.picks = { ...s.picks, [asked.id]: done.id }
     this.save(s)
     void this.compare(s, asked.request || asked.text, latestRound(s.messages).slice(1), s.team)
   }

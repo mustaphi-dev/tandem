@@ -1,4 +1,4 @@
-import { current } from '../core/turns.ts'
+import { current, setAside } from '../core/turns.ts'
 import { takeaway } from '../core/prompt.ts'
 import { memberNames, all } from './models.ts'
 export const id = () => crypto.randomUUID()
@@ -459,7 +459,8 @@ export function exampleReply(s, a, prompt, quote, peer) {
 }
 export function consolidate(s) {
   const v = latest(s),
-    recent = current(s.messages.slice(v ? v.at : 0))
+    aside = setAside(current(s.messages), s.picks),
+    recent = current(s.messages.slice(v ? v.at : 0)).filter((m) => !aside.has(m.id))
   const first = s.messages.find((m) => m.author === 'You'),
     { format, brief, audience, constraints } = s.context
   const req = recent.filter(

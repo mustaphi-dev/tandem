@@ -3,17 +3,18 @@ import { safeSources } from '../../core/search.ts'
 import { feedNudge, feedPin } from '../feed.ts'
 import { inlineRuns, shapeReply, streamingParts } from '../prose.ts'
 import { accessOf, greeting } from '../session.ts'
-import { Fragment, memo, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Fragment, memo, type CSSProperties, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Markdown } from './Markdown.ts'
 export { Markdown } from './Markdown.ts'
 import { ArrowDown, CornerDownRight, RotateCcw } from 'lucide-react'
-import type { Source, Turn } from '../../core/types.ts'
+import type { Agent, Source, Turn } from '../../core/types.ts'
 import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
 import { BrandMark } from './BrandMark'
 import { AttachmentList } from './Attachments'
 import { Compare } from './Compare'
 import { MessageMenu } from './MessageMenu'
+import './answers.css'
 import { TurnRail } from './TurnRail'
 // A reply shows the links its own search returned. Old sessions kept links on the person's turn,
 // so a reply without its own falls back to those.
@@ -253,10 +254,21 @@ export function Transcript({ store }: { store: Store }) {
     feed = useRef<HTMLDivElement>(null),
     follow = useRef(true)
   const [away, setAway] = useState(false)
+  const view = accessOf(s) === 'view'
   const messages = current(s.messages)
   const redo = store.active?.redo
   const pending = redo ? [] : [...(store.active?.steps.values() || [])]
-  const latest = store.active || accessOf(s) === 'view' ? [] : latestRound(s.messages)
+  const latest = store.active || view ? [] : latestRound(s.messages)
+  const lastAsked = messages.findLast((m) => m.author === 'You')
+  // Answers to a Parallel message share one row. Every other turn has its own.
+  const rows: { asked?: Turn; turns: Turn[]; pick?: Turn }[] = []
+  for (const m of messages) {
+    const open = rows.at(-1)
+    if (m.author !== 'You' && open?.asked) open.turns.push(m)
+    else rows.push({ turns: [m] })
+    if (m.author === 'You' && m.parallel) rows.push({ asked: m, turns: [] })
+  }
+  for (const row of rows) if (row.asked) row.pick = row.turns.find((m) => m.id === s.picks?.[row.asked!.id])
   const count = useRef(s.messages.length)
   useLayoutEffect(() => {
     const el = feed.current
@@ -280,6 +292,43 @@ export function Transcript({ store }: { store: Store }) {
     void el.offsetWidth
     el.classList.add('turn-mark')
   }
+  const writing = ({ agent, index }: { agent: Agent; index: number }) => (
+    <LiveReply key={agent.handle} store={store} index={index} follow={follow} />
+  )
+  const message = (m: Turn) => {
+    if (redo === m.id && store.active?.steps.size) return writing(store.active.steps.get(0)!)
+    // Messages from collaborators in a shared session carry their name.
+    const guest = m.author === 'You' && !!m.byId && m.byId !== store.db.user
+    return (
+      <Message
+        turn={m}
+        store={store}
+        name={guest ? m.by || 'Guest' : store.db.name}
+        label={guest ? m.by || 'Guest' : m.author}
+        timestamps={store.db.timestamps}
+        replies={messages.filter((item) => item.replyTo === m.id)}
+        last={m === messages.at(-1)}
+        again={latest.includes(m) && !guest && !m.manual}
+        onJump={jump}
+      />
+    )
+  }
+  const card = (m: Turn) =>
+    s.comparisons?.[m.id] ? (
+      <Compare key={m.id} store={store} turn={m} value={s.comparisons[m.id]} onJump={jump} />
+    ) : (
+      store.comparing.has(m.id) && (
+        <p key={m.id} className="comparing">
+          Comparing replies…
+        </p>
+      )
+    )
+  const shown = (m: Turn) => (
+    <Fragment key={m.id}>
+      {message(m)}
+      {card(m)}
+    </Fragment>
+  )
   return (
     <>
       <div
@@ -317,36 +366,55 @@ export function Transcript({ store }: { store: Store }) {
               aria-live="polite"
               aria-relevant="additions"
             >
-              {messages.map((m) => {
-                // Messages from collaborators in a shared session carry their name.
-                const guest = m.author === 'You' && !!m.byId && m.byId !== store.db.user
-                if (redo === m.id && store.active?.steps.size)
-                  return <LiveReply key={m.id} store={store} index={0} follow={follow} />
+              {rows.map((row) => {
+                if (!row.asked) return shown(row.turns[0])
+                const { asked, turns, pick } = row
+                const live = asked === lastAsked ? pending : []
+                // In the order the models were asked, whoever finishes first.
+                const place = (name: string) => asked.recipients?.indexOf(name) ?? 0
+                const columns = [
+                  ...turns.map((m) => ({ name: m.author, view: message(m) })),
+                  ...live.map((step) => ({ name: step.agent.handle, view: writing(step) })),
+                ].sort((x, y) => place(x.name) - place(y.name))
                 return (
-                  <Fragment key={m.id}>
-                  <Message
-                    turn={m}
-                    store={store}
-                    name={guest ? m.by || 'Guest' : store.db.name}
-                    label={guest ? m.by || 'Guest' : m.author}
-                    timestamps={store.db.timestamps}
-                    replies={messages.filter((item) => item.replyTo === m.id)}
-                    last={m === messages.at(-1)}
-                    again={latest.includes(m) && !guest && !m.manual}
-                    onJump={jump}
-                  />
-                  {s.comparisons?.[m.id] ? (
-                    <Compare store={store} turn={m} value={s.comparisons[m.id]} onJump={jump} />
-                  ) : (
-                    store.comparing.has(m.id) && <p className="comparing">Comparing replies…</p>
-                  )}
+                  <Fragment key={'answers-' + asked.id}>
+                    {pick ? (
+                      <div className="picked">
+                        {message(pick)}
+                        {!view && (
+                          <button type="button" className="retry all" onClick={() => store.pick(asked)}>
+                            Show all {turns.length} answers
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="answers" style={{ '--n': columns.length } as CSSProperties}>
+                        {columns.map(({ name, view: column }) => {
+                          const reply = turns.find((m) => m.author === name && !m.error)
+                          return (
+                            <div key={name}>
+                              {column}
+                              {reply && !view && turns.length > 1 && !store.active && (
+                                <button
+                                  type="button"
+                                  className="retry"
+                                  title={'Continue from ' + name + '’s answer only'}
+                                  onClick={() => store.pick(asked, reply)}
+                                >
+                                  Use this one
+                                </button>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                    {!pick && turns.map(card)}
                   </Fragment>
                 )
               })}
             </div>
-            {pending.map(({ agent, index }) => (
-              <LiveReply key={agent.handle} store={store} index={index} follow={follow} />
-            ))}
+            {!lastAsked?.parallel && pending.map(writing)}
           </div>
         )}
       </div>

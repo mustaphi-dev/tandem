@@ -29,3 +29,24 @@ export function latestRound(messages: Turn[]) {
     ),
   )
 }
+// Replies left out because the person chose another answer to the same message. A choice whose reply is
+// gone counts for nothing.
+export function setAside(messages: Turn[], picks: Record<string, string> = {}) {
+  const out = new Set<string>()
+  let round: Turn[] = []
+  const close = (asked?: Turn) => {
+    const pick = asked && picks[asked.id]
+    if (pick && round.some((m) => m.id === pick)) for (const m of round) if (m.id !== pick) out.add(m.id)
+    round = []
+  }
+  let asked: Turn | undefined
+  for (const m of messages) {
+    if (m.author !== 'You') round.push(m)
+    else {
+      close(asked)
+      asked = m
+    }
+  }
+  close(asked)
+  return out
+}
