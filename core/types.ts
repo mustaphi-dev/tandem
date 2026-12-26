@@ -43,7 +43,8 @@ export type Turn = {
   // Who wrote a message in a shared session.
   by?: string
   byId?: string
-  // Pages looked up for this message. Replies may cite only these.
+  // Links a model's web search returned, set on the reply that searched. Old sessions have them on
+  // the person's turn instead, from the removed Wikipedia lookup.
   sources?: Source[]
 }
 // true identifies the original bundled cover. Uploaded covers use an image ID.
@@ -83,8 +84,6 @@ export type Session = Team & {
   // A model draft waiting for review against the latest version, one decision per change.
   proposal?: Version
   decisions?: (boolean | null)[]
-  // Look up sources before each reply in this session.
-  web?: boolean
   // The owner shared this session, or this is someone else's session you joined.
   shared?: boolean
   guest?: { owner: string; name: string; role: 'view' | 'edit' }
@@ -108,8 +107,11 @@ export type Settings = Preferences & {
 }
 export type Workspace = Settings & { sessions: Session[]; active: string; user: string }
 export type Generation = 'reply' | 'synthesis'
+// Sent by the server when an included model searches (ADR 0010).
+export type SearchEvent = { search: string } | { sources: Source[] }
 export type Call = {
   images?: string[]
+  onEvent?: (event: SearchEvent) => void
   agent: Agent
   prompt: string
   kind: Generation
