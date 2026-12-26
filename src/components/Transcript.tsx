@@ -5,7 +5,7 @@ import { greeting } from '../session.ts'
 import { memo, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Markdown } from './Markdown.ts'
 export { Markdown } from './Markdown.ts'
-import { ArrowDown, CornerDownRight, BookOpen } from 'lucide-react'
+import { ArrowDown, CornerDownRight } from 'lucide-react'
 import type { Source, Turn } from '../../core/types.ts'
 import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
@@ -101,10 +101,7 @@ const Message = memo(function Message({
                   {m.role && (
                     <button
                       className="role"
-                      onClick={() => {
-                        store.activeRole = m.author
-                        store.show('roles')
-                      }}
+                      onClick={() => store.showContext(true, m.author)}
                     >
                       {m.role}
                     </button>
@@ -297,17 +294,6 @@ export function Transcript({ store }: { store: Store }) {
               </span>
               <span>{greeting(store.db.name, new Date().getHours(), store.hello)}</span>
             </h1>
-            {s.context.brief && !s.input && (
-              <button
-                className="basic brief-start"
-                onClick={() => {
-                  store.input('Use the shared brief to create a ' + s.context.format.toLowerCase() + '.')
-                  store.send()
-                }}
-              >
-                <BookOpen size={16} /> Start from brief
-              </button>
-            )}
           </div>
         ) : (
           <div className="stream">

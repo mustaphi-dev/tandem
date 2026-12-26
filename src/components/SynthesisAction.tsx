@@ -1,6 +1,7 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
-import { Check, ChevronUp, ListChecks } from 'lucide-react'
+import { Check, ChevronRight, ChevronUp, FileText, ListChecks } from 'lucide-react'
 import { isReady } from '../library.js'
+import { defaultFormats } from '../session.ts'
 import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
 import { Button } from './ui/button'
@@ -84,7 +85,37 @@ export function SynthesisAction({ store, state, combine }: Props) {
                   ))}
                 </Menu.Group>
               )}
-              {editors.length > 0 && !current && <Menu.Separator />}
+              <Menu.Separator />
+              <Menu.Sub>
+                <Menu.SubTrigger>
+                  <FileText />
+                  Write as
+                  <small className="truncate">{s.context.format}</small>
+                  <ChevronRight />
+                </Menu.SubTrigger>
+                <Menu.Portal>
+                  <Menu.SubContent className="action-menu" sideOffset={6} collisionPadding={10}>
+                    <Menu.RadioGroup
+                      value={s.context.format}
+                      onValueChange={(format) => {
+                        s.context = { ...s.context, format }
+                        store.save(s)
+                      }}
+                    >
+                      {[...new Set([...defaultFormats, s.context.format])]
+                        .filter(Boolean)
+                        .map((format) => (
+                          <Menu.RadioItem key={format} value={format}>
+                            <span className="truncate">{format}</span>
+                            <Menu.ItemIndicator className="menu-end">
+                              <Check />
+                            </Menu.ItemIndicator>
+                          </Menu.RadioItem>
+                        ))}
+                    </Menu.RadioGroup>
+                  </Menu.SubContent>
+                </Menu.Portal>
+              </Menu.Sub>
               {editors.length > 0 && !current && (
                 <Menu.Item onSelect={() => combine()}>
                   <ListChecks />

@@ -1,27 +1,188 @@
 import { linkAttachment, readAttachment } from '../../core/attachments.ts'
-import type { Attachment, Context as Shared } from '../../core/types.ts'
-import { useEffect, useRef, useState } from 'react'
-import { FileText, Image, Link2, Paperclip, X } from 'lucide-react'
+import type { Agent, Attachment, Context as Shared, Role } from '../../core/types.ts'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Check, ChevronDown, FileText, Link2, Plus, Search, X } from 'lucide-react'
 import type { Store } from '../store.ts'
-import { formats, titleFrom } from '../workspace.js'
+import { accessOf } from '../session.ts'
+import { roles, titleFrom } from '../workspace.js'
+import { imageSource } from '../../core/images.ts'
 import { encodeImage } from '../images.ts'
+import { useAnchor } from './Attachments'
+import { Avatar } from './Avatar'
 import { Button, IconButton } from './ui/button'
+import './attachments.css'
+import './context.css'
 
 const maxFiles = 4
 // The maxLength values match the guest /draft limits in draftFields (server/api.ts).
 
+type RowProps = { store: Store; agent: Agent; open: boolean; setOpen: (open: boolean) => void }
+// One model and the part it plays, chosen in a popup like the model picker's.
+function Member({ store, agent, open, setOpen }: RowProps) {
+  const s = store.session
+  const { handle, family } = agent
+  const job = s.roles[handle] || { name: '', task: '' }
+  const row = useRef<HTMLButtonElement>(null)
+  const popup = useRef<HTMLDivElement>(null)
+  const id = useId()
+  useAnchor(popup, row, open, true, true)
+  function patch(next: Role) {
+    s.roles = { ...s.roles, [handle]: next }
+    store.writer.modelsChanged(s)
+    store.save(s)
+  }
+  return (
+    <li>
+      <button
+        ref={row}
+        className="member"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        popoverTarget={id}
+        onClick={(e) => {
+          e.preventDefault()
+          setOpen(!open)
+        }}
+      >
+        <Avatar family={family} />
+        <span className="truncate">{handle}</span>
+        <small className="truncate">{job.name || 'No role'}</small>
+        <ChevronDown />
+      </button>
+      {(job.name || job.task) && (
+        <textarea
+          className="member-task"
+          aria-label={'What ' + handle + ' should do'}
+          placeholder="Add what it should do"
+          rows={1}
+          maxLength={750}
+          value={job.task}
+          onChange={(e) => patch({ ...job, task: e.target.value })}
+        />
+      )}
+      {open && (
+        <div
+          popover="auto"
+          id={id}
+          ref={popup}
+          role="dialog"
+          aria-label={'Role for ' + handle}
+          className="attachment-flyout role-picker"
+          onToggle={(e) => {
+            if (e.newState === 'closed') setOpen(false)
+          }}
+        >
+          <RolePicker
+            current={job.name}
+            choose={(next) => {
+              if (next) patch(next)
+              setOpen(false)
+              row.current?.focus()
+            }}
+          />
+        </div>
+      )}
+    </li>
+  )
+}
+
+// Any name works as a role. The presets also bring a description. `choose()` closes without a change.
+function RolePicker({ current, choose }: { current: string; choose: (next?: Role) => void }) {
+  const [query, setQuery] = useState('')
+  const list = useRef<HTMLDivElement>(null)
+  // autoFocus would run while the popup is still hidden, and do nothing.
+  useEffect(() => {
+    if (matchMedia('(pointer:fine)').matches) list.current?.querySelector('input')?.focus()
+  }, [])
+  const typed = query.trim()
+  const names = Object.keys(roles)
+  if (current && !names.includes(current)) names.unshift(current)
+  const found = names.filter((name) => name.toLowerCase().includes(typed.toLowerCase()))
+  const own = typed && !names.some((name) => name.toLowerCase() === typed.toLowerCase())
+  const task = (name: string) => roles[name as keyof typeof roles] || ''
+  return (
+    <div
+      ref={list}
+      className="team-picker"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          e.stopPropagation()
+          return choose()
+        }
+        const stops = Array.from(
+          list.current!.querySelectorAll<HTMLElement>('input, .pick-row > button'),
+        )
+        const at = stops.indexOf(e.target as HTMLElement)
+        if (e.key === 'Enter' && !at && typed) {
+          e.preventDefault()
+          stops[1]?.click()
+        }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault()
+          stops[Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1))]?.focus()
+        }
+      }}
+    >
+      <label className="pick-filter">
+        <Search className="icon" size={16} />
+        <input
+          type="search"
+          aria-label="Find a role or type your own"
+          placeholder="Find a role or type your own"
+          maxLength={50}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </label>
+      <div className="pick-list">
+        {found.map((name) => (
+          <div className="pick-row" key={name}>
+            <button
+              aria-pressed={name === current}
+              title={task(name)}
+              onClick={() => choose(name === current ? undefined : { name, task: task(name) })}
+            >
+              <span className="pick-name">
+                <b className="truncate">{name}</b>
+                <small className="truncate">{task(name)}</small>
+              </span>
+              {name === current && <Check size={16} />}
+            </button>
+          </div>
+        ))}
+        {own && (
+          <div className="pick-row">
+            <button onClick={() => choose({ name: typed, task: '' })}>
+              <Plus size={16} />
+              <span className="truncate">Use “{typed}”</span>
+            </button>
+          </div>
+        )}
+      </div>
+      {current && (
+        <div className="pick-foot">
+          <button data-pick="clear" onClick={() => choose({ name: '', task: '' })}>
+            Remove role
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function ContextPanel({ store }: { store: Store }) {
   const s = store.session
-  const view = store.viewOnly()
+  const view = accessOf(s) === 'view'
   const [draft, setDraft] = useState<Shared>(s.context)
-  const [link, setLink] = useState('')
+  const [link, setLink] = useState<string | null>(null)
   const [over, setOver] = useState(false)
   const full = (draft.files?.length || 0) >= maxFiles
   const timer = useRef(0)
   const file = useRef<HTMLInputElement>(null)
   useEffect(() => {
     setDraft(s.context)
-    setLink('')
+    setLink(null)
   }, [s.id])
   useEffect(
     () => () => {
@@ -64,12 +225,13 @@ export function ContextPanel({ store }: { store: Store }) {
     commit({ ...draft, files })
   }
   function addLink() {
-    if (view || !link.trim()) return
+    if (view || !link?.trim()) return
     const files = [...(draft.files || [])]
-    if (files.length >= maxFiles) return store.toast('Shared context holds up to ' + maxFiles + ' files.')
+    if (files.length >= maxFiles)
+      return store.toast('Shared context holds up to ' + maxFiles + ' files.')
     try {
       files.push(linkAttachment(link))
-      setLink('')
+      setLink(null)
       commit({ ...draft, files })
     } catch (e) {
       store.toast((e as Error).message)
@@ -83,100 +245,186 @@ export function ContextPanel({ store }: { store: Store }) {
     if (!stillUsed && s.images && item.kind === 'image') delete s.images[item.id]
     commit({ ...draft, files })
   }
+  // Older sessions can hold an audience and constraints. They stay editable until they are empty.
+  const [older] = useState(() => ({
+    audience: !!s.context.audience,
+    constraints: !!s.context.constraints,
+  }))
+  const [open, setOpen] = useState(store.activeRole)
+  useEffect(() => setOpen(store.activeRole), [store.activeRole])
+  function show(handle: string) {
+    store.activeRole = handle
+    setOpen(handle)
+  }
   return (
-    <div
-      className="context-page"
-      onDragOver={(e) => {
-        e.preventDefault()
-        if (!view && e.dataTransfer.types.includes('Files')) setOver(true)
-      }}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false)
-      }}
-      onDrop={(e) => {
-        e.preventDefault()
-        setOver(false)
-        if (e.dataTransfer.files.length) void addFiles(e.dataTransfer.files)
-      }}
-    >
-      <div className="context-sheet">
-        <header>
-          <div>
-            <h1>Shared context</h1>
-            <p>Every model reads this with each message.</p>
-          </div>
-          <IconButton
-            label="Back to conversation"
-            onClick={() => {
-              store.contextOpen = false
-              store.refresh()
-            }}
-          >
-            <X />
-          </IconButton>
-        </header>
-        <div className="context-fields">
-          <label className="full">
-            Brief
-            <textarea
-              rows={5}
-              maxLength={8000}
-              value={draft.brief}
-              disabled={view}
-              placeholder="What this session is about"
-              onChange={(e) => patch({ brief: e.target.value })}
-            />
-          </label>
-          <label>
+    <>
+      <header className="doc-head">
+        <h2>Shared context</h2>
+        <span className="spacer" />
+        <IconButton
+          label="Close shared context"
+          className="iconbtn close-doc"
+          onClick={() => store.showContext(false)}
+        >
+          <X />
+        </IconButton>
+      </header>
+      <div
+        className={'context-panel' + (over ? ' over' : '')}
+        onDragOver={(e) => {
+          e.preventDefault()
+          if (!view && e.dataTransfer.types.includes('Files')) setOver(true)
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false)
+        }}
+        onDrop={(e) => {
+          e.preventDefault()
+          setOver(false)
+          if (e.dataTransfer.files.length) void addFiles(e.dataTransfer.files)
+        }}
+      >
+        <textarea
+          className="context-note"
+          aria-label="Note for every model"
+          maxLength={8000}
+          value={draft.brief}
+          disabled={view}
+          placeholder="Anything every model should know. What you’re doing, what you like, what to avoid."
+          onChange={(e) => patch({ brief: e.target.value })}
+        />
+        {older.audience && (
+          <label className="context-older">
             Audience
-            <input
+            <textarea
+              rows={1}
               maxLength={2000}
               value={draft.audience}
               disabled={view}
-              placeholder="Who this is for"
               onChange={(e) => patch({ audience: e.target.value })}
             />
           </label>
-          <label>
-            Deliverable
-            <input
-              list="context-formats"
-              maxLength={80}
-              value={draft.format}
-              disabled={view}
-              onChange={(e) => patch({ format: e.target.value })}
-            />
-            <datalist id="context-formats">
-              {formats.map((item) => (
-                <option key={item} value={item} />
-              ))}
-            </datalist>
-          </label>
-          <label className="full">
+        )}
+        {older.constraints && (
+          <label className="context-older">
             Constraints
             <textarea
-              rows={3}
+              rows={1}
               maxLength={4000}
               value={draft.constraints}
               disabled={view}
-              placeholder="Limits, decisions already made, things to avoid"
               onChange={(e) => patch({ constraints: e.target.value })}
             />
           </label>
-        </div>
-        <section className="context-files" aria-labelledby="context-files-title">
-          <div>
-            <h2 id="context-files-title">Files and links</h2>
-            <span>
-              {draft.files?.length || 0} of {maxFiles}
-            </span>
+        )}
+        <section aria-labelledby="context-models">
+          <div className="context-title">
+            <h3 id="context-models">Models</h3>
+            <IconButton
+              label="Choose models"
+              disabled={view}
+              onClick={() => {
+                // On a phone the message box, where models are chosen, is behind this panel.
+                if (matchMedia('(max-width:820px)').matches) store.contextOpen = false
+                store.picker = ''
+                store.refresh()
+              }}
+            >
+              <Plus />
+            </IconButton>
           </div>
-          <p>Models see a link’s address, not the page behind it.</p>
-          {!!draft.files?.length && (
-            <ul>
+          {s.team.length ? (
+            <ul className="members">
+              {s.team.map((agent) => (
+                <Member
+                  key={agent.handle}
+                  store={store}
+                  agent={agent}
+                  open={open === agent.handle}
+                  setOpen={(next) => show(next ? agent.handle : '')}
+                />
+              ))}
+            </ul>
+          ) : (
+            <p>Choose models to give them roles.</p>
+          )}
+          {s.team.length > 1 && (
+            <label className="context-first">
+              Answers first
+              <span className="select">
+                <select
+                  value={s.lead}
+                  onChange={(e) => {
+                    s.lead = e.target.value
+                    store.writer.modelsChanged(s)
+                    store.save(s)
+                  }}
+                >
+                  {s.team.map(({ handle }) => (
+                    <option key={handle}>{handle}</option>
+                  ))}
+                </select>
+                <ChevronDown size={15} />
+              </span>
+            </label>
+          )}
+        </section>
+        <section aria-labelledby="context-files">
+          <div className="context-title">
+            <h3 id="context-files">Files</h3>
+            <IconButton
+              label="Add a link"
+              aria-expanded={link !== null}
+              disabled={view || full}
+              onClick={() => setLink(link === null ? '' : null)}
+            >
+              <Link2 />
+            </IconButton>
+            <IconButton label="Add files" disabled={view || full} onClick={() => file.current?.click()}>
+              <Plus />
+            </IconButton>
+          </div>
+          <input
+            ref={file}
+            type="file"
+            multiple
+            hidden
+            onChange={(e) => {
+              if (e.target.files) void addFiles(e.target.files)
+              e.target.value = ''
+            }}
+          />
+          {link !== null && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                addLink()
+              }}
+            >
+              <input
+                autoFocus
+                value={link}
+                placeholder="Paste a link"
+                aria-label="Link"
+                onChange={(e) => setLink(e.target.value)}
+              />
+              <Button type="submit" disabled={!link.trim()}>
+                Add
+              </Button>
+              <p>Models see the address, not the page behind it.</p>
+            </form>
+          )}
+          {draft.files?.length ? (
+            <ul className="context-files">
               {draft.files.map((item) => (
                 <li key={item.id}>
-                  {item.kind === 'link' ? <Link2 /> : item.kind === 'image' ? <Image /> : <FileText />}
+                  {item.kind === 'image' ? (
+                    <img alt="" src={imageSource(s, item.id)} />
+                  ) : (
+                    <span className="item-symbol">
+                      {item.kind === 'link' ? <Link2 /> : <FileText />}
+                    </span>
+                  )}
                   <span className="truncate" title={item.name}>
                     {item.name}
                   </span>
@@ -186,47 +434,12 @@ export function ContextPanel({ store }: { store: Store }) {
                 </li>
               ))}
             </ul>
+          ) : (
+            link === null && <p>Drop files here to share them with every model.</p>
           )}
-          <div className={'context-add' + (over ? ' over' : '')}>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={view || full}
-              onClick={() => file.current?.click()}
-            >
-              <Paperclip />
-              Add files
-            </Button>
-            <input
-              ref={file}
-              type="file"
-              multiple
-              hidden
-              onChange={(e) => {
-                if (e.target.files) void addFiles(e.target.files)
-                e.target.value = ''
-              }}
-            />
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                addLink()
-              }}
-            >
-              <input
-                value={link}
-                disabled={view || full}
-                placeholder="Paste a link"
-                aria-label="Add a link to shared context"
-                onChange={(e) => setLink(e.target.value)}
-              />
-              <Button type="submit" variant="ghost" disabled={view || full || !link.trim()}>
-                Add link
-              </Button>
-            </form>
-          </div>
+          {full && <p>{maxFiles} is the most this holds.</p>}
         </section>
       </div>
-    </div>
+    </>
   )
 }

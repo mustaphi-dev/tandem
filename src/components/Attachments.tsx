@@ -53,11 +53,12 @@ type Panel = 'actions' | 'workspace' | 'chats' | LinkTool['id']
 
 // A native, non-modal popover escapes the scroll containers of the panels.
 // Align with the entire composer, even when the text or attachments wrap.
-function useAnchor(
+export function useAnchor(
   ref: RefObject<HTMLDivElement | null>,
   anchor: RefObject<HTMLElement | null>,
   open: boolean,
   matchComposer = false,
+  preferBelow = false,
 ) {
   useLayoutEffect(() => {
     const popup = ref.current,
@@ -73,7 +74,7 @@ function useAnchor(
         height = screen?.height || window.innerHeight
       const above = box.top - top - 18,
         below = top + height - box.bottom - 18
-      const flip = above < 155 && below > above
+      const flip = preferBelow ? below >= 260 || below > above : above < 155 && below > above
       const available = flip ? below : above
       const style = popup!.style
       if (matchComposer) {

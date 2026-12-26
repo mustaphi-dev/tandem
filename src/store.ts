@@ -32,7 +32,7 @@ import { panelState } from './shortcuts.js'
 import type { Idea } from './idea.ts'
 import { chatTurns } from './imports/chat.ts'
 export type Setup = { agent: Agent; status: string; mention?: Range & { draft: string } }
-export type Modal = 'roles' | 'search' | 'history' | 'help' | 'confirm' | 'mode' | 'importInfo'
+export type Modal = 'search' | 'history' | 'help' | 'confirm' | 'mode' | 'importInfo'
 export type Confirmation = {
   action: () => void
   kind: 'reply' | 'synthesis'
@@ -220,7 +220,19 @@ export class Store {
     await this.writer.flush()
     if (!this.error && this.page === 'settings') this.toast('Settings saved')
   }
+  /** Shared context takes the synthesis panel's place. `role` opens one model's role in it. */
+  showContext = (open: boolean, role = '') => {
+    this.contextOpen = open
+    this.activeRole = role
+    this.modal = null
+    this.refresh()
+  }
   toggle = (panel: string) => {
+    if (panel === 'right' && this.contextOpen) {
+      this.contextOpen = false
+      this.right = true
+      return this.refresh()
+    }
     const next = panelState(panel, this.left, this.right)
     this.left = next.left
     this.right = next.right
@@ -254,7 +266,7 @@ export class Store {
     sessionStorage.setItem('tandem.active', s.id)
     this.expanded = false
     // Synthesis opens only when someone asks for it.
-    if (switching || mobile() || isUntouched(s)) this.right = false
+    if (switching || mobile() || isUntouched(s)) this.right = this.contextOpen = false
   }
   share = async (s: Session, role: 'view' | 'edit', copy = false) => {
     try {
@@ -485,7 +497,6 @@ export class Store {
     const s = this.session
     if (this.viewOnly()) return
     if ((!s.input.trim() && !s.attachments?.length) || this.run) return
-    this.contextOpen = false
     if (reconcileSession(s, this.db.library)) this.save()
     this.input(s.input)
     // A message without a chosen team goes to the ready models in My models.

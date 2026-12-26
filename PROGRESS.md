@@ -830,3 +830,17 @@ Format:
 - Not verified: a real ChatGPT or Claude export or copied page, carrying a pasted chat through sign-in, Safari, Firefox, a real phone.
 - Next: owner decides the prompt size for included models. Every request is cut to 24,000 characters whoever pays (`BUDGET` in `core/prompt.ts`).
 - Problems seen (for the improver): none.
+
+## 2026-12-26 20:18 UTC | builder | issue #126 | done
+- Did: owner feedback. Shared context is now a panel beside the chat with one free note, the models and any role you type, and files. New sessions default to "Summary", not "Product brief", and four everyday roles were added.
+- Verified (command and result): test files run in two halves: 493 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1440, 1280 (dark) and 375 px: writing a note, a custom role, reload, older fields, files, links, switching to synthesis, changing its format.
+- Not verified: an invited editor using the panel, a screen reader, Safari, Firefox, a real phone.
+- Next: review. On preview only.
+- Problems seen (for the improver): none.
+
+## 2026-12-26 20:26 UTC | builder | issue #126 | done
+- Did: owner feedback. A model's role is now chosen in a popup like the model picker's, instead of unfolding in the panel. Typing a name that isn't listed offers it as a custom role.
+- Verified (command and result): test files run in two halves: 493 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1440, 1280 (dark) and 375 px: keyboard and touch, preset, custom and removed roles, Escape, tap outside.
+- Not verified: an invited editor using the panel, a screen reader, Safari, Firefox, a real phone.
+- Next: review. On preview only.
+- Problems seen (for the improver): `autoFocus` does nothing inside a popover that opens after it renders.

@@ -58,6 +58,10 @@ export function commandChoices(query) {
     .map(([name, row]) => ({ name, description: row[1] }))
 }
 export const roles = {
+  Tutor: 'Explain step by step, check understanding and adjust the level.',
+  Planner: 'Turn ideas into a simple plan with steps, dates and what to decide next.',
+  'Devil’s advocate': 'Argue the other side and point out what everyone is missing.',
+  Storyteller: 'Bring ideas to life with characters, scenes and vivid detail.',
   'Product strategist': 'Prioritise features, set the scope and define success.',
   'UX designer': 'Design the user journey and remove friction.',
   Engineer: 'Plan the architecture and identify technical trade-offs.',
@@ -69,6 +73,7 @@ export const roles = {
   Editor: 'Improve the structure, tone and clarity of the draft.',
 }
 export const formats = [
+  'Summary',
   'Product brief',
   'Action plan',
   'Technical spec',
@@ -90,7 +95,7 @@ export function freshSession() {
     team: [],
     input: '',
     roles: {},
-    context: { brief: '', audience: '', constraints: '', format: 'Product brief' },
+    context: { brief: '', audience: '', constraints: '', format: 'Summary' },
     messages: [],
     versions: [],
   }
@@ -497,6 +502,7 @@ export function consolidate(s) {
   if (req.length)
     items.push('## New direction\n' + req.map((m) => '- ' + (m.request || m.text)).join('\n'))
   const labels = {
+    Summary: ['Key points', 'Suggestions', 'Next steps'],
     'Action plan': ['First steps', 'Delivery', 'Milestone check'],
     'Decision memo': ['Recommendation', 'Trade-offs', 'Decision criteria'],
     'Research plan': ['Approach', 'Experiment design', 'Validation'],

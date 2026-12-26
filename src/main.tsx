@@ -7,7 +7,6 @@ import {
   PanelRight,
   Plug,
   Search,
-  SlidersHorizontal,
   SquarePen,
   Menu,
 } from 'lucide-react'
@@ -186,8 +185,7 @@ function App({ store }: { store: Store }) {
           store.pendingMention = undefined
           store.refresh()
         } else if (store.contextOpen) {
-          store.contextOpen = false
-          store.refresh()
+          store.showContext(false)
         } else if (narrow.matches && store.left) store.toggle('left')
         else if (store.directory) store.back()
         else if (store.expanded) {
@@ -208,10 +206,10 @@ function App({ store }: { store: Store }) {
     if (location.hash) document.title = store.pageTitle + ' · Tandem'
   }, [store.pageTitle])
   const layout = [
-    empty && !store.contextOpen ? 'first-turn' : '',
+    empty ? 'first-turn' : '',
     store.left ? 'show-side' : 'collapsed',
-    store.right ? 'doc-tab' : 'hide-doc',
-    store.expanded ? 'expanded' : '',
+    store.right || store.contextOpen ? 'doc-tab' : 'hide-doc',
+    store.expanded && !store.contextOpen ? 'expanded' : '',
     store.directory ? 'directory' : '',
     store.page === 'settings' ? 'settings-page' : '',
     store.contextOpen ? 'context-open' : '',
@@ -232,32 +230,12 @@ function App({ store }: { store: Store }) {
           </IconButton>
           <SessionMenu key={s.id} store={store} session={s} />
           <div className="top-actions">
-            {canEdit && !!s.team.length && (
-              <button
-                className="context"
-                aria-label="Model roles"
-                title="Model roles"
-                onClick={() => {
-                  store.activeRole = s.lead
-                  store.show('roles')
-                }}
-              >
-                <SlidersHorizontal />
-                <span>Roles</span>
-              </button>
-            )}
             {canEdit && (
               <button
                 className={store.contextOpen ? 'context on' : 'context'}
-                aria-label="Edit shared context"
+                aria-label="Shared context"
                 aria-expanded={store.contextOpen}
-                onClick={() => {
-                  store.contextOpen = !store.contextOpen
-                  store.modal = null
-                  // On a phone the synthesis tab would cover the page being opened.
-                  if (store.contextOpen && matchMedia('(max-width:820px)').matches) store.right = false
-                  store.refresh()
-                }}
+                onClick={() => store.showContext(!store.contextOpen)}
               >
                 <BookOpen />
                 <span>Shared context</span>
@@ -266,8 +244,8 @@ function App({ store }: { store: Store }) {
             <ShareMenu store={store} />
             <IconButton
               className="paneltoggle"
-              label={store.right ? 'Hide synthesis' : 'Show synthesis'}
-              aria-expanded={store.right}
+              label={store.right && !store.contextOpen ? 'Hide synthesis' : 'Show synthesis'}
+              aria-expanded={store.right && !store.contextOpen}
               onClick={() => store.toggle('right')}
             >
               <PanelRight />
@@ -292,28 +270,26 @@ function App({ store }: { store: Store }) {
         )}
         <div className="panes">
           <section id="conversation" aria-label="Conversation">
-            {store.contextOpen ? (
-              <ContextPanel key={s.id} store={store} />
-            ) : (
-              <>
-                <Transcript key={s.id} store={store} />
-                <Composer key={'composer' + s.id} store={store} />
-              </>
-            )}
+            <Transcript key={s.id} store={store} />
+            <Composer key={'composer' + s.id} store={store} />
           </section>
           <div
             id="splitter"
             role="separator"
-            aria-label="Resize synthesis"
+            aria-label="Resize panel"
             aria-orientation="vertical"
             tabIndex={0}
           />
           <section
             id="synthesis"
             className={s.workingDraft !== undefined ? 'editing' : ''}
-            aria-label="Final synthesis"
+            aria-label={store.contextOpen ? 'Shared context' : 'Final synthesis'}
           >
-            <DraftPanel key={s.id} store={store} />
+            {store.contextOpen ? (
+              <ContextPanel key={s.id} store={store} />
+            ) : (
+              <DraftPanel key={s.id} store={store} />
+            )}
           </section>
         </div>
       </main>

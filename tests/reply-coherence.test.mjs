@@ -62,7 +62,7 @@ test('the greeting prompt has the small-talk rule and does not suggest a product
   assert.match(turn1, /If it is a greeting, thanks or other small talk, reply in one or two short sentences/)
   assert.match(turn1, /Do not assume a product, project or idea unless the Brief, the draft or the person mentions one/)
   for (const prompt of [turn1, asked]) {
-    assert.doesNotMatch(prompt, /Product brief/)
+    assert.doesNotMatch(prompt, /Product brief|Later shared draft/)
     assert.doesNotMatch(prompt, /\nFormat\n/)
   }
 })
@@ -70,10 +70,10 @@ test('the greeting prompt has the small-talk rule and does not suggest a product
 test('Format comes back once there is a Brief or a draft', () => {
   const briefed = session()
   briefed.context.brief = 'A parcel locker for flats'
-  assert.match(at(briefed, [hello], 'GPT'), /\nFormat\nLater shared draft: Product brief\./)
+  assert.match(at(briefed, [hello], 'GPT'), /\nFormat\nLater shared draft: Summary\./)
   const drafted = session()
   snapshot(drafted, '# Draft', 'Manual edit')
-  assert.match(at(drafted, [hello], 'GPT'), /\nFormat\nLater shared draft: Product brief\./)
+  assert.match(at(drafted, [hello], 'GPT'), /\nFormat\nLater shared draft: Summary\./)
 })
 
 test('the Takeaway line is only for a recommendation or decision', () => {
