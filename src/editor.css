@@ -152,9 +152,10 @@
   flex: 1;
   min-width: 0;
   gap: 1px;
+  justify-content: flex-end;
 }
 .synthesis-action .primary {
-  flex: 1;
+  flex: none;
   min-width: 0;
 }
 .synthesis-action .primary:not(:last-child) {

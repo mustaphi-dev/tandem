@@ -858,3 +858,10 @@ Format:
 - Not verified: a screen reader, Safari, Firefox, a real phone.
 - Next: review. On preview only.
 - Problems seen (for the improver): none.
+
+## 2026-12-26 20:58 UTC | builder | issue #128 | done
+- Did: owner feedback. The synthesis button is as wide as its label, on the right, instead of filling the footer.
+- Verified (command and result): test files run in two halves: 493 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Measured in Chrome: 137 to 141 px wide at 1440 and 375 px.
+- Not verified: Safari, Firefox, a real phone.
+- Next: review. On preview only.
+- Problems seen (for the improver): none.
