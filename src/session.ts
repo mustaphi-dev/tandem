@@ -81,6 +81,25 @@ export function readView(saved: string | null): View {
     return { closed: [], sort: 'updated' }
   }
 }
+// Nothing sent or written yet. It can still hold typed text or chosen models.
+export function isStarting(s: Session) {
+  return (
+    !s.guest &&
+    s.title === 'New session' &&
+    !s.messages.length &&
+    !s.versions.length &&
+    s.workingDraft === undefined
+  )
+}
+// The session to show on load. An untouched one is never saved, so when this
+// tab's last session isn't found the page opens on a new one, not on old work.
+export function openingSession(sessions: Session[], last: string | null, defaults: SessionDefaults) {
+  const found = sessions.find((s) => s.id === last) || sessions.find(isUntouched)
+  if (found) return found
+  const s = newSession(defaults)
+  sessions.push(s)
+  return s
+}
 export function isUntouched(s: Session) {
   return (
     !s.guest &&

@@ -430,9 +430,11 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
             view
               ? 'You can view this session'
               : (!phone && prompt) ||
-                'Message ' +
-                  (s.team.length === 1 ? s.team[0].handle : 'Tandem') +
-                  (phone ? '' : ', or / to choose how…')
+                (phone
+                  ? 'Message'
+                  : 'Message ' +
+                    (s.team.length === 1 ? s.team[0].handle : 'Tandem') +
+                    ', or / to choose how…')
           }
           maxLength={25000}
           value={s.input}

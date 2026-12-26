@@ -1,6 +1,6 @@
 import { exportImages, portableMarkdown } from './images.ts'
 import { accessToken } from './account.ts'
-import { accessOf, isUntouched, newSession, applyDefaults, orderedSessions } from './session.ts'
+import { accessOf, isStarting, isUntouched, newSession, applyDefaults, orderedSessions } from './session.ts'
 import {
   builtin,
   type Agent,
@@ -129,7 +129,6 @@ export class Store {
     // Editing a different row can change the database's sort order on reload.
     sessionStorage.setItem('tandem.active', this.db.active)
     this.hosted = boot.hosted
-    this.right = !mobile() && this.hasDraft
     this.writer = createWriter(boot.records, (msg) => {
       if (msg !== this.error) {
         this.error = msg
@@ -172,8 +171,9 @@ export class Store {
     }
     this.save(s)
   }
-  get hasDraft() {
-    return this.session.workingDraft !== undefined || this.session.versions.length > 0
+  // A new session is on screen, so the sidebar marks "New session".
+  get starting() {
+    return !this.directory && isStarting(this.session)
   }
   get pool() {
     return availableModels(this.session, this.db.library) as {
@@ -252,7 +252,8 @@ export class Store {
     this.db.active = s.id
     sessionStorage.setItem('tandem.active', s.id)
     this.expanded = false
-    if (switching || mobile() || isUntouched(s)) this.right = !mobile() && this.hasDraft
+    // Synthesis opens only when someone asks for it.
+    if (switching || mobile() || isUntouched(s)) this.right = false
   }
   share = async (s: Session, role: 'view' | 'edit', copy = false) => {
     try {

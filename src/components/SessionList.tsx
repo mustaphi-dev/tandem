@@ -26,7 +26,8 @@ export function SessionList({ store }: { store: Store }) {
     } catch {}
   }
   const pinned = store.history.filter((s) => s.pinned)
-  const recent = store.history.filter((s) => !s.pinned)
+  // The new session on screen is marked above, and joins the list once it has a message.
+  const recent = store.history.filter((s) => !s.pinned && !(store.starting && s === store.session))
   if (view.sort === 'name') recent.sort((a, b) => a.title.localeCompare(b.title))
   const rows = (sessions: Session[]) =>
     sessions.map((s) => <SessionMenu key={s.id} store={store} session={s} sidebar />)

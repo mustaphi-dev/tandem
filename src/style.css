@@ -59,7 +59,7 @@
   --radius-lg: 12px;
   --radius-xl: 16px;
   --radius-composer: 28px;
-  --column: 46rem; /* reading width shared by conversation, composer and context */
+  --column: 41.5rem; /* reading width shared by the homepage, conversation, composer and context */
   --pad: clamp(16px, 2.2vw, 32px);
   --inset: 24px;
   --head: 52px;
@@ -1217,23 +1217,6 @@ button.note {
 .quoting button {
   margin-left: auto;
 }
-.starters {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 16px;
-}
-.starters button {
-  height: 34px;
-  padding: 0 14px;
-  border: 1px solid var(--stroke);
-  border-radius: 999px;
-  font-size: var(--text-sm);
-  font-weight: 450;
-  color: var(--muted);
-}
-
 /* First turn: greeting and composer sit together in the middle */
 .empty {
   display: flex;
@@ -1874,9 +1857,6 @@ dialog form {
   }
   .first-turn #conversation {
     padding-bottom: 0;
-  }
-  .starters {
-    display: none;
   }
 }
 @media (max-height: 420px) {

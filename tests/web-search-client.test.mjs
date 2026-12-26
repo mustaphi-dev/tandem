@@ -158,7 +158,8 @@ async function workspace(t, { records, reply = searched } = {}) {
     location: { hash: '', origin: 'http://localhost' },
     history: { pushState() {} },
     document: { addEventListener() {}, hidden: false },
-    sessionStorage: { getItem() {}, setItem() {} },
+    // The tab was last on the first saved session.
+    sessionStorage: { getItem: (key) => key === 'tandem.active' && records?.[0]?.id, setItem() {} },
   }
   for (const [key, value] of Object.entries(fake)) {
     const original = Object.getOwnPropertyDescriptor(globalThis, key)

@@ -781,3 +781,10 @@ Format:
 - Not verified: Safari, Firefox, a real phone, a screen reader.
 - Next: review. Claude and the others need #8, which waits on the owner's answers in #10.
 - Problems seen (for the improver): Amplify preview builds sometimes restore an incomplete `node_modules` cache and fail to resolve an import. Retrying the same code works.
+
+## 2026-12-26 18:49 UTC | builder | issue #124 | done
+- Did: owner feedback. Reloading an empty new session keeps it open, and a new tab starts on one. Synthesis opens only on request. The sidebar marks "New session" until the first message. The conversation column is 41.5rem, the same as the homepage. Removed the three start buttons. The phone placeholder is "Message", because the longer one was cut off.
+- Verified (command and result): test files run in two halves: 495 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1440 and 375 px.
+- Not verified: Safari, Firefox, a real phone, a screen reader.
+- Next: review.
+- Problems seen (for the improver): none.

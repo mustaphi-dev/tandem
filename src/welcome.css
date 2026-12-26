@@ -99,7 +99,7 @@
   inset: 0 0 3%;
   margin: auto;
   height: fit-content;
-  width: min(41.5rem, calc(100% - 40px));
+  width: min(var(--column), calc(100% - 40px));
   display: flex;
   flex-direction: column;
   align-items: center;

@@ -72,7 +72,11 @@ function Sidebar({ store }: { store: Store }) {
         </IconButton>
       </div>
       <div className="side-top">
-        <button className="navitem new" onClick={() => store.create()}>
+        <button
+          className={'navitem new' + (store.starting ? ' current' : '')}
+          aria-current={store.starting ? 'page' : undefined}
+          onClick={() => store.create()}
+        >
           <SquarePen />
           New session
         </button>
@@ -153,7 +157,7 @@ function App({ store }: { store: Store }) {
       store.refresh()
     }
     small.onchange = () => {
-      store.right = !small.matches && store.hasDraft
+      store.right = false
       store.expanded = false
       store.refresh()
     }
@@ -300,29 +304,6 @@ function App({ store }: { store: Store }) {
               <>
                 <Transcript key={s.id} store={store} />
                 <Composer key={'composer' + s.id} store={store} />
-                {empty && canEdit && (
-                  <div className="starters">
-                    <button
-                      onClick={() => {
-                        store.contextOpen = true
-                        store.refresh()
-                      }}
-                    >
-                      Write a brief
-                    </button>
-                    <button onClick={() => store.importChat(false)}>Import a conversation</button>
-                    {!s.team.length && (
-                      <button
-                        onClick={() => {
-                          store.picker = ''
-                          store.refresh()
-                        }}
-                      >
-                        Choose models
-                      </button>
-                    )}
-                  </div>
-                )}
               </>
             )}
           </section>

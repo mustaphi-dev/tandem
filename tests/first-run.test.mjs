@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { openWorkspace } from '../src/storage.ts'
-import { greeting, isUntouched } from '../src/session.ts'
+import { greeting, isStarting, isUntouched, openingSession } from '../src/session.ts'
 import { freshSession, add, role } from '../src/workspace.js'
 import { addMember, candidates, memberNames } from '../src/models.ts'
 import { modelList } from '../server/bedrock.ts'
@@ -93,4 +93,22 @@ test('a missing team field never creates a default pair', () => {
   prepareWorkspace({ sessions: [s] })
   assert.deepEqual(s.team, [])
   assert.equal(s.lead, '')
+})
+
+test('a reload returns to the open session, or to a new one when it was never saved', () => {
+  const old = { ...freshSession(), id: 'old', title: 'Old', messages: [{ author: 'You', text: 'Hi' }] }
+  const sessions = [old]
+  assert.equal(openingSession(sessions, 'old'), old)
+  const opened = openingSession(sessions, 'never-saved', { mode: 'Co-create', format: 'Product brief' })
+  assert.ok(isUntouched(opened))
+  assert.ok(sessions.includes(opened))
+  assert.equal(openingSession(sessions, null), opened, 'an untouched session is reused')
+})
+
+test('a session counts as new until something is sent or written', () => {
+  const s = freshSession()
+  assert.ok(isStarting({ ...s, input: 'typing' }))
+  assert.ok(!isStarting({ ...s, messages: [{}] }))
+  assert.ok(!isStarting({ ...s, workingDraft: '' }))
+  assert.ok(!isStarting({ ...s, title: 'Named' }))
 })
