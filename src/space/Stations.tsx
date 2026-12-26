@@ -144,13 +144,27 @@ function Cord({ plug }: { plug: boolean }) {
   return (
     <g transform={side(plug)}>
       <path
-        d="M147 91C133 91 137 108 143 121C150 137 140 143 122 142C102 141 86 146 68 145C46 144 20 137 28 131C37 125 60 130 53 138C46 146 22 146 5 142"
+        d="M147 91C139 92 141 108 145 121C150 137 140 143 122 142C102 141 86 146 68 145C46 144 20 137 28 131C37 125 60 130 53 138C46 146 22 146 5 142"
         fill="none"
         stroke="#5534C2"
         strokeWidth="5"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+    </g>
+  )
+}
+
+// Drawn behind the bodies, which sway and turn their eyes to the cursor. The shoulders
+// stay hidden well inside, so the arms never come loose or cross a face.
+function Arms({ plug }: { plug: boolean }) {
+  return (
+    <g transform={side(plug)}>
+      <g fill="none" stroke="#201e2b" strokeWidth="4.3" strokeLinecap="round">
+        <path d="M66 82Q34 88 40 108" />
+        <path d="M112 95Q137 125 147 94" />
+      </g>
+      <circle cx="40" cy="109" r="6" fill="#201e2b" />
     </g>
   )
 }
@@ -171,14 +185,7 @@ function Grip({ plug }: { plug: boolean }) {
           <circle cx="165" cy="95" r="2.4" fill="#3d2a86" />
         </>
       )}
-      <g fill="none" stroke="#201e2b" strokeWidth="4.3" strokeLinecap="round">
-        <path d="M59 84Q43 96 51 109" />
-        <path d="M126 97Q133 107 145 95" />
-      </g>
-      <g fill="#201e2b">
-        <circle cx="52" cy="110" r="6" />
-        <circle cx="146" cy="93" r="6" />
-      </g>
+      <circle cx="147" cy="93" r="6" fill="#201e2b" />
     </g>
   )
 }
@@ -186,6 +193,8 @@ function Grip({ plug }: { plug: boolean }) {
 export function Disconnected() {
   return (
     <>
+      <Arms plug />
+      <Arms plug={false} />
       <Agent shape="orb" job="connect" x={92} y={72} look={0.86} size={1.2} tilt={5} />
       <Agent shape="bun" job="connect" x={268} y={72} look={-0.86} size={1.2} tilt={-5} />
       <Cord plug />

@@ -802,3 +802,10 @@ Format:
 - Not verified: Safari, Firefox, a real phone.
 - Next: review. On preview only.
 - Problems seen (for the improver): none.
+
+## 2026-12-26 19:20 UTC | builder | issue #124 | done
+- Did: owner feedback. The arms in the "Can't connect" picture crossed the eyes, because they were fixed on top of bodies that move. They are now drawn behind the bodies, with the shoulders hidden inside.
+- Verified (command and result): test files run in two halves: 496 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Looked at it in Chrome with the cursor in six places, and at 375 px.
+- Not verified: Safari, Firefox, a real phone.
+- Next: review. On preview only.
+- Problems seen (for the improver): none.

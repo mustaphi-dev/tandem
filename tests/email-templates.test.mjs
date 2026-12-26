@@ -31,3 +31,9 @@ test('the recovery cable runs from each hand down to the floor', () => {
   assert.ok(heights.at(-1) > 133 && Math.max(...heights) < 150, 'ends on the floor, inside the scene')
   assert.match(stations, /<Cord plug \/>\s*<Cord plug=\{false\} \/>/)
 })
+
+test('the recovery arms are drawn behind the bodies, so they never cross a face', () => {
+  const scene = stations.slice(stations.indexOf('export function Disconnected'))
+  assert.ok(scene.indexOf('<Arms plug={false} />') > 0)
+  assert.ok(scene.indexOf('<Arms plug={false} />') < scene.indexOf('<Agent'))
+})
