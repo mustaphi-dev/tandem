@@ -46,11 +46,15 @@ export function Integrations({ store }: { store: Store }) {
   const account = (id?: string) => accounts.find((a) => a.id === id)
   const active = source && connected(source) ? source : ''
   const choices: Model[] = active ? accountModels(active) : catalogue
-  const filtered = choices.filter((a) =>
+  const found = (a: Model) =>
     [label(a), a.family, a.provider, 'modelId' in a && a.modelId].some(
       (x) => x && x.toLowerCase().includes(search.toLowerCase().trim()),
-    ),
-  )
+    )
+  const filtered = choices.filter(found)
+  // Which connected account has a model family. The rest need an account of the person's own.
+  const holder = (family: string) =>
+    online.find((a) => accountModels(a.id).some((m) => m.family === family))
+  const others = active ? catalogue.filter((m) => !holder(m.family) && found(m)) : []
   const matches = (m: Model) =>
     library.team.filter(
       (a) =>
@@ -79,11 +83,9 @@ export function Integrations({ store }: { store: Store }) {
     }
   }
   function chooseAccount(family: string) {
-    if (online.length) {
-      const target =
-        online.find((a) => accountModels(a.id).some((m) => m.family === family)) || online[0]
-      browse(target.id, family)
-    } else {
+    const target = holder(family)
+    if (target) browse(target.id, family)
+    else {
       change('Accounts')
       setFamilyFilter(family)
     }
@@ -162,6 +164,27 @@ export function Integrations({ store }: { store: Store }) {
           <X size={17} />
         </IconButton>
       </div>
+    )
+  }
+  function card(m: Model) {
+    return (
+      <button
+        className="model-page"
+        key={'modelId' in m ? m.modelId : m.family}
+        onClick={() => {
+          setDetail(m)
+          page.current?.scrollTo(0, 0)
+        }}
+      >
+        <Avatar family={m.family} />
+        <span className="model-label">{label(m)}</span>
+        <span className="provider-label">{m.provider}</span>
+        {matches(m).some((a) => profileStatus(a) === 'ready') && (
+          <span className="model-added">
+            <Check size={15} /> Added
+          </span>
+        )}
+      </button>
     )
   }
   function save(fields: FormData) {
@@ -272,36 +295,18 @@ export function Integrations({ store }: { store: Store }) {
                 </label>
               )}
             </div>
-            <div className="catalog-grid">
-              {filtered.slice(0, limit).map((m) => {
-                const added = matches(m).some((a) => profileStatus(a) === 'ready')
-                function view() {
-                  setDetail(m)
-                  page.current?.scrollTo(0, 0)
-                }
-                return (
-                  <button
-                    className="model-page"
-                    key={'modelId' in m ? m.modelId : m.family}
-                    onClick={view}
-                  >
-                    <Avatar family={m.family} />
-                    <span className="model-label">{label(m)}</span>
-                    <span className="provider-label">{m.provider}</span>
-                    {added && (
-                      <span className="model-added">
-                        <Check size={15} /> Added
-                      </span>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-            {!filtered.length && <p className="catalog-empty">No matching models</p>}
+            <div className="catalog-grid">{filtered.slice(0, limit).map(card)}</div>
+            {!filtered.length && !others.length && <p className="catalog-empty">No matching models</p>}
             {filtered.length > limit && (
               <Button className="more-models" variant="outline" onClick={() => setLimit(limit + 36)}>
                 Show more models
               </Button>
+            )}
+            {!!others.length && (
+              <>
+                <h2 className="catalog-heading">Needs your own account</h2>
+                <div className="catalog-grid">{others.map(card)}</div>
+              </>
             )}
           </>
         )}
@@ -318,7 +323,7 @@ export function Integrations({ store }: { store: Store }) {
                 <p>
                   {[
                     detail.provider,
-                    active && active !== builtin.id && account(active)?.name,
+                    'modelId' in detail && active !== builtin.id && account(active)?.name,
                     'pricing' in detail &&
                       (active === builtin.id
                         ? 'Included in your daily allowance'
@@ -332,10 +337,17 @@ export function Integrations({ store }: { store: Store }) {
             {matches(detail).map((agent) => row(agent, true))}
             {!('modelId' in detail) ? (
               <div className="model-paths">
-                <Button onClick={() => chooseAccount(detail.family)}>
-                  <Plug size={16} />
-                  {online.length ? 'Browse live models' : 'Connect account'}
-                </Button>
+                {dev || holder(detail.family) ? (
+                  <Button onClick={() => chooseAccount(detail.family)}>
+                    <Plug size={16} />
+                    {holder(detail.family) ? 'Browse ' + detail.family + ' models' : 'Connect account'}
+                  </Button>
+                ) : (
+                  <p>
+                    {detail.family} isn’t included with Tandem. It needs your own OpenRouter account, and
+                    connecting one isn’t available yet.
+                  </p>
+                )}
               </div>
             ) : matches(detail).length && !selecting && !again ? (
               <Button variant="ghost" className="add-another" onClick={() => setAgain(true)}>

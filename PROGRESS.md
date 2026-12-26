@@ -774,3 +774,10 @@ Format:
 - Not verified: Safari, Firefox, a real phone, a screen reader, a workspace with a second connected account.
 - Next: review. Account linking for GitHub and Google Drive needs its own issue and ADR.
 - Problems seen (for the improver): none.
+
+## 2026-12-26 18:41 UTC | builder | issue #124 | done
+- Did: owner feedback. Fixed the empty draft's missing gap. Integrations lists the models that need the person's own account again (Claude, Gemini, Grok and others), and says connecting isn't available yet instead of leading nowhere. Tools has a search box. Sidebar section icons show on hover or keyboard focus, always on touch, and Recents loses its new-session button.
+- Verified (command and result): test files run in two halves: 493 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1280 and 375 px.
+- Not verified: Safari, Firefox, a real phone, a screen reader.
+- Next: review. Claude and the others need #8, which waits on the owner's answers in #10.
+- Problems seen (for the improver): Amplify preview builds sometimes restore an incomplete `node_modules` cache and fail to resolve an import. Retrying the same code works.

@@ -1,11 +1,10 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
-import { Check, ChevronRight, Settings2, SquarePen } from 'lucide-react'
+import { Check, ChevronRight, Settings2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { Session } from '../../core/types.ts'
 import { readView, sessionGroups, sorts, type Sort, type View } from '../session.ts'
 import type { Store } from '../store.ts'
 import { SessionMenu } from './SessionMenu'
-import { IconButton } from './ui/button'
 
 // How this browser shows the sidebar. Not synced, like the start screen's motion setting.
 const key = 'tandem.sidebar'
@@ -68,37 +67,35 @@ export function SessionList({ store }: { store: Store }) {
               </div>
             ))
           : rows(recent),
-        <>
-          <Menu.Root modal={false}>
-            <Menu.Trigger className="iconbtn muted" title="Sort recents" aria-label="Sort recents">
-              <Settings2 />
-            </Menu.Trigger>
-            <Menu.Portal>
-              <Menu.Content
-                className="action-menu"
-                aria-label="Sort recents"
-                align="start"
-                sideOffset={5}
-                collisionPadding={10}
-                loop
+        <Menu.Root modal={false}>
+          <Menu.Trigger className="iconbtn muted" title="Sort recents" aria-label="Sort recents">
+            <Settings2 />
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Content
+              className="action-menu"
+              aria-label="Sort recents"
+              align="start"
+              sideOffset={5}
+              collisionPadding={10}
+              loop
+            >
+              <Menu.RadioGroup
+                value={view.sort}
+                onValueChange={(sort) => change({ sort: sort as Sort })}
               >
-                <Menu.RadioGroup value={view.sort} onValueChange={(sort) => change({ sort: sort as Sort })}>
-                  {Object.entries(sorts).map(([value, label]) => (
-                    <Menu.RadioItem key={value} value={value}>
-                      {label}
-                      <Menu.ItemIndicator className="menu-end">
-                        <Check />
-                      </Menu.ItemIndicator>
-                    </Menu.RadioItem>
-                  ))}
-                </Menu.RadioGroup>
-              </Menu.Content>
-            </Menu.Portal>
-          </Menu.Root>
-          <IconButton label="New session" onClick={() => store.create()}>
-            <SquarePen />
-          </IconButton>
-        </>,
+                {Object.entries(sorts).map(([value, label]) => (
+                  <Menu.RadioItem key={value} value={value}>
+                    {label}
+                    <Menu.ItemIndicator className="menu-end">
+                      <Check />
+                    </Menu.ItemIndicator>
+                  </Menu.RadioItem>
+                ))}
+              </Menu.RadioGroup>
+            </Menu.Content>
+          </Menu.Portal>
+        </Menu.Root>,
       )}
     </div>
   )

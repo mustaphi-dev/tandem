@@ -452,6 +452,12 @@ main,
 .side-head .iconbtn[data-state='open'] {
   background: var(--active);
 }
+/* A closed section keeps its arrow, so it still looks like it opens. */
+@media (hover: hover) {
+  .side-head:not(:hover, :focus-within) :is(.iconbtn:not([data-state='open']), [aria-expanded='true'] svg) {
+    opacity: 0;
+  }
+}
 #history h3 {
   color: var(--muted);
   font-size: var(--text-xs);

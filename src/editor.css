@@ -115,9 +115,13 @@
   font-weight: 600;
 }
 .blank-doc p {
-  margin: 6px 0 16px;
+  margin-top: 6px;
   color: var(--muted);
   line-height: 1.5;
+}
+/* On the button, so the gap is there with or without the line of text above. */
+.blank-doc button {
+  margin-top: 16px;
 }
 .doc-foot {
   display: flex;
