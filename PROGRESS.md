@@ -732,3 +732,10 @@ Format:
 - Not verified: Safari, Firefox, a real phone, a screen reader.
 - Next: review.
 - Problems seen (for the improver): one preview deploy failed on an incomplete restored `node_modules` cache; the retry passed unchanged.
+
+## 2026-12-26 17:25 UTC | builder | issue #124 | done
+- Did: the model picker, the @ list and the synthesis writer menu show only the model version for models that are ready. Models that need setup still say why.
+- Verified (command and result): test files run in two halves: 484 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0; scripted Chrome checks passed; the three menus viewed in screenshots.
+- Not verified: a session with models from two different accounts.
+- Next: review.
+- Problems seen (for the improver): none.

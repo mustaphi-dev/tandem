@@ -47,17 +47,15 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
     const { family, handle, accountId } = agent,
       checked = !!member(s, handle)
     const action = setup?.status === 'signin' ? 'Sign in' : 'Configure'
-    const info = (
-      accountId
-        ? [
-            setup ? (setup.status === 'signin' ? 'Offline' : 'Unavailable') : 'Live',
-            account(agent),
-            agent.name,
-          ]
-        : [definition(family)?.provider]
-    )
-      .filter(Boolean)
-      .join(' · ')
+    // A model that is ready shows only which version it is. One that needs setup also says why.
+    const info = !setup
+      ? agent.name
+      : (accountId
+          ? [setup.status === 'signin' ? 'Offline' : 'Unavailable', account(agent), agent.name]
+          : [definition(family)?.provider]
+        )
+          .filter(Boolean)
+          .join(' · ')
     return (
       <div key={handle} className="pick-row">
         <button
@@ -348,9 +346,7 @@ export function Composer({ store }: { store: Store }) {
                   {a ? <Avatar family={a.family} /> : <UsersRound size={18} />}
                   <strong>@{item.handle}</strong>
                   <span className="truncate">
-                    {!a
-                      ? 'Session models'
-                      : 'Live · ' + store.db.accounts.find((x) => x.id === a.accountId)?.name}
+                    {a ? a.name : 'Session models'}
                   </span>
                 </button>
               )
