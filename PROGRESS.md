@@ -851,3 +851,10 @@ Format:
 - Not verified: real token counts on a signed-in account, a screen reader, Safari, Firefox, a real phone.
 - Next: review. On preview only.
 - Problems seen (for the improver): none.
+
+## 2026-12-26 20:51 UTC | builder | issue #128 | done
+- Did: owner feedback. The synthesis format can be chosen before anything is written and while editing. It was hidden until a draft was saved or a message was sent.
+- Verified (command and result): test files run in two halves: 493 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1440 and 375 px (dark): choose in an empty session, reload, choose while writing, save.
+- Not verified: a screen reader, Safari, Firefox, a real phone.
+- Next: review. On preview only.
+- Problems seen (for the improver): none.

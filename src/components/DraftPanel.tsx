@@ -233,6 +233,7 @@ export function DraftPanel({ store }: { store: Store }) {
       </div>
       {writing ? (
         <footer className="doc-foot">
+          <FormatPicker store={store} />
           <div className="draft-details">
             {busy
               ? 'Adding image…'
@@ -265,8 +266,7 @@ export function DraftPanel({ store }: { store: Store }) {
             Accept all
           </Button>
         </footer>
-      ) : s.guest?.role !== 'view' &&
-        (state === 'create' || state === 'update' || state === 'current') ? (
+      ) : s.guest?.role !== 'view' && state !== 'editing' && state !== 'reviewing' ? (
         <footer className="doc-foot">
           {generating !== undefined ? (
             <Button onClick={store.stop}>Stop writing</Button>

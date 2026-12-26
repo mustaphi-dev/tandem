@@ -9,7 +9,7 @@ import './message-menu.css'
 
 type Props = {
   store: Store
-  state: 'create' | 'update' | 'current'
+  state: 'empty' | 'create' | 'update' | 'current'
   combine: () => void
 }
 
@@ -58,21 +58,24 @@ export function FormatPicker({ store }: { store: Store }) {
 export function SynthesisAction({ store, state, combine }: Props) {
   const s = store.session
   const current = state === 'current'
+  const empty = state === 'empty'
   // The lead model edits by default. Combining takeaways locally stays available without a model.
   const editors = s.team
     .filter((agent) => isReady(agent, store.db.library))
     .sort((a, b) => Number(b.handle === s.lead) - Number(a.handle === s.lead))
   const writer = editors[0]
-  const more = editors.length > 0
+  const more = editors.length > 0 && !empty
   const title = current
     ? 'No new messages or changes to shared context'
-    : writer
-      ? '@' +
-        writer.handle +
-        (state === 'create' ? ' writes the first draft' : ' proposes changes for you to review')
-      : state === 'create'
-        ? 'Combine takeaways without a model call'
-        : 'Add new takeaways to the saved draft without a model call'
+    : empty
+      ? 'Send a message first'
+      : writer
+        ? '@' +
+          writer.handle +
+          (state === 'create' ? ' writes the first draft' : ' proposes changes for you to review')
+        : state === 'create'
+          ? 'Combine takeaways without a model call'
+          : 'Add new takeaways to the saved draft without a model call'
 
   return (
     <div className={'synthesis-action' + (current ? ' current' : '')}>
@@ -83,10 +86,10 @@ export function SynthesisAction({ store, state, combine }: Props) {
       ) : (
         <Button
           title={title}
-          disabled={!!store.run}
+          disabled={!!store.run || empty}
           onClick={() => (writer ? store.synthesize(writer) : combine())}
         >
-          {state === 'create' ? 'Create synthesis' : 'Update synthesis'}
+          {state === 'update' ? 'Update synthesis' : 'Create synthesis'}
         </Button>
       )}
       {more && (

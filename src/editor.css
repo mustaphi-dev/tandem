@@ -301,3 +301,12 @@
     display: none;
   }
 }
+/* On a phone the type and the buttons need the room more than the word count does. */
+@media (max-width: 480px) {
+  .format-picker:has(+ .draft-details) {
+    margin-right: auto;
+  }
+  .format-picker + .draft-details {
+    display: none;
+  }
+}
