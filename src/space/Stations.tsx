@@ -136,19 +136,20 @@ export function Portrait() {
   )
 }
 
-const cableAt = (plug: boolean) =>
-  plug ? 'translate(92 72) scale(1.2)' : 'translate(268 72) scale(-1.2 1.2)'
+// Both halves are drawn on the left and mirrored about the middle of the 360 wide scene.
+const side = (plug: boolean) => (plug ? undefined : 'translate(360 0) scale(-1 1)')
 
-// The held length stays on the lower body. Hands and the connector are drawn in front.
+// From the connector down to the floor and past the feet, with one loose loop.
 function Cord({ plug }: { plug: boolean }) {
   return (
-    <g transform={cableAt(plug)}>
+    <g transform={side(plug)}>
       <path
-        d="M-22 29C-8 34 12 34 28 27C38 22 46 18 54 16"
+        d="M147 91C133 91 137 108 143 121C150 137 140 143 122 142C102 141 86 146 68 145C46 144 20 137 28 131C37 125 60 130 53 138C46 146 22 146 5 142"
         fill="none"
         stroke="#5534C2"
         strokeWidth="5"
         strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </g>
   )
@@ -156,27 +157,27 @@ function Cord({ plug }: { plug: boolean }) {
 
 function Grip({ plug }: { plug: boolean }) {
   return (
-    <g transform={cableAt(plug)}>
-      <g fill="none" stroke="#201e2b" strokeWidth="3.6" strokeLinecap="round">
-        <path d="M-27 9Q-42 20-22 29" />
-        <path d="M27 9Q42 18 28 27" />
-      </g>
-      <rect x="50" y="10" width="8" height="12" rx="2.5" fill="#5131BB" />
+    <g transform={side(plug)}>
+      <rect x="143" y="84" width="10" height="14" rx="3" fill="#5131BB" />
       {plug ? (
         <>
-          <rect x="56" y="7" width="12" height="18" rx="4" fill="#8061F5" />
-          <path d="M68 12h5M68 20h5" stroke="#746D91" strokeWidth="3.2" strokeLinecap="round" />
+          <path d="M165 87h8M165 95h8" stroke="#746D91" strokeWidth="3.6" strokeLinecap="round" />
+          <rect x="150" y="80.5" width="16" height="21" rx="4.5" fill="#8061F5" />
         </>
       ) : (
         <>
-          <rect x="56" y="6" width="14" height="20" rx="4" fill="#8061F5" />
-          <circle cx="63" cy="12.5" r="2.1" fill="#3d2a86" />
-          <circle cx="63" cy="19.5" r="2.1" fill="#3d2a86" />
+          <rect x="150" y="79" width="22" height="24" rx="4.5" fill="#8061F5" />
+          <circle cx="165" cy="87" r="2.4" fill="#3d2a86" />
+          <circle cx="165" cy="95" r="2.4" fill="#3d2a86" />
         </>
       )}
+      <g fill="none" stroke="#201e2b" strokeWidth="4.3" strokeLinecap="round">
+        <path d="M59 84Q43 96 51 109" />
+        <path d="M126 97Q133 107 145 95" />
+      </g>
       <g fill="#201e2b">
-        <circle cx="-22" cy="29" r="5.2" />
-        <circle cx="28" cy="27" r="5.2" />
+        <circle cx="52" cy="110" r="6" />
+        <circle cx="146" cy="93" r="6" />
       </g>
     </g>
   )
@@ -192,10 +193,10 @@ export function Disconnected() {
       <Grip plug />
       <Grip plug={false} />
       <path
-        d="M178 46v-8m7 6-4-6m9 6 4-6"
+        d="M180 72V61M171 74L165 65M189 74L195 65"
         fill="none"
         stroke="#F7AD21"
-        strokeWidth="3.2"
+        strokeWidth="3.6"
         strokeLinecap="round"
       />
     </>

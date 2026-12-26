@@ -153,7 +153,7 @@ export function Greeting({
   } catch {}
   return (
     <div className="auth-art" aria-hidden="true" data-privacy={privacy} data-motion={motion}>
-      <svg ref={svg} viewBox={disconnected ? '0 0 360 146' : '0 0 360 296'} focusable="false">
+      <svg ref={svg} viewBox={disconnected ? '0 0 360 152' : '0 0 360 296'} focusable="false">
         <g data-station="portrait">{disconnected ? <Disconnected /> : <Portrait />}</g>
       </svg>
     </div>

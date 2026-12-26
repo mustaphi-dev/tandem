@@ -795,3 +795,10 @@ Format:
 - Not verified: text copied from a real ChatGPT, Claude or other chat page; Safari, Firefox, a real phone.
 - Next: review. The import change is on preview only.
 - Problems seen (for the improver): none.
+
+## 2026-12-26 19:15 UTC | builder | issue #124 | done
+- Did: owner feedback. Redrew the "Can't connect" picture: each character holds its connector in one hand, the cable drops to the floor and lies there with a loose loop, and the spark is an even fan above the gap.
+- Verified (command and result): test files run in two halves: 495 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Looked at it in Chrome at 1280 and 375 px.
+- Not verified: Safari, Firefox, a real phone.
+- Next: review. On preview only.
+- Problems seen (for the improver): none.

@@ -20,9 +20,14 @@ test('auth emails use the Tandem colours and the required links', () => {
   }
 })
 
-test('the recovery cable is one even cord, not the old loop', () => {
-  assert.doesNotMatch(stations, /M-37 61C-56 61-84 66-84 51/)
-  assert.match(stations, /M-22 29C-8 34 12 34 28 27C38 22 46 18 54 16/)
-  assert.match(stations, /function Cord/)
-  assert.match(stations, /<Cord plug \/>/)
+test('the recovery cable runs from each hand down to the floor', () => {
+  const cord = stations.match(/function Cord[\s\S]*?\sd="([^"]+)"/)[1]
+  const heights = cord
+    .match(/[\d.]+/g)
+    .map(Number)
+    .filter((_, i) => i % 2)
+  // The feet stand at about 133 in the 152 tall scene.
+  assert.ok(heights[0] < 100, 'starts at the hand')
+  assert.ok(heights.at(-1) > 133 && Math.max(...heights) < 150, 'ends on the floor, inside the scene')
+  assert.match(stations, /<Cord plug \/>\s*<Cord plug=\{false\} \/>/)
 })

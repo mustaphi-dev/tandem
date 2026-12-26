@@ -264,7 +264,7 @@
 }
 .recovery .auth-art {
   display: block;
-  aspect-ratio: 360 / 146;
+  aspect-ratio: 360 / 152;
   width: min(100%, 22rem, 56svh);
   height: auto;
 }
