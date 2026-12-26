@@ -119,6 +119,9 @@ This supersedes the "owner's routine save" loss case accepted in ADR-0012.
     U+FFFD instead of failing the insert with a 500. Only `metadata.images` ids in the client's
     format (`imageKey`, `core/images.ts`) reach the `::json` keep list in `writeRecord`; a bad id
     is dropped and the save succeeds. `tests/json-text.test.mjs` covers both.
+  - Amended 2026-12-26 (#120): `saveDraft` reads a version's `tag` column from the cleaned body
+    (`body::json->>'tag'`), as `writeRecord` already did, so a NUL in a guest's tag is stored as
+    U+FFFD instead of failing the draft save with a 500.
   - If guest edits to the brief or draft are lost in practice, apply the same rule to those fields
     or add a real merge.
 
