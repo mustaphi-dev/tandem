@@ -1,17 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, lazy, Suspense } from 'react'
-import {
-  ChevronDown,
-  Copy,
-  Download,
-  Maximize2,
-  Minimize2,
-  Pencil,
-  X,
-} from 'lucide-react'
+import { ChevronDown, Copy, Download, Maximize2, Minimize2, Pencil, X } from 'lucide-react'
 import { coverSource, savedCover } from '../../core/images.ts'
 import { tidyMarkdown } from '../draft-markdown.ts'
 import { commitDraft, beginEdit, discardDraft, synthesisState } from '../editor.ts'
-import { SynthesisAction } from './SynthesisAction'
+import { FormatPicker, SynthesisAction } from './SynthesisAction'
 import { Disagreements, Review, useReview } from './Review'
 import type { Store } from '../store.ts'
 import { AIBadge, Markdown } from './Transcript'
@@ -262,19 +254,27 @@ export function DraftPanel({ store }: { store: Store }) {
           <div className="draft-details">
             {review.total} {review.total === 1 ? 'change' : 'changes'}
           </div>
-          <Button variant="ghost" disabled={s.guest?.role === 'view'} onClick={() => store.decideAll(false)}>
+          <Button
+            variant="ghost"
+            disabled={s.guest?.role === 'view'}
+            onClick={() => store.decideAll(false)}
+          >
             Reject all
           </Button>
           <Button disabled={s.guest?.role === 'view'} onClick={() => store.decideAll(true)}>
             Accept all
           </Button>
         </footer>
-      ) : s.guest?.role !== 'view' && (state === 'create' || state === 'update' || state === 'current') ? (
+      ) : s.guest?.role !== 'view' &&
+        (state === 'create' || state === 'update' || state === 'current') ? (
         <footer className="doc-foot">
           {generating !== undefined ? (
             <Button onClick={store.stop}>Stop writing</Button>
           ) : (
-            <SynthesisAction store={store} state={state} combine={combine} />
+            <>
+              <FormatPicker store={store} />
+              <SynthesisAction store={store} state={state} combine={combine} />
+            </>
           )}
         </footer>
       ) : null}

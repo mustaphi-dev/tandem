@@ -6,22 +6,14 @@ import { connected, developer, request } from '../openrouter.ts'
 import { currentUser, signOut } from '../account.ts'
 import { isReady } from '../library.js'
 import { member } from '../models.ts'
-import { defaultFormats, textSizes, themes } from '../session.ts'
+import { textSizes, themes } from '../session.ts'
 import type { Store } from '../store.ts'
 import { builtin } from '../../core/types.ts'
 import { Avatar } from './Avatar'
 import { Button, IconButton } from './ui/button'
 import './settings.css'
 
-function Row({
-  label,
-  hint,
-  children,
-}: {
-  label: string
-  hint?: string
-  children: ReactNode
-}) {
+function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <div className="preference">
       <span className="pref-label">
@@ -182,22 +174,6 @@ export function SettingsPage({ store }: { store: Store }) {
       .then((response) => response.json())
       .then(setAllowance, () => {})
   }, [])
-  function select(key: 'mode' | 'format', label: string, options: string[]) {
-    return (
-      <span className="select">
-        <select
-          aria-label={label}
-          value={db.defaults[key]}
-          onChange={(e) => void preferences({ defaults: { ...db.defaults, [key]: e.target.value } })}
-        >
-          {options.map((option) => (
-            <option key={option}>{option}</option>
-          ))}
-        </select>
-        <ChevronDown size={16} />
-      </span>
-    )
-  }
   return (
     <section id="settings" aria-label="Settings">
       <header className="hub-nav">
@@ -257,10 +233,7 @@ export function SettingsPage({ store }: { store: Store }) {
         </section>
         <section>
           <h2>New sessions</h2>
-          <Row
-            label="First to respond"
-            hint="Speaks first. Later models follow in order."
-          >
+          <Row label="First to respond" hint="Speaks first. Later models follow in order.">
             <span className="select">
               <select
                 aria-label="First to respond"
@@ -286,14 +259,21 @@ export function SettingsPage({ store }: { store: Store }) {
               <ChevronDown size={16} />
             </span>
           </Row>
-          <Row
-            label="Collaboration mode"
-            hint="Used when a message does not start with /."
-          >
-            {select('mode', 'Collaboration mode', Object.keys(modes))}
-          </Row>
-          <Row label="Synthesis format">
-            {select('format', 'Synthesis format', defaultFormats)}
+          <Row label="Collaboration mode" hint="Used when a message does not start with /.">
+            <span className="select">
+              <select
+                aria-label="Collaboration mode"
+                value={db.defaults.mode}
+                onChange={(e) =>
+                  void preferences({ defaults: { ...db.defaults, mode: e.target.value } })
+                }
+              >
+                {Object.keys(modes).map((mode) => (
+                  <option key={mode}>{mode}</option>
+                ))}
+              </select>
+              <ChevronDown size={16} />
+            </span>
           </Row>
         </section>
         <section>
@@ -303,7 +283,10 @@ export function SettingsPage({ store }: { store: Store }) {
               <span>Used today</span>
               <span>
                 {allowance
-                  ? allowance.used.toLocaleString() + ' of ' + allowance.limit.toLocaleString() + ' tokens'
+                  ? allowance.used.toLocaleString() +
+                    ' of ' +
+                    allowance.limit.toLocaleString() +
+                    ' tokens'
                   : 'Loading…'}
               </span>
             </div>

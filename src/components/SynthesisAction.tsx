@@ -1,5 +1,5 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
-import { Check, ChevronRight, ChevronUp, FileText, ListChecks } from 'lucide-react'
+import { Check, ChevronUp, ListChecks } from 'lucide-react'
 import { isReady } from '../library.js'
 import { defaultFormats } from '../session.ts'
 import type { Store } from '../store.ts'
@@ -11,6 +11,48 @@ type Props = {
   store: Store
   state: 'create' | 'update' | 'current'
   combine: () => void
+}
+
+// What this session's synthesis is written as. Every session has its own.
+export function FormatPicker({ store }: { store: Store }) {
+  const s = store.session
+  const { format } = s.context
+  return (
+    <Menu.Root modal={false}>
+      <Menu.Trigger className="format-picker" disabled={!!store.run} aria-label={'Format: ' + format}>
+        <span className="truncate">{format}</span>
+        <ChevronUp size={16} />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content
+          className="action-menu"
+          aria-label="Synthesis format"
+          side="top"
+          align="start"
+          sideOffset={8}
+          collisionPadding={10}
+          loop
+        >
+          <Menu.RadioGroup
+            value={format}
+            onValueChange={(next) => {
+              s.context = { ...s.context, format: next }
+              store.save(s)
+            }}
+          >
+            {[...new Set([...defaultFormats, format])].filter(Boolean).map((name) => (
+              <Menu.RadioItem key={name} value={name}>
+                <span className="truncate">{name}</span>
+                <Menu.ItemIndicator className="menu-end">
+                  <Check />
+                </Menu.ItemIndicator>
+              </Menu.RadioItem>
+            ))}
+          </Menu.RadioGroup>
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
+  )
 }
 
 export function SynthesisAction({ store, state, combine }: Props) {
@@ -85,37 +127,7 @@ export function SynthesisAction({ store, state, combine }: Props) {
                   ))}
                 </Menu.Group>
               )}
-              <Menu.Separator />
-              <Menu.Sub>
-                <Menu.SubTrigger>
-                  <FileText />
-                  Write as
-                  <small className="truncate">{s.context.format}</small>
-                  <ChevronRight />
-                </Menu.SubTrigger>
-                <Menu.Portal>
-                  <Menu.SubContent className="action-menu" sideOffset={6} collisionPadding={10}>
-                    <Menu.RadioGroup
-                      value={s.context.format}
-                      onValueChange={(format) => {
-                        s.context = { ...s.context, format }
-                        store.save(s)
-                      }}
-                    >
-                      {[...new Set([...defaultFormats, s.context.format])]
-                        .filter(Boolean)
-                        .map((format) => (
-                          <Menu.RadioItem key={format} value={format}>
-                            <span className="truncate">{format}</span>
-                            <Menu.ItemIndicator className="menu-end">
-                              <Check />
-                            </Menu.ItemIndicator>
-                          </Menu.RadioItem>
-                        ))}
-                    </Menu.RadioGroup>
-                  </Menu.SubContent>
-                </Menu.Portal>
-              </Menu.Sub>
+              {editors.length > 0 && !current && <Menu.Separator />}
               {editors.length > 0 && !current && (
                 <Menu.Item onSelect={() => combine()}>
                   <ListChecks />

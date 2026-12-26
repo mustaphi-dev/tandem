@@ -7,14 +7,15 @@ export const themes = ['Light', 'Dark', 'System'] as const
 export const defaultFormats = formats.filter((f) => f !== 'Custom')
 
 export function preferences(saved: Partial<Preferences> = {}): Preferences {
-  const { mode = '', format = '', lead = '' } = saved.defaults || {}
+  const { mode = '', lead = '' } = saved.defaults || {}
   return {
     timestamps: typeof saved.timestamps === 'boolean' ? saved.timestamps : true,
     textSize: saved.textSize && textSizes.includes(saved.textSize) ? saved.textSize : 'Default',
     theme: saved.theme && themes.includes(saved.theme) ? saved.theme : 'System',
     defaults: {
       mode: Object.hasOwn(modes, mode) ? mode : 'Co-create',
-      format: defaultFormats.includes(format) ? format : 'Summary',
+      // Each session picks its own format in the synthesis panel. A default saved before that is ignored.
+      format: 'Summary',
       lead: /^[a-z][\w-]{0,23}$/i.test(lead) ? lead : '',
     },
     pins: Array.isArray(saved.pins)

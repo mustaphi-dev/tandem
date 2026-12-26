@@ -844,3 +844,10 @@ Format:
 - Not verified: an invited editor using the panel, a screen reader, Safari, Firefox, a real phone.
 - Next: review. On preview only.
 - Problems seen (for the improver): `autoFocus` does nothing inside a popover that opens after it renders.
+
+## 2026-12-26 20:44 UTC | builder | issue #128 | done
+- Did: owner feedback. Synthesis format moved from Settings to each session, beside the synthesis button. Today's token use shows above the divider at the bottom of the sidebar.
+- Verified (command and result): test files run in two halves: 493 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1440, 1280 (dark, allowance used up) and 375 px: one session's format leaves others alone, a new session starts as Summary, the meter updates after a reply.
+- Not verified: real token counts on a signed-in account, a screen reader, Safari, Firefox, a real phone.
+- Next: review. On preview only.
+- Problems seen (for the improver): none.

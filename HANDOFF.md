@@ -1,7 +1,7 @@
-# Handoff: issue #126
+# Handoff: issue #128
 
-Branch: `agent/126-shared-context`
-Last updated: 2026-12-26 20:18 UTC by builder (Claude Code)
+Branch: `agent/128-format-and-usage`
+Last updated: 2026-12-26 20:44 UTC by builder (Claude Code)
 
 ## State
 
@@ -9,9 +9,8 @@ done
 
 ## Done so far
 
-- Shared context is a panel beside the conversation (`src/components/Context.tsx`, `context.css`): one note, models with roles, files. It takes the synthesis panel's place while open (`showContext` in `src/store.ts`).
-- The roles dialog and its top bar button are gone. The synthesis format is under "Write as" in the synthesis menu.
-- New sessions default to "Summary". ADR-0020 (proposed) records the decision.
+- The synthesis format is chosen per session beside the synthesis button (`FormatPicker` in `src/components/SynthesisAction.tsx`). It is gone from Settings, and a saved default is no longer read (`preferences` in `src/session.ts`).
+- Today's tokens show above the sidebar divider (`src/components/Usage.tsx`), read from the existing `/api/usage`.
 
 ## Next steps, in order
 

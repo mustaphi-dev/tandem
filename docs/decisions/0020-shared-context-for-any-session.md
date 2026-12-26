@@ -17,12 +17,12 @@ Shared context was a form with Brief, Audience, Deliverable and Constraints that
 
 ## Decision
 
-Option 1. The note is stored as `context.brief`. Audience and constraints appear only in sessions that already have them. Roles are set in the panel and no longer need both a name and a task. The synthesis format moves to the synthesis menu, and "Summary" replaces "Product brief" as the default. Four everyday roles join the presets.
+Option 1. The note is stored as `context.brief`. Audience and constraints appear only in sessions that already have them. Roles are set in the panel and no longer need both a name and a task. The synthesis format is chosen per session, beside the synthesis button, and every new session starts as "Summary" (amended in #128, which also removed the default from Settings at the owner's request). Four everyday roles join the presets.
 
 ## Consequences
 
 - Good: a new session has nothing to fill in, and the chat stays usable while the panel is open.
-- Bad, and accepted: a format can no longer be typed freely, only picked. A custom one that is already set stays in the list. A saved "Product brief" default in Settings is kept, because it can't be told apart from a deliberate choice.
+- Bad, and accepted: a format can no longer be typed freely, only picked. A custom one that is already set stays in the list. A default format saved in Settings before #128 is no longer read.
 - Existing sessions keep their format.
 
 ## Security and UK compliance impact
