@@ -753,3 +753,10 @@ Format:
 - Not verified: Safari, Firefox, a real phone, a screen reader, a real sign-in with files waiting.
 - Next: review. The privacy notice in #27 should list `tandem.pendingExtras`. Private repositories need a GitHub App from the owner.
 - Problems seen (for the improver): `npx prettier` has no config in this repo, so running it reformats whole files.
+
+## 2026-12-26 18:14 UTC | builder | issue #124 | done
+- Did: owner feedback. The reply count under a message starts at the same left edge as its text, and the icons appear after it on hover. The attach and models buttons in the message box have round highlights.
+- Verified (command and result): test files run in two halves: 493 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Measured in Chrome at 1440 and 375 px: count and text share the same left edge, with and without timestamps, and the count does not move on hover.
+- Not verified: Safari, Firefox, a real phone, a screen reader.
+- Next: review.
+- Problems seen (for the improver): none.

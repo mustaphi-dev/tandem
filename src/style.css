@@ -746,13 +746,13 @@ button.note {
 .msg-foot time {
   padding-inline: 6px;
 }
-/* Actions are hidden until hover, so the time comes first and never floats after a gap. */
-.message:not(.mine) .msg-foot time {
+/* Actions are hidden until hover, so the reply count and time come first and never float after a gap. */
+.message:not(.mine) .msg-foot :is(.replies, time) {
   order: -1;
 }
 .replies {
   height: 28px;
-  padding: 0 8px;
+  padding: 0 6px;
   color: var(--muted);
   font-size: var(--text-xs);
 }
@@ -1132,6 +1132,10 @@ button.note {
 }
 .writebox[data-tall] .send {
   grid-column: 4;
+}
+/* Round, like the box they sit in. */
+.writebar :is(.add, .target) {
+  border-radius: 999px;
 }
 .writebar .add {
   color: var(--muted);
