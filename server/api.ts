@@ -231,7 +231,10 @@ const draftFields = z.object({
       constraints: z.string().max(4000),
       format: z.string().max(80),
     })
-    .optional(),
+    // A brief already over a limit (the owner's save has no cap) is left as
+    // stored, so it does not block the guest's other changes (#75).
+    .optional()
+    .catch(undefined),
   workingDraft: z.string().max(200000).nullable().optional(),
   proposal: z.record(z.string(), z.unknown()).nullable().optional(),
   decisions: z.array(z.boolean().nullable()).max(500).optional(),

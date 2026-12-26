@@ -8,6 +8,7 @@ import { encodeImage } from '../images.ts'
 import { IconButton } from './ui/button'
 
 const maxFiles = 4
+// The maxLength values match the guest /draft limits in draftFields (server/api.ts).
 
 export function ContextPanel({ store }: { store: Store }) {
   const s = store.session
@@ -108,6 +109,7 @@ export function ContextPanel({ store }: { store: Store }) {
         Brief
         <textarea
           rows={6}
+          maxLength={8000}
           value={draft.brief}
           disabled={view}
           placeholder="What this session is about, in as much detail as you want."
@@ -118,6 +120,7 @@ export function ContextPanel({ store }: { store: Store }) {
         <label>
           Audience
           <input
+            maxLength={2000}
             value={draft.audience}
             disabled={view}
             placeholder="Who this is for"
@@ -128,6 +131,7 @@ export function ContextPanel({ store }: { store: Store }) {
           Deliverable
           <input
             list="context-formats"
+            maxLength={80}
             value={draft.format}
             disabled={view}
             onChange={(e) => patch({ format: e.target.value })}
@@ -143,6 +147,7 @@ export function ContextPanel({ store }: { store: Store }) {
         Constraints
         <textarea
           rows={3}
+          maxLength={4000}
           value={draft.constraints}
           disabled={view}
           placeholder="Limits, decisions already made, things to avoid."

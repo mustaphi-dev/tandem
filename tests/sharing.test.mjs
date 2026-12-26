@@ -421,11 +421,9 @@ test('a guest who adds a model and asks it in one sync has the reply stored', as
 
 test('a draft the server refuses does not hold back a guest’s turns', async (t) => {
   const { ada, bea, turn, revision } = await setup()
-  // The owner's own save has no brief limit; the shared draft route allows 8000 characters.
-  const brief = { brief: 'x'.repeat(9000), audience: '', constraints: '', format: 'Product brief' }
   await call(ada, 'PUT', 'records/s1', {
     revision,
-    metadata: { title: 'Launch plan', team: [{ family: 'GPT', handle: 'GPT' }], context: brief },
+    metadata: { title: 'Launch plan', team: [{ family: 'GPT', handle: 'GPT' }] },
     messages: [],
     versions: [],
   })
@@ -440,8 +438,8 @@ test('a draft the server refuses does not hold back a guest’s turns', async (t
     id: 's1',
     guest: { owner: 'ada', name: 'Ada Lovelace', role: 'edit' },
     messages: [turn('t1'), turn('ask'), turn('reply', 'GPT')],
-    versions: [],
-    context: brief,
+    // The shared draft route allows version tags up to 120 characters.
+    versions: [{ number: 1, tag: 'x'.repeat(121), time: 1, text: 'v1' }],
   }
   writer.session(session)
   await writer.flush()
