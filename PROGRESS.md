@@ -837,3 +837,10 @@ Format:
 - Not verified: an invited editor using the panel, a screen reader, Safari, Firefox, a real phone.
 - Next: review. On preview only.
 - Problems seen (for the improver): none.
+
+## 2026-12-26 20:26 UTC | builder | issue #126 | done
+- Did: owner feedback. A model's role is now chosen in a popup like the model picker's, instead of unfolding in the panel. Typing a name that isn't listed offers it as a custom role.
+- Verified (command and result): test files run in two halves: 493 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1440, 1280 (dark) and 375 px: keyboard and touch, preset, custom and removed roles, Escape, tap outside.
+- Not verified: an invited editor using the panel, a screen reader, Safari, Firefox, a real phone.
+- Next: review. On preview only.
+- Problems seen (for the improver): `autoFocus` does nothing inside a popover that opens after it renders.

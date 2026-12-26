@@ -84,40 +84,27 @@
 }
 .member > svg:last-child {
   color: var(--muted);
-  transition: rotate 0.15s;
 }
-.member[aria-expanded='true'] > svg:last-child {
-  rotate: 180deg;
-}
-.member-role {
-  padding: 2px 8px 14px 42px;
-}
-.member-role :is(input, textarea) {
-  margin-top: 0;
-}
-.member-role textarea {
-  margin-top: 10px;
+.context-panel .member-task {
+  margin: 2px 0 8px;
+  padding: 0 34px 0 42px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: var(--text-sm);
   resize: none;
   field-sizing: content;
 }
-.presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
+.role-picker {
+  padding: 0;
+  overflow: hidden;
 }
-.presets button {
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--stroke);
-  border-radius: 14px;
-  font-size: var(--text-sm);
-  font-weight: 400;
+.role-picker .pick-list {
+  max-height: clamp(115px, 34dvh, 268px);
 }
-.presets button[aria-pressed='true'] {
-  border-color: transparent;
-  background: var(--active);
-  color: var(--ink);
+.role-picker .pick-row svg {
+  flex: none;
+  color: var(--muted);
 }
 .context-first {
   display: flex;
@@ -164,12 +151,6 @@
 }
 .context-panel form p {
   width: 100%;
-}
-@media (pointer: coarse) {
-  .presets button {
-    height: 40px;
-    border-radius: 20px;
-  }
 }
 @media (max-width: 820px) {
   .context-open .doc-head .close-doc {

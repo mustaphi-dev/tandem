@@ -1,12 +1,13 @@
 import { linkAttachment, readAttachment } from '../../core/attachments.ts'
 import type { Agent, Attachment, Context as Shared, Role } from '../../core/types.ts'
-import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, FileText, Link2, Plus, X } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Check, ChevronDown, FileText, Link2, Plus, Search, X } from 'lucide-react'
 import type { Store } from '../store.ts'
 import { accessOf } from '../session.ts'
 import { roles, titleFrom } from '../workspace.js'
 import { imageSource } from '../../core/images.ts'
 import { encodeImage } from '../images.ts'
+import { useAnchor } from './Attachments'
 import { Avatar } from './Avatar'
 import { Button, IconButton } from './ui/button'
 import './attachments.css'
@@ -15,16 +16,16 @@ import './context.css'
 const maxFiles = 4
 // The maxLength values match the guest /draft limits in draftFields (server/api.ts).
 
-type RowProps = { store: Store; agent: Agent; open: boolean; toggle: () => void }
-// One model and the part it plays. Any name works; the presets only save typing.
-function Member({ store, agent, open, toggle }: RowProps) {
+type RowProps = { store: Store; agent: Agent; open: boolean; setOpen: (open: boolean) => void }
+// One model and the part it plays, chosen in a popup like the model picker's.
+function Member({ store, agent, open, setOpen }: RowProps) {
   const s = store.session
   const { handle, family } = agent
   const job = s.roles[handle] || { name: '', task: '' }
-  const typed = job.name.trim().toLowerCase()
-  const presets = Object.entries(roles).filter(
-    ([name]) => !typed || Object.hasOwn(roles, job.name) || name.toLowerCase().includes(typed),
-  )
+  const row = useRef<HTMLButtonElement>(null)
+  const popup = useRef<HTMLDivElement>(null)
+  const id = useId()
+  useAnchor(popup, row, open, true, true)
   function patch(next: Role) {
     s.roles = { ...s.roles, [handle]: next }
     store.writer.modelsChanged(s)
@@ -32,47 +33,141 @@ function Member({ store, agent, open, toggle }: RowProps) {
   }
   return (
     <li>
-      <button className="member" aria-expanded={open} onClick={toggle}>
+      <button
+        ref={row}
+        className="member"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        popoverTarget={id}
+        onClick={(e) => {
+          e.preventDefault()
+          setOpen(!open)
+        }}
+      >
         <Avatar family={family} />
         <span className="truncate">{handle}</span>
         <small className="truncate">{job.name || 'No role'}</small>
         <ChevronDown />
       </button>
+      {(job.name || job.task) && (
+        <textarea
+          className="member-task"
+          aria-label={'What ' + handle + ' should do'}
+          placeholder="Add what it should do"
+          rows={1}
+          maxLength={750}
+          value={job.task}
+          onChange={(e) => patch({ ...job, task: e.target.value })}
+        />
+      )}
       {open && (
-        <div className="member-role">
-          <input
-            aria-label={'Role for ' + handle}
-            placeholder="Type any role, such as travel agent"
-            maxLength={50}
-            value={job.name}
-            onChange={(e) => patch({ ...job, name: e.target.value })}
+        <div
+          popover="auto"
+          id={id}
+          ref={popup}
+          role="dialog"
+          aria-label={'Role for ' + handle}
+          className="attachment-flyout role-picker"
+          onToggle={(e) => {
+            if (e.newState === 'closed') setOpen(false)
+          }}
+        >
+          <RolePicker
+            current={job.name}
+            choose={(next) => {
+              if (next) patch(next)
+              setOpen(false)
+              row.current?.focus()
+            }}
           />
-          {!!presets.length && (
-            <div className="presets">
-              {presets.map(([name, task]) => (
-                <button
-                  key={name}
-                  aria-pressed={name === job.name}
-                  onClick={() => patch(name === job.name ? { name: '', task: '' } : { name, task })}
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
-          )}
-          {(job.name || job.task) && (
-            <textarea
-              aria-label={'What ' + handle + ' should do'}
-              placeholder="What it should do (optional)"
-              rows={2}
-              maxLength={750}
-              value={job.task}
-              onChange={(e) => patch({ ...job, task: e.target.value })}
-            />
-          )}
         </div>
       )}
     </li>
+  )
+}
+
+// Any name works as a role. The presets also bring a description. `choose()` closes without a change.
+function RolePicker({ current, choose }: { current: string; choose: (next?: Role) => void }) {
+  const [query, setQuery] = useState('')
+  const list = useRef<HTMLDivElement>(null)
+  // autoFocus would run while the popup is still hidden, and do nothing.
+  useEffect(() => {
+    if (matchMedia('(pointer:fine)').matches) list.current?.querySelector('input')?.focus()
+  }, [])
+  const typed = query.trim()
+  const names = Object.keys(roles)
+  if (current && !names.includes(current)) names.unshift(current)
+  const found = names.filter((name) => name.toLowerCase().includes(typed.toLowerCase()))
+  const own = typed && !names.some((name) => name.toLowerCase() === typed.toLowerCase())
+  const task = (name: string) => roles[name as keyof typeof roles] || ''
+  return (
+    <div
+      ref={list}
+      className="team-picker"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          e.stopPropagation()
+          return choose()
+        }
+        const stops = Array.from(
+          list.current!.querySelectorAll<HTMLElement>('input, .pick-row > button'),
+        )
+        const at = stops.indexOf(e.target as HTMLElement)
+        if (e.key === 'Enter' && !at && typed) {
+          e.preventDefault()
+          stops[1]?.click()
+        }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault()
+          stops[Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1))]?.focus()
+        }
+      }}
+    >
+      <label className="pick-filter">
+        <Search className="icon" size={16} />
+        <input
+          type="search"
+          aria-label="Find a role or type your own"
+          placeholder="Find a role or type your own"
+          maxLength={50}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </label>
+      <div className="pick-list">
+        {found.map((name) => (
+          <div className="pick-row" key={name}>
+            <button
+              aria-pressed={name === current}
+              title={task(name)}
+              onClick={() => choose(name === current ? undefined : { name, task: task(name) })}
+            >
+              <span className="pick-name">
+                <b className="truncate">{name}</b>
+                <small className="truncate">{task(name)}</small>
+              </span>
+              {name === current && <Check size={16} />}
+            </button>
+          </div>
+        ))}
+        {own && (
+          <div className="pick-row">
+            <button onClick={() => choose({ name: typed, task: '' })}>
+              <Plus size={16} />
+              <span className="truncate">Use “{typed}”</span>
+            </button>
+          </div>
+        )}
+      </div>
+      {current && (
+        <div className="pick-foot">
+          <button data-pick="clear" onClick={() => choose({ name: '', task: '' })}>
+            Remove role
+          </button>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -157,9 +252,9 @@ export function ContextPanel({ store }: { store: Store }) {
   }))
   const [open, setOpen] = useState(store.activeRole)
   useEffect(() => setOpen(store.activeRole), [store.activeRole])
-  function toggle(handle: string) {
-    store.activeRole = open === handle ? '' : handle
-    setOpen(store.activeRole)
+  function show(handle: string) {
+    store.activeRole = handle
+    setOpen(handle)
   }
   return (
     <>
@@ -246,7 +341,7 @@ export function ContextPanel({ store }: { store: Store }) {
                   store={store}
                   agent={agent}
                   open={open === agent.handle}
-                  toggle={() => toggle(agent.handle)}
+                  setOpen={(next) => show(next ? agent.handle : '')}
                 />
               ))}
             </ul>
