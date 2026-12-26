@@ -307,10 +307,18 @@ fail, the issue goes back to the planner (mantle endpoint, or a per-model fallba
   passes it on. `Stream` stays `AsyncIterable<string>`, so `synthesize`, `suggestTitle` and the
   server tests that read text are unchanged. This was chosen over yielding event objects from the
   stream, which would have made every reader of `Stream` filter them out.
+- `complete` passes `onEvent` only for the included models (`accountId === 'tandem'`). Their relay
+  JSON-encodes model text, so a model cannot forge a `tandem` event. Streams from other accounts
+  (OpenRouter) are passed through by the server, so a `tandem` event in them is ignored. #80 lifts
+  this when OpenRouter models search.
+- **Session titles can search.** `src/title.ts` asks an included model (`kind: 'reply'`) for the
+  title, so with `TANDEM_WEB_SEARCH=on` that call gets the tool too. Its links are shown nowhere,
+  and each search still counts against the allowance. That is outside #79's files; a follow-up
+  issue will stop the title call from searching.
 - **The runner** (`core/runner.ts`): a step carries `searching: <query>` from the search event
   until the next text arrives, and `sources`: every link that reply was sent so far, one per URL.
   The finished reply `Turn` gets `sources` when there are any, also when the reply failed part way,
-  because the partial text may use the results. Simulated models and synthesis never search.
+  because the partial text may use the results (tested). Events that arrive after Stop are dropped. Simulated models and synthesis never search.
 - **The transcript** (`src/components/Transcript.tsx`): the live bubble's status (`role="status"`,
   the same element as the typing dots) reads "Live · Searching: <query>" and the links appear
   under the bubble as they arrive. A finished reply shows its own `turn.sources`. A reply without

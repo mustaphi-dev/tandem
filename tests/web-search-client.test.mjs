@@ -6,7 +6,7 @@ import { createElement } from 'react'
 import { pairedSession } from './example-fixture.mjs'
 import { add, freshSession } from '../src/workspace.js'
 import { runRound } from '../core/runner.ts'
-import { readStream } from '../src/openrouter.ts'
+import { complete, readStream, refreshAccount } from '../src/openrouter.ts'
 import { Store } from '../src/store.ts'
 import { openWorkspace } from '../src/storage.ts'
 import { memoryDatabase } from '../server/memory.ts'
@@ -75,6 +75,66 @@ test('the runner shows the search until text arrives and keeps every link once o
   assert.deepEqual(turn.sources, [page(1), page(2), page(3)])
 })
 
+test('a reply that fails after searching keeps its links with the error', async () => {
+  const s = pairedSession()
+  s.team[0].accountId = 'home'
+  add(s, 'You', 'What are the trending ADEs?')
+  const broken = sse(
+    data({ tandem: { search: 'trending ADEs' } }),
+    data({ tandem: { sources: [page(1)] } }),
+    say('Cursor leads'),
+    data({ error: { message: 'The model stopped unexpectedly.' } }),
+  )
+  const [turn] = await runRound(s, [s.team[0]], {
+    signal: new AbortController().signal,
+    live: ({ onEvent }) => readStream(broken.body, onEvent),
+  })
+  assert.equal(turn.error, 'Model stream interrupted.')
+  assert.equal(turn.text, 'Cursor leads')
+  assert.deepEqual(turn.sources, [page(1)])
+})
+
+test('a search shown before text is cleared by the text, even if links arrive later', async () => {
+  const s = pairedSession()
+  s.team[0].accountId = 'home'
+  add(s, 'You', 'ADEs?')
+  const steps = []
+  await runRound(s, [s.team[0]], {
+    signal: new AbortController().signal,
+    live: ({ onEvent }) =>
+      readStream(
+        sse(data({ tandem: { search: 'ADEs' } }), say('Cursor'), data({ tandem: { sources: [page(1)] } }))
+          .body,
+        onEvent,
+      ),
+    onStep: (step) => !step.done && steps.push(step.searching ?? null),
+  })
+  assert.deepEqual(steps, [null, 'ADEs', null, null])
+})
+
+test('events after Stop are not shown', async () => {
+  const s = pairedSession()
+  s.team[0].accountId = 'home'
+  add(s, 'You', 'ADEs?')
+  const stop = new AbortController()
+  const steps = []
+  const result = await runRound(s, [s.team[0]], {
+    signal: stop.signal,
+    live: async function* ({ onEvent }) {
+      onEvent({ search: 'ADEs' })
+      stop.abort()
+      onEvent({ sources: [page(1)] })
+      yield 'late text'
+    },
+    onStep: (step) => steps.push(step),
+  })
+  assert.deepEqual(
+    steps.map((step) => step.searching ?? null),
+    [null, 'ADEs'],
+  )
+  assert.deepEqual(result, [undefined])
+})
+
 test('a reply that did not search has no sources field', async () => {
   const s = pairedSession()
   s.team[0].accountId = 'home'
@@ -112,6 +172,8 @@ async function workspace(t, { records, reply = searched } = {}) {
   t.mock.method(globalThis, 'fetch', async (path, init) => {
     paths.push(path)
     const body = init?.body ? JSON.parse(init.body) : undefined
+    if (path === '/api/models' && body?.accountId === 'mine')
+      return Response.json({ data: [{ id: 'google/gemini-pro' }] })
     if (path === '/api/workspace' && records) return Response.json({ display: 'Test', user: 'test', records })
     if (path === '/api/reply') return body.prompt.startsWith('Write a title') ? sse(say('ADEs')) : reply()
     return api.request(path, init, runtime)
@@ -159,6 +221,27 @@ test('sending a message never calls /api/search, and the reply keeps its own lin
     ).status,
     404,
   )
+})
+
+test('only the included models’ stream may send search events; other accounts are passed through as text', async (t) => {
+  await workspace(t)
+  await refreshAccount('mine')
+  const own = { handle: 'Mine', family: 'Gemini', accountId: 'mine', modelId: 'google/gemini-pro' }
+  const call = async (agent) => {
+    const seen = []
+    const signal = new AbortController().signal
+    for await (const text of complete({
+      agent,
+      kind: 'reply',
+      prompt: 'x',
+      signal,
+      onEvent: (e) => seen.push(e),
+    }))
+      seen.push(text)
+    return seen.filter((item) => typeof item !== 'string').length
+  }
+  assert.equal(await call(included), 4)
+  assert.equal(await call(own), 0)
 })
 
 async function render(t, store) {
@@ -214,11 +297,22 @@ test('each reply shows its own links, only safe ones, and not the links of anoth
       },
       { id: 'b', author: 'Claude', family: 'Claude', text: 'B', time: 3, sources: [page(2)] },
       { id: 'c', author: 'Gemini', family: 'Gemini', text: 'C', time: 4 },
+      {
+        id: 'd',
+        author: 'Mistral',
+        family: 'Mistral',
+        text: 'Half',
+        error: 'Model stream interrupted.',
+        time: 5,
+        sources: [page(3)],
+      },
     ]),
   )
   assert.deepEqual(links(article(html, 'a')), ['https://example.com/1'])
   assert.deepEqual(links(article(html, 'b')), ['https://example.com/2'])
   assert.deepEqual(links(article(html, 'c')), [])
+  // A reply that failed part way still shows the links its partial text may use.
+  assert.deepEqual(links(article(html, 'd')), ['https://example.com/3'])
   assert.doesNotMatch(html, /javascript:/)
 })
 

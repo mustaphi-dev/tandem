@@ -1,7 +1,7 @@
 import { portable } from './images.ts'
 import { liveModels } from './models.ts'
 import { safeSources } from '../core/search.ts'
-import type { SearchEvent, Stream } from '../core/types.ts'
+import { builtin, type SearchEvent, type Stream } from '../core/types.ts'
 import { accessToken } from './account.ts'
 let sessionEnded = () => {}
 export const onSessionEnded = (handler: () => void) => (sessionEnded = handler)
@@ -145,5 +145,6 @@ export const complete: Stream = async function* ({ agent, kind, prompt, signal, 
     signal,
   )
   if (!response.body) throw Error('No stream received.')
-  yield* readStream(response.body, onEvent)
+  // Only Tandem's own relay sends search events. Other accounts' streams pass through untouched (#80).
+  yield* readStream(response.body, agent.accountId === builtin.id ? onEvent : undefined)
 }
