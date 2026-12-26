@@ -5,6 +5,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
 import { memoryDatabase } from '../server/memory.ts'
 import { api } from '../server/api.ts'
+import { isUntouched } from '../src/session.ts'
+import { freshSession } from '../src/workspace.js'
 
 const call = (env, method, path, body) =>
   api.request(
@@ -29,7 +31,9 @@ async function guestOf(brief) {
     versions: [],
   })
   assert.equal(saved.status, 200)
-  const invite = await (await call(ada, 'POST', 'sessions/s1/invite', { name: 'Ada', role: 'edit' })).json()
+  const invite = await (
+    await call(ada, 'POST', 'sessions/s1/invite', { name: 'Ada', role: 'edit' })
+  ).json()
   await call(bea, 'POST', 'join', { token: invite.token, name: 'Bea' })
   const stored = async () => (await (await call(ada, 'GET', 'shared/ada/s1')).json()).metadata
   return { bea, stored }
@@ -69,14 +73,33 @@ test('the Context fields stop at the /draft limits', async (t) => {
   })
   t.after(() => vite.close())
   const { ContextPanel } = await vite.ssrLoadModule('/src/components/Context.tsx')
-  const store = {
-    session: { id: 's1', title: 'Plan', messages: [], context: context('') },
-    viewOnly: () => false,
-    save() {},
-    toast() {},
-    refresh() {},
-  }
-  const html = renderToStaticMarkup(createElement(ContextPanel, { store }))
-  const limits = [...html.matchAll(/maxLength="(\d+)"/gi)].map((match) => match[1])
-  assert.deepEqual(limits, ['8000', '2000', '80', '4000'])
+  const render = (session) =>
+    renderToStaticMarkup(
+      createElement(ContextPanel, {
+        store: {
+          activeRole: '',
+          session: { id: 's1', title: 'Plan', messages: [], roles: {}, team: [], ...session },
+        },
+      }),
+    )
+  const limits = (html) => [...html.matchAll(/maxLength="(\d+)"/gi)].map((match) => match[1])
+  // An older session keeps its audience and constraints. A new one has only the note.
+  const older = render({ context: { ...context(''), constraints: 'No flights' } })
+  assert.deepEqual(limits(older), ['8000', '2000', '4000'])
+  assert.match(older, /Board/)
+  assert.match(older, /No flights/)
+  const fresh = render({ context: freshSession().context })
+  assert.deepEqual(limits(fresh), ['8000'])
+  assert.doesNotMatch(fresh, /Audience|Constraints|[Pp]roduct/)
+})
+
+test('an untouched session stays out of the list, whichever default format it started with', () => {
+  assert.ok(isUntouched(freshSession()))
+  const before = freshSession()
+  before.context.format = 'Product brief'
+  assert.ok(isUntouched(before))
+  assert.equal(
+    isUntouched({ ...before, initialDefaults: { mode: 'Co-create', format: 'Summary', lead: '' } }),
+    false,
+  )
 })

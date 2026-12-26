@@ -92,7 +92,7 @@ test('old settings and malformed preferences fall back independently', () => {
     {
       textSize: 'Default',
       timestamps: true,
-      defaults: { mode: 'Co-create', format: 'Product brief', lead: '' },
+      defaults: { mode: 'Co-create', format: 'Summary', lead: '' },
       pins: [],
       theme: 'System',
     },

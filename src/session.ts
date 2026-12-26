@@ -14,7 +14,7 @@ export function preferences(saved: Partial<Preferences> = {}): Preferences {
     theme: saved.theme && themes.includes(saved.theme) ? saved.theme : 'System',
     defaults: {
       mode: Object.hasOwn(modes, mode) ? mode : 'Co-create',
-      format: defaultFormats.includes(format) ? format : 'Product brief',
+      format: defaultFormats.includes(format) ? format : 'Summary',
       lead: /^[a-z][\w-]{0,23}$/i.test(lead) ? lead : '',
     },
     pins: Array.isArray(saved.pins)
@@ -113,7 +113,10 @@ export function isUntouched(s: Session) {
     !s.context.brief &&
     !s.context.constraints &&
     !s.context.audience &&
-    s.context.format === (s.initialDefaults?.format ?? 'Product brief') &&
+    // Sessions from before 'Summary' was the default started as a product brief.
+    (s.initialDefaults ? [s.initialDefaults.format] : ['Summary', 'Product brief']).includes(
+      s.context.format,
+    ) &&
     s.mode === (s.initialDefaults?.mode ?? 'Co-create')
   )
 }

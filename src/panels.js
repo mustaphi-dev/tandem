@@ -10,7 +10,11 @@ export function helpRows(modifier) {
     ['Close menu or dialog', 'Esc'],
   ]
   const guide = [
-    ['SlidersHorizontal', 'Model roles', 'Choose who starts and what each model does.'],
+    [
+      'BookOpen',
+      'Shared context',
+      'A note and files every model reads, and the role each model plays. All of it is optional.',
+    ],
     [
       'AtSign',
       'Session models',

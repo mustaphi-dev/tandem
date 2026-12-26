@@ -203,35 +203,6 @@
   color: var(--ink);
 }
 
-/* Model roles dialog */
-.model-selector {
-  display: flex;
-  gap: 6px;
-  overflow: auto;
-  padding: 2px;
-  margin: -2px;
-}
-.model-selector button {
-  flex: none;
-  max-width: 190px;
-  height: 36px;
-  gap: 7px;
-  padding: 0 12px 0 9px;
-  border: 1px solid var(--stroke);
-  color: var(--muted);
-}
-.model-selector button[aria-pressed='true'] {
-  background: var(--active);
-  border-color: transparent;
-  color: var(--ink);
-}
-.model-selector .avatar {
-  width: 20px;
-  height: 20px;
-}
-.role-page label + label {
-  margin-top: 16px;
-}
 @media (pointer: coarse) {
   .pick-only {
     display: none;
