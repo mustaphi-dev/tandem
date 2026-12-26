@@ -645,3 +645,10 @@ Format:
 - Not verified: OpenRouter models; the Composer label in the app.
 - Next: owner decision on #108. Follow-ups: `findLast` for the caller and the Takeaway @ scan in core/prompt.ts; the empty-Takeaway case in core/runner.ts:88.
 - Problems seen (for the improver): none new.
+
+## 2026-12-26 15:05 UTC | builder | no issue | partial
+- Did: pulled `origin/main` into `fix-origin`. Redrew the recovery cable, made Try again report a failed reconnect, and added Tandem password-reset and verification email templates. ADR-0017: templates stay unused until SMTP secrets exist.
+- Verified (command and result): `npm test` 415/415 before the last cable tweak; `node --test tests/email-templates.test.mjs` passed after it; `npm run typecheck` exit 0. Browser check of the recovery page: Try again ends on "Still unable to connect. Please try again shortly." Cable close-up shows one even cord, hands on the cord, and a gap between plug and socket.
+- Not verified: a signed-in retry against production; a real auth email, because custom templates are not sent without SMTP; live deploy, because the AWS CLI and credentials are not in this environment.
+- Next: owner supplies SMTP details, then deploy and send one reset email.
+- Problems seen (for the improver): `npm run dev` on this checkout serves a blank page (`jsxDEV` missing) because the installed-resolve plugin rewrites React to its CommonJS file.
