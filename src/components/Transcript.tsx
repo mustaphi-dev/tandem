@@ -2,7 +2,7 @@ import { safeSources } from '../../core/search.ts'
 import { feedNudge, feedPin } from '../feed.ts'
 import { inlineRuns, shapeReply, streamingParts } from '../prose.ts'
 import { greeting } from '../session.ts'
-import { memo, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Fragment, memo, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Markdown } from './Markdown.ts'
 export { Markdown } from './Markdown.ts'
 import { ArrowDown, CornerDownRight } from 'lucide-react'
@@ -11,6 +11,7 @@ import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
 import { BrandMark } from './BrandMark'
 import { AttachmentList } from './Attachments'
+import { Compare } from './Compare'
 import { MessageMenu } from './MessageMenu'
 import { TurnRail } from './TurnRail'
 // A reply shows the links its own search returned. Old sessions kept links on the person's turn,
@@ -255,7 +256,7 @@ export function Transcript({ store }: { store: Store }) {
     count.current = s.messages.length
     if (!el || !follow.current) return
     el.scrollTop = el.scrollHeight
-  }, [s.messages.length])
+  }, [s.messages.length, store.comparing.size, s.comparisons])
   function jump(id: string, block: ScrollLogicalPosition = 'center') {
     const el = document.getElementById('turn-' + id)
     if (!el) return
@@ -307,8 +308,8 @@ export function Transcript({ store }: { store: Store }) {
                 // Messages from collaborators in a shared session carry their name.
                 const guest = m.author === 'You' && !!m.byId && m.byId !== store.db.user
                 return (
+                  <Fragment key={m.id}>
                   <Message
-                    key={m.id}
                     turn={m}
                     store={store}
                     name={guest ? m.by || 'Guest' : store.db.name}
@@ -318,6 +319,12 @@ export function Transcript({ store }: { store: Store }) {
                     last={m === s.messages.at(-1)}
                     onJump={jump}
                   />
+                  {s.comparisons?.[m.id] ? (
+                    <Compare store={store} turn={m} value={s.comparisons[m.id]} onJump={jump} />
+                  ) : (
+                    store.comparing.has(m.id) && <p className="comparing">Comparing replies…</p>
+                  )}
+                  </Fragment>
                 )
               })}
             </div>

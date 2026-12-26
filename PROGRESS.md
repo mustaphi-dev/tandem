@@ -872,3 +872,10 @@ Format:
 - Not verified: a screen reader, Safari, Firefox, a real phone.
 - Next: review. On preview only.
 - Problems seen (for the improver): none.
+
+## 2026-12-26 22:30 UTC | builder | issue #137 | done
+- Did: owner request. A card under each round shows where the models agree and differ, with who holds each view and "Settle this".
+- Verified (command and result): test files run in two halves: 500 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1440, 1280 (dark) and 375 px with fake replies. The prompt was run on Bedrock with four made-up rounds.
+- Not verified: a full signed-in round with real replies, a collaborator's browser, a screen reader, Safari, Firefox, a real phone.
+- Next: review. #132 to #136 hold the other approved features. On preview only.
+- Problems seen (for the improver): none.

@@ -232,7 +232,26 @@ const sharedAgent = z.object({
     })
     .optional(),
 })
+const comparison = z.object({
+  agree: z
+    .array(z.object({ point: z.string().max(300), names: z.array(z.string().max(80)).max(8) }))
+    .max(5),
+  differ: z
+    .array(
+      z.object({
+        point: z.string().max(300),
+        views: z.array(z.object({ name: z.string().max(80), view: z.string().max(300) })).max(8),
+      }),
+    )
+    .max(5),
+})
 const draftFields = z.object({
+  comparisons: z
+    .record(z.string().max(80), comparison)
+    .refine((all) => Object.keys(all).length <= 40)
+    // A card that does not fit is dropped, so it never blocks the guest's other changes.
+    .optional()
+    .catch(undefined),
   context: z
     .object({
       brief: z.string().max(8000),

@@ -50,6 +50,11 @@ export type Turn = {
   // the person's turn instead, from the removed Wikipedia lookup.
   sources?: Source[]
 }
+// What the models in one round share, and where they conflict.
+export type Comparison = {
+  agree: { point: string; names: string[] }[]
+  differ: { point: string; views: { name: string; view: string }[] }[]
+}
 // true identifies the original bundled cover. Uploaded covers use an image ID.
 export type Cover = boolean | string
 export type Version = {
@@ -76,6 +81,8 @@ export type Session = Team & {
   context: Context
   messages: Turn[]
   versions: Version[]
+  // One per round, by the ID of the round's last reply.
+  comparisons?: Record<string, Comparison>
   quoteId?: string
   cover?: boolean
   draftCover?: Cover

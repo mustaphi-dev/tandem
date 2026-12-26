@@ -1,7 +1,7 @@
-# Handoff: issue #130
+# Handoff: issue #137
 
-Branch: `agent/130-typewriter`
-Last updated: 2026-12-26 22:08 UTC by builder (Claude Code)
+Branch: `agent/137-agree-and-differ`
+Last updated: 2026-12-26 22:30 UTC by builder (Claude Code)
 
 ## State
 
@@ -9,12 +9,14 @@ done
 
 ## Done so far
 
-- The homepage message box types, holds and deletes each suggestion (`typed` in `src/home.ts`, `HomeBox` in `src/components/Welcome.tsx`). It stops on focus, with text, when paused and with reduced motion.
+- After a round, `compareReplies` in `src/compare.ts` makes one model call and `src/components/Compare.tsx` shows the card. Saved in `session.comparisons` (ADR-0021).
+- This branch also holds #130 (PR #131), which was not merged yet.
 
 ## Next steps, in order
 
-1. Review the PR. Owner accepts ADR-0018, ADR-0019 and ADR-0020, then rebuild `docs/INTERVIEW.md`.
-2. #16 and #27 conflict with `main` since #125 merged.
+1. Review the PR. Owner accepts ADR-0018 to ADR-0021, then rebuild `docs/INTERVIEW.md`.
+2. Build #132 to #136, in the order the owner prefers.
+3. #16 and #27 conflict with `main`.
 
 ## Commands to resume
 

@@ -1,0 +1,117 @@
+.compare {
+  margin: 0 0 32px;
+  padding: 16px 18px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-ui);
+  line-height: 1.5;
+}
+.compare h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: var(--text-ui);
+  font-weight: 600;
+}
+.compare h4 {
+  margin: 0;
+  font-size: var(--text-ui);
+  font-weight: 600;
+}
+.compare ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.compare .agree li {
+  display: flex;
+  gap: 10px;
+  padding: 3px 0;
+}
+.compare .agree small {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.compare .agree svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.compare .differ {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--stroke);
+}
+.compare h3 + .differ {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.compare .point {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.compare button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.compare button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--ink);
+}
+.compare .point button {
+  flex: none;
+  margin: -3px -8px 0 0;
+}
+.compare .differ li {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 8px;
+  padding: 2px 0;
+}
+.compare .differ li button {
+  justify-self: start;
+  max-width: 100%;
+  margin-left: -8px;
+  color: var(--ink);
+}
+.compare .differ li > span {
+  padding-top: 3px;
+}
+.compare .avatar {
+  width: 18px;
+  height: 18px;
+  font-size: 8px;
+}
+.comparing {
+  margin: 0 0 32px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+@media (pointer: coarse) {
+  .compare button {
+    min-height: 44px;
+  }
+  .compare .point button {
+    margin-top: -11px;
+  }
+  .compare .differ li > span {
+    padding-top: 11px;
+  }
+}
+@media (max-width: 600px) {
+  .compare .differ li {
+    grid-template-columns: 100px minmax(0, 1fr);
+  }
+}

@@ -15,6 +15,7 @@ import { buildPrompt, rate } from '../core/prompt.ts'
 import { savedCover } from '../core/images.ts'
 import { readCommand, snapshot, titleFrom } from './workspace.js'
 import { suggestTitle } from './title.ts'
+import { comparable, compareReplies } from './compare.ts'
 import { combineTakeaways } from './editor.ts'
 import { apply, changes, compare } from '../core/review.ts'
 import {
@@ -563,6 +564,23 @@ export class Store {
       void this.begin(s, view, user, agents, added)
     })
   }
+  // Rounds whose replies are being compared, by the ID of the last reply.
+  comparing = new Set<string>()
+  // Runs after the round, so the person can already type the next message.
+  compare = async (s: Session, asked: string, turns: (Turn | undefined)[], agents: Agent[]) => {
+    const replies = comparable(turns)
+    const last = replies.at(-1)
+    const agent = agents.find((a) => a.handle === replies[0]?.author)
+    if (!last || !agent) return
+    this.comparing.add(last.id)
+    this.refresh()
+    const found = await compareReplies(asked, replies, agent)
+    this.comparing.delete(last.id)
+    if (!found || accessOf(s) === 'view' || !this.db.sessions.includes(s)) return this.refresh()
+    // ponytail: the whole map is saved with the session's settings, so only the latest 40 rounds keep a card.
+    s.comparisons = Object.fromEntries([...Object.entries(s.comparisons || {}), [last.id, found]].slice(-40))
+    this.save(s)
+  }
   begin = async (s: Session, view: Session, user: Turn, agents: Agent[], added: Turn[] = []) => {
     if (this.run || !agents.every((a) => isReady(a, this.db.library))) return
     const run = (this.run = {
@@ -585,8 +603,9 @@ export class Store {
     delete s.attachments
     delete s.quoteId
     this.save(s)
+    let turns: (Turn | undefined)[] = []
     try {
-      await runRound(view, agents, {
+      turns = await runRound(view, agents, {
         signal: run.controller.signal,
         live: complete,
         person: (user.by || this.db.name).trim().split(/\s+/)[0],
@@ -624,6 +643,7 @@ export class Store {
     } finally {
       this.finish(run)
     }
+    if (!run.controller.signal.aborted) void this.compare(s, user.request || user.text, turns, view.team)
   }
   finish = (run: NonNullable<Store['run']>) => {
     if (this.run !== run) return
