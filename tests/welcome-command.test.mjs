@@ -27,7 +27,7 @@ function fakeGlobals(t, extra = {}) {
   }
 }
 
-async function load(t, path) {
+async function load(t) {
   const vite = await createServer({
     configFile: false,
     logLevel: 'silent',
@@ -36,52 +36,53 @@ async function load(t, path) {
     esbuild: { jsx: 'automatic' },
   })
   t.after(() => vite.close())
-  return vite.ssrLoadModule(path)
+  return (path) => vite.ssrLoadModule(path)
 }
 
-async function welcome(t, props = {}) {
+async function welcome(t, draft) {
   fakeGlobals(t)
-  const { Welcome } = await load(t, '/src/components/Welcome.tsx')
-  return renderToStaticMarkup(
-    createElement(Welcome, { signedOut: true, enter() {}, start() {}, ...props }),
-  )
+  const vite = await load(t)
+  const { Welcome } = await vite('/src/components/Welcome.tsx')
+  const { HomeDraft } = await vite('/src/home.ts')
+  const home = new HomeDraft({ draft, begin() {} })
+  return renderToStaticMarkup(createElement(Welcome, { home, enter() {} }))
 }
 const textarea = (html) => html.match(/<textarea[^>]*>([\s\S]*?)<\/textarea>/)
 
-test('the start screen renders no mode dropdown', async (t) => {
+test('the start screen has the workspace message box and no mode dropdown', async (t) => {
   const html = await welcome(t)
   assert.doesNotMatch(html, /Collaboration mode/)
-  assert.doesNotMatch(html, /aria-haspopup/)
   assert.doesNotMatch(html, /Co-create/)
-  assert.match(html, /Start session/)
+  assert.doesNotMatch(html, /Start session/)
+  for (const label of ['Add attachments', 'Select models for this session', 'Send message'])
+    assert.match(html, new RegExp('aria-label="' + label + '"'))
+  // Session files and links need an account, so a visitor gets no attachment menu.
+  assert.match(html, /<button[^>]*aria-label="Add attachments"[^>]*>/)
+  assert.doesNotMatch(html, /aria-haspopup="menu"/)
 })
 
-test('the idea box tells people to type / and is wired as the command combobox', async (t) => {
-  const html = await welcome(t)
-  const box = textarea(html)[0]
+test('the start screen message box is wired as the command combobox', async (t) => {
+  const box = textarea(await welcome(t))[0]
   assert.match(box, /role="combobox"/)
   assert.match(box, /aria-controls="mentions"/)
   assert.match(box, /aria-expanded="false"/)
-  const described = box.match(/aria-describedby="([^"]+)"/)?.[1]
-  assert.ok(described, 'the idea box has a description')
-  assert.match(html, new RegExp('id="' + described + '"[^>]*>Type / to choose how models work together<'))
 })
 
 test('a restored draft that carries a mode comes back as that slash command', async (t) => {
-  const html = await welcome(t, { draft: { text: 'Plan a launch', mode: 'Parallel' } })
+  const html = await welcome(t, { text: 'Plan a launch', mode: 'Parallel' })
   assert.equal(textarea(html)[1], '/Parallel Plan a launch')
 })
 
 test('a restored draft keeps its own slash, and a draft without a mode is unchanged', async (t) => {
-  const own = await welcome(t, { draft: { text: '/critique the plan', mode: 'Parallel' } })
+  const own = await welcome(t, { text: '/critique the plan', mode: 'Parallel' })
   assert.equal(textarea(own)[1], '/critique the plan')
-  const plain = await welcome(t, { draft: { text: 'Plan a launch' } })
+  const plain = await welcome(t, { text: 'Plan a launch' })
   assert.equal(textarea(plain)[1], 'Plan a launch')
 })
 
 test('the command list opens on / with every mode, as buttons that cannot submit the form', async (t) => {
   fakeGlobals(t)
-  const { CommandList } = await load(t, '/src/components/Composer.tsx')
+  const { CommandList } = await (await load(t))('/src/components/Composer.tsx')
   const slash = commandRange('/', 1)
   assert.ok(slash, 'a lone slash opens the list')
   const html = renderToStaticMarkup(
@@ -100,7 +101,7 @@ test('the command list opens on / with every mode, as buttons that cannot submit
 
 test('choosing a command replaces what was typed after the slash and puts the caret after it', async (t) => {
   fakeGlobals(t)
-  const { insertCommand } = await load(t, '/src/components/Composer.tsx')
+  const { insertCommand } = await (await load(t))('/src/components/Composer.tsx')
   assert.deepEqual(insertCommand('/cr', commandRange('/cr', 3), 'Critique'), {
     value: '/Critique ',
     caret: 10,
@@ -128,7 +129,7 @@ async function started(t, text) {
   await store.preferences({ defaults: { ...store.db.defaults, mode: 'Handoff' } })
   const modes = []
   store.confirm = (view) => modes.push(view.mode)
-  // What the start screen's "Start session" does once signed in (src/main.tsx begin: store.create).
+  // What the start screen's send button does once signed in (src/welcome.js begin: store.create).
   store.create(text)
   return modes
 }

@@ -746,3 +746,10 @@ Format:
 - Not verified: Safari, Firefox, a real phone, a screen reader.
 - Next: review. The privacy notice in #27 should list the `tandem.sidebar` browser setting.
 - Problems seen (for the improver): none.
+
+## 2026-12-26 17:58 UTC | builder | issue #124 | done
+- Did: owner feedback. Text field edges are fainter with no focus border. The models popup is smaller. The homepage uses the workspace message box, and models and files chosen there reach the new session, through sign-in too. Integrations has Tools (Google Drive, GitHub) and Models. New route `POST /api/github` attaches a public file by link (ADR-0019, proposed).
+- Verified (command and result): test files run in two halves: 493 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at five sizes, including sending after sign-in and attaching a real public README.
+- Not verified: Safari, Firefox, a real phone, a screen reader, a real sign-in with files waiting.
+- Next: review. The privacy notice in #27 should list `tandem.pendingExtras`. Private repositories need a GitHub App from the owner.
+- Problems seen (for the improver): `npx prettier` has no config in this repo, so running it reformats whole files.

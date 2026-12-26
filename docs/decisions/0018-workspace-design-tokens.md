@@ -35,7 +35,7 @@ It removes the double colouring with no new dependency, and contrast can be test
 
 ## Security and UK compliance impact
 
-No change to attack surface, personal data, cookies or payments. Accessibility: text pairs are tested at 4.5:1, and field edges and focus rings at 3:1. AI labels on model replies stay.
+No change to attack surface, personal data, cookies or payments. Accessibility: text pairs are tested at 4.5:1, and tick-box edges and focus rings at 3:1. Text field edges are fainter than 3:1 and do not change on focus, at the owner's request; the caret shows the active field. AI labels on model replies stay.
 
 ## How we will know it was right
 

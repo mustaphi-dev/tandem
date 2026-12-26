@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useState,
   useRef,
   useLayoutEffect,
@@ -23,15 +24,15 @@ import type { Attachment, Session } from '../../core/types.ts'
 import { chartData, textTypes, maxAttachments, readAttachment } from '../../core/attachments.ts'
 import { imageSource, pruneImages } from '../../core/images.ts'
 import { encodeImage, fileTypes, portable } from '../images.ts'
-import type { Store } from '../store.ts'
-import { DriveImport, DriveLogo } from './DriveImport'
+import type { ComposerStore } from '../home.ts'
+import { LinkImport, linkTools, type LinkTool } from './LinkImport'
 import { IconButton } from './ui/button'
 import './attachments.css'
 
 const osKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'
 const inputFocus = () => document.getElementById('input')?.focus({ preventScroll: true })
-type Props = { store: Store }
-type Panel = 'actions' | 'workspace' | 'drive'
+type Props = { store: ComposerStore }
+type Panel = 'actions' | 'workspace' | LinkTool['id']
 
 // A native, non-modal popover escapes the scroll containers of the panels.
 // Align with the entire composer, even when the text or attachments wrap.
@@ -232,7 +233,7 @@ export function AttachmentList({
   )
 }
 
-export function useAttachments(store: Store) {
+export function useAttachments(store: ComposerStore) {
   const s = store.session
   const [busy, setBusy] = useState(false)
   const running = useRef(false)
@@ -357,7 +358,7 @@ export function AttachmentMenu({
         store.modal ||
         store.directory ||
         store.picker !== null ||
-        !location.hash ||
+        trigger.current.closest('[inert]') ||
         document.querySelector('dialog[open],[role="menu"]:not(.attach-options)')
       )
         return
@@ -379,7 +380,13 @@ export function AttachmentMenu({
     if (store.directory || store.modal) hide()
     return () => window.removeEventListener('hashchange', hide)
   }, [store.directory, store.modal])
-  const title = { workspace: 'Add from workspace', drive: 'Google Drive' }
+  // A tool chosen on the Integrations page opens here.
+  useEffect(() => {
+    if (!store.tool || store.directory) return
+    select(store.tool)
+    store.tool = undefined
+  }, [store.tool, store.directory])
+  const tool = linkTools.find((t) => t.id === panel)
   function option(label: string, icon: ReactNode, action: () => void, hint?: string, upload = false) {
     return (
       <button role="menuitem" onClick={action} tabIndex={-1} aria-label={label}>
@@ -409,15 +416,17 @@ export function AttachmentMenu({
         className="iconbtn add"
         title="Add attachments"
         aria-label="Add attachments"
-        aria-haspopup="menu"
-        aria-controls={id}
-        aria-expanded={active}
+        aria-haspopup={store.signedOut ? undefined : 'menu'}
+        aria-controls={store.signedOut ? undefined : id}
+        aria-expanded={store.signedOut ? undefined : active}
         disabled={store.session.guest?.role === 'view'}
         ref={trigger}
-        popoverTarget={id}
+        popoverTarget={store.signedOut ? undefined : id}
         onClick={(e) => {
           e.preventDefault()
           if (active) close()
+          // Files in sessions and links need an account, so a visitor goes straight to their device.
+          else if (store.signedOut) pick()
           else {
             store.picker = null
             store.pendingMention = undefined
@@ -475,7 +484,9 @@ export function AttachmentMenu({
               {option('Add from workspace', <FolderOpen className="workspace-icon" />, () =>
                 select('workspace'),
               )}
-              {option('Google Drive', <DriveLogo />, () => select('drive'), 'Shared files')}
+              {linkTools.map((t) => (
+                <Fragment key={t.id}>{option(t.name, t.logo, () => select(t.id), t.hint)}</Fragment>
+              ))}
             </div>
           ) : (
             <>
@@ -483,12 +494,12 @@ export function AttachmentMenu({
                 <IconButton label="Back to attachments" onClick={() => select('actions')}>
                   <ArrowLeft size={17} />
                 </IconButton>
-                <b>{title[panel]}</b>
+                <b>{tool?.name ?? 'Add from workspace'}</b>
                 <IconButton label="Close attachments" onClick={done}>
                   <X size={16} />
                 </IconButton>
               </header>
-              {panel === 'workspace' ? (
+              {!tool ? (
                 <PreviousFiles
                   store={store}
                   choose={async (s, item) => {
@@ -506,7 +517,7 @@ export function AttachmentMenu({
                   }}
                 />
               ) : (
-                <DriveImport add={uploads.add} done={done} />
+                <LinkImport key={tool.id} tool={tool} add={uploads.add} done={done} />
               )}
               {error && (
                 <p className="attachment-error" role="alert">

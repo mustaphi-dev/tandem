@@ -19,7 +19,7 @@
   --bubble: #f2f2f4;
   --stroke: #e7e7ea;
   --stroke-strong: #d3d3da;
-  --field-line: #8c8c97; /* edge of anything you type in or tick: 3:1 */
+  --field-line: #8c8c97; /* edge of tick boxes: 3:1 */
   --ink: #1b1b20;
   --text: #33333b; /* long-form text */
   --muted: #656570;
@@ -219,31 +219,23 @@ textarea,
 select {
   width: 100%;
   background: var(--field);
-  border: 1px solid var(--field-line);
+  border: 1px solid var(--stroke-strong);
   border-radius: var(--radius-md);
   font-size: var(--text-ui);
   font-weight: 400;
   color: var(--ink);
   padding: 9px 12px;
   line-height: 1.5;
-  transition: border-color 0.12s ease-out;
 }
 input::placeholder,
 textarea::placeholder {
   color: var(--muted);
   opacity: 1; /* Firefox dims placeholders by default. */
 }
-input:hover:not(:disabled, :focus),
-textarea:hover:not(:disabled, :focus),
-select:hover:not(:disabled, :focus) {
-  border-color: var(--muted);
-}
-/* One focus style for everything you type in: the edge turns to ink. Keyboard focus on buttons uses the ring. */
+/* The caret shows which field is active, so its edge stays quiet. A select has no caret and keeps the ring. */
 input:focus,
-textarea:focus,
-select:focus {
+textarea:focus {
   outline: none;
-  border-color: var(--ink);
 }
 textarea {
   resize: vertical;
@@ -322,7 +314,7 @@ main,
   width: 100%;
   font-size: var(--text-ui);
 }
-#workspace svg.lucide {
+:is(#workspace, #welcome) svg.lucide {
   width: 16px;
   height: 16px;
   stroke-width: 1.75;
@@ -1082,15 +1074,12 @@ button.note {
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   column-gap: 4px;
-  border: 1px solid var(--field-line);
+  border: 1px solid var(--stroke);
   border-radius: var(--radius-composer);
-  padding: 8px;
+  padding: 6px;
   background: var(--raised);
   box-shadow: var(--shadow-raised);
   transition: border-color 0.12s ease-out;
-}
-.writebox:has(#input:focus) {
-  border-color: var(--ink);
 }
 .writebox.drop-files {
   border-color: var(--accent);
@@ -1118,6 +1107,7 @@ button.note {
 }
 .writebox > :is(.attachment-list, .quoting) {
   grid-column: 1 / -1;
+  margin: 6px 6px 0;
 }
 .writebar {
   display: contents;
@@ -1189,12 +1179,12 @@ button.note {
   color: var(--muted);
   opacity: 1;
 }
-#workspace .send svg.lucide {
+:is(#workspace, #welcome) .send svg.lucide {
   width: 17px;
   height: 17px;
   stroke-width: 2.25;
 }
-#workspace .stop svg.lucide {
+:is(#workspace, #welcome) .stop svg.lucide {
   width: 12px;
   height: 12px;
   fill: currentColor;
@@ -1409,7 +1399,7 @@ button.note {
   box-shadow: var(--shadow-menu);
 }
 #pop {
-  width: min(340px, calc(100% - var(--pad) * 2));
+  width: min(288px, calc(100% - var(--pad) * 2));
   overflow: hidden;
 }
 /* In the slim box the models button is on the right, so its popup opens there. */
@@ -1430,7 +1420,7 @@ button.note {
   left: 50%;
   transform: translateX(-50%);
   max-height: var(--menu-space);
-  width: min(360px, calc(100% - 24px));
+  width: min(320px, calc(100% - 24px));
   z-index: 7;
 }
 
@@ -1781,6 +1771,8 @@ dialog form {
     min-width: 44px;
     height: 44px;
   }
+  .pick-row > button:first-child,
+  .pick-foot button,
   .navitem,
   .rail-list button,
   #history h2 button,

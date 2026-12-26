@@ -32,6 +32,7 @@ import { panelState } from './shortcuts.js'
 import { openImporter } from './imports/dialog.js'
 import { makeSession } from './imports/session.js'
 import { icons } from './icons.js'
+import type { Idea } from './idea.ts'
 export type Setup = { agent: Agent; status: string; mention?: Range & { draft: string } }
 export type Modal = 'roles' | 'search' | 'history' | 'help' | 'confirm' | 'mode' | 'importInfo'
 export type Confirmation = {
@@ -102,6 +103,9 @@ export class Store {
   modal: Modal | null = null
   contextOpen = false
   setup?: Setup
+  // The half of Integrations on screen, and a tool waiting to open in the message box.
+  hub: 'Tools' | 'Models' = 'Tools'
+  tool?: 'drive' | 'github'
   message?: Turn
   confirmation?: Confirmation
   notice = ''
@@ -232,15 +236,24 @@ export class Store {
     )
   }
   back = () => this.navigate(this.page === 'accounts' ? 'settings' : 'workspace')
-  navigate = (page: Store['page'], setup?: Setup) => {
+  navigate = (page: Store['page'], setup?: Setup, hub?: Store['hub']) => {
     this.pendingMention = undefined
     this.setup = setup
     this.page = page
+    if (hub || setup || page === 'accounts') this.hub = hub || 'Models'
     this.modal = null
     this.picker = null
     if (compact()) this.left = false
     const hash = '#' + page
     if (location.hash !== hash) history.pushState(null, '', hash)
+    this.refresh()
+  }
+  openTool = (tool: Store['tool']) => {
+    this.navigate('workspace')
+    if (this.viewOnly()) return
+    this.contextOpen = false
+    if (mobile()) this.right = false
+    this.tool = tool
     this.refresh()
   }
   private selectSession(s: Session) {
@@ -351,7 +364,7 @@ export class Store {
     void this.poll()
     requestAnimationFrame(() => document.getElementById('input')?.focus({ preventScroll: true }))
   }
-  create = (text = '', mode?: string) => {
+  create = (text = '', mode?: string, { handles = [], attachments, images }: Partial<Idea> = {}) => {
     let s = this.db.sessions.find(isUntouched)
     if (!s) {
       s = newSession(this.db.defaults)
@@ -359,7 +372,10 @@ export class Store {
     }
     if (mode) applyDefaults(s, { ...this.db.defaults, mode })
     this.use(s)
-    if (text) {
+    const ready = handles.filter((name) => member(this.pool, name))
+    if (ready.length) this.choose(ready)
+    if (attachments?.length) Object.assign(s, { attachments, images })
+    if (text || attachments?.length) {
       this.input(text)
       this.send()
     }

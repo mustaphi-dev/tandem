@@ -58,7 +58,6 @@
   display: flex;
   flex-direction: column;
 }
-.pick-head,
 .pick-foot,
 .pick-filter,
 .pick-row > button:first-child {
@@ -66,27 +65,21 @@
   align-items: center;
   gap: 8px;
 }
-.pick-head {
-  padding: 12px 10px 8px 16px;
-}
-.pick-head strong {
-  font-weight: 600;
-}
-:is(.pick-head, .pick-foot) button {
-  height: 32px;
-  padding: 0 10px;
+.pick-foot button {
+  height: 28px;
+  padding: 0 8px;
   color: var(--muted);
   font-size: var(--text-sm);
 }
-.pick-head button {
+.pick-foot [data-pick='clear'] {
   margin-left: auto;
 }
-.pick-head button:disabled {
+.pick-foot button:disabled {
   visibility: hidden;
 }
 .pick-filter {
   position: relative;
-  margin: 0 12px 8px;
+  margin: 6px 6px 4px;
   flex: none;
 }
 .pick-filter > .icon {
@@ -98,11 +91,11 @@
 }
 .pick-filter input {
   margin: 0;
-  height: 36px;
-  padding: 0 10px 0 34px;
+  height: 32px;
+  padding: 0 10px 0 32px;
 }
 .pick-list {
-  height: clamp(115px, 37dvh, 300px);
+  max-height: clamp(115px, 30dvh, 224px);
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -113,26 +106,29 @@
 }
 .pick-row > button:first-child {
   width: 100%;
-  min-height: 50px;
+  height: 36px;
   justify-content: flex-start;
   text-align: left;
-  padding: 6px 10px;
-  gap: 12px;
+  padding: 0 8px;
+  gap: 9px;
 }
 .pick-row button:focus-visible {
   outline-offset: -2px;
 }
 .pick-row .avatar {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
 }
 .pick-name {
-  display: grid;
+  display: flex;
+  align-items: baseline;
   min-width: 0;
-  gap: 1px;
+  gap: 7px;
   margin-right: auto;
 }
 .pick-name b {
+  flex: none;
+  max-width: 60%;
   font-weight: 500;
 }
 .pick-name small {
@@ -149,15 +145,15 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   border: 1.5px solid var(--field-line);
   border-radius: 5px;
   color: transparent;
 }
-#workspace .pick-box svg.lucide {
-  width: 12px;
-  height: 12px;
+:is(#workspace, #welcome) .pick-box svg.lucide {
+  width: 11px;
+  height: 11px;
   stroke-width: 3;
 }
 .pick-row [aria-checked='true'] .pick-box {
@@ -166,8 +162,8 @@
   border-color: var(--accent);
 }
 .pick-group {
-  margin-top: 6px;
-  padding: 12px 10px 4px;
+  margin-top: 4px;
+  padding: 8px 8px 2px;
   border-top: 1px solid var(--stroke);
   color: var(--muted);
   font-size: var(--text-xs);
@@ -180,9 +176,9 @@
 .pick-only {
   position: absolute;
   top: 50%;
-  right: 38px;
+  right: 30px;
   translate: 0 -50%;
-  height: 28px;
+  height: 26px;
   padding: 0 8px;
   opacity: 0;
   color: var(--muted);
@@ -192,14 +188,14 @@
   opacity: 1;
 }
 .pick-row:is(:hover, :focus-within):has(.pick-only) .pick-name {
-  max-width: calc(100% - 130px);
+  max-width: calc(100% - 100px);
 }
 .pick-only:hover:not(:disabled) {
   background: var(--active);
 }
 .pick-foot {
-  justify-content: space-between;
-  padding: 8px;
+  gap: 2px;
+  padding: 4px 6px;
   border-top: 1px solid var(--stroke);
   flex: none;
 }

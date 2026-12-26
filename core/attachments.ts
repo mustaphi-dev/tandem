@@ -4,7 +4,7 @@ import { imageSource } from './images.ts'
 export const maxAttachments = 6
 export const maxText = 50000
 export const maxImageBytes = 15 * 1024 * 1024
-export const textTypes = '.txt,.md,.markdown,.csv,.tsv,.json,.log,.xml,.yaml,.yml,.js,.ts,.py,.css,.html'
+export const textTypes = '.txt,.md,.markdown,.csv,.tsv,.json,.log,.xml,.yaml,.yml,.js,.jsx,.ts,.tsx,.py,.go,.rs,.java,.rb,.php,.sh,.sql,.toml,.css,.html'
 const key = () => crypto.randomUUID().replaceAll('-', '').slice(0, 16)
 
 export function linkAttachment(value: string): Attachment {

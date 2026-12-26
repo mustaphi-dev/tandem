@@ -44,14 +44,14 @@
   color: #ffffff;
 }
 /* Black logos need inverting on a dark surface. */
-[data-theme='dark'] .avatar:is(.GPT, .Grok, .GLM, .Codex, .OpenRouter) img {
+[data-theme='dark'] .avatar:is(.GPT, .Grok, .GLM, .Codex, .OpenRouter):not(#welcome *) img {
   filter: invert(1);
 }
-[data-theme='dark'] .avatar.Kimi img {
+[data-theme='dark'] .avatar.Kimi:not(#welcome *) img {
   filter: invert(1) hue-rotate(180deg); /* keeps its blue dot blue */
 }
 /* Raised surfaces are lighter, so their hover, selected and pressed fills step up too. */
-[data-theme='dark'] :is(.dialog, dialog, .action-menu, .attachment-flyout, .share-panel, #pop, #composer #mentions, .rail-list, .writebox) {
+[data-theme='dark'] :is(.dialog, dialog, .action-menu, .attachment-flyout, .share-panel, #pop, #composer #mentions, .rail-list, .writebox):not(#welcome *) {
   --hover: #35353a;
   --active: #404046;
   --segment: #55555d;
@@ -71,9 +71,16 @@
   --field: #ffffff;
   --hover: #efeff1;
   --active: #e6e6ea;
+  --primary: #1b1b20;
+  --primary-hover: #37373f;
+  --on-primary: #ffffff;
   --lav: #f0ecff;
   --accent: #6846e9;
+  --accent-hover: #5635d0;
   --accent-ink: #5434c4;
+  --link: #6746df;
+  --danger: #b0263a;
+  --shadow-raised: 0 1px 2px rgb(20 20 30 / 0.05), 0 4px 16px rgb(20 20 30 / 0.05);
   --focus: #7d5ff0;
   --shadow-menu: 0 0 0 1px rgb(20 20 30 / 0.06), 0 8px 28px rgb(20 20 30 / 0.12);
   background: #ffffff;

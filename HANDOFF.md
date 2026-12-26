@@ -12,12 +12,13 @@ done
 - One token layer: light values in `:root` (`src/style.css`), dark values in `src/theme.css`. Workspace styles use tokens only, and a test enforces it.
 - Rebuilt the sidebar, top bar, conversation, composer, Shared context, synthesis panel, search, dialogs, menus, Settings, Integrations and importer on it.
 - `src/panels.css` and `src/react.css` are gone. Their rules live with the components they style.
-- Message lines, matching suggestion-list widths and one field focus style, from owner feedback.
+- Message lines, matching suggestion-list widths and quiet field edges, from owner feedback.
+- The homepage uses the workspace message box through `HomeDraft` (`src/home.ts`). Integrations has Tools and Models. GitHub files attach by public link (`server/github.ts`, ADR-0019 proposed).
 - ADR-0018 (proposed) records the token decision.
 
 ## Next steps, in order
 
-1. Review the PR. Owner accepts ADR-0018, then rebuild `docs/INTERVIEW.md`.
+1. Review the PR. Owner accepts ADR-0018 and ADR-0019, then rebuild `docs/INTERVIEW.md`.
 2. #16 and #27 touch some of the same files. Whichever merges second needs a rebase.
 
 ## Commands to resume

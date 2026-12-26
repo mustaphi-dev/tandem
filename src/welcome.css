@@ -61,8 +61,7 @@
   width: 100%;
   height: 100%;
 }
-.welcome-nav,
-.partners {
+.welcome-nav {
   display: flex;
   align-items: center;
 }
@@ -96,10 +95,11 @@
 }
 .welcome-copy {
   position: absolute;
-  left: 50%;
-  top: 48.5%;
+  /* Centred without a transform, which would trap the popups that are fixed to the screen. */
+  inset: 0 0 3%;
+  margin: auto;
+  height: fit-content;
   width: min(41.5rem, calc(100% - 40px));
-  transform: translate(-50%, -50%);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -128,118 +128,23 @@
   letter-spacing: -0.055em;
   color: var(--violet);
 }
-.idea-box {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
+/* The workspace message box, at the width of this page. */
+.home-box {
   width: 100%;
-  padding: 8px;
-  background: white;
-  border: 1px solid #dedee7;
-  border-radius: 31px;
+  font-size: var(--text-ui);
+}
+.home-box #composer {
+  --pad: 0px;
+  max-width: none;
+  padding-bottom: 0;
+}
+.home-box #composer::before {
+  display: none;
+}
+.home-box .writebox {
   box-shadow:
     0 14px 40px -10px #24144c16,
     0 3px 9px #21173907;
-  transition:
-    box-shadow 0.2s,
-    border-color 0.2s;
-}
-.idea-box:has(textarea:focus) {
-  border-color: var(--ink);
-}
-/* Outer edge to outer edge with the box, whose border sits outside the anchor. */
-.idea-box #mentions {
-  left: -1px;
-  right: -1px;
-}
-.idea-entry {
-  position: relative;
-  margin: 0 10px;
-  order: 2;
-}
-.idea-box[data-tall] .idea-entry {
-  grid-column: 1 / -1;
-  order: 0;
-  margin: 10px 12px 14px;
-}
-.idea-box textarea,
-.idea-placeholder {
-  display: block;
-  font-size: 1.125rem;
-  font-weight: 415;
-  line-height: 1.48;
-  letter-spacing: -0.021em;
-  padding: 0;
-  margin: 0;
-}
-.idea-box textarea {
-  width: 100%;
-  max-height: 34dvh;
-  overflow-y: auto;
-  border: 0;
-  background: transparent;
-  color: var(--night);
-  caret-color: var(--violet);
-  outline: none;
-  box-shadow: none;
-  resize: none;
-}
-.idea-placeholder {
-  position: absolute;
-  inset: 0;
-  color: #70707c;
-  pointer-events: none;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .idea-placeholder {
-    animation: idea-in 0.32s ease-out;
-  }
-  @keyframes idea-in {
-    from {
-      opacity: 0;
-      transform: translateY(3px);
-    }
-  }
-}
-.idea-controls {
-  display: contents;
-}
-.partners {
-  order: 1;
-  padding-left: 4px;
-}
-.partners img {
-  display: block;
-  width: 33px;
-  height: 33px;
-  padding: 7px;
-  border-radius: 50%;
-  background: #f8f8fa;
-  object-fit: contain;
-}
-.partners img + img {
-  margin-left: -7px;
-}
-.start-session {
-  grid-column: 3;
-  order: 3;
-  padding: 0 18px 0 21px;
-  gap: 10px;
-  min-height: 44px;
-  color: white;
-  background: var(--night);
-  border-radius: 24px;
-  font-size: 0.92rem;
-  font-weight: 560;
-  box-shadow: 0 2px 4px #111b2a20;
-}
-.start-session:hover:not(:disabled) {
-  background: #393841;
-  color: white;
 }
 .motion {
   color: #62626f;
@@ -277,47 +182,11 @@
     margin-right: 2px;
   }
   .welcome-copy {
-    top: 49%;
     gap: 3.5cqh;
     width: min(34rem, calc(100% - 32px));
   }
   .welcome-copy h1 {
     font-size: clamp(2rem, min(11.55vw, 9.7cqh), 4rem);
-  }
-  /* One row on a phone: the text and a round button. The rest returns when the box grows. */
-  .idea-box:not([data-tall]) .partners {
-    display: none;
-  }
-  .idea-box:not([data-tall]) .idea-entry {
-    grid-column: 1 / 3;
-  }
-  .idea-box:not([data-tall]) .start-session {
-    width: 44px;
-    padding: 0;
-  }
-  .idea-box:not([data-tall]) .start-session span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .idea-box textarea,
-  .idea-placeholder {
-    font-size: 1rem;
-  }
-  .partners {
-    padding-left: 2px;
-  }
-  .partners img {
-    width: 29px;
-    height: 29px;
-    padding: 6px;
-  }
-  .start-session {
-    font-size: 0.85rem;
-    padding: 0 14px;
-    gap: 6px;
   }
   .motion {
     bottom: max(14px, env(safe-area-inset-bottom));
@@ -333,22 +202,8 @@
   .welcome-nav button {
     padding: 0 11px;
   }
-  .partners img {
-    width: 25px;
-    height: 25px;
-    padding: 5px;
-  }
-  .start-session {
-    padding: 0 12px;
-  }
-  .idea-box[data-tall] .start-session svg {
-    display: none;
-  }
 }
 @media (max-width: 319px) {
-  .partners {
-    display: none;
-  }
   .welcome-nav .welcome-login {
     padding: 0 7px;
   }
@@ -360,12 +215,6 @@
   .welcome-copy {
     gap: 17px;
     width: min(calc(100% - 32px), 31rem);
-  }
-  .idea-box {
-    padding-block: 14px 10px;
-  }
-  .idea-controls {
-    margin-top: 7px;
   }
 }
 @media (min-width: 620px) and (max-height: 519px) {
@@ -389,27 +238,11 @@
     font-size: 0.8rem;
   }
   .welcome-copy {
-    top: 50%;
     width: min(60%, 31rem);
     gap: 14px;
   }
   .welcome-copy h1 {
     font-size: clamp(2.25rem, 10cqh, 3rem);
-  }
-  .idea-box textarea,
-  .idea-placeholder {
-    font-size: 1rem;
-  }
-  .idea-box {
-    padding: 11px 11px 9px;
-    border-radius: 18px;
-  }
-  .idea-controls {
-    margin-top: 4px;
-  }
-  .start-session {
-    min-height: 35px;
-    padding: 0 16px;
   }
   .motion {
     bottom: 12px;

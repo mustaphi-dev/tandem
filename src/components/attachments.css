@@ -159,7 +159,7 @@
   height: 24px;
   color: var(--muted);
 }
-#workspace .remove-file svg.lucide {
+:is(#workspace, #welcome) .remove-file svg.lucide {
   width: 13px;
   height: 13px;
 }
@@ -245,27 +245,27 @@
   color: var(--muted);
   line-height: 1.5;
 }
-.drive-import {
+.link-import {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 0 14px 14px;
 }
-.drive-import input {
+.link-import input {
   flex: 1;
   min-width: 0;
 }
-.drive-import .primary {
+.link-import .primary {
   height: 40px;
 }
-.drive-import p {
+.link-import p {
   width: 100%;
   color: var(--muted);
   font-size: var(--text-sm);
   line-height: 1.5;
 }
-.drive-import [role='alert'] {
+.link-import [role='alert'] {
   color: var(--danger);
 }
 .file-busy {

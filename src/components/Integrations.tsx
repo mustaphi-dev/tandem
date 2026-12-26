@@ -19,6 +19,7 @@ import type { Store } from '../store.ts'
 import { builtin, type Agent, type Account } from '../../core/types.ts'
 import { rate } from '../../core/prompt.ts'
 import { Avatar } from './Avatar'
+import { Tools } from './Tools'
 import { Button, IconButton } from './ui/button'
 type Model = Variant | (typeof catalogue)[number]
 const label = (m: Model) => ('name' in m ? m.name : m.family)
@@ -27,6 +28,7 @@ export function Integrations({ store }: { store: Store }) {
     { accounts, library } = db
   const fromSettings = store.page === 'accounts'
   const dev = developer()
+  const models = store.hub === 'Models'
   const [tab, setTab] = useState(fromSettings || setup?.status === 'signin' ? 'Accounts' : 'Explore')
   const [search, setSearch] = useState(''),
     [limit, setLimit] = useState(36)
@@ -198,7 +200,7 @@ export function Integrations({ store }: { store: Store }) {
       <div className="hub-view">
         <div className="hub-heading">
           <h1>Integrations</h1>
-          {dev && tab !== 'Accounts' && !detail && (
+          {models && dev && tab !== 'Accounts' && !detail && (
             <Button onClick={() => change('Accounts')}>
               <Plug size={16} />
               Connect account
@@ -206,6 +208,28 @@ export function Integrations({ store }: { store: Store }) {
           )}
         </div>
         <div className="hub-tabs">
+          {(['Tools', 'Models'] as const).map((part) => (
+            <button
+              key={part}
+              disabled={!!pending}
+              aria-pressed={part === store.hub}
+              onClick={() => {
+                store.hub = part
+                store.refresh()
+              }}
+            >
+              {part}
+            </button>
+          ))}
+        </div>
+        {models ? modelPages() : <Tools store={store} />}
+      </div>
+    </section>
+  )
+  function modelPages() {
+    return (
+      <>
+        <div className="hub-filter">
           {['Explore', 'team', ...(dev ? ['Accounts'] : [])].map((t) => (
             <button key={t} disabled={!!pending} aria-pressed={t === tab} onClick={() => change(t)}>
               {t === 'team' ? (
@@ -455,7 +479,7 @@ export function Integrations({ store }: { store: Store }) {
             {error}
           </p>
         )}
-      </div>
-    </section>
-  )
+      </>
+    )
+  }
 }

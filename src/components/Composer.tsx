@@ -11,14 +11,15 @@ import {
   type Range,
   definition,
 } from '../models.ts'
-import type { Store, Setup } from '../store.ts'
+import type { Setup } from '../store.ts'
+import type { ComposerStore } from '../home.ts'
 import { accessOf } from '../session.ts'
 import { supportsImages } from '../openrouter.ts'
 import { commandChoices, commandRange } from '../workspace.js'
 import { AttachmentList, AttachmentMenu, useAttachments } from './Attachments'
 import { Avatar } from './Avatar'
 import { IconButton } from './ui/button'
-function Picker({ store, close }: { store: Store; close: () => void }) {
+function Picker({ store, close }: { store: ComposerStore; close: () => void }) {
   const s = store.session,
     pool = store.pool,
     names = memberNames(s)
@@ -131,12 +132,6 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
       }}
     >
       <div className="team-picker">
-        <div className="pick-head">
-          <strong>Session models</strong>
-          <button disabled={!names.length} onClick={() => store.choose([])}>
-            Clear
-          </button>
-        </div>
         <label className="pick-filter">
           <Search className="icon" size={16} />
           <input
@@ -155,9 +150,14 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
           {!ready.length && !setup.length && <p className="pick-empty">No matching models</p>}
         </div>
         <div className="pick-foot">
-          <button onClick={() => store.navigate('integrations')}>
-            <Plug size={16} />
-            Integrations
+          {!store.signedOut && (
+            <button onClick={() => store.navigate('integrations', undefined, 'Models')}>
+              <Plug size={16} />
+              Integrations
+            </button>
+          )}
+          <button data-pick="clear" disabled={!names.length} onClick={() => store.choose([])}>
+            Clear
           </button>
           <button data-pick="done" onClick={close}>
             Done
@@ -167,7 +167,7 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
     </div>
   )
 }
-// The slash command list, shared by the session composer and the start screen.
+// The slash command list.
 export function CommandList({
   items,
   index,
@@ -209,7 +209,7 @@ export function CommandList({
 export function useCapsule(input: RefObject<HTMLTextAreaElement | null>, content: string, tall = false) {
   useLayoutEffect(() => {
     const el = input.current
-    const box = el?.closest<HTMLElement>('.writebox, .idea-box')
+    const box = el?.closest<HTMLElement>('.writebox')
     if (!el || !box) return
     const fit = () => {
       delete box.dataset.tall
@@ -233,7 +233,8 @@ export function insertCommand(text: string, slash: Range, name: string) {
   const value = text.slice(0, slash.start) + '/' + name + ' ' + text.slice(slash.end).replace(/^\s*/, '')
   return { value, caret: slash.start + name.length + 2 }
 }
-export function Composer({ store }: { store: Store }) {
+// The message box, used in a session and on the homepage. `prompt` replaces its placeholder.
+export function Composer({ store, prompt }: { store: ComposerStore; prompt?: string }) {
   const s = store.session,
     pool = store.pool,
     input = useRef<HTMLTextAreaElement>(null)
@@ -284,6 +285,7 @@ export function Composer({ store }: { store: Store }) {
   }, [menuOpen, store.picker !== null, store.right, s.team.length > 0, s.messages.length > 0])
   const quote = s.messages.find((m) => s.quoteId === m.id)
   const view = accessOf(s) === 'view'
+  const phone = matchMedia('(max-width:600px)').matches
   const close = () => {
     store.picker = null
     store.pendingMention = undefined
@@ -363,9 +365,7 @@ export function Composer({ store }: { store: Store }) {
                 >
                   {a ? <Avatar family={a.family} /> : <UsersRound size={18} />}
                   <strong>@{item.handle}</strong>
-                  <span className="truncate">
-                    {a ? a.name : 'Session models'}
-                  </span>
+                  <span className="truncate">{a ? a.name : 'Session models'}</span>
                 </button>
               )
             })
@@ -429,9 +429,10 @@ export function Composer({ store }: { store: Store }) {
           placeholder={
             view
               ? 'You can view this session'
-              : 'Message ' +
-                (s.team.length === 1 ? s.team[0].handle : 'Tandem') +
-                (matchMedia('(max-width:600px)').matches ? '' : ', or / to choose how…')
+              : (!phone && prompt) ||
+                'Message ' +
+                  (s.team.length === 1 ? s.team[0].handle : 'Tandem') +
+                  (phone ? '' : ', or / to choose how…')
           }
           maxLength={25000}
           value={s.input}

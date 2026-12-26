@@ -142,11 +142,10 @@ function App({ store }: { store: Store }) {
       title: () => store.pageTitle + ' · Tandem',
       home: () => store.show(null),
       open: store.openRoute,
-      defaults: () => ({ families: [...new Set(store.pool.team.map((agent) => agent.family))] }),
-      begin: store.create,
+      store,
     })
     const pending = takeIdea(sessionStorage)
-    if (pending) store.create(pending.text, pending.mode)
+    if (pending) store.create(pending.text, pending.mode, pending)
     const narrow = matchMedia('(max-width:1080px)'),
       small = matchMedia('(max-width:820px)')
     narrow.onchange = () => {
@@ -365,7 +364,6 @@ function SignedOut({ token }: { token: string | null }) {
   const [resetToken, setResetToken] = useState(token)
   useLayoutEffect(() => {
     return mountWelcome({
-      signedOut: true,
       title: () => 'Sign in · Tandem',
       home: () => {
         setResetToken(null)

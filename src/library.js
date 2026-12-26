@@ -16,10 +16,18 @@ import { role, roles } from './workspace.js'
 
 // A new workspace starts with a small team and no jobs. A role is chosen later.
 const starters = [
-  ['GPT', 'openai/gpt-oss-120b'],
-  ['DeepSeek', 'deepseek/deepseek-v3.2'],
-  ['Mistral', 'mistralai/mistral-large-3'],
+  ['GPT', 'openai/gpt-oss-120b', 'GPT-OSS 120B'],
+  ['DeepSeek', 'deepseek/deepseek-v3.2', 'DeepSeek V3.2'],
+  ['Mistral', 'mistralai/mistral-large-3', 'Mistral Large 3'],
 ]
+// Shown on the homepage before sign-in, when the live model list can't be read yet.
+export const starterTeam = starters.map(([handle, modelId, name]) => ({
+  handle,
+  family: handle,
+  accountId: builtin.id,
+  modelId,
+  name,
+}))
 const blank = { name: '', task: '' }
 const unasked = { GPT: 'Product strategist', DeepSeek: 'Critic', Mistral: 'Editor' }
 function clearUnasked(bag) {

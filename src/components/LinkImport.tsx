@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { LoaderCircle } from 'lucide-react'
+import { Github, LoaderCircle } from 'lucide-react'
 import { readAttachment } from '../../core/attachments.ts'
 import type { Attachment } from '../../core/types.ts'
 import { encodeImage } from '../images.ts'
@@ -24,9 +24,41 @@ export function DriveLogo() {
   )
 }
 
-type Props = { add: (item: Attachment, data?: string) => void; done: () => void }
+// Sites whose files can be attached by link. `id` is also the server route.
+export const linkTools = [
+  {
+    id: 'drive',
+    name: 'Google Drive',
+    logo: <DriveLogo />,
+    hint: 'Shared files',
+    about: 'Attach Docs, Sheets, text files and images shared by link.',
+    help: 'Docs, Sheets, text and images accessible by link.',
+    placeholder: 'Shared file link',
+    home: {
+      label: 'Open Drive',
+      url: 'https://drive.google.com/drive/my-drive',
+    },
+  },
+  {
+    id: 'github',
+    name: 'GitHub',
+    logo: <Github aria-hidden="true" />,
+    hint: 'Public files',
+    about: 'Attach a file, or a repository’s README, from any public repository.',
+    help: 'One file, or a repository for its README. Public repositories only.',
+    placeholder: 'File or repository link',
+    home: { label: 'Open GitHub', url: 'https://github.com' },
+  },
+] as const
+export type LinkTool = (typeof linkTools)[number]
 
-export function DriveImport({ add, done }: Props) {
+type Props = {
+  tool: LinkTool
+  add: (item: Attachment, data?: string) => void
+  done: () => void
+}
+
+export function LinkImport({ tool, add, done }: Props) {
   const task = useRef<AbortController | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -40,7 +72,7 @@ export function DriveImport({ add, done }: Props) {
     setBusy(true)
     setError('')
     try {
-      const response = await request('drive', { url }, controller.signal)
+      const response = await request(tool.id, { url }, controller.signal)
       const name = decodeURIComponent(response.headers.get('X-File-Name') || '')
       const file = new File([await response.blob()], name, {
         type: response.headers.get('X-File-Type') || '',
@@ -57,12 +89,12 @@ export function DriveImport({ add, done }: Props) {
     }
   }
   return (
-    <form className="drive-import" onSubmit={attach}>
+    <form className="link-import" onSubmit={attach}>
       <input
         name="url"
         type="url"
-        aria-label="Google Drive file link"
-        placeholder="Shared file link"
+        aria-label={tool.name + ' link'}
+        placeholder={tool.placeholder}
         autoComplete="off"
         maxLength={2048}
         required
@@ -83,9 +115,9 @@ export function DriveImport({ add, done }: Props) {
         <p role="alert">{error}</p>
       ) : (
         <p>
-          Docs, Sheets, text and images accessible by link.{' '}
-          <a href="https://drive.google.com/drive/my-drive" target="_blank" rel="noreferrer">
-            Open Drive ↗
+          {tool.help}{' '}
+          <a href={tool.home.url} target="_blank" rel="noreferrer">
+            {tool.home.label} ↗
           </a>
         </p>
       )}

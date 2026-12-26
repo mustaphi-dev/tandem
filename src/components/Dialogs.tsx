@@ -77,7 +77,7 @@ export function Dialogs({ store }: { store: Store }) {
         if (!jobs[who])
           return (
             <div className="modal-body">
-              <Button variant="outline" onClick={() => store.navigate('integrations')}>
+              <Button variant="outline" onClick={() => store.navigate('integrations', undefined, 'Models')}>
                 Integrations
               </Button>
             </div>

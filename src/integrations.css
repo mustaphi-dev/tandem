@@ -68,12 +68,77 @@
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
+.tool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  gap: 12px;
+  margin-top: 24px;
+}
+.tool-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+}
+.tool-card > div {
+  flex: 1;
+  min-width: 0;
+}
+.tool-card h2 {
+  font-size: var(--text-ui);
+  font-weight: 500;
+}
+.tool-card p,
+.tool-note {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.tool-note {
+  margin-top: 16px;
+}
+.tool-logo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+}
+#workspace .tool-logo svg {
+  width: 20px;
+  height: 20px;
+}
+/* The pages inside Models. Quieter than the Tools and Models tabs above them. */
+.hub-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 16px 0 0 -4px;
+}
+.hub-filter button {
+  height: 32px;
+  gap: 6px;
+  padding: 0 12px;
+  color: var(--muted);
+}
+.hub-filter button[aria-pressed='true'] {
+  background: var(--active);
+  color: var(--ink);
+}
+.hub-filter span {
+  color: var(--muted);
+  font-weight: 400;
+}
 .hub-tools {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 24px 0 16px;
+  margin: 16px 0;
 }
 .model-search,
 .catalog-source,

@@ -178,7 +178,7 @@
 }
 /* iOS zooms the page when a focused field is under 16px. */
 @media (pointer: coarse) {
-  #workspace :is(input, textarea, select),
+  :is(#workspace, #welcome) :is(input, textarea, select),
   :is(.dialog, dialog) :is(input, textarea, select) {
     font-size: 1rem;
   }
