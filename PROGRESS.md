@@ -788,3 +788,10 @@ Format:
 - Not verified: Safari, Firefox, a real phone, a screen reader.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-26 19:03 UTC | builder | issue #124 | done
+- Did: deployed 03a86a0 to production at the owner's request (deployment 98bityqb6p, CI green, no migrations). Then rebuilt the import window as one box for text, a link or a file, and removed the provider-specific wording. Chat links from any site lead to a copy-and-paste step. Chat pages are never fetched, because OpenAI's and Anthropic's terms forbid automated extraction.
+- Verified (command and result): test files run in two halves: 495 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome import checks passed at 1280 and 375 px, with no request to outside sites.
+- Not verified: text copied from a real ChatGPT, Claude or other chat page; Safari, Firefox, a real phone.
+- Next: review. The import change is on preview only.
+- Problems seen (for the improver): none.

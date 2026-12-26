@@ -268,7 +268,6 @@ input[type='checkbox']:focus-visible {
 /* A row of mutually exclusive choices. One look for every segmented control. */
 .panel-tabs,
 .view-switch,
-.import-tabs,
 .text-sizes,
 .share-roles {
   display: flex;
@@ -277,7 +276,7 @@ input[type='checkbox']:focus-visible {
   border-radius: 10px;
   background: var(--hover);
 }
-:is(.panel-tabs, .view-switch, .import-tabs, .text-sizes, .share-roles) button {
+:is(.panel-tabs, .view-switch, .text-sizes, .share-roles) button {
   flex: 1;
   height: 30px;
   padding: 0 12px;
@@ -286,12 +285,12 @@ input[type='checkbox']:focus-visible {
   color: var(--muted);
   border-radius: 7px;
 }
-:is(.panel-tabs, .view-switch, .import-tabs, .text-sizes, .share-roles)
+:is(.panel-tabs, .view-switch, .text-sizes, .share-roles)
   button:hover:not(:disabled, [aria-selected='true'], [aria-pressed='true']) {
   background: transparent;
   color: var(--ink);
 }
-:is(.panel-tabs, .view-switch, .import-tabs, .text-sizes, .share-roles)
+:is(.panel-tabs, .view-switch, .text-sizes, .share-roles)
   button:is([aria-selected='true'], [aria-pressed='true']) {
   background: var(--segment, var(--raised));
   color: var(--ink);

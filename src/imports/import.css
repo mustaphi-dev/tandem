@@ -5,48 +5,31 @@
 .importer .modal-body {
   padding-bottom: 20px;
 }
-:is(.importer .labels, .export-guides, .source-summary, .review-tools, .review-by, #pages, .import-private) {
+:is(.source-summary, .review-tools, .review-by, #pages) {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.importer .labels {
-  justify-content: space-between;
-}
-.importer .labels a,
-.export-guides a {
-  color: var(--link);
-  font-size: var(--text-sm);
-  text-decoration: none;
-}
-.importer a:hover {
-  text-decoration: underline;
-}
 .importer .support,
-.importer .import-private,
 .import-status,
-.export-guides {
+#import-help {
   color: var(--muted);
   font-size: var(--text-sm);
   line-height: 1.5;
-}
-.source-content .support {
-  margin-top: 12px;
 }
 #import-text {
   min-height: 160px;
   max-height: 40dvh;
 }
 .importer .drop {
-  flex-direction: column;
-  gap: 4px;
+  justify-content: flex-start;
+  gap: 10px;
   width: 100%;
-  padding: 32px 16px;
+  min-height: 48px;
+  padding: 0 14px;
   border: 1px dashed var(--stroke-strong);
   border-radius: var(--radius-lg);
-  background: var(--bg);
-  white-space: normal;
-  overflow-wrap: anywhere;
+  font-weight: 500;
 }
 .importer .drop:hover,
 .importer .drop.over {
@@ -55,34 +38,14 @@
 .importer .drop.over {
   border-color: var(--accent);
 }
-.drop > span {
-  margin-bottom: 6px;
+.drop svg {
   color: var(--muted);
 }
-.drop strong {
-  max-width: 100%;
-  font-weight: 500;
-}
 .drop small {
+  margin-left: auto;
   color: var(--muted);
   font-size: var(--text-sm);
   font-weight: 400;
-}
-.export-guides {
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  margin-top: 8px;
-}
-.export-guides a {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.import-private {
-  align-items: flex-start;
-}
-.import-private svg {
-  margin-top: 2px;
 }
 .import-status {
   margin-right: auto;
@@ -94,29 +57,13 @@
   color: var(--danger);
   font-size: var(--text-sm);
 }
-.share-instructions {
-  margin-top: 16px;
-}
-.share-instructions ol {
-  display: grid;
-  gap: 14px;
-  margin: 12px 0 0;
-  padding-left: 1.5em;
-}
-.share-instructions li::marker {
-  color: var(--muted);
-}
-.share-instructions a.bordered {
+.open-chat {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  vertical-align: middle;
   border-radius: var(--radius-md);
   font-weight: 500;
   text-decoration: none;
-}
-.share-instructions a.bordered:hover {
-  background: var(--hover);
 }
 .importer .source-summary {
   padding: 10px 14px;
@@ -217,6 +164,9 @@
   color: var(--warn-text);
 }
 @media (max-width: 600px) {
+  .drop small {
+    display: none;
+  }
   .destination {
     grid-template-columns: 1fr;
   }

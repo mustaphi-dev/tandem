@@ -1,15 +1,12 @@
 import {esc} from '../markup.js';
 import {compact} from '../workspace.js';
-import {linkInfo,shareGuide} from './sources.js';
+import {isLink,linkInfo} from './sources.js';
 import {markDuplicates,reviewRows,selectedStats,suggestedTitle,maxMessages,maxCharacters} from './session.js';
 
-const tabs=[['paste','ClipboardPaste','Paste'],['file','FileText','File'],['link','Link2','Link']];
 const countLabel=n=>n.toLocaleString('en-GB')+(n===1?' message':' messages');
 const prettyTime=t=>new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
-const sizeLabel=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 
 const fileTypes='.md,.markdown,.txt,.json,.zip';
-const fileNote='Direct file links contact the file host.';
 
 export function openImporter({icon,active,available=active.team,preferNew,commit}){
   const roles=['You',...available.map(m=>m.handle)];
@@ -20,7 +17,7 @@ export function openImporter({icon,active,available=active.team,preferNew,commit
   const $=selector=>dialog.querySelector(selector);
   const field=(label,id,options,selected)=>`<label>${label}<span class="select">
     <select id="${id}">${options.map(([key,value])=>`<option value="${esc(key)}" ${selected===key?'selected':''}>${esc(value)}</option>`).join('')}</select>${icon('ChevronDown',16)}</span></label>`;
-  let tab='paste',stage='source',paste='',file=null,url='',sharedText='',worker=null;
+  let stage='source',paste='',file=null,link=null,worker=null;
   let choices=[],query='',rows=[],chat=null,source={},newSession=preferNew,title='',page=0,excluded=0;
   const perPage=24;
   const close=()=>dialog.close();
@@ -53,104 +50,66 @@ export function openImporter({icon,active,available=active.team,preferNew,commit
     $('.modal-body').scrollTop=0;
   }
   function sourceView(){
-    stopWorker();stage='source';choices=[];excluded=0;query='';rows=[];chat=null;source={};
-    const body=tab==='paste'?`<div class="labels"><label for="import-text">Conversation or single reply</label>
-      </div>
-      <textarea id="import-text" aria-label="Conversation or single reply" rows="7" placeholder="Paste a reply or a whole conversation…">${esc(paste)}</textarea>`:
-      tab==='file'?`<input type="file" id="upload-chat" accept="${fileTypes}" hidden>
-      <button type="button" class="drop" id="choose-file"></button>
-      <p class="support">Up to 64 MB of text. Only conversations are read from ZIP exports.</p>
-      <div class="export-guides"><span>Export guides</span>
-        <a href="https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data" target="_blank" rel="noreferrer">ChatGPT ${icon('ExternalLink',13)}</a>
-        <a href="https://support.claude.com/en/articles/9450526-export-your-claude-data" target="_blank" rel="noreferrer">Claude ${icon('ExternalLink',13)}</a>
-      </div>`:
-      `<label>Shared chat or direct file link<input id="import-url" type="url" placeholder="https://…" value="${esc(url)}" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-      <div class="share-instructions" id="share-box" hidden></div>
-      <p id="url-guide" class="support">Use a direct link to a text, Markdown or JSON file. For a ChatGPT or Claude share link, you copy and paste the messages.</p>`;
-    render('Import conversation',`<div class="import-tabs" role="group" aria-label="Import method">${tabs.map(([id,ic,label])=>`<button type="button" aria-pressed="${tab===id}" data-tab="${id}">${icon(ic,17)}${label}</button>`).join('')}</div>
-      <div class="source-content">${body}</div>
-      <div class="import-private">${icon('Info',15)}<span>${tab==='link'?fileNote:'Selected messages are saved to your workspace.'}</span></div>`,
-      'Review messages',null,read);
-    for(const button of dialog.querySelectorAll('[data-tab]')){
-      button.onclick=()=>{if(tab!==button.dataset.tab){tab=button.dataset.tab;sourceView();$('[data-tab="'+tab+'"]').focus();}};
-    }
-    if(tab==='paste'){
-      const text=$('#import-text');
-      text.oninput=()=>{paste=text.value;fail('');};
-    }else if(tab==='file'){
-      const upload=$('#upload-chat'),zone=$('#choose-file');
-      const showFile=()=>{
-        zone.innerHTML=file?`<span>${icon('FileText',23)}</span><strong>${esc(file.name)}</strong><small>${sizeLabel(file.size)} · Choose another file</small>`:
-          `<span>${icon('FileInput',23)}</span><strong>Choose a file or drop it here</strong><small>Markdown, TXT, JSON or ZIP</small>`;
-      };
-      showFile();
-      zone.onclick=()=>upload.click();
-      upload.onchange=()=>{if(upload.files[0]){file=upload.files[0];showFile();fail('');}};
-      zone.ondragover=e=>{e.preventDefault();zone.classList.add('over');};
-      zone.ondragleave=()=>zone.classList.remove('over');
-      zone.ondrop=e=>{
-        e.preventDefault();zone.classList.remove('over');
-        if(e.dataTransfer.files.length!==1){fail('Drop one conversation file at a time.');return;}
-        file=e.dataTransfer.files[0];showFile();fail('');
-      };
-    }else{
-      $('#import-url').oninput=e=>{
-        if(url!==e.target.value.trim())sharedText='';
-        url=e.target.value.trim();showLink();fail('');
-      };
-      showLink();
-    }
-  }
-  function showLink(){
-    let info;
-    try{info=linkInfo(url);}catch{}
-    const box=$('#share-box'),shared=info?.kind==='share',note=$('.import-private span');
-    const guide=shared&&shareGuide(info,sharedText);
-    box.hidden=!shared;$('#url-guide').hidden=shared;
-    $('#import-submit').disabled=shared&&!guide.ready;
-    if(!shared){box.innerHTML='';note.textContent=fileNote;return;}
-    note.textContent=guide.privacy;
-    box.innerHTML=`<p id="share-lead">${esc(guide.lead)}</p>
-      <ol>
-        <li><a class="bordered" href="${esc(info.url)}" target="_blank" rel="noopener noreferrer">Open the shared chat${icon('ExternalLink',14)}<span class="sr-only"> (opens in a new tab)</span></a></li>
-        <li>Select and copy the messages</li>
-        <li><label for="shared-text">Paste them here</label><textarea id="shared-text" rows="5" aria-describedby="share-lead">${esc(sharedText)}</textarea></li>
-      </ol>`;
-    $('#shared-text').oninput=e=>{
-      sharedText=e.target.value;fail('');
-      $('#import-submit').disabled=!shareGuide(info,sharedText).ready;
+    stopWorker();stage='source';choices=[];excluded=0;query='';rows=[];chat=null;source={};file=null;
+    // A chat link can't be read, so the same box then asks for the messages.
+    render('Import conversation',`${link?`<p id="import-help">Tandem can’t read chat links. Open the chat, select all and copy, then paste it here.</p>
+      <a class="bordered open-chat" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">Open chat${icon('ExternalLink',14)}<span class="sr-only"> (opens in a new tab)</span></a>`:''}
+      <textarea id="import-text" rows="8" aria-label="${link?'Copied messages':'Conversation or link'}" ${link?'aria-describedby="import-help"':''}
+        placeholder="${link?'Paste the messages':'Paste a conversation or a link'}">${esc(paste)}</textarea>
+      ${link?'':`<input type="file" id="upload-chat" accept="${fileTypes}" hidden>
+      <button type="button" class="drop" id="choose-file">${icon('FileText',18)}<span>Choose a file or drop it here</span><small>Markdown, TXT, JSON or ZIP</small></button>`}`,
+      'Continue',link&&(()=>{link=null;paste='';sourceView();}),read);
+    const text=$('#import-text'),submit=$('#import-submit');
+    submit.disabled=!paste.trim();
+    text.oninput=e=>{
+      paste=text.value;submit.disabled=!paste.trim();fail('');
+      if(!link&&e.inputType==='insertFromPaste'&&isLink(paste))openLink();
     };
+    text.focus({preventScroll:true});
+    const zone=$('#choose-file');
+    if(!zone)return;
+    const upload=$('#upload-chat');
+    const take=files=>{
+      if(files.length>1){fail('Drop one conversation file at a time.');return;}
+      if(files[0]){file=files[0];read();}
+    };
+    zone.onclick=()=>upload.click();
+    upload.onchange=()=>{take(upload.files);upload.value='';};
+    zone.ondragover=e=>{e.preventDefault();zone.classList.add('over');};
+    zone.ondragleave=()=>zone.classList.remove('over');
+    zone.ondrop=e=>{e.preventDefault();zone.classList.remove('over');take(e.dataTransfer.files);};
+  }
+  // True when the pasted link is a chat to copy from, not a file to read.
+  function openLink(){
+    try{
+      const info=linkInfo(paste);
+      if(info.kind!=='chat')return false;
+      link=info;paste='';sourceView();
+      return true;
+    }catch(error){fail(error.message);return true;}
   }
   function busy(state){
     const button=$('#import-submit');
     if(!button)return;
     for(const input of dialog.querySelectorAll('.modal-body :is(input,textarea,button,select)'))input.disabled=state;
-    button.disabled=state;button.textContent=state?'Reading…':'Review messages';
+    button.disabled=state;button.textContent=state?'Reading…':'Continue';
+    if(!state)button.disabled=!paste.trim();
   }
   function read(){
     let request;
     try{
-      if(tab==='paste'&&/^https?:\/\/\S+$/i.test(paste.trim())){
-        tab='link';url=paste.trim();paste='';sourceView();($('#shared-text')||$('#import-url')).focus();return;
-      }
-      if(tab==='link'){
-        const info=linkInfo(url);
-        if(info.kind==='share'){
-          const guide=shareGuide(info,sharedText);
-          if(!guide.ready)return;
-          source={kind:'share',label:guide.name+' shared chat',url:info.url};
-          request={type:'paste',text:sharedText};
-        }else{
-          source={kind:'link',label:info.host};
-          request={type:'link',url:info.url};
-        }
-      }else if(tab==='file'){
-        if(!file)throw new Error('Choose a conversation file first.');
+      if(file){
         source={kind:'file',label:compact(file.name,95)};
         request={type:'file',file};
+        file=null;
+      }else if(isLink(paste)){
+        if(link){fail('Paste the messages, not the link.');return;}
+        if(openLink())return;
+        const info=linkInfo(paste);
+        source={kind:'link',label:info.host};
+        request={type:'link',url:info.url};
       }else{
-        if(!paste.trim())throw new Error('Paste a conversation or reply.');
-        source={kind:'paste',label:'Pasted text'};
+        source=link?{kind:'share',label:link.host}:{kind:'paste',label:'Pasted text'};
         request={type:'paste',text:paste};
       }
       fail('');busy(true);
@@ -163,7 +122,7 @@ export function openImporter({icon,active,available=active.team,preferNew,commit
         if(data.choices){choices=data.choices;chooseChat();return;}
         if(data.chat){
           chat=data.chat;
-          const fallback=source.kind==='share'?linkInfo(source.url).provider:'Assistant';
+          const fallback=link?.provider||'Assistant';
           rows=reviewRows(chat,fallback);
           title=suggestedTitle(chat);
           newSession=preferNew||rows.length>1;
@@ -212,7 +171,7 @@ export function openImporter({icon,active,available=active.team,preferNew,commit
     if(chat.skipped)notes.push('Skipped '+chat.skipped+' non-chat or empty records.');
     if(excluded)notes.push('Skipped '+excluded+' empty or unreadable conversations.');
     const missing=chat.messages.filter(m=>!m.author).length;
-    const bulkSpeaker=missing>1&&source.kind!=='share'
+    const bulkSpeaker=missing>1&&!link?.provider
       ?field('Unlabelled replies','bulk-speaker',['Assistant',...roles].map(name=>[name,name]),'Assistant'):'';
     const destinations=[['new','New session'],['append','Add to '+compact(active.title,36)]];
     render('Review import',`<div class="source-summary">${icon('FileText',17)}
@@ -270,7 +229,7 @@ export function openImporter({icon,active,available=active.team,preferNew,commit
       return `<article data-index="${n}" class="review-turn ${row.chosen?'':'omitted'}">
         <div class="review-by">
           <input type="checkbox" ${rows.length===1&&!row.duplicate&&row.chosen?'hidden':''} aria-label="Include message ${n+1}" ${row.chosen?'checked':''}>
-          ${!chat.messages[n].author&&source.kind!=='share'&&rows.length===1?'<label for="speaker-1">Who wrote this?</label>':''}
+          ${!chat.messages[n].author&&!link?.provider&&rows.length===1?'<label for="speaker-1">Who wrote this?</label>':''}
           <span class="select"><select id="speaker-${n+1}" aria-label="Speaker for message ${n+1}">
             ${speakers.map(w=>`<option ${row.author===w?'selected':''}>${esc(w)}</option>`).join('')}
           </select>${icon('ChevronDown',14)}</span>

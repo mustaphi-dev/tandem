@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateRawSync, crc32 } from 'node:zlib'
 import { parseTranscript } from '../src/imports/parse.ts'
-import { linkInfo, readSource, readLink, shareGuide } from '../src/imports/sources.js'
+import { isLink, linkInfo, readSource, readLink } from '../src/imports/sources.js'
 import {
   makeSession,
   reviewRows,
@@ -201,22 +201,26 @@ test('Transcript JSON round trip preserves dates, turns and simulation provenanc
   assert.ok(thread.messages[1].simulated)
   assert.equal(thread.messages[0].time, original.messages[0].time)
 })
-test('Consumer links are never fetched automatically and private chat URLs are rejected', async () => {
-  const link = 'https://chatgpt.com/share/abcdef-123456?unused=yes'
-  assert.equal(linkInfo(link).url, 'https://chatgpt.com/share/abcdef-123456')
-  assert.equal(linkInfo('https://claude.ai/share/01234567-abcd').provider, 'Claude')
-  let requested = false
-  await assert.rejects(
-    () =>
-      readLink(link, () => {
-        requested = true
-      }),
-    /Open the shared/,
-  )
-  assert.equal(requested, false)
+test('Chat pages on any site are never fetched, and unsafe links are rejected', async () => {
+  for (const [link, provider] of [
+    ['https://chatgpt.com/share/abcdef-123456', 'GPT'],
+    ['https://claude.ai/chat/abc', 'Claude'],
+    ['https://gemini.google.com/share/abc', 'Gemini'],
+    ['https://www.kimi.com/share/abc', 'Kimi'],
+    ['https://chat.example.com/s/abc', ''],
+  ]) {
+    assert.deepEqual([linkInfo(link).kind, linkInfo(link).provider], ['chat', provider])
+    let requested = false
+    await assert.rejects(
+      () =>
+        readLink(link, () => {
+          requested = true
+        }),
+      /Open the chat/,
+    )
+    assert.equal(requested, false)
+  }
   for (const bad of [
-    'https://chatgpt.com/c/abc',
-    'https://claude.ai/chat/abc',
     'http://a.com/file.txt',
     'javascript:alert(1)',
     'https://127.0.0.1/file.md',
@@ -225,29 +229,16 @@ test('Consumer links are never fetched automatically and private chat URLs are r
     assert.throws(() => linkInfo(bad))
   }
 })
-test('Share links are classified per provider and ask for a copy and paste', () => {
-  for (const [link, provider, name] of [
-    ['https://chatgpt.com/share/abcdef-123456', 'GPT', 'ChatGPT'],
-    ['https://chat.openai.com/share/abcdef-123456', 'GPT', 'ChatGPT'],
-    ['https://claude.ai/share/01234567-abcd-4ef0-9876-0123456789ab', 'Claude', 'Claude'],
-  ]) {
-    const info = linkInfo(link)
-    assert.equal(info.kind, 'share')
-    assert.equal(info.provider, provider)
-    const guide = shareGuide(info)
-    assert.equal(guide.name, name)
-    assert.equal(guide.lead, `${name} doesn't let other apps read shared chats, so copy the messages yourself.`)
-    assert.equal(guide.privacy, "Tandem doesn't open this link. Selected messages are saved to your workspace.")
-  }
-  assert.equal(shareGuide({ provider: 'Gemini' }).name, 'Gemini')
-  assert.doesNotMatch(shareGuide({ provider: 'Gemini' }).lead, /undefined/)
+test('Only a lone link counts as a link', () => {
+  assert.ok(isLink(' https://claude.ai/share/x\n'))
+  for (const text of ['', 'User: hi', 'See https://claude.ai/share/x', 'https://a.org/x and more'])
+    assert.ok(!isLink(text))
 })
-test('Review stays disabled until share messages are pasted', () => {
-  const info = linkInfo('https://claude.ai/share/01234567-abcd')
-  for (const text of [undefined, '', '  \n ', 'https://claude.ai/share/01234567-abcd', ' https://x.org/a '])
-    assert.equal(shareGuide(info, text).ready, false, JSON.stringify(text))
-  assert.equal(shareGuide(info, 'User: hi\nClaude: hello').ready, true)
-  assert.equal(shareGuide(info, 'See https://claude.ai/share/x for more').ready, true)
+test('A copied page can say "responded"', () => {
+  assert.deepEqual(pairs(one('You said: Hi\nClaude responded:\nHello')), [
+    ['You', 'Hi'],
+    ['Claude', 'Hello'],
+  ])
 })
 test('Explicit raw file downloads omit cookies, reject redirects and validate content', async () => {
   const link = 'https://files.example.org/shared.md'
