@@ -28,6 +28,11 @@ async function setup() {
   return { db, token, read }
 }
 
+const tags = async (db) => {
+  const [rows] = await db.atomic([sql`select tag from tandem.versions order by number`])
+  return rows.map((row) => row.tag)
+}
+
 for (const [name, text] of Object.entries(bad)) {
   test(`an owner turn holding a ${name} is saved with U+FFFD`, async () => {
     const { db, token, read } = await setup()
@@ -47,7 +52,7 @@ for (const [name, text] of Object.entries(bad)) {
 
   test(`a version holding a ${name} is saved with U+FFFD`, async () => {
     const { db, token, read } = await setup()
-    const version = { number: 1, tag: 'Draft', time: 5, text }
+    const version = { number: 1, tag: text, time: 5, text }
     assert.ok(
       await writeRecord(db, 'ada', 's1', {
         revision: token,
@@ -56,15 +61,18 @@ for (const [name, text] of Object.entries(bad)) {
         versions: [version],
       }),
     )
-    assert.deepEqual(await read('versions'), [{ ...version, text: 'a\ufffdb' }])
+    assert.deepEqual(await read('versions'), [{ ...version, tag: 'a\ufffdb', text: 'a\ufffdb' }])
+    assert.deepEqual(await tags(db), ['a\ufffdb'])
   })
 
   test(`an editor's draft version holding a ${name} is saved with U+FFFD`, async () => {
     const { db, read } = await setup()
     await join(db, 'bea', 'Bea', await invite(db, 'ada', 's1', 'Ada'))
-    const version = { number: 1, tag: 'Draft', time: 5, text }
+    // The tag column is bound on its own here, so it needs the same cleaning as the body (#120).
+    const version = { number: 1, tag: text, time: 5, text }
     assert.equal(await saveDraft(db, 'ada', 's1', 'bea', { versions: [version] }), 'saved')
-    assert.deepEqual(await read('versions'), [{ ...version, text: 'a\ufffdb' }])
+    assert.deepEqual(await read('versions'), [{ ...version, tag: 'a\ufffdb', text: 'a\ufffdb' }])
+    assert.deepEqual(await tags(db), ['a\ufffdb'])
   })
 
   test(`a guest turn holding a ${name} is saved with U+FFFD`, async () => {
@@ -130,6 +138,19 @@ for (const [name, text] of Object.entries(bad)) {
     assert.equal((await joined.json()).name, 'a\ufffdb')
     const view = await (await call(bea, 'GET', 'shared/ada/s1')).json()
     assert.deepEqual(view.members, [{ id: 'bea', name: 'a\ufffdb', role: 'edit' }])
+  })
+
+  test(`a guest draft save with a version tag holding a ${name} returns 200 (#120)`, async () => {
+    const { db, read } = await setup()
+    const ada = { db, owner: 'ada', display: 'Ada', secret: '' }
+    const bea = { db, owner: 'bea', display: 'Bea', secret: '' }
+    const { token } = await (await call(ada, 'POST', 'sessions/s1/invite', { name: 'Bea' })).json()
+    assert.equal((await call(bea, 'POST', 'join', { token })).status, 200)
+    const version = { number: 1, tag: text, time: 5, text: 'v1' }
+    const saved = await call(bea, 'POST', 'shared/ada/s1/draft', { versions: [version] })
+    assert.equal(saved.status, 200)
+    assert.deepEqual(await read('versions'), [{ ...version, tag: 'a\ufffdb' }])
+    assert.deepEqual(await tags(db), ['a\ufffdb'])
   })
 
   test(`an image id holding a ${name} is dropped, and the save still succeeds (#115)`, async () => {
