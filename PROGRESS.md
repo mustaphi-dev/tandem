@@ -714,7 +714,7 @@ Format:
 
 ## 2026-12-26 16:14 UTC | builder | issue #124 | done
 - Did: redesigned the signed-in workspace on one set of colour, type, radius and shadow tokens. Shared context is now a centred page. Sessions are grouped by date. Replaced five tests that matched the old dark-override text with `tests/contrast.test.mjs`; added `tests/session-groups.test.mjs`.
-- Verified (command and result): `npm test` files run in two halves: 480 pass, 0 fail; `npm run typecheck` exit 0; `npm run build` exit 0. Scripted Chrome checks (streaming, copy, reply, review, search keys, importer, delete, mobile drawer) passed with no page errors. No sideways scroll at 1440, 1280 or 375 px.
+- Verified (command and result): `npm test` files run in two halves: 482 pass, 0 fail; `npm run typecheck` exit 0; `npm run build` exit 0. Scripted Chrome checks (streaming, copy, reply, review, search keys, importer, delete, mobile drawer) passed with no page errors. No sideways scroll at 1440, 1280 or 375 px.
 - Not verified: Safari and Firefox, a real phone, a screen reader, real model replies, a deployed build, CI.
 - Next: review. #16 and #27 overlap and will need a rebase.
 - Problems seen (for the improver): five test files matched literal CSS text, so any restyle broke them while contrast was fine.
