@@ -9,6 +9,7 @@ import { ArrowDown, CornerDownRight, BookOpen } from 'lucide-react'
 import type { Source, Turn } from '../../core/types.ts'
 import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
+import { BrandMark } from './BrandMark'
 import { AttachmentList } from './Attachments'
 import { MessageMenu } from './MessageMenu'
 import { TurnRail } from './TurnRail'
@@ -283,8 +284,18 @@ export function Transcript({ store }: { store: Store }) {
         {!s.messages.length ? (
           <div className="intro">
             <h1>
-              <img src="/assets/mark.svg?v=3" alt="" />
-              <span>{greeting(store.db.name, new Date().getHours())}</span>
+              <span
+                className="hello-mark"
+                onPointerEnter={(e) => {
+                  const el = e.currentTarget
+                  el.classList.remove('hop')
+                  void el.offsetWidth
+                  el.classList.add('hop')
+                }}
+              >
+                <BrandMark />
+              </span>
+              <span>{greeting(store.db.name, new Date().getHours(), store.hello)}</span>
             </h1>
             {s.context.brief && !s.input && (
               <button

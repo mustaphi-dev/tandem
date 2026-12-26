@@ -80,11 +80,18 @@ test('blank sessions stay out of history until there is something to return to',
   }
 })
 test('welcome uses a first name when available and skips placeholders', () => {
-  assert.equal(greeting('Ada Okafor', 8), 'Good morning, Ada')
-  assert.equal(greeting('Renée Smith', 12), 'Good afternoon, Renée')
-  assert.equal(greeting('李', 19), 'Good evening, 李')
+  assert.equal(greeting('Ada Okafor', 8, 1), 'Good morning, Ada')
+  assert.equal(greeting('Renée Smith', 12, 1), 'Good afternoon, Renée')
+  assert.equal(greeting('李', 19, 1), 'Good evening, 李')
   for (const label of ['My workspace', 'Local workspace', '', 'a@b.test'])
     assert.equal(greeting(label, 13), 'What’s on your mind?')
+})
+test('the greeting changes from one session to the next, with or without a name', () => {
+  for (const name of ['Ada Okafor', ''])
+    for (let turn = 0; turn < 20; turn++) {
+      assert.notEqual(greeting(name, 9, turn), greeting(name, 9, turn + 1))
+      assert.doesNotMatch(greeting(name, 9, turn), /undefined|, [?]|,$/)
+    }
 })
 
 test('a missing team field never creates a default pair', () => {

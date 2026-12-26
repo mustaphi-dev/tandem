@@ -809,3 +809,10 @@ Format:
 - Not verified: Safari, Firefox, a real phone.
 - Next: review. On preview only.
 - Problems seen (for the improver): none.
+
+## 2026-12-26 19:28 UTC | builder | issue #124 | done
+- Did: owner feedback. The logo beside the greeting arrives on load and hops on hover. The greeting moves through eight lines, one per session opened, starting at a random one on load. On phones the logo sits above the greeting.
+- Verified (command and result): test files run in two halves: 497 pass, 0 fail; `npm run typecheck` exits 0. After the later phone-only style, the contrast and first-run tests (104 pass) and `npm run build` (exit 0) ran again. Chrome checks passed: hover before and after a refresh, eight different greetings in a row, no movement with reduced motion.
+- Not verified: Safari, Firefox, a real phone.
+- Next: review. On preview only.
+- Problems seen (for the improver): none.

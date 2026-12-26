@@ -91,6 +91,8 @@ export class Store {
   left = !compact()
   right = false
   expanded = false
+  // Which greeting an empty session shows. Random on load, then the next one each time a session opens.
+  hello = Math.floor(Math.random() * 1000)
   hosted: boolean
   page: 'workspace' | 'settings' | 'integrations' | 'accounts' = 'workspace'
   get directory() {
@@ -248,6 +250,7 @@ export class Store {
     this.refresh()
   }
   private selectSession(s: Session) {
+    this.hello++
     const switching = s.id !== this.db.active
     this.db.active = s.id
     sessionStorage.setItem('tandem.active', s.id)

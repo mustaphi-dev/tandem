@@ -1244,10 +1244,30 @@ button.note {
   line-height: 1.25;
   text-wrap: balance;
 }
-.intro h1 img {
+.hello-mark {
+  display: flex;
+  flex: none;
+}
+.hello-mark .brand-mark {
   width: 1.05em;
   height: 1.05em;
-  flex: none;
+  overflow: visible;
+}
+/* The three layers hop one after another. On load they arrive as on the homepage. */
+.hello-mark.hop use {
+  animation-name: hop;
+  animation-duration: 560ms;
+}
+@keyframes hop {
+  25% {
+    transform: translateY(1px) scale(1.07, 0.88);
+  }
+  55% {
+    transform: translate(1px, -7px) scale(0.96, 1.06);
+  }
+  80% {
+    transform: scale(1.03, 0.95);
+  }
 }
 .brief-start {
   margin-top: 12px;
@@ -1809,6 +1829,10 @@ dialog form {
   }
 }
 @media (max-width: 600px) {
+  /* A greeting that wraps would leave the logo alone at the edge. */
+  .intro h1 {
+    flex-direction: column;
+  }
   #topbar {
     padding-inline: 8px;
     gap: 4px;
