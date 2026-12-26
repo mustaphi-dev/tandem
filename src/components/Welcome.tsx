@@ -3,7 +3,7 @@ import { ArrowRight, Pause, Play } from 'lucide-react'
 import { commandChoices, commandRange, readCommand } from '../workspace.js'
 import type { Range } from '../models.ts'
 import { BrandMark } from './BrandMark'
-import { CommandList, insertCommand } from './Composer'
+import { CommandList, insertCommand, useCapsule } from './Composer'
 import { Workshop } from '../space/Workshop'
 import { modelMark } from '../marks.ts'
 
@@ -55,6 +55,7 @@ export function Welcome({
     () => matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
   const motion = !paused && !reduced
+  useCapsule(input, idea)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -144,7 +145,7 @@ export function Welcome({
               aria-autocomplete="list"
               aria-expanded={!!slash && !!choices.length}
               aria-activedescendant={slash && choices.length ? 'suggest-' + index : undefined}
-              rows={2}
+              rows={1}
               maxLength={25000}
               value={idea}
               onChange={(event) => {
@@ -206,7 +207,7 @@ export function Welcome({
               </span>
             )}
             <button className="start-session" type="submit">
-              Start session
+              <span>Start session</span>
               <ArrowRight size={17} aria-hidden />
             </button>
           </div>

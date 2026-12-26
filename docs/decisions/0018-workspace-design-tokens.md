@@ -11,7 +11,7 @@ Workspace styles held their own greys, purples and font sizes. Dark mode was abo
 
 The design-system skill asks for the type scale, palette, icon set and component library to be recorded in an ADR.
 
-The same change edits `src/session.ts`, which the ADR check lists as a risky path. That edit only adds `sessionGroups()`, which puts sidebar rows under date headings. It does not touch sign-in, server sessions, access or storage.
+The same change edits `src/session.ts`, which the ADR check lists as a risky path. That edit only adds `sessionGroups()`, which puts sidebar rows under date headings, and `readView()`, which reads the sidebar's display setting (closed sections and sort order) from this browser's `localStorage`. It does not touch sign-in, server sessions, access or storage.
 
 ## Options considered
 

@@ -1,4 +1,4 @@
-import { useState, useRef, useLayoutEffect, useEffect } from 'react'
+import { useState, useRef, useLayoutEffect, useEffect, type RefObject } from 'react'
 import { ArrowUp, Check, ChevronDown, Plug, Reply, Search, Square, UsersRound, X } from 'lucide-react'
 import type { Agent } from '../../core/types.ts'
 import {
@@ -133,11 +133,6 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
       <div className="team-picker">
         <div className="pick-head">
           <strong>Session models</strong>
-          {!!names.length && (
-            <span className="pick-count" aria-live="polite">
-              {names.length}
-            </span>
-          )}
           <button disabled={!names.length} onClick={() => store.choose([])}>
             Clear
           </button>
@@ -206,6 +201,33 @@ export function CommandList({
       ))}
     </div>
   )
+}
+/**
+ * One slim row until the text needs a second line, then a taller box with the controls underneath.
+ * It is measured in the slim shape every time, so deleting text brings the slim row back.
+ */
+export function useCapsule(input: RefObject<HTMLTextAreaElement | null>, content: string, tall = false) {
+  useLayoutEffect(() => {
+    const el = input.current
+    const box = el?.closest<HTMLElement>('.writebox, .idea-box')
+    if (!el || !box) return
+    const fit = () => {
+      delete box.dataset.tall
+      el.style.height = 'auto'
+      const wraps = !!el.value && el.scrollHeight > parseFloat(getComputedStyle(el).lineHeight) * 1.5
+      if (tall || wraps) box.dataset.tall = ''
+      el.style.height = el.value ? el.scrollHeight + 'px' : ''
+    }
+    fit()
+    let width = box.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (box.clientWidth === width) return
+      width = box.clientWidth
+      fit()
+    })
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [input, content, tall])
 }
 export function insertCommand(text: string, slash: Range, name: string) {
   const value = text.slice(0, slash.start) + '/' + name + ' ' + text.slice(slash.end).replace(/^\s*/, '')
@@ -310,11 +332,7 @@ export function Composer({ store }: { store: Store }) {
       input.current?.setSelectionRange(caret, caret)
     })
   }
-  useLayoutEffect(() => {
-    const el = input.current!
-    el.style.height = 'auto'
-    el.style.height = el.scrollHeight + 'px'
-  }, [s.input, store.right, store.left, store.directory])
+  useCapsule(input, s.input + label, !!quote || !!s.attachments?.length)
   useLayoutEffect(() => {
     document.getElementById('suggest-' + index)?.scrollIntoView({ block: 'nearest' })
   }, [index, range, slash])
@@ -411,9 +429,9 @@ export function Composer({ store }: { store: Store }) {
           placeholder={
             view
               ? 'You can view this session'
-              : s.team.length === 1
-                ? 'Message ' + s.team[0].handle + ', or / to choose how…'
-                : 'Message Tandem, or / to choose how…'
+              : 'Message ' +
+                (s.team.length === 1 ? s.team[0].handle : 'Tandem') +
+                (matchMedia('(max-width:600px)').matches ? '' : ', or / to choose how…')
           }
           maxLength={25000}
           value={s.input}

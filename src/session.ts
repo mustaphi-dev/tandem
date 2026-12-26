@@ -60,10 +60,26 @@ export function sessionGroups(sessions: Session[], now = Date.now()) {
   ]
   const groups = new Map<string, Session[]>()
   for (const s of sessions) {
-    const label = s.pinned ? 'Pinned' : since.find(([, start]) => s.updated >= start)?.[0] || 'Older'
+    const label = since.find(([, start]) => s.updated >= start)?.[0] || 'Older'
     groups.set(label, [...(groups.get(label) || []), s])
   }
   return [...groups]
+}
+/** How the sidebar lists sessions: closed sections and the order of Recents. */
+export const sorts = { updated: 'Last updated', date: 'Group by date', name: 'Name' }
+export type Sort = keyof typeof sorts
+export type View = { closed: string[]; sort: Sort }
+
+export function readView(saved: string | null): View {
+  try {
+    const { closed, sort } = JSON.parse(saved || '{}')
+    return {
+      closed: Array.isArray(closed) ? closed.filter((name) => typeof name === 'string') : [],
+      sort: Object.hasOwn(sorts, sort) ? sort : 'updated',
+    }
+  } catch {
+    return { closed: [], sort: 'updated' }
+  }
 }
 export function isUntouched(s: Session) {
   return (

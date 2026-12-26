@@ -739,3 +739,10 @@ Format:
 - Not verified: a session with models from two different accounts.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-26 17:38 UTC | builder | issue #124 | done
+- Did: owner feedback. The sidebar has collapsible Pinned and Recents, with a sort menu on Recents and search in the header. The message box and the landing input are one slim row that grows with the text. Removed the count from the models popup.
+- Verified (command and result): test files run in two halves: 485 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed for folding, sorting, keeping the choice after a reload, and growing and shrinking at 1440, 1280, 375 and 340 px.
+- Not verified: Safari, Firefox, a real phone, a screen reader.
+- Next: review. The privacy notice in #27 should list the `tandem.sidebar` browser setting.
+- Problems seen (for the improver): none.

@@ -12,7 +12,7 @@ import {
   SquarePen,
   Menu,
 } from 'lucide-react'
-import { accessOf, sessionGroups } from './session.ts'
+import { accessOf } from './session.ts'
 import { Store, refreshSignIn } from './store.ts'
 import { openWorkspace } from './storage.ts'
 import { currentUser } from './account.ts'
@@ -30,6 +30,7 @@ import { Composer } from './components/Composer'
 import { DraftPanel } from './components/DraftPanel'
 import { Integrations } from './components/Integrations'
 import { SettingsPage } from './components/SettingsPage'
+import { SessionList } from './components/SessionList'
 import { SessionMenu } from './components/SessionMenu'
 import { ShareMenu } from './components/ShareMenu'
 import { Dialogs } from './components/Dialogs'
@@ -44,7 +45,7 @@ import './integrations.css'
 import './team.css'
 import './theme.css'
 function Sidebar({ store }: { store: Store }) {
-  const { db, history } = store
+  const { db } = store
   const integrations = store.page === 'integrations' || store.page === 'accounts'
   return (
     <aside id="sidebar" aria-label="Session history">
@@ -58,6 +59,14 @@ function Sidebar({ store }: { store: Store }) {
           <BrandMark />
           Tandem
         </button>
+        <IconButton
+          label="Search"
+          className="search"
+          title={'Search (' + (/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl ') + 'K)'}
+          onClick={() => store.show('search')}
+        >
+          <Search />
+        </IconButton>
         <IconButton label="Close sidebar" onClick={() => store.toggle('left')}>
           <PanelLeft />
         </IconButton>
@@ -66,10 +75,6 @@ function Sidebar({ store }: { store: Store }) {
         <button className="navitem new" onClick={() => store.create()}>
           <SquarePen />
           New session
-        </button>
-        <button className="navitem search" onClick={() => store.show('search')}>
-          <Search />
-          Search <kbd>{/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd>
         </button>
         <button className="navitem" onClick={() => store.importChat(true)}>
           <FileInput />
@@ -85,16 +90,7 @@ function Sidebar({ store }: { store: Store }) {
           Integrations
         </button>
       </div>
-      <div id="history">
-        {sessionGroups(history).map(([label, sessions]) => (
-          <section key={label} aria-label={label}>
-            <h2>{label}</h2>
-            {sessions.map((s) => (
-              <SessionMenu key={s.id} store={store} session={s} sidebar />
-            ))}
-          </section>
-        ))}
-      </div>
+      <SessionList store={store} />
       <div className="bottomnav">
         <button
           className="me"

@@ -36,7 +36,7 @@
   outline: none;
   animation: fade 0.12s ease-out;
 }
-.action-menu [role='menuitem'] {
+.action-menu [role^='menuitem'] {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -86,7 +86,7 @@
     width: 44px;
     height: 44px;
   }
-  .action-menu [role='menuitem'] {
+  .action-menu [role^='menuitem'] {
     min-height: 44px;
   }
 }

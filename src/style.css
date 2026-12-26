@@ -58,7 +58,7 @@
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;
-  --radius-composer: 20px;
+  --radius-composer: 28px;
   --column: 46rem; /* reading width shared by conversation, composer and context */
   --pad: clamp(16px, 2.2vw, 32px);
   --inset: 24px;
@@ -362,10 +362,12 @@ main,
 .brand {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   height: var(--head);
   flex-shrink: 0;
   padding: 0 0 0 8px;
+}
+.brand .search {
+  margin-left: auto;
 }
 #sidebar .home-brand {
   min-height: 32px;
@@ -409,13 +411,6 @@ main,
 .navitem.current svg {
   color: var(--ink);
 }
-.navitem kbd {
-  margin-left: auto;
-  opacity: 0;
-}
-.navitem:is(:hover, :focus-visible) kbd {
-  opacity: 1;
-}
 .navitem.current {
   background: var(--active);
 }
@@ -426,15 +421,51 @@ main,
   padding-bottom: 12px;
   scrollbar-width: none;
 }
+.side-head {
+  display: flex;
+  align-items: center;
+  height: 32px;
+}
+#history section + section {
+  margin-top: 16px;
+}
 #history h2 {
+  margin-right: auto;
+  font-size: var(--text-sm);
+  letter-spacing: 0;
+}
+#history h2 button {
+  height: 32px;
+  gap: 4px;
+  padding: 0 8px;
+  font-weight: 500;
+  color: var(--muted);
+}
+#history h2 button:hover {
+  background: none;
+  color: var(--ink);
+}
+#workspace #history h2 svg {
+  width: 14px;
+  height: 14px;
+  transition: rotate 0.12s ease-out;
+}
+#history h2 [aria-expanded='true'] svg {
+  rotate: 90deg;
+}
+.side-head .iconbtn {
+  width: 28px;
+  height: 28px;
+}
+.side-head .iconbtn[data-state='open'] {
+  background: var(--active);
+}
+#history h3 {
   color: var(--muted);
   font-size: var(--text-xs);
   font-weight: 500;
   letter-spacing: 0;
-  padding: 16px 8px 6px;
-}
-#history section:first-child h2 {
-  padding-top: 4px;
+  padding: 10px 8px 4px;
 }
 .session {
   display: flex;
@@ -1045,10 +1076,15 @@ button.note {
   background: linear-gradient(transparent, var(--paper));
   pointer-events: none;
 }
+/* One slim row. With data-tall the text takes its own row above the controls. */
 .writebox {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 4px;
   border: 1px solid var(--field-line);
   border-radius: var(--radius-composer);
-  padding: 14px 12px 10px;
+  padding: 8px;
   background: var(--raised);
   box-shadow: var(--shadow-raised);
   transition: border-color 0.12s ease-out;
@@ -1071,22 +1107,48 @@ button.note {
   padding: 0 6px;
   font-size: var(--text-read);
   line-height: 1.55;
-  min-height: 24px;
   max-height: 34dvh;
   overflow-y: auto;
+  order: 2;
+}
+#input::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.writebox > :is(.attachment-list, .quoting) {
+  grid-column: 1 / -1;
 }
 .writebar {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 12px;
+  display: contents;
+}
+.writebar .add {
+  order: 1;
+}
+.writebar .target {
+  order: 3;
+}
+.writebar .send {
+  order: 4;
+}
+.writebox[data-tall] #input {
+  grid-column: 1 / -1;
+  order: 0;
+  margin: 6px 0 10px;
+  padding: 0 8px;
+}
+.writebox[data-tall] .target {
+  justify-self: start;
+}
+.writebox[data-tall] .send {
+  grid-column: 4;
 }
 .writebar .add {
   color: var(--muted);
 }
 .target {
   min-width: 0;
-  max-width: calc(100% - 88px);
+  max-width: 100%;
   height: 32px;
   gap: 8px;
   padding: 0 8px;
@@ -1112,7 +1174,6 @@ button.note {
   margin-left: -5px;
 }
 .send {
-  margin-left: auto;
   border-radius: 50%;
 }
 .send,
@@ -1208,9 +1269,6 @@ button.note {
 }
 .first-turn #composer::before {
   display: none;
-}
-.first-turn #input {
-  min-height: 48px;
 }
 
 /* Shared context */
@@ -1353,6 +1411,11 @@ button.note {
 #pop {
   width: min(340px, calc(100% - var(--pad) * 2));
   overflow: hidden;
+}
+/* In the slim box the models button is on the right, so its popup opens there. */
+#composer[data-placement='above']:has(.writebox:not([data-tall])) #pop {
+  left: auto;
+  right: var(--pad);
 }
 #composer .team-picker {
   max-height: var(--menu-space, 68dvh);
@@ -1720,6 +1783,8 @@ dialog form {
   }
   .navitem,
   .rail-list button,
+  #history h2 button,
+  .side-head,
   .session > button:first-child {
     height: 44px;
   }
@@ -1771,6 +1836,10 @@ dialog form {
   .message {
     gap: 10px;
   }
+  /* The faces say which models are on, and the text needs the room. */
+  .writebox:not([data-tall]) .duo + .truncate {
+    display: none;
+  }
   .message.mine .message-content {
     max-width: 90%;
   }
@@ -1799,9 +1868,6 @@ dialog form {
   }
   .first-turn #conversation {
     padding-bottom: 0;
-  }
-  .first-turn #input {
-    min-height: 24px;
   }
   .starters {
     display: none;

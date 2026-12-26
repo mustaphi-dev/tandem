@@ -135,7 +135,7 @@ test('the main surfaces take their text and fill from the tokens', () => {
     ['style.css', 'textarea', 'background', 'var(--field)'],
     ['style.css', 'textarea::placeholder', 'color', 'var(--muted)'],
     ['style.css', 'textarea::placeholder', 'opacity', '1'],
-    ['style.css', '#history h2', 'color', 'var(--muted)'],
+    ['style.css', '#history h2 button', 'color', 'var(--muted)'],
     ['style.css', '.live-badge', 'color', 'var(--live)'],
     ['imports/import.css', '.importer .import-error', 'color', 'var(--danger)'],
     ['imports/import.css', '.importer .import-error', 'background', 'var(--danger-bg)'],

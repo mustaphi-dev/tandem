@@ -72,10 +72,6 @@
 .pick-head strong {
   font-weight: 600;
 }
-.pick-count {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
 :is(.pick-head, .pick-foot) button {
   height: 32px;
   padding: 0 10px;
