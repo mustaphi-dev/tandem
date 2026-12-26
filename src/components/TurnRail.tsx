@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { currentTurn, feedPin } from '../feed.ts'
+import { currentTurn, feedPin, railLines, railStart } from '../feed.ts'
 
 /**
- * One line per message sent. Hover, click or Enter opens the list; choosing a row goes to that message.
- * ponytail: lines shrink to share the height, so past about 150 messages they merge. The list still scrolls.
+ * One line per message sent, up to 24 around the one being read. Hover, click or Enter opens the full
+ * list; choosing a row goes to that message.
  */
 export function TurnRail({
   turns,
@@ -53,6 +53,7 @@ export function TurnRail({
     return () => removeEventListener('keydown', escape, true)
   }, [open])
   if (turns.length < 2) return null
+  const start = railStart(turns.length, current)
   return (
     <nav
       ref={nav}
@@ -72,8 +73,8 @@ export function TurnRail({
         aria-expanded={open}
         onClick={() => setOpen(true)}
       >
-        {turns.map((turn, i) => (
-          <span key={turn.id} className={i === current ? 'on' : undefined} />
+        {turns.slice(start, start + railLines).map((turn, i) => (
+          <span key={turn.id} className={start + i === current ? 'on' : undefined} />
         ))}
       </button>
       {open && (

@@ -725,3 +725,10 @@ Format:
 - Not verified: Safari, Firefox, a real phone, a screen reader.
 - Next: review. Past about 150 sent messages the lines merge; the list still scrolls.
 - Problems seen (for the improver): none.
+
+## 2026-12-26 17:14 UTC | builder | issue #124 | done
+- Did: message lines now draw at most 24 at once, centred on the message being read; the opened list still holds every message. Sending a message while scrolled up now takes you to it.
+- Verified (command and result): test files run in two halves: 484 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. In Chrome with 40, 100 and 200 sent messages: 24 evenly spaced lines. While a reply streams, a reader who scrolled up stays put and gets the "Go to latest message" arrow.
+- Not verified: Safari, Firefox, a real phone, a screen reader.
+- Next: review.
+- Problems seen (for the improver): one preview deploy failed on an incomplete restored `node_modules` cache; the retry passed unchanged.

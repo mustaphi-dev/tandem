@@ -245,8 +245,16 @@ export function Transcript({ store }: { store: Store }) {
     follow = useRef(true)
   const [away, setAway] = useState(false)
   const pending = [...(store.active?.steps.values() || [])]
+  const count = useRef(s.messages.length)
   useLayoutEffect(() => {
     const el = feed.current
+    const last = s.messages.at(-1)
+    // Sending a message always takes you to it. Replies and other people's messages never move you.
+    if (last && s.messages.length > count.current && speaker(last, store) === 'You') {
+      follow.current = true
+      setAway(false)
+    }
+    count.current = s.messages.length
     if (!el || !follow.current) return
     el.scrollTop = el.scrollHeight
   }, [s.messages.length])
