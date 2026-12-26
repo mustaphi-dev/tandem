@@ -45,6 +45,61 @@ export function orderedSessions(sessions: Session[]) {
     .filter((s) => !isUntouched(s))
     .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updated - a.updated)
 }
+// Sidebar headings, in the order the sessions already have. Empty groups are left out.
+export function sessionGroups(sessions: Session[], now = Date.now()) {
+  const day = (back: number) => {
+    const d = new Date(now)
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() - back).getTime()
+  }
+  const since: [string, number][] = [
+    ['Today', day(0)],
+    ['Yesterday', day(1)],
+    ['Previous 7 days', day(7)],
+    ['Previous 30 days', day(30)],
+    ['Older', -Infinity],
+  ]
+  const groups = new Map<string, Session[]>()
+  for (const s of sessions) {
+    const label = since.find(([, start]) => s.updated >= start)?.[0] || 'Older'
+    groups.set(label, [...(groups.get(label) || []), s])
+  }
+  return [...groups]
+}
+/** How the sidebar lists sessions: closed sections and the order of Recents. */
+export const sorts = { updated: 'Last updated', date: 'Group by date', name: 'Name' }
+export type Sort = keyof typeof sorts
+export type View = { closed: string[]; sort: Sort }
+
+export function readView(saved: string | null): View {
+  try {
+    const { closed, sort } = JSON.parse(saved || '{}')
+    return {
+      closed: Array.isArray(closed) ? closed.filter((name) => typeof name === 'string') : [],
+      sort: Object.hasOwn(sorts, sort) ? sort : 'updated',
+    }
+  } catch {
+    return { closed: [], sort: 'updated' }
+  }
+}
+// Nothing sent or written yet. It can still hold typed text or chosen models.
+export function isStarting(s: Session) {
+  return (
+    !s.guest &&
+    s.title === 'New session' &&
+    !s.messages.length &&
+    !s.versions.length &&
+    s.workingDraft === undefined
+  )
+}
+// The session to show on load. An untouched one is never saved, so when this
+// tab's last session isn't found the page opens on a new one, not on old work.
+export function openingSession(sessions: Session[], last: string | null, defaults: SessionDefaults) {
+  const found = sessions.find((s) => s.id === last) || sessions.find(isUntouched)
+  if (found) return found
+  const s = newSession(defaults)
+  sessions.push(s)
+  return s
+}
 export function isUntouched(s: Session) {
   return (
     !s.guest &&
@@ -63,17 +118,27 @@ export function isUntouched(s: Session) {
   )
 }
 
-export function greeting(display: string, hour: number) {
+// `turn` moves through the lines, so each new session opens differently.
+export function greeting(display: string, hour: number, turn = 0) {
   const name = display.trim()
   const first = name.split(/\s+/)[0]
-  if (
-    !first ||
-    /^(local workspace|my workspace|you|guest|user)$/i.test(name) ||
-    !/^[\p{L}][\p{L}\p{M}'’-]{0,23}$/u.test(first)
-  )
-    return 'What’s on your mind?'
+  const known =
+    first &&
+    !/^(local workspace|my workspace|you|guest|user)$/i.test(name) &&
+    /^[\p{L}][\p{L}\p{M}'’-]{0,23}$/u.test(first)
+  const who = known ? ', ' + first : ''
   const time = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'
-  return 'Good ' + time + ', ' + first
+  const lines = [
+    'What’s on your mind' + who + '?',
+    'Good ' + time + who,
+    'Where should we start' + who + '?',
+    'What are we working on?',
+    'Ready when you are' + who,
+    'What’s next' + who + '?',
+    'What should we figure out?',
+    'What are you curious about' + who + '?',
+  ]
+  return lines[turn % lines.length]
 }
 
 export function sessionMarkdown(s: Session) {

@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useState,
   useRef,
   useLayoutEffect,
@@ -18,20 +19,37 @@ import {
   Plus,
   X,
   LoaderCircle,
+  MessagesSquare,
 } from 'lucide-react'
 import type { Attachment, Session } from '../../core/types.ts'
-import { chartData, textTypes, maxAttachments, readAttachment } from '../../core/attachments.ts'
+import {
+  chartData,
+  textTypes,
+  maxAttachments,
+  maxText,
+  pasteKind,
+  readAttachment,
+  textAttachment,
+} from '../../core/attachments.ts'
 import { imageSource, pruneImages } from '../../core/images.ts'
 import { encodeImage, fileTypes, portable } from '../images.ts'
-import type { Store } from '../store.ts'
-import { DriveImport, DriveLogo } from './DriveImport'
+import type { ComposerStore } from '../home.ts'
+import { LinkImport, linkTools, readLink, type LinkTool } from './LinkImport'
 import { IconButton } from './ui/button'
+import {
+  chatAttachment,
+  chatTitle,
+  chatTurns,
+  pastedChat,
+  readChats,
+  type Chat,
+} from '../imports/chat.ts'
 import './attachments.css'
 
 const osKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'
 const inputFocus = () => document.getElementById('input')?.focus({ preventScroll: true })
-type Props = { store: Store }
-type Panel = 'actions' | 'workspace' | 'drive'
+type Props = { store: ComposerStore }
+type Panel = 'actions' | 'workspace' | 'chats' | LinkTool['id']
 
 // A native, non-modal popover escapes the scroll containers of the panels.
 // Align with the entire composer, even when the text or attachments wrap.
@@ -116,6 +134,14 @@ function Chart({ text }: { text: string }) {
 }
 function FilePreview({ item, session }: { item: Attachment; session: Session }) {
   if (item.kind === 'chart') return <Chart text={item.text} />
+  if (item.kind === 'chat')
+    return (
+      <pre>
+        {chatTurns(item)
+          .map((m) => m.author + '\n' + m.text)
+          .join('\n\n')}
+      </pre>
+    )
   if (item.kind === 'image') return <img alt={item.name} src={imageSource(session, item.id)} />
   if (item.kind === 'link')
     return /^https?:\/\//i.test(item.url) ? (
@@ -127,7 +153,15 @@ function FilePreview({ item, session }: { item: Attachment; session: Session }) 
 }
 function FileInfo({ item, session }: { item: Attachment; session: Session }) {
   const icon =
-    item.kind === 'chart' ? <ChartNoAxesColumn /> : item.kind === 'link' ? <Link2 /> : <FileText />
+    item.kind === 'chart' ? (
+      <ChartNoAxesColumn />
+    ) : item.kind === 'link' ? (
+      <Link2 />
+    ) : item.kind === 'chat' ? (
+      <MessagesSquare />
+    ) : (
+      <FileText />
+    )
   const meta =
     item.kind === 'chart'
       ? 'Chart'
@@ -135,7 +169,9 @@ function FileInfo({ item, session }: { item: Attachment; session: Session }) {
         ? 'Link'
         : item.kind === 'image'
           ? 'Photo'
-          : item.name.split('.').at(-1)?.toUpperCase()
+          : item.kind === 'chat'
+            ? 'Conversation · ' + item.count + ' messages'
+            : item.name.split('.').at(-1)?.toUpperCase()
   return (
     <>
       {item.kind === 'image' ? (
@@ -232,9 +268,11 @@ export function AttachmentList({
   )
 }
 
-export function useAttachments(store: Store) {
+export function useAttachments(store: ComposerStore) {
   const s = store.session
   const [busy, setBusy] = useState(false)
+  // An export with several conversations waits here for one to be chosen.
+  const [chats, setChats] = useState<Chat[] | null>(null)
   const running = useRef(false)
   function add(item: Attachment, data?: string) {
     if (!store.db.sessions.includes(s)) return
@@ -254,17 +292,16 @@ export function useAttachments(store: Store) {
     store.save(s)
     inputFocus()
   }
-  async function upload(files: File[]) {
-    if (!files.length || running.current) return
-    if (files.length + (s.attachments?.length || 0) > maxAttachments)
+  async function attach(count: number, read: () => Promise<{ item: Attachment; data?: string }[]>) {
+    if (!count || running.current) return
+    if (count + (s.attachments?.length || 0) > maxAttachments)
       return store.toast('Attach up to ' + maxAttachments + ' items per message.')
     running.current = true
     setBusy(true)
     try {
-      const ready = []
-      for (const file of files) ready.push(await readAttachment(file, encodeImage))
-      for (const { item, data } of ready) add(item, data)
+      for (const { item, data } of await read()) add(item, data)
       if (store.session === s && !store.directory) inputFocus()
+      return true
     } catch (e) {
       store.toast((e as Error).message)
     } finally {
@@ -272,7 +309,55 @@ export function useAttachments(store: Store) {
       setBusy(false)
     }
   }
-  return { busy, upload, remove, add }
+  const upload = (files: File[]) =>
+    attach(files.length, async () => {
+      const ready = []
+      for (const file of files) {
+        const found = await readChats(file)
+        if (found?.length === 1) ready.push(chatItem(found[0]))
+        else if (found) setChats(found)
+        else ready.push(await readAttachment(file, encodeImage))
+      }
+      return ready
+    })
+  function chatItem(chat: Chat) {
+    const item = chatAttachment(chat)
+    if (item.count < chat.messages.length)
+      store.toast(
+        'That conversation is very long, so only its last ' + item.count + ' messages were added.',
+      )
+    return { item }
+  }
+  /** Returns true when the text was taken as a file and must not also land in the message. */
+  function paste(text: string) {
+    const kind = pasteKind(text)
+    if (kind === 'chat')
+      store.toast('Tandem can’t open chat links. Copy the conversation and paste it here instead.')
+    if (kind === 'file') {
+      const chat = pastedChat(text)
+      if (chat) {
+        void attach(1, async () => [chatItem(chat)])
+        return true
+      }
+      if (text.length > maxText)
+        store.toast(
+          'That’s over ' + maxText.toLocaleString('en') + ' characters. Paste it in smaller parts.',
+        )
+      else void attach(1, async () => [{ item: textAttachment('Pasted text.txt', text) }])
+      return true
+    }
+    // Reading a link needs an account. It stays in the message until its file is attached.
+    if ((kind === 'github' || kind === 'drive') && !store.signedOut)
+      void attach(1, async () => [await readLink(kind, text.trim())]).then((done) => {
+        if (done && store.session === s) store.input(s.input.replace(text.trim(), '').trim())
+      })
+    return false
+  }
+  const chooseChat = (chat: Chat) => {
+    setChats(null)
+    void attach(1, async () => [chatItem(chat)])
+  }
+  return { busy, upload, paste, remove, add, chats, setChats, chooseChat }
 }
 
 function PreviousFiles({ store, choose }: Props & { choose: (s: Session, item: Attachment) => void }) {
@@ -314,6 +399,34 @@ function PreviousFiles({ store, choose }: Props & { choose: (s: Session, item: A
   )
 }
 
+function ChatChoices({ chats, choose }: { chats: Chat[]; choose: (chat: Chat) => void }) {
+  const [query, setQuery] = useState('')
+  const rows = chats.filter((chat) => chatTitle(chat).toLowerCase().includes(query.toLowerCase()))
+  return (
+    <div className="previous-files">
+      <input
+        type="search"
+        placeholder="Search conversations"
+        aria-label="Search conversations"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      {!rows.length && <p>No matches</p>}
+      {rows.slice(0, 80).map((chat, i) => (
+        <button key={i} onClick={() => choose(chat)}>
+          <span className="item-symbol">
+            <MessagesSquare />
+          </span>
+          <span className="file-info">
+            <span className="truncate">{chatTitle(chat)}</span>
+            <small>{chat.messages.length} messages</small>
+          </span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export function AttachmentMenu({
   store,
   uploads,
@@ -321,12 +434,16 @@ export function AttachmentMenu({
   const trigger = useRef<HTMLButtonElement>(null),
     popup = useRef<HTMLDivElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
-  const [panel, setPanel] = useState<Panel | null>(null),
+  const [shown, setPanel] = useState<Panel | null>(null),
     [error, setError] = useState('')
+  const panel: Panel | null = uploads.chats ? 'chats' : shown
   const id = useId()
   const active = panel !== null
   useAnchor(popup, trigger, active, true)
-  const close = () => setPanel(null)
+  const close = () => {
+    setPanel(null)
+    uploads.setChats(null)
+  }
   function done() {
     close()
     requestAnimationFrame(inputFocus)
@@ -357,7 +474,7 @@ export function AttachmentMenu({
         store.modal ||
         store.directory ||
         store.picker !== null ||
-        !location.hash ||
+        trigger.current.closest('[inert]') ||
         document.querySelector('dialog[open],[role="menu"]:not(.attach-options)')
       )
         return
@@ -379,7 +496,7 @@ export function AttachmentMenu({
     if (store.directory || store.modal) hide()
     return () => window.removeEventListener('hashchange', hide)
   }, [store.directory, store.modal])
-  const title = { workspace: 'Add from workspace', drive: 'Google Drive' }
+  const tool = linkTools.find((t) => t.id === panel)
   function option(label: string, icon: ReactNode, action: () => void, hint?: string, upload = false) {
     return (
       <button role="menuitem" onClick={action} tabIndex={-1} aria-label={label}>
@@ -397,7 +514,7 @@ export function AttachmentMenu({
         ref={fileInput}
         type="file"
         multiple
-        accept={fileTypes + ',' + textTypes}
+        accept={fileTypes + ',' + textTypes + ',.zip'}
         aria-label="Upload photos and files"
         onChange={(e) => {
           void uploads.upload(Array.from(e.target.files || []))
@@ -409,15 +526,17 @@ export function AttachmentMenu({
         className="iconbtn add"
         title="Add attachments"
         aria-label="Add attachments"
-        aria-haspopup="menu"
-        aria-controls={id}
-        aria-expanded={active}
+        aria-haspopup={store.signedOut ? undefined : 'menu'}
+        aria-controls={store.signedOut ? undefined : id}
+        aria-expanded={store.signedOut ? undefined : active}
         disabled={store.session.guest?.role === 'view'}
         ref={trigger}
-        popoverTarget={id}
+        popoverTarget={store.signedOut ? undefined : id}
         onClick={(e) => {
           e.preventDefault()
           if (active) close()
+          // Files in sessions and links need an account, so a visitor goes straight to their device.
+          else if (store.signedOut) pick()
           else {
             store.picker = null
             store.pendingMention = undefined
@@ -441,7 +560,7 @@ export function AttachmentMenu({
             if (e.key === 'Escape') {
               e.preventDefault()
               e.stopPropagation()
-              if (panel === 'actions') {
+              if (panel === 'actions' || panel === 'chats') {
                 close()
                 trigger.current?.focus()
               } else select('actions')
@@ -475,20 +594,26 @@ export function AttachmentMenu({
               {option('Add from workspace', <FolderOpen className="workspace-icon" />, () =>
                 select('workspace'),
               )}
-              {option('Google Drive', <DriveLogo />, () => select('drive'), 'Shared files')}
+              {linkTools.map((t) => (
+                <Fragment key={t.id}>{option(t.name, t.logo, () => select(t.id), t.hint)}</Fragment>
+              ))}
             </div>
           ) : (
             <>
               <header>
-                <IconButton label="Back to attachments" onClick={() => select('actions')}>
-                  <ArrowLeft size={17} />
-                </IconButton>
-                <b>{title[panel]}</b>
+                {!uploads.chats && (
+                  <IconButton label="Back to attachments" onClick={() => select('actions')}>
+                    <ArrowLeft size={17} />
+                  </IconButton>
+                )}
+                <b>{uploads.chats ? 'Choose a conversation' : (tool?.name ?? 'Add from workspace')}</b>
                 <IconButton label="Close attachments" onClick={done}>
                   <X size={16} />
                 </IconButton>
               </header>
-              {panel === 'workspace' ? (
+              {uploads.chats ? (
+                <ChatChoices chats={uploads.chats} choose={uploads.chooseChat} />
+              ) : !tool ? (
                 <PreviousFiles
                   store={store}
                   choose={async (s, item) => {
@@ -506,7 +631,7 @@ export function AttachmentMenu({
                   }}
                 />
               ) : (
-                <DriveImport add={uploads.add} done={done} />
+                <LinkImport key={tool.id} tool={tool} add={uploads.add} done={done} />
               )}
               {error && (
                 <p className="attachment-error" role="alert">

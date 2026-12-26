@@ -3,6 +3,7 @@ import { Link2, Users } from 'lucide-react'
 import { request } from '../openrouter.ts'
 import { accessOf } from '../session.ts'
 import type { Store } from '../store.ts'
+import { Button } from './ui/button'
 import './session-menu.css'
 
 function initials(name: string) {
@@ -75,6 +76,8 @@ export function ShareMenu({ store }: { store: Store }) {
         <div className="share-panel" role="dialog" aria-label="Sharing">
           {access === 'owner' ? (
             <>
+              <h2>Share session</h2>
+              <p>Anyone with the link can join.</p>
               <div className="share-roles" role="group" aria-label="Link access">
                 {(['view', 'edit'] as const).map((role) => (
                   <button
@@ -90,9 +93,9 @@ export function ShareMenu({ store }: { store: Store }) {
                   </button>
                 ))}
               </div>
-              <button onClick={() => void store.share(s, linkRole, true)}>
+              <Button onClick={() => void store.share(s, linkRole, true)}>
                 <Link2 size={16} /> Copy link
-              </button>
+              </Button>
               {!!s.members?.length && (
                 <ul>
                   {s.members.map((person) => (

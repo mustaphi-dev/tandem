@@ -6,6 +6,7 @@ import {
   chartData,
   linkAttachment,
   textAttachment,
+  pasteKind,
   imageInputs,
   turnMarkdown,
 } from '../core/attachments.ts'
@@ -198,4 +199,30 @@ test('the client only forwards photos to a vision model on its own account', asy
     /does not support photos/,
   )
   assert.equal(requests.length, 1)
+})
+
+test('a paste becomes a file only when it is long, or a link to a file Tandem can read', () => {
+  for (const [text, kind] of [
+    ['A short note', null],
+    ['x'.repeat(4000), null],
+    ['x'.repeat(4001), 'file'],
+    ['https://github.com/withastro/astro', 'github'],
+    [' https://github.com/withastro/astro/blob/main/README.md\n', 'github'],
+    ['https://raw.githubusercontent.com/a/b/main/c.md', 'github'],
+    ['https://github.com/withastro/astro/issues/12', null],
+    ['https://docs.google.com/document/d/abc/edit', 'drive'],
+    ['https://drive.google.com/file/d/abc/view', 'drive'],
+    ['https://drive.google.com/drive/my-drive', null],
+    ['https://chatgpt.com/share/abc', 'chat'],
+    ['https://claude.ai/share/abc', 'chat'],
+    ['https://www.kimi.com/share/abc', 'chat'],
+    ['https://g.co/gemini/share/abc', 'chat'],
+    ['https://g.co/maps', null],
+    ['https://example.com/post', null],
+    ['https://github.com.evil.test/a/b', null],
+    ['http://github.com/a/b', null],
+    ['See https://github.com/a/b', null],
+    ['https://', null],
+  ])
+    assert.equal(pasteKind(text), kind, text.slice(0, 60))
 })

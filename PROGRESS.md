@@ -711,3 +711,122 @@ Format:
 - Not verified: a signed-in retry against production; a real auth email, because custom templates are not sent without SMTP; live deploy, because the AWS CLI and credentials are not in this environment.
 - Next: owner supplies SMTP details, then deploy and send one reset email.
 - Problems seen (for the improver): `npm run dev` on this checkout serves a blank page (`jsxDEV` missing) because the installed-resolve plugin rewrites React to its CommonJS file.
+
+## 2026-12-26 16:14 UTC | builder | issue #124 | done
+- Did: redesigned the signed-in workspace on one set of colour, type, radius and shadow tokens. Shared context is now a centred page. Sessions are grouped by date. Replaced five tests that matched the old dark-override text with `tests/contrast.test.mjs`; added `tests/session-groups.test.mjs`.
+- Verified (command and result): `npm test` files run in two halves: 482 pass, 0 fail; `npm run typecheck` exit 0; `npm run build` exit 0. Scripted Chrome checks (streaming, copy, reply, review, search keys, importer, delete, mobile drawer) passed with no page errors. No sideways scroll at 1440, 1280 or 375 px.
+- Not verified: Safari and Firefox, a real phone, a screen reader, real model replies, a deployed build, CI.
+- Next: review. #16 and #27 overlap and will need a rebase.
+- Problems seen (for the improver): five test files matched literal CSS text, so any restyle broke them while contrast was fine.
+
+## 2026-12-26 17:00 UTC | builder | issue #124 | done
+- Did: owner feedback on the preview. Suggestion lists now match the input's width on the start screen and in the workspace. Every text field has one focus style. Added message lines (`src/components/TurnRail.tsx`): one line per message sent, opening into a list that jumps to it.
+- Verified (command and result): test files run in two halves: 483 pass, 0 fail; `npm run typecheck` exit 0; `npm run build` exit 0. Scripted Chrome checks passed for list and input edges at three sizes, focus colour on five fields, and the message list by mouse, keyboard and emulated touch.
+- Not verified: Safari, Firefox, a real phone, a screen reader.
+- Next: review. Past about 150 sent messages the lines merge; the list still scrolls.
+- Problems seen (for the improver): none.
+
+## 2026-12-26 17:14 UTC | builder | issue #124 | done
+- Did: message lines now draw at most 24 at once, centred on the message being read; the opened list still holds every message. Sending a message while scrolled up now takes you to it.
+- Verified (command and result): test files run in two halves: 484 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. In Chrome with 40, 100 and 200 sent messages: 24 evenly spaced lines. While a reply streams, a reader who scrolled up stays put and gets the "Go to latest message" arrow.
+- Not verified: Safari, Firefox, a real phone, a screen reader.
+- Next: review.
+- Problems seen (for the improver): one preview deploy failed on an incomplete restored `node_modules` cache; the retry passed unchanged.
+
+## 2026-12-26 17:25 UTC | builder | issue #124 | done
+- Did: the model picker, the @ list and the synthesis writer menu show only the model version for models that are ready. Models that need setup still say why.
+- Verified (command and result): test files run in two halves: 484 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0; scripted Chrome checks passed; the three menus viewed in screenshots.
+- Not verified: a session with models from two different accounts.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-26 17:38 UTC | builder | issue #124 | done
+- Did: owner feedback. The sidebar has collapsible Pinned and Recents, with a sort menu on Recents and search in the header. The message box and the landing input are one slim row that grows with the text. Removed the count from the models popup.
+- Verified (command and result): test files run in two halves: 485 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed for folding, sorting, keeping the choice after a reload, and growing and shrinking at 1440, 1280, 375 and 340 px.
+- Not verified: Safari, Firefox, a real phone, a screen reader.
+- Next: review. The privacy notice in #27 should list the `tandem.sidebar` browser setting.
+- Problems seen (for the improver): none.
+
+## 2026-12-26 17:58 UTC | builder | issue #124 | done
+- Did: owner feedback. Text field edges are fainter with no focus border. The models popup is smaller. The homepage uses the workspace message box, and models and files chosen there reach the new session, through sign-in too. Integrations has Tools (Google Drive, GitHub) and Models. New route `POST /api/github` attaches a public file by link (ADR-0019, proposed).
+- Verified (command and result): test files run in two halves: 493 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at five sizes, including sending after sign-in and attaching a real public README.
+- Not verified: Safari, Firefox, a real phone, a screen reader, a real sign-in with files waiting.
+- Next: review. The privacy notice in #27 should list `tandem.pendingExtras`. Private repositories need a GitHub App from the owner.
+- Problems seen (for the improver): `npx prettier` has no config in this repo, so running it reformats whole files.
+
+## 2026-12-26 18:14 UTC | builder | issue #124 | done
+- Did: owner feedback. The reply count under a message starts at the same left edge as its text, and the icons appear after it on hover. The attach and models buttons in the message box have round highlights.
+- Verified (command and result): test files run in two halves: 493 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Measured in Chrome at 1440 and 375 px: count and text share the same left edge, with and without timestamps, and the count does not move on hover.
+- Not verified: Safari, Firefox, a real phone, a screen reader.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-26 18:18 UTC | builder | issue #124 | done
+- Did: owner feedback. The models button shows up to three icons and "+N" for the rest, without a count. Its accessible name still says how many are selected.
+- Verified (command and result): test files run in two halves: 493 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. One to five models checked in Chrome at 1000 and 375 px.
+- Not verified: Safari, Firefox, a real phone, a screen reader.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-26 18:25 UTC | builder | issue #124 | done
+- Did: owner feedback. Tools no longer opens the chat. It lists GitHub and Google Drive as accounts to link, marked "Not available yet" because linking is not built. Integrations opens on Models. The model list, model page and My models lose repeated names, logos and status text. Adding a model a second time is behind one button.
+- Verified (command and result): test files run in two halves: 493 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1280 and 375 px: open a model, add it, add it again, remove it.
+- Not verified: Safari, Firefox, a real phone, a screen reader, a workspace with a second connected account.
+- Next: review. Account linking for GitHub and Google Drive needs its own issue and ADR.
+- Problems seen (for the improver): none.
+
+## 2026-12-26 18:41 UTC | builder | issue #124 | done
+- Did: owner feedback. Fixed the empty draft's missing gap. Integrations lists the models that need the person's own account again (Claude, Gemini, Grok and others), and says connecting isn't available yet instead of leading nowhere. Tools has a search box. Sidebar section icons show on hover or keyboard focus, always on touch, and Recents loses its new-session button.
+- Verified (command and result): test files run in two halves: 493 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1280 and 375 px.
+- Not verified: Safari, Firefox, a real phone, a screen reader.
+- Next: review. Claude and the others need #8, which waits on the owner's answers in #10.
+- Problems seen (for the improver): Amplify preview builds sometimes restore an incomplete `node_modules` cache and fail to resolve an import. Retrying the same code works.
+
+## 2026-12-26 18:49 UTC | builder | issue #124 | done
+- Did: owner feedback. Reloading an empty new session keeps it open, and a new tab starts on one. Synthesis opens only on request. The sidebar marks "New session" until the first message. The conversation column is 41.5rem, the same as the homepage. Removed the three start buttons. The phone placeholder is "Message", because the longer one was cut off.
+- Verified (command and result): test files run in two halves: 495 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1440 and 375 px.
+- Not verified: Safari, Firefox, a real phone, a screen reader.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-26 19:03 UTC | builder | issue #124 | done
+- Did: deployed 03a86a0 to production at the owner's request (deployment 98bityqb6p, CI green, no migrations). Then rebuilt the import window as one box for text, a link or a file, and removed the provider-specific wording. Chat links from any site lead to a copy-and-paste step. Chat pages are never fetched, because OpenAI's and Anthropic's terms forbid automated extraction.
+- Verified (command and result): test files run in two halves: 495 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome import checks passed at 1280 and 375 px, with no request to outside sites.
+- Not verified: text copied from a real ChatGPT, Claude or other chat page; Safari, Firefox, a real phone.
+- Next: review. The import change is on preview only.
+- Problems seen (for the improver): none.
+
+## 2026-12-26 19:15 UTC | builder | issue #124 | done
+- Did: owner feedback. Redrew the "Can't connect" picture: each character holds its connector in one hand, the cable drops to the floor and lies there with a loose loop, and the spark is an even fan above the gap.
+- Verified (command and result): test files run in two halves: 495 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Looked at it in Chrome at 1280 and 375 px.
+- Not verified: Safari, Firefox, a real phone.
+- Next: review. On preview only.
+- Problems seen (for the improver): none.
+
+## 2026-12-26 19:20 UTC | builder | issue #124 | done
+- Did: owner feedback. The arms in the "Can't connect" picture crossed the eyes, because they were fixed on top of bodies that move. They are now drawn behind the bodies, with the shoulders hidden inside.
+- Verified (command and result): test files run in two halves: 496 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Looked at it in Chrome with the cursor in six places, and at 375 px.
+- Not verified: Safari, Firefox, a real phone.
+- Next: review. On preview only.
+- Problems seen (for the improver): none.
+
+## 2026-12-26 19:28 UTC | builder | issue #124 | done
+- Did: owner feedback. The logo beside the greeting arrives on load and hops on hover. The greeting moves through eight lines, one per session opened, starting at a random one on load. On phones the logo sits above the greeting.
+- Verified (command and result): test files run in two halves: 497 pass, 0 fail; `npm run typecheck` exits 0. After the later phone-only style, the contrast and first-run tests (104 pass) and `npm run build` (exit 0) ran again. Chrome checks passed: hover before and after a refresh, eight different greetings in a row, no movement with reduced motion.
+- Not verified: Safari, Firefox, a real phone.
+- Next: review. On preview only.
+- Problems seen (for the improver): none.
+
+## 2026-12-26 19:40 UTC | builder | issue #124 | done
+- Did: owner feedback. Removed the sidebar's Import conversation button with its window and parsing code. In the message box, a paste over 4,000 characters becomes a text file (50,000 at most), a public GitHub or Google Drive file link pasted on its own is attached, and a chat link says to copy the conversation instead. Old sessions keep their "Imported" labels.
+- Verified (command and result): test files run in two halves: 479 pass, 0 fail (18 importer tests went with the importer or were rewritten, 1 paste test is new); `npm run typecheck` and `npm run build` exit 0; `scripts/check-adr.sh` passed. Chrome checks passed: short, long and too-long pastes, a chat link, a real GitHub README, a missing repository, and the homepage signed out at 375 px.
+- Not verified: a real Google Drive link by paste, Safari, Firefox, a real phone.
+- Next: review. On preview only.
+- Problems seen (for the improver): none.
+
+## 2026-12-26 19:48 UTC | builder | issue #124 | done
+- Did: owner feedback. The message box now takes what the import window took: a pasted conversation, or a ChatGPT or Claude export (ZIP or JSON, with a picker when it holds several). It waits as one item and becomes separate imported messages on send. The removed parser and ZIP reader are back for this.
+- Verified (command and result): test files run in two halves: 492 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0; `scripts/check-adr.sh` passed. Chrome checks passed with made-up chats: paste, preview, send, refresh, ZIP picker, one-chat JSON, plain JSON, damaged ZIP, and signed out at 375 px.
+- Not verified: a real ChatGPT or Claude export or copied page, carrying a pasted chat through sign-in, Safari, Firefox, a real phone.
+- Next: owner decides the prompt size for included models. Every request is cut to 24,000 characters whoever pays (`BUDGET` in `core/prompt.ts`).
+- Problems seen (for the improver): none.

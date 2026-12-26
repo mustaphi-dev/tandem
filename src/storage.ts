@@ -7,7 +7,7 @@ import {
   type Turn,
   type Version,
 } from '../core/types.ts'
-import { preferences, newSession, isUntouched, applyDefaults } from './session.ts'
+import { preferences, openingSession, isUntouched, applyDefaults } from './session.ts'
 import { prepareWorkspace, seedLibrary } from './library.js'
 
 type RecordData = {
@@ -155,7 +155,6 @@ export async function openWorkspace() {
     .filter((row) => row.id !== 'settings')
     .map(({ metadata, id, messages, versions }) => ({ ...metadata, id, messages, versions }) as Session)
   const prefs = preferences(settings)
-  if (!sessions.length) sessions.push(newSession(prefs.defaults))
   const extras = AbortSignal.timeout(15000)
   const joined = await Promise.allSettled(
     memberships.map(async (m) => {
@@ -182,19 +181,19 @@ export async function openWorkspace() {
   for (const result of joined) if (result.status === 'fulfilled') sessions.push(result.value)
   for (const s of sessions)
     if (s.guest && prefs.pins.includes(s.guest.owner + '/' + s.id)) s.pinned = true
-  const current = sessionStorage.getItem('tandem.active')
   const db: Workspace = {
     library: settings?.library || { team: [], roles: {} },
     accounts: [builtin, ...(settings?.accounts || []).filter((a) => a.id !== builtin.id)],
     name: settings?.name || display,
     ...prefs,
     sessions,
-    active: sessions.find((s) => s.id === current)?.id || sessions[0].id,
+    active: '',
     user,
   }
   await Promise.allSettled(db.accounts.map((a) => refreshAccount(a.id, extras)))
   seedLibrary(db.library)
   prepareWorkspace(db)
+  db.active = openingSession(sessions, sessionStorage.getItem('tandem.active'), prefs.defaults).id
   for (const s of sessions) if (isUntouched(s)) applyDefaults(s, prefs.defaults)
   return { db, records, hosted }
 }

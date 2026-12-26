@@ -1,4 +1,4 @@
-import { useState, useRef, useLayoutEffect, useEffect } from 'react'
+import { useState, useRef, useLayoutEffect, useEffect, type RefObject } from 'react'
 import { ArrowUp, Check, ChevronDown, Plug, Reply, Search, Square, UsersRound, X } from 'lucide-react'
 import type { Agent } from '../../core/types.ts'
 import {
@@ -11,14 +11,15 @@ import {
   type Range,
   definition,
 } from '../models.ts'
-import type { Store, Setup } from '../store.ts'
+import type { Setup } from '../store.ts'
+import type { ComposerStore } from '../home.ts'
 import { accessOf } from '../session.ts'
 import { supportsImages } from '../openrouter.ts'
 import { commandChoices, commandRange } from '../workspace.js'
 import { AttachmentList, AttachmentMenu, useAttachments } from './Attachments'
 import { Avatar } from './Avatar'
 import { IconButton } from './ui/button'
-function Picker({ store, close }: { store: Store; close: () => void }) {
+function Picker({ store, close }: { store: ComposerStore; close: () => void }) {
   const s = store.session,
     pool = store.pool,
     names = memberNames(s)
@@ -47,17 +48,15 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
     const { family, handle, accountId } = agent,
       checked = !!member(s, handle)
     const action = setup?.status === 'signin' ? 'Sign in' : 'Configure'
-    const info = (
-      accountId
-        ? [
-            setup ? (setup.status === 'signin' ? 'Offline' : 'Unavailable') : 'Live',
-            account(agent),
-            agent.name,
-          ]
-        : [definition(family)?.provider]
-    )
-      .filter(Boolean)
-      .join(' · ')
+    // A model that is ready shows only which version it is. One that needs setup also says why.
+    const info = !setup
+      ? agent.name
+      : (accountId
+          ? [setup.status === 'signin' ? 'Offline' : 'Unavailable', account(agent), agent.name]
+          : [definition(family)?.provider]
+        )
+          .filter(Boolean)
+          .join(' · ')
     return (
       <div key={handle} className="pick-row">
         <button
@@ -133,17 +132,6 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
       }}
     >
       <div className="team-picker">
-        <div className="pick-head">
-          <strong>Session models</strong>
-          {!!names.length && (
-            <span className="pick-count" aria-live="polite">
-              {names.length}
-            </span>
-          )}
-          <button disabled={!names.length} onClick={() => store.choose([])}>
-            Clear
-          </button>
-        </div>
         <label className="pick-filter">
           <Search className="icon" size={16} />
           <input
@@ -162,9 +150,14 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
           {!ready.length && !setup.length && <p className="pick-empty">No matching models</p>}
         </div>
         <div className="pick-foot">
-          <button onClick={() => store.navigate('integrations')}>
-            <Plug size={16} />
-            Integrations
+          {!store.signedOut && (
+            <button onClick={() => store.navigate('integrations', undefined, 'Models')}>
+              <Plug size={16} />
+              Integrations
+            </button>
+          )}
+          <button data-pick="clear" disabled={!names.length} onClick={() => store.choose([])}>
+            Clear
           </button>
           <button data-pick="done" onClick={close}>
             Done
@@ -174,7 +167,7 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
     </div>
   )
 }
-// The slash command list, shared by the session composer and the start screen.
+// The slash command list.
 export function CommandList({
   items,
   index,
@@ -209,11 +202,39 @@ export function CommandList({
     </div>
   )
 }
+/**
+ * One slim row until the text needs a second line, then a taller box with the controls underneath.
+ * It is measured in the slim shape every time, so deleting text brings the slim row back.
+ */
+export function useCapsule(input: RefObject<HTMLTextAreaElement | null>, content: string, tall = false) {
+  useLayoutEffect(() => {
+    const el = input.current
+    const box = el?.closest<HTMLElement>('.writebox')
+    if (!el || !box) return
+    const fit = () => {
+      delete box.dataset.tall
+      el.style.height = 'auto'
+      const wraps = !!el.value && el.scrollHeight > parseFloat(getComputedStyle(el).lineHeight) * 1.5
+      if (tall || wraps) box.dataset.tall = ''
+      el.style.height = el.value ? el.scrollHeight + 'px' : ''
+    }
+    fit()
+    let width = box.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (box.clientWidth === width) return
+      width = box.clientWidth
+      fit()
+    })
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [input, content, tall])
+}
 export function insertCommand(text: string, slash: Range, name: string) {
   const value = text.slice(0, slash.start) + '/' + name + ' ' + text.slice(slash.end).replace(/^\s*/, '')
   return { value, caret: slash.start + name.length + 2 }
 }
-export function Composer({ store }: { store: Store }) {
+// The message box, used in a session and on the homepage. `prompt` replaces its placeholder.
+export function Composer({ store, prompt }: { store: ComposerStore; prompt?: string }) {
   const s = store.session,
     pool = store.pool,
     input = useRef<HTMLTextAreaElement>(null)
@@ -234,7 +255,7 @@ export function Composer({ store }: { store: Store }) {
         ? 'Models'
         : keys.length === 1
           ? keys[0]
-          : keys.length + ' models'
+          : '' // The icons say it.
   const composer = useRef<HTMLDivElement>(null)
   const menuOpen = store.picker !== null || !!range || !!slash
   useLayoutEffect(() => {
@@ -264,6 +285,7 @@ export function Composer({ store }: { store: Store }) {
   }, [menuOpen, store.picker !== null, store.right, s.team.length > 0, s.messages.length > 0])
   const quote = s.messages.find((m) => s.quoteId === m.id)
   const view = accessOf(s) === 'view'
+  const phone = matchMedia('(max-width:600px)').matches
   const close = () => {
     store.picker = null
     store.pendingMention = undefined
@@ -312,11 +334,7 @@ export function Composer({ store }: { store: Store }) {
       input.current?.setSelectionRange(caret, caret)
     })
   }
-  useLayoutEffect(() => {
-    const el = input.current!
-    el.style.height = 'auto'
-    el.style.height = el.scrollHeight + 'px'
-  }, [s.input, store.right, store.left, store.directory])
+  useCapsule(input, s.input + label + keys.length, !!quote || !!s.attachments?.length)
   useLayoutEffect(() => {
     document.getElementById('suggest-' + index)?.scrollIntoView({ block: 'nearest' })
   }, [index, range, slash])
@@ -347,11 +365,7 @@ export function Composer({ store }: { store: Store }) {
                 >
                   {a ? <Avatar family={a.family} /> : <UsersRound size={18} />}
                   <strong>@{item.handle}</strong>
-                  <span className="truncate">
-                    {!a
-                      ? 'Session models'
-                      : 'Live · ' + store.db.accounts.find((x) => x.id === a.accountId)?.name}
-                  </span>
+                  <span className="truncate">{a ? a.name : 'Session models'}</span>
                 </button>
               )
             })
@@ -366,9 +380,12 @@ export function Composer({ store }: { store: Store }) {
       <div
         className={'writebox' + (dragging ? ' drop-files' : '')}
         onPaste={(e) => {
-          if (!e.clipboardData.files.length) return
-          e.preventDefault()
-          void uploads.upload(Array.from(e.clipboardData.files))
+          const { files } = e.clipboardData
+          if (files.length) {
+            e.preventDefault()
+            void uploads.upload(Array.from(files))
+          } else if (e.target === input.current && uploads.paste(e.clipboardData.getData('text/plain')))
+            e.preventDefault()
         }}
         onDragOver={(e) => {
           if (!e.dataTransfer.types.includes('Files')) return
@@ -415,9 +432,12 @@ export function Composer({ store }: { store: Store }) {
           placeholder={
             view
               ? 'You can view this session'
-              : s.team.length === 1
-                ? 'Message ' + s.team[0].handle + ', or / to choose how…'
-                : 'Message Tandem, or / to choose how…'
+              : (!phone && prompt) ||
+                (phone
+                  ? 'Message'
+                  : 'Message ' +
+                    (s.team.length === 1 ? s.team[0].handle : 'Tandem') +
+                    ', or / to choose how…')
           }
           maxLength={25000}
           value={s.input}
@@ -485,11 +505,12 @@ export function Composer({ store }: { store: Store }) {
                 {keys.slice(0, 3).map((k) => (
                   <Avatar key={k} family={member(s, k)?.family || k} />
                 ))}
+                {keys.length > 3 && <small>+{keys.length - 3}</small>}
               </span>
             ) : (
               <UsersRound size={16} />
             )}
-            <span className="truncate">{label}</span>
+            {label && <span className="truncate">{label}</span>}
             <ChevronDown size={14} />
           </button>
           {store.run ? (

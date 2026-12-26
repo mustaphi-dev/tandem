@@ -1,40 +1,40 @@
-# Handoff: auth emails and recovery cable
+# Handoff: issue #124
 
-Branch: `fix-origin`
-Last updated: 2026-12-26 15:05 UTC by builder (Cursor)
+Branch: `agent/124-workspace-redesign`
+Last updated: 2026-12-26 17:00 UTC by builder (Claude Code)
 
 ## State
 
-partial
+done
 
 ## Done so far
 
-- Fast-forwarded `fix-origin` to `origin/main` at c9e27e4.
-- Redrew the recovery cable in `src/space/Stations.tsx`: one even cord, hands on the cord, plug and socket separated.
-- Try again now reports failure. `start()` returns whether the workspace opened, and the recovery page shows "Still unable to connect" when it did not.
-- Added `email-templates/resetPassword.html` and `email-templates/verification.html` in Tandem colours.
-- ADR-0017 records that Amplify ignores those templates until custom SMTP is configured. SMTP was not enabled: no mail-server credentials are available, and a bad SMTP setting would stop reset mail.
+- One token layer: light values in `:root` (`src/style.css`), dark values in `src/theme.css`. Workspace styles use tokens only, and a test enforces it.
+- Rebuilt the sidebar, top bar, conversation, composer, Shared context, synthesis panel, search, dialogs, menus, Settings and Integrations on it.
+- `src/panels.css` and `src/react.css` are gone. Their rules live with the components they style.
+- Message lines, matching suggestion-list widths and quiet field edges, from owner feedback.
+- The homepage uses the workspace message box through `HomeDraft` (`src/home.ts`). Integrations has Models and Tools. Tools lists accounts to link, and linking is not built. GitHub files attach by public link (`server/github.ts`, ADR-0019 proposed).
+- The import window is gone, at the owner's request. The message box takes pasted conversations and ChatGPT or Claude exports instead (`src/imports/chat.ts`): they wait as one item and become separate imported messages on send. Other long pastes and GitHub or Drive links pasted into the message box become attachments (`pasteKind` in `core/attachments.ts`). Older sessions keep their "Imported" labels.
+- ADR-0018 (proposed) records the token decision.
 
 ## Next steps, in order
 
-1. Owner provides an SMTP host, from-address, and backend secrets `SMTP_USERNAME` and `SMTP_PASSWORD`.
-2. Add `platform.customEmail.smtp` to `amplify.jsonc`, deploy, and send one password-reset email.
-3. Deploy this branch if the owner wants the cable and retry change on the live site. This run had no AWS CLI and no AWS credentials.
+1. Review the PR. Owner accepts ADR-0018 and ADR-0019, then rebuild `docs/INTERVIEW.md`.
+2. #16 and #27 touch some of the same files. Whichever merges second needs a rebase.
 
 ## Commands to resume
 
 ```
 npm ci
-node --test tests/email-templates.test.mjs
 npm test
 npm run typecheck
+npm run build
 ```
 
 ## Tried and failed
 
-- `npm run dev` on port 5173 serves a blank page. The console error is `jsxDEV` missing from `react/jsx-dev-runtime.js`, from the installed-resolve plugin. A temporary Vite server without that plugin rendered the recovery page.
-- Live signed-in retry was not checked. No account password was used, and production deploy was not possible here.
+- `npm run dev` serves a blank page (known: `installed-resolve` in `vite.config.ts`). Screens were checked with a throwaway Vite server using `configFile: false`.
 
 ## Open questions
 
-- Which SMTP provider and sending domain should Tandem use?
+- `src/components/DraftToolbar.tsx` is not imported by the app. Remove it in its own issue?

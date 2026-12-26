@@ -1,6 +1,6 @@
 import { exportImages, portableMarkdown } from './images.ts'
 import { accessToken } from './account.ts'
-import { accessOf, isUntouched, newSession, applyDefaults, orderedSessions } from './session.ts'
+import { accessOf, isStarting, isUntouched, newSession, applyDefaults, orderedSessions } from './session.ts'
 import {
   builtin,
   type Agent,
@@ -29,9 +29,8 @@ import { member, route, type Range } from './models.ts'
 import { accountModels, complete, request, RequestError, supportsImages } from './openrouter.ts'
 import { applyShared, createWriter, openWorkspace, sharedPath, type SharedData } from './storage.ts'
 import { panelState } from './shortcuts.js'
-import { openImporter } from './imports/dialog.js'
-import { makeSession } from './imports/session.js'
-import { icons } from './icons.js'
+import type { Idea } from './idea.ts'
+import { chatTurns } from './imports/chat.ts'
 export type Setup = { agent: Agent; status: string; mention?: Range & { draft: string } }
 export type Modal = 'roles' | 'search' | 'history' | 'help' | 'confirm' | 'mode' | 'importInfo'
 export type Confirmation = {
@@ -90,6 +89,8 @@ export class Store {
   left = !compact()
   right = false
   expanded = false
+  // Which greeting an empty session shows. Random on load, then the next one each time a session opens.
+  hello = Math.floor(Math.random() * 1000)
   hosted: boolean
   page: 'workspace' | 'settings' | 'integrations' | 'accounts' = 'workspace'
   get directory() {
@@ -102,6 +103,8 @@ export class Store {
   modal: Modal | null = null
   contextOpen = false
   setup?: Setup
+  // The half of Integrations on screen. Models first, until accounts can be linked in Tools.
+  hub: 'Tools' | 'Models' = 'Models'
   message?: Turn
   confirmation?: Confirmation
   notice = ''
@@ -126,7 +129,6 @@ export class Store {
     // Editing a different row can change the database's sort order on reload.
     sessionStorage.setItem('tandem.active', this.db.active)
     this.hosted = boot.hosted
-    this.right = !mobile() && this.hasDraft
     this.writer = createWriter(boot.records, (msg) => {
       if (msg !== this.error) {
         this.error = msg
@@ -169,8 +171,9 @@ export class Store {
     }
     this.save(s)
   }
-  get hasDraft() {
-    return this.session.workingDraft !== undefined || this.session.versions.length > 0
+  // A new session is on screen, so the sidebar marks "New session".
+  get starting() {
+    return !this.directory && isStarting(this.session)
   }
   get pool() {
     return availableModels(this.session, this.db.library) as {
@@ -232,10 +235,11 @@ export class Store {
     )
   }
   back = () => this.navigate(this.page === 'accounts' ? 'settings' : 'workspace')
-  navigate = (page: Store['page'], setup?: Setup) => {
+  navigate = (page: Store['page'], setup?: Setup, hub?: Store['hub']) => {
     this.pendingMention = undefined
     this.setup = setup
     this.page = page
+    if (hub || setup || page === 'accounts') this.hub = hub || 'Models'
     this.modal = null
     this.picker = null
     if (compact()) this.left = false
@@ -244,11 +248,13 @@ export class Store {
     this.refresh()
   }
   private selectSession(s: Session) {
+    this.hello++
     const switching = s.id !== this.db.active
     this.db.active = s.id
     sessionStorage.setItem('tandem.active', s.id)
     this.expanded = false
-    if (switching || mobile() || isUntouched(s)) this.right = !mobile() && this.hasDraft
+    // Synthesis opens only when someone asks for it.
+    if (switching || mobile() || isUntouched(s)) this.right = false
   }
   share = async (s: Session, role: 'view' | 'edit', copy = false) => {
     try {
@@ -351,7 +357,7 @@ export class Store {
     void this.poll()
     requestAnimationFrame(() => document.getElementById('input')?.focus({ preventScroll: true }))
   }
-  create = (text = '', mode?: string) => {
+  create = (text = '', mode?: string, { handles = [], attachments, images }: Partial<Idea> = {}) => {
     let s = this.db.sessions.find(isUntouched)
     if (!s) {
       s = newSession(this.db.defaults)
@@ -359,7 +365,10 @@ export class Store {
     }
     if (mode) applyDefaults(s, { ...this.db.defaults, mode })
     this.use(s)
-    if (text) {
+    const ready = handles.filter((name) => member(this.pool, name))
+    if (ready.length) this.choose(ready)
+    if (attachments?.length) Object.assign(s, { attachments, images })
+    if (text || attachments?.length) {
       this.input(text)
       this.send()
     }
@@ -405,33 +414,6 @@ export class Store {
     } catch (e) {
       this.toast((e as Error).message)
     }
-  }
-  importChat = (preferNew = false) => {
-    this.show(null)
-    if (compact()) this.left = false
-    const active = this.session
-    openImporter({
-      active,
-      available: this.pool.team,
-      preferNew,
-      icon: (name: string, size = 18) =>
-        `<svg class="icon" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none">${icons[name as keyof typeof icons] || ''}</svg>`,
-      commit: (options: {
-        target: Session | undefined
-        title: string
-        rows: unknown[]
-        source: object
-      }) => {
-        if (options.target && this.run?.id === options.target.id)
-          throw Error('Wait until this round ends or import to a new session.')
-        const session = makeSession(options) as Session
-        if (!options.target) applyDefaults(session, this.db.defaults)
-        if (options.target) Object.assign(options.target, session)
-        else this.db.sessions.unshift(session)
-        this.use(options.target || session)
-        this.save()
-      },
-    })
   }
   viewOnly() {
     if (accessOf(this.session) !== 'view') return false
@@ -547,21 +529,30 @@ export class Store {
             ' can’t read photos, so they skip this message.',
         )
     }
+    const chats = (s.attachments || []).filter((item) => item.kind === 'chat')
+    const files = s.attachments?.filter((item) => item.kind !== 'chat')
+    // A conversation on its own still needs a message for the models to answer.
+    const text = s.input.trim() || (chats.length && !files?.length ? 'Continue this conversation.' : '')
     const user: Turn = {
-      attachments: s.attachments,
+      attachments: files?.length ? files : undefined,
       id: crypto.randomUUID(),
       time: Date.now(),
       author: 'You',
-      text: s.input.trim(),
-      request: result.prompt || 'Review the attached material.',
+      text,
+      request: result.prompt || text || 'Review the attached material.',
       replyTo: s.quoteId,
       recipients: agents.map((a) => a.handle),
       ...((s.guest || s.shared) && { by: this.db.name, byId: this.db.user }),
     }
-    const view = { ...s, mode: asked.mode, messages: [...s.messages, user], input: '' }
-    this.confirm(view, agents, 'reply', () => void this.begin(s, view, user, agents))
+    const added = chats.flatMap((item) => chatTurns(item))
+    const view = { ...s, mode: asked.mode, messages: [...s.messages, ...added, user], input: '' }
+    this.confirm(view, agents, 'reply', () => {
+      if (added.length)
+        s.imports = { ...s.imports, ...Object.fromEntries(chats.map((c) => [c.id, { label: c.name }])) }
+      void this.begin(s, view, user, agents, added)
+    })
   }
-  begin = async (s: Session, view: Session, user: Turn, agents: Agent[]) => {
+  begin = async (s: Session, view: Session, user: Turn, agents: Agent[], added: Turn[] = []) => {
     if (this.run || !agents.every((a) => isReady(a, this.db.library))) return
     const run = (this.run = {
       id: s.id,
@@ -577,7 +568,7 @@ export class Store {
       s.title = titleFrom(subject)
       if (!s.guest) fallback = s.title
     }
-    s.messages.push(user)
+    s.messages.push(...added, user)
     s.updated = Date.now()
     s.input = ''
     delete s.attachments

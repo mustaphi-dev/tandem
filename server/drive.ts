@@ -11,7 +11,7 @@ const imageExtensions = new Map([
   ['image/webp', 'webp'],
 ])
 
-export class DriveError extends Error {}
+export class LinkError extends Error {}
 
 function parseURL(value: string, base?: URL) {
   try {
@@ -26,13 +26,13 @@ function parseURL(value: string, base?: URL) {
 export function driveExport(value: string) {
   const input = parseURL(value)
   if (!input || input.protocol !== 'https:' || input.username || input.password || input.port)
-    throw new DriveError(invalid)
+    throw new LinkError(invalid)
   const { hostname, pathname, searchParams } = input
   let download: URL,
     extension = ''
   if (hostname === 'docs.google.com') {
     const match = /^\/(document|spreadsheets)\/(?:u\/\d+\/)?d\/([\w-]+)(?:\/|$)/.exec(pathname)
-    if (!match || !idPattern.test(match[2])) throw new DriveError(invalid)
+    if (!match || !idPattern.test(match[2])) throw new LinkError(invalid)
     extension = match[1] === 'document' ? 'txt' : 'csv'
     download = new URL('https://docs.google.com/' + match[1] + '/d/' + match[2] + '/export')
     download.searchParams.set('format', extension)
@@ -42,11 +42,11 @@ export function driveExport(value: string) {
     const id =
       /^\/file\/(?:u\/\d+\/)?d\/([\w-]+)(?:\/|$)/.exec(pathname)?.[1] ??
       (['/open', '/uc'].includes(pathname) ? searchParams.get('id') : null)
-    if (!id || !idPattern.test(id)) throw new DriveError(invalid)
+    if (!id || !idPattern.test(id)) throw new LinkError(invalid)
     download = new URL('https://drive.usercontent.google.com/download')
     download.searchParams.set('id', id)
     download.searchParams.set('export', 'download')
-  } else throw new DriveError(invalid)
+  } else throw new LinkError(invalid)
   const key = searchParams.get('resourcekey')
   if (key && /^[\w-]{1,150}$/.test(key)) download.searchParams.set('resourcekey', key)
   return { download, extension }
@@ -54,7 +54,7 @@ export function driveExport(value: string) {
 
 function fileInfo(headers: Headers, extension: string) {
   const mime = headers.get('content-type')?.split(';')[0].trim().toLowerCase() || ''
-  if (mime === 'text/html' || mime === 'application/xhtml+xml') throw new DriveError(privateFile)
+  if (mime === 'text/html' || mime === 'application/xhtml+xml') throw new LinkError(privateFile)
   const disposition = headers.get('content-disposition') || ''
   let name = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
   if (name) {
@@ -72,14 +72,14 @@ function fileInfo(headers: Headers, extension: string) {
     return { name: name || 'Drive image.' + imageExt, mime, limit: maxImageBytes }
   if (extension) {
     if (!['text/plain', 'text/csv', 'application/octet-stream', 'application/csv'].includes(mime))
-      throw new DriveError(unsupported)
+      throw new LinkError(unsupported)
     if (!name) name = extension === 'csv' ? 'Google Sheet' : 'Google Doc'
     if (!name.toLowerCase().endsWith('.' + extension)) name += '.' + extension
   } else {
     if (!name && mime === 'text/plain') name = 'Drive file.txt'
     if (!name && mime === 'text/csv') name = 'Drive file.csv'
     if (!textTypes.split(',').some((e) => name?.toLowerCase().endsWith(e)))
-      throw new DriveError(unsupported)
+      throw new LinkError(unsupported)
   }
   return { name, mime: 'text/plain', limit: maxText * 4 }
 }
@@ -95,8 +95,8 @@ async function downloadFile(url: URL, signal: AbortSignal) {
     if (response.ok) return response
     await response.body?.cancel()
     const location = response.headers.get('location')
-    if (response.status === 429) throw new DriveError('Google Drive is busy. Try again later.')
-    if (!location || response.status < 300 || response.status >= 400) throw new DriveError(privateFile)
+    if (response.status === 429) throw new LinkError('Google Drive is busy. Try again later.')
+    if (!location || response.status < 300 || response.status >= 400) throw new LinkError(privateFile)
     const next = parseURL(location, url)
     if (
       !next ||
@@ -109,40 +109,50 @@ async function downloadFile(url: URL, signal: AbortSignal) {
         ['docs.google.com', 'drive.usercontent.google.com', 'drive.google.com'].includes(next.hostname)
       )
     )
-      throw new DriveError(privateFile)
+      throw new LinkError(privateFile)
     url = next
   }
-  throw new DriveError(privateFile)
+  throw new LinkError(privateFile)
 }
 
-export async function readDrive(value: string, signal: AbortSignal) {
-  const { download, extension } = driveExport(value)
-  const response = await downloadFile(download, AbortSignal.any([signal, AbortSignal.timeout(20000)]))
+// Stop reading once the file passes the limit, whatever length the other side announced.
+export async function readCapped(response: Response, limit: number, message: string) {
   const reader = response.body?.getReader()
-  if (!reader) throw new DriveError('Drive returned an empty file.')
+  if (!reader) throw new LinkError('This file is empty.')
   try {
-    const { name, mime, limit } = fileInfo(response.headers, extension)
-    const message =
-      limit === maxImageBytes ? 'Choose an image under 15 MB.' : 'Choose a shorter file or sheet.'
-    if (Number(response.headers.get('content-length')) > limit) throw new DriveError(message)
+    if (Number(response.headers.get('content-length')) > limit) throw new LinkError(message)
     const chunks: Uint8Array[] = []
     let total = 0
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
       total += value.byteLength
-      if (total > limit) throw new DriveError(message)
+      if (total > limit) throw new LinkError(message)
       chunks.push(value)
     }
-    if (!total) throw new DriveError('Drive returned an empty file.')
+    if (!total) throw new LinkError('This file is empty.')
     const data = new Uint8Array(total)
     let offset = 0
     for (const chunk of chunks) {
       data.set(chunk, offset)
       offset += chunk.length
     }
-    return { name, mime, data }
+    return data
   } finally {
     await reader.cancel().catch(() => {})
+  }
+}
+
+export async function readDrive(value: string, signal: AbortSignal) {
+  const { download, extension } = driveExport(value)
+  const response = await downloadFile(download, AbortSignal.any([signal, AbortSignal.timeout(20000)]))
+  try {
+    const { name, mime, limit } = fileInfo(response.headers, extension)
+    const message =
+      limit === maxImageBytes ? 'Choose an image under 15 MB.' : 'Choose a shorter file or sheet.'
+    return { name, mime, data: await readCapped(response, limit, message) }
+  } finally {
+    // Already closed after a full read. A refused type leaves the download open.
+    if (!response.bodyUsed) await response.body?.cancel().catch(() => {})
   }
 }

@@ -3,15 +3,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateRawSync, crc32 } from 'node:zlib'
 import { parseTranscript } from '../src/imports/parse.ts'
-import { linkInfo, readSource, readLink, shareGuide } from '../src/imports/sources.js'
-import {
-  makeSession,
-  reviewRows,
-  markDuplicates,
-  selectedStats,
-  exportTranscript,
-} from '../src/imports/session.js'
-import { latest, dirty, consolidate, manualPrompt } from '../src/workspace.js'
+import { readSource } from '../src/imports/sources.js'
+import { exportTranscript } from '../src/imports/session.js'
+import { chatAttachment, chatTurns, maxMessages, pastedChat } from '../src/imports/chat.ts'
+import { buildPrompt } from '../core/prompt.ts'
 
 const one = (text, file) => parseTranscript(text, file).chats[0]
 const pairs = (chat) => chat.messages.map((m) => [m.author, m.text])
@@ -93,19 +88,6 @@ test('A multi-chat JSON file supports Claude blocks, ChatGPT and a single chat s
   ])
   assert.equal(chats[1].messages[0].time, chats[0].messages[0].time)
 })
-test('Generic arrays and named assistants keep speaker, order and text', () => {
-  const thread = one(
-    JSON.stringify([
-      { role: 'human', content: 'Question' },
-      { role: 'assistant', content: 'Answer' },
-      { role: 'Gemini', content: 'Another answer' },
-    ]),
-  )
-  assert.deepEqual(
-    reviewRows(thread, 'Claude').map((m) => m.author),
-    ['You', 'Claude', 'Gemini'],
-  )
-})
 test('Pasted UI labels, bold speaker prefixes and Markdown headings are parsed', () => {
   const thread = one(
     '# Pilot\r\nYou said:\r\nHi\r\nChatGPT said:\r\nOne\r\n**You:** What else?\r\n### Claude\r\nTwo',
@@ -136,12 +118,6 @@ test('Code samples cannot introduce extra turns', () => {
   assert.equal(transcript.messages.length, 2)
   assert.match(transcript.messages[1].text, /Claude: fake/)
 })
-test('One unlabelled pasted reply keeps all Markdown', () => {
-  const md = '# Title\n\n## Plan\n- One\n- Two'
-  const rows = reviewRows(one(md), 'Claude')
-  assert.equal(rows[0].author, 'Claude')
-  assert.equal(rows[0].text, md)
-})
 test('Tandem Markdown imports only messages and preserves simulation labels', () => {
   const text =
     '# Roadmap\n\n## Shared context\nbrief — do this\n\n## Conversation\n\n### You\nWhat now?\n\n### GPT · Engineer (simulated)\nBuild.\n\n### Claude (imported)\nTest it.\n\n## Synthesis\n\nDo not duplicate.'
@@ -159,41 +135,6 @@ test('Malformed, irrelevant or empty exports produce actionable errors', () => {
   assert.throws(() => one('\uFEFF \r\n'), /No text/)
   assert.throws(() => one('<!doctype html><html>'), /web page/)
 })
-test('Appending detects repeated imports and preserves existing work', () => {
-  const db = exampleData(),
-    target = db.sessions[0],
-    version = latest(target)
-  const rows = reviewRows(one('You: Include timetables\nClaude: Use local times.'), 'GPT')
-  const options = { target, rows, title: 'Ignored', source: { kind: 'paste', label: 'Pasted text' } }
-  const next = makeSession(options)
-  assert.equal(target.messages.length + 2, next.messages.length)
-  assert.equal(next.title, target.title)
-  assert.equal(latest(next), version)
-  assert.ok(dirty(next))
-  assert.match(consolidate(next), /Use local times/)
-  assert.match(manualPrompt(next, 'GPT'), /Claude \(imported\)/)
-  markDuplicates(rows, next)
-  assert.equal(selectedStats(rows).count, 0)
-  markDuplicates(rows, null)
-  assert.equal(selectedStats(rows).count, 2)
-})
-test('Selection and corrected authors leave existing sessions unchanged', () => {
-  const db = exampleData(),
-    snapshot = JSON.stringify(db)
-  const rows = reviewRows(one('You: Start\nGPT: Skip this\nClaude: Selected'), 'GPT')
-  rows[1].chosen = false
-  rows[2].author = 'GPT'
-  const options = { target: null, rows, title: 'New chat', source: { kind: 'file', label: 'history.txt' } }
-  const imported = makeSession(options)
-  assert.equal(JSON.stringify(db), snapshot)
-  assert.deepEqual(pairs(imported), [
-    ['You', 'Start'],
-    ['GPT', 'Selected'],
-  ])
-  assert.equal(imported.context.brief, '')
-  assert.notEqual(imported.id, db.active)
-  assert.equal(imported.messages[1].manual, true)
-})
 test('Transcript JSON round trip preserves dates, turns and simulation provenance', () => {
   const original = exampleData().sessions[0],
     thread = one(exportTranscript(original))
@@ -201,76 +142,11 @@ test('Transcript JSON round trip preserves dates, turns and simulation provenanc
   assert.ok(thread.messages[1].simulated)
   assert.equal(thread.messages[0].time, original.messages[0].time)
 })
-test('Consumer links are never fetched automatically and private chat URLs are rejected', async () => {
-  const link = 'https://chatgpt.com/share/abcdef-123456?unused=yes'
-  assert.equal(linkInfo(link).url, 'https://chatgpt.com/share/abcdef-123456')
-  assert.equal(linkInfo('https://claude.ai/share/01234567-abcd').provider, 'Claude')
-  let requested = false
-  await assert.rejects(
-    () =>
-      readLink(link, () => {
-        requested = true
-      }),
-    /Open the shared/,
-  )
-  assert.equal(requested, false)
-  for (const bad of [
-    'https://chatgpt.com/c/abc',
-    'https://claude.ai/chat/abc',
-    'http://a.com/file.txt',
-    'javascript:alert(1)',
-    'https://127.0.0.1/file.md',
-    'https://name:secret@a.com/file.json',
-  ]) {
-    assert.throws(() => linkInfo(bad))
-  }
-})
-test('Share links are classified per provider and ask for a copy and paste', () => {
-  for (const [link, provider, name] of [
-    ['https://chatgpt.com/share/abcdef-123456', 'GPT', 'ChatGPT'],
-    ['https://chat.openai.com/share/abcdef-123456', 'GPT', 'ChatGPT'],
-    ['https://claude.ai/share/01234567-abcd-4ef0-9876-0123456789ab', 'Claude', 'Claude'],
-  ]) {
-    const info = linkInfo(link)
-    assert.equal(info.kind, 'share')
-    assert.equal(info.provider, provider)
-    const guide = shareGuide(info)
-    assert.equal(guide.name, name)
-    assert.equal(guide.lead, `${name} doesn't let other apps read shared chats, so copy the messages yourself.`)
-    assert.equal(guide.privacy, "Tandem doesn't open this link. Selected messages are saved to your workspace.")
-  }
-  assert.equal(shareGuide({ provider: 'Gemini' }).name, 'Gemini')
-  assert.doesNotMatch(shareGuide({ provider: 'Gemini' }).lead, /undefined/)
-})
-test('Review stays disabled until share messages are pasted', () => {
-  const info = linkInfo('https://claude.ai/share/01234567-abcd')
-  for (const text of [undefined, '', '  \n ', 'https://claude.ai/share/01234567-abcd', ' https://x.org/a '])
-    assert.equal(shareGuide(info, text).ready, false, JSON.stringify(text))
-  assert.equal(shareGuide(info, 'User: hi\nClaude: hello').ready, true)
-  assert.equal(shareGuide(info, 'See https://claude.ai/share/x for more').ready, true)
-})
-test('Explicit raw file downloads omit cookies, reject redirects and validate content', async () => {
-  const link = 'https://files.example.org/shared.md'
-  const result = await readLink(link, (url, opts) => {
-    assert.equal(opts.credentials, 'omit')
-    assert.equal(opts.redirect, 'error')
-    return new Response('You: Test\nGPT: Pass')
-  })
-  assert.deepEqual(pairs(result.chats[0]), [
-    ['You', 'Test'],
-    ['GPT', 'Pass'],
+test('A copied page can say "responded"', () => {
+  assert.deepEqual(pairs(one('You said: Hi\nClaude responded:\nHello')), [
+    ['You', 'Hi'],
+    ['Claude', 'Hello'],
   ])
-  await assert.rejects(
-    () => readLink(link, () => new Response('Sign in', { headers: { 'Content-Type': 'text/html' } })),
-    /webpage/,
-  )
-  await assert.rejects(
-    () =>
-      readLink(link, () => {
-        throw new Error('CORS')
-      }),
-    /browser download/,
-  )
 })
 function zip(path, body) {
   const name = Buffer.from(path),
@@ -296,14 +172,41 @@ function zip(path, body) {
 }
 test('ZIP only reads recognised conversation files and rejects malformed archives', async () => {
   const file = zip('export/conversations-001.json', JSON.stringify([claude, chatGPT]))
-  const result = await readSource({ type: 'file', file })
+  const result = await readSource(file)
   assert.equal(result.chats.length, 2)
-  await assert.rejects(
-    () => readSource({ type: 'file', file: zip('account.json', '{}') }),
-    /No conversations/,
-  )
-  await assert.rejects(
-    () => readSource({ type: 'file', file: new File(['invalid'], 'example.zip') }),
-    /archive/,
-  )
+  await assert.rejects(() => readSource(zip('account.json', '{}')), /No conversations/)
+  await assert.rejects(() => readSource(new File(['invalid'], 'example.zip')), /archive/)
+})
+test('only text with a named person and a named model counts as a conversation', () => {
+  assert.ok(pastedChat('You said:\nHi\nChatGPT said:\nHello'))
+  for (const text of ['# Plan\n\nJust notes', 'You: one\nYou: two', 'Claude: only a reply', '{oops', ''])
+    assert.equal(pastedChat(text), null, text)
+  const page = pastedChat('Skip to content\nShare\nYou said:\nHi\nChatGPT said:\nHello')
+  assert.deepEqual(pairs(page), [
+    ['You', 'Hi'],
+    ['GPT', 'Hello'],
+  ])
+  assert.equal(pastedChat('Real writing. '.repeat(40) + '\nYou: Hi\nClaude: Hello'), null)
+})
+test('a sent conversation becomes separate imported messages that models can read', () => {
+  const item = chatAttachment(pastedChat('You: Include timetables\nClaude: Use local times.'))
+  assert.equal(item.count, 2)
+  const turns = chatTurns(item)
+  assert.deepEqual(pairs({ messages: turns }), [
+    ['You', 'Include timetables'],
+    ['Claude', 'Use local times.'],
+  ])
+  assert.ok(turns.every((m) => m.manual === true && m.importId === item.id))
+  const s = exampleData().sessions[0]
+  s.messages.push(...turns)
+  assert.match(buildPrompt(s, s.team[0]), /Claude \(imported\) — Use local times/)
+})
+test('a conversation over the limit keeps its latest messages', () => {
+  const messages = Array.from({ length: maxMessages + 5 }, (_, i) => ({
+    author: i % 2 ? 'GPT' : 'You',
+    text: 'Message ' + i,
+  }))
+  const item = chatAttachment({ title: 'Long', messages })
+  assert.equal(item.count, maxMessages)
+  assert.equal(chatTurns(item).at(-1).text, 'Message ' + (maxMessages + 4))
 })

@@ -1,6 +1,6 @@
 import { savedCover, coverSource } from '../../core/images.ts'
 import { useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronDown, ChevronRight } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Search } from 'lucide-react'
 import { Dialog } from './ui/dialog'
 import { Button } from './ui/button'
 import { Avatar } from './Avatar'
@@ -77,7 +77,7 @@ export function Dialogs({ store }: { store: Store }) {
         if (!jobs[who])
           return (
             <div className="modal-body">
-              <Button variant="outline" onClick={() => store.navigate('integrations')}>
+              <Button variant="outline" onClick={() => store.navigate('integrations', undefined, 'Models')}>
                 Integrations
               </Button>
             </div>
@@ -194,32 +194,58 @@ export function Dialogs({ store }: { store: Store }) {
             ))}
           </div>
         )
-      case 'search':
-        return (
-          <div className="modal-body">
-            <input
-              ref={searchInput}
-              type="search"
-              placeholder="Search sessions"
-              aria-label="Search sessions"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            <div>
-              {store.history
-                .filter((a) =>
-                  [a.title, a.context.brief, ...a.messages.map((m) => m.text)].some((t) =>
-                    t.toLowerCase().includes(query.toLowerCase()),
-                  ),
-                )
-                .map((a) => (
-                  <button className="option" key={a.id} onClick={() => store.use(a)}>
-                    {a.title}
-                  </button>
-                ))}
-            </div>
-          </div>
+      case 'search': {
+        const found = store.history.filter((a) =>
+          [a.title, a.context.brief, ...a.messages.map((m) => m.text)].some((t) =>
+            t.toLowerCase().includes(query.trim().toLowerCase()),
+          ),
         )
+        return (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (found[0]) store.use(found[0])
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+              e.preventDefault()
+              const stops = [...e.currentTarget.querySelectorAll<HTMLElement>('input, .palette-list button')]
+              const at = stops.indexOf(document.activeElement as HTMLElement)
+              // The first result is already marked while typing, so Down moves to the second.
+              const next = e.key === 'ArrowUp' ? at - 1 : at === 0 ? 2 : at + 1
+              stops[Math.min(stops.length - 1, Math.max(0, next))]?.focus()
+            }}
+          >
+            <label className="palette-field">
+              <Search size={18} />
+              <input
+                ref={searchInput}
+                type="search"
+                placeholder="Search sessions"
+                aria-label="Search sessions"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+            <div className="palette-list">
+              {found.map((a, i) => (
+                <button
+                  type="button"
+                  key={a.id}
+                  className={i ? '' : 'first'}
+                  onClick={() => store.use(a)}
+                >
+                  <span className="truncate">{a.title}</span>
+                  <small>
+                    {new Date(a.updated).toLocaleDateString([], { day: 'numeric', month: 'short' })}
+                  </small>
+                </button>
+              ))}
+              {!found.length && <p role="status">{query ? 'No matching sessions' : 'No sessions yet'}</p>}
+            </div>
+          </form>
+        )
+      }
       case 'importInfo':
         return (
           <div className="modal-body">
@@ -343,6 +369,7 @@ export function Dialogs({ store }: { store: Store }) {
   return (
     <Dialog
       wide={modal === 'history'}
+      palette={modal === 'search'}
       title={titles[modal]}
       initialFocus={modal === 'search' ? searchInput : undefined}
       close={close}

@@ -1,15 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, lazy, Suspense } from 'react'
 import {
-  Sparkles,
+  ChevronDown,
   Copy,
   Download,
   Maximize2,
   Minimize2,
-  History,
   Pencil,
   X,
-  Eye,
-  FilePenLine,
 } from 'lucide-react'
 import { coverSource, savedCover } from '../../core/images.ts'
 import { tidyMarkdown } from '../draft-markdown.ts'
@@ -90,10 +87,10 @@ export function DraftPanel({ store }: { store: Store }) {
           store.refresh()
         }}
       >
-        {store.expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+        {store.expanded ? <Minimize2 /> : <Maximize2 />}
       </IconButton>
-      <IconButton label="Close synthesis" onClick={() => store.toggle('right')}>
-        <X size={19} />
+      <IconButton label="Close synthesis" className="close-doc" onClick={() => store.toggle('right')}>
+        <X />
       </IconButton>
     </>
   )
@@ -124,44 +121,59 @@ export function DraftPanel({ store }: { store: Store }) {
   return (
     <>
       {writing ? (
-        <header className="toolbar draft-bar">
-          <div className="draft-title">
-            <Sparkles size={18} className="accent" />
-            <h2>Synthesis</h2>
-          </div>
+        <header className="doc-head">
+          <h2>Synthesis</h2>
           <div className="view-switch">
             <button aria-pressed={!preview} onClick={() => setPreview(false)}>
-              <Pencil size={15} />
               Edit
             </button>
             <button aria-pressed={preview} onClick={() => setPreview(true)}>
-              <Eye size={15} />
               Preview
             </button>
           </div>
-          <div className="draft-actions">{tools}</div>
+          <span className="spacer" />
+          <div ref={toolbar} hidden={preview} />
+          {tools}
         </header>
       ) : (
-        <header className="toolbar dochead">
-          <h2>
-            <Sparkles size={18} className="accent" />
-            Synthesis
-          </h2>
+        <header className="doc-head">
+          <h2>Synthesis</h2>
           {v && (
-            <button className="version" onClick={() => store.show('history')}>
+            <button
+              className="version"
+              title="Version history"
+              aria-label={'Version ' + v.number + ', version history'}
+              onClick={() => store.show('history')}
+            >
               v{v.number}
+              <ChevronDown />
             </button>
           )}
           <span className="spacer" />
-          {v && (
-            <IconButton label="Version history" onClick={() => store.show('history')}>
-              <History size={17} />
-            </IconButton>
+          {v && !s.proposal && generating === undefined && (
+            <>
+              {s.guest?.role !== 'view' && (
+                <IconButton label="Edit synthesis" onClick={edit}>
+                  <Pencil />
+                </IconButton>
+              )}
+              <IconButton
+                label="Copy synthesis"
+                onClick={() =>
+                  void navigator.clipboard.writeText(v.text).then(() => store.toast('Copied'))
+                }
+              >
+                <Copy />
+              </IconButton>
+              <IconButton label="Download Markdown" onClick={() => void store.markdown(s)}>
+                <Download />
+              </IconButton>
+              <span className="divider" />
+            </>
           )}
           {tools}
         </header>
       )}
-      {writing && <div className="format-wrap" ref={toolbar} hidden={preview} />}
       <div id="doc-body" ref={body} tabIndex={0}>
         {writing ? (
           <div className="paper">
@@ -199,11 +211,6 @@ export function DraftPanel({ store }: { store: Store }) {
             <div className="doc-title">
               <small>{v.tag}</small>
               {v.tag.startsWith('Synthesis') && <AIBadge />}
-              {s.guest?.role !== 'view' && (
-                <IconButton label="Edit synthesis" onClick={edit}>
-                  <Pencil size={17} />
-                </IconButton>
-              )}
             </div>
             <Disagreements store={store} items={v.disagreements} />
             <div className="document prose" ref={documentText}>
@@ -212,9 +219,6 @@ export function DraftPanel({ store }: { store: Store }) {
           </div>
         ) : (
           <div className="blank-doc">
-            <span>
-              <FilePenLine size={26} />
-            </span>
             <h3>Your shared draft</h3>
             {s.guest?.role === 'view' ? (
               <p>You can view this session.</p>
@@ -227,8 +231,7 @@ export function DraftPanel({ store }: { store: Store }) {
                       : 'Use the conversation or write your own draft.'}
                   </p>
                 )}
-                <Button variant="ghost" onClick={edit}>
-                  <Pencil size={15} />
+                <Button variant="outline" onClick={edit}>
                   Start writing
                 </Button>
               </>
@@ -237,7 +240,7 @@ export function DraftPanel({ store }: { store: Store }) {
         )}
       </div>
       {writing ? (
-        <footer className="draft-foot">
+        <footer className="doc-foot">
           <div className="draft-details">
             {busy
               ? 'Adding image…'
@@ -255,7 +258,7 @@ export function DraftPanel({ store }: { store: Store }) {
           </Button>
         </footer>
       ) : s.proposal ? (
-        <footer className="draft-foot">
+        <footer className="doc-foot">
           <div className="draft-details">
             {review.total} {review.total === 1 ? 'change' : 'changes'}
           </div>
@@ -266,37 +269,13 @@ export function DraftPanel({ store }: { store: Store }) {
             Accept all
           </Button>
         </footer>
-      ) : state === 'create' || state === 'update' || state === 'current' ? (
+      ) : s.guest?.role !== 'view' && (state === 'create' || state === 'update' || state === 'current') ? (
         <footer className="doc-foot">
-          <div className="doc-buttons">
-            {generating !== undefined ? (
-              <Button onClick={store.stop}>Stop writing</Button>
-            ) : (
-              s.guest?.role !== 'view' && (
-                <SynthesisAction store={store} state={state} combine={combine} />
-              )
-            )}
-            {v && (
-              <>
-                <IconButton
-                  label="Copy synthesis"
-                  className="bordered"
-                  onClick={() =>
-                    void navigator.clipboard.writeText(v.text).then(() => store.toast('Copied'))
-                  }
-                >
-                  <Copy size={16} />
-                </IconButton>
-                <IconButton
-                  label="Download Markdown"
-                  className="bordered"
-                  onClick={() => void store.markdown(s)}
-                >
-                  <Download size={16} />
-                </IconButton>
-              </>
-            )}
-          </div>
+          {generating !== undefined ? (
+            <Button onClick={store.stop}>Stop writing</Button>
+          ) : (
+            <SynthesisAction store={store} state={state} combine={combine} />
+          )}
         </footer>
       ) : null}
     </>

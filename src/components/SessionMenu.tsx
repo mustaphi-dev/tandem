@@ -6,7 +6,6 @@ import {
   Download,
   Ellipsis,
   LogOut,
-  MessageSquare,
   Pencil,
   Pin,
   Trash2,
@@ -213,9 +212,8 @@ export function SessionMenu({ store, session, sidebar }: Props) {
         title={title}
         aria-label={title === 'New session' ? 'Resume untitled session' : title}
       >
-        {session.guest || session.shared ? <Users size={16} /> : <MessageSquare size={16} />}
         <span className="truncate">{title}</span>
-        {session.pinned && <Pin size={14} className="pin-mark" />}
+        {(session.guest || session.shared) && <Users className="shared-mark" aria-label="Shared" />}
       </button>
       {menu}
       {confirm}

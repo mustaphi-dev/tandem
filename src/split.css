@@ -1,36 +1,48 @@
-#splitter{position:relative;width:12px;margin-inline:-6px;flex:none;z-index:2;cursor:col-resize;touch-action:none;outline:0}
-#splitter::after{position:absolute;content:"";left:50%;transform:translate(-50%,-50%);top:50%;border-radius:10px}
-#splitter::after{height:40px;width:5px;background:#cbc9d7;box-shadow:0 0 0 3px #fff;transition:background .14s,height .17s}
-#splitter:hover::after,#splitter:focus-visible::after,.resizing #splitter::after{height:60px;background:var(--accent);box-shadow:0 0 0 4px #ede8ff}
-.panes.resizing{user-select:none}
-.panes.resizing *{cursor:col-resize!important}
-.hide-doc #splitter,.expanded #splitter{display:none}
-.paneltoggle.off{height:34px;font-size:.875rem;padding:0 11px}
-#synthesis .dochead{gap:2px}
-#synthesis .dochead h2{gap:7px}
-#synthesis .dochead .version{margin-left:4px}
-@media(min-width:821px){
-  #workspace:not(.expanded) #synthesis{width:var(--split-width,clamp(355px,29.2vw,475px));min-width:326px;flex-shrink:0;container-type:inline-size}
-  .expanded .dochead{padding-inline:var(--pad) var(--inset)}
-  @container (max-width:370px){
-    #synthesis .dochead{padding:0 10px 0 17px}
-    .dochead .iconbtn{width:29px}
-    #synthesis .dochead h2{font-size:1rem;gap:6px}
-    #synthesis .dochead .version{padding:4px;margin-left:2px}
-    .doc-buttons{gap:6px}
-    .doc-foot{padding-inline:17px}
+#splitter {
+  position: relative;
+  width: 12px;
+  margin-inline: -6px;
+  flex: none;
+  z-index: 2;
+  cursor: col-resize;
+  touch-action: none;
+  outline: 0;
+}
+#splitter::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 2px;
+  translate: -50% 0;
+  background: transparent;
+  transition: background 0.14s;
+}
+#splitter:hover::after {
+  background: var(--stroke-strong);
+}
+#splitter:focus-visible::after,
+.resizing #splitter::after {
+  background: var(--accent);
+}
+.panes.resizing {
+  user-select: none;
+}
+.panes.resizing * {
+  cursor: col-resize !important;
+}
+.hide-doc #splitter,
+.expanded #splitter {
+  display: none;
+}
+@media (min-width: 821px) {
+  #workspace:not(.expanded) #synthesis {
+    width: var(--split-width, clamp(360px, 34vw, 560px));
+    min-width: 326px;
+    flex-shrink: 0;
   }
-  @container (min-width:730px){
-    .paper,.doc-buttons{max-width:760px;margin-inline:auto}
+}
+@media (max-width: 820px) {
+  #splitter {
+    display: none;
   }
-}
-@media(min-width:821px) and (max-width:1200px){
- #workspace:not(.expanded) #synthesis{width:var(--split-width,343px)}
-}
-@media(min-width:821px) and (max-width:1080px){
- #workspace:not(.expanded) #synthesis{width:var(--split-width,37%)}
-}
-@media(max-width:820px){
- #splitter,.paneltoggle.off{display:none}
- .dochead .iconbtn{width:36px;height:36px}
 }

@@ -1,20 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import {
-  ChevronDown,
-  ChevronLeft,
-  Clock3,
-  Download,
-  FileText,
-  Gauge,
-  LogOut,
-  Menu,
-  Moon,
-  Pencil,
-  Plug,
-  Type,
-  Workflow,
-} from 'lucide-react'
+import { ChevronDown, ChevronLeft, Menu } from 'lucide-react'
 import { modes } from '../workspace.js'
 import { connected, developer, request } from '../openrouter.ts'
 import { currentUser, signOut } from '../account.ts'
@@ -28,12 +14,10 @@ import { Button, IconButton } from './ui/button'
 import './settings.css'
 
 function Row({
-  icon,
   label,
   hint,
   children,
 }: {
-  icon: ReactNode
   label: string
   hint?: string
   children: ReactNode
@@ -41,11 +25,8 @@ function Row({
   return (
     <div className="preference">
       <span className="pref-label">
-        {icon}
-        <span>
-          {label}
-          {hint && <small>{hint}</small>}
-        </span>
+        {label}
+        {hint && <small>{hint}</small>}
       </span>
       {children}
     </div>
@@ -72,7 +53,7 @@ function Toggle({
   )
 }
 
-function Profile({ store }: { store: Store }) {
+function Profile({ store, email }: { store: Store; email: string }) {
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(store.db.name)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -83,7 +64,7 @@ function Profile({ store }: { store: Store }) {
   if (editing)
     return (
       <form
-        className="profile-edit"
+        className="settings-profile"
         onSubmit={(e) => {
           e.preventDefault()
           if (!name.trim()) return
@@ -97,6 +78,7 @@ function Profile({ store }: { store: Store }) {
           }
         }}
       >
+        <Avatar family="You" name={store.db.name} />
         <input
           autoFocus
           aria-label="Display name"
@@ -117,11 +99,11 @@ function Profile({ store }: { store: Store }) {
     <div className="settings-profile">
       <Avatar family="You" name={store.db.name} />
       <div>
-        <span>Display name</span>
         <strong>{store.db.name}</strong>
+        {email && <span>{email}</span>}
       </div>
       <button
-        className="basic"
+        className="bordered"
         ref={trigger}
         aria-label="Edit display name"
         onClick={() => {
@@ -129,7 +111,6 @@ function Profile({ store }: { store: Store }) {
           setEditing(true)
         }}
       >
-        <Pencil size={15} />
         Edit
       </button>
     </div>
@@ -149,9 +130,9 @@ function UsageChart({ days }: { days: UsageDay[] }) {
   const data = days.map((day) => ({ label: formatDay(day.day), tokens: day.tokens }))
   return (
     <figure className="usage-chart">
-      <figcaption>Last 30 days, all included models</figcaption>
+      <figcaption>Last 30 days</figcaption>
       <div className="usage-plot">
-        <ResponsiveContainer width="100%" height={200}>
+        <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="28%">
             <CartesianGrid vertical={false} stroke="var(--chart-line)" />
             <XAxis
@@ -169,16 +150,17 @@ function UsageChart({ days }: { days: UsageDay[] }) {
               tickLine={false}
             />
             <Tooltip
-              cursor={{ fill: 'transparent' }}
+              cursor={{ fill: 'var(--hover)' }}
               contentStyle={{
-                background: 'var(--paper)',
-                border: '1px solid var(--stroke)',
+                background: 'var(--raised)',
+                border: 0,
                 borderRadius: 8,
+                boxShadow: 'var(--shadow-menu)',
                 color: 'var(--ink)',
               }}
               formatter={(value) => [Number(value).toLocaleString() + ' tokens', 'Included models']}
             />
-            <Bar dataKey="tokens" fill="#3b82f6" maxBarSize={22} />
+            <Bar dataKey="tokens" fill="var(--accent)" radius={[3, 3, 0, 0]} maxBarSize={14} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -220,7 +202,7 @@ export function SettingsPage({ store }: { store: Store }) {
     <section id="settings" aria-label="Settings">
       <header className="hub-nav">
         <IconButton label="Open sidebar" className="reopen" onClick={() => store.toggle('left')}>
-          <Menu size={19} />
+          <Menu />
         </IconButton>
         <Button
           variant="ghost"
@@ -236,11 +218,11 @@ export function SettingsPage({ store }: { store: Store }) {
         <div className="hub-heading">
           <h1>Settings</h1>
         </div>
-        <Profile store={store} />
+        <Profile store={store} email={email} />
         <section>
           <h2>Reading</h2>
-          <Row icon={<Moon />} label="Appearance">
-            <div className="text-sizes themes" role="group" aria-label="Appearance">
+          <Row label="Appearance">
+            <div className="text-sizes" role="group" aria-label="Appearance">
               {themes.map((theme) => (
                 <button
                   key={theme}
@@ -252,7 +234,7 @@ export function SettingsPage({ store }: { store: Store }) {
               ))}
             </div>
           </Row>
-          <Row icon={<Type />} label="Text size" hint="Conversation and synthesis">
+          <Row label="Text size" hint="Conversation and synthesis">
             <div className="text-sizes" role="group" aria-label="Text size">
               {textSizes.map((size) => (
                 <button
@@ -265,10 +247,7 @@ export function SettingsPage({ store }: { store: Store }) {
               ))}
             </div>
           </Row>
-          <p className={'size-sample size-' + db.textSize}>
-            The conversation and the synthesis use this size.
-          </p>
-          <Row icon={<Clock3 />} label="Show timestamps">
+          <Row label="Show timestamps">
             <Toggle
               label="Show timestamps"
               checked={db.timestamps}
@@ -279,7 +258,6 @@ export function SettingsPage({ store }: { store: Store }) {
         <section>
           <h2>New sessions</h2>
           <Row
-            icon={<Workflow />}
             label="First to respond"
             hint="Speaks first. Later models follow in order."
           >
@@ -309,40 +287,39 @@ export function SettingsPage({ store }: { store: Store }) {
             </span>
           </Row>
           <Row
-            icon={<Workflow />}
             label="Collaboration mode"
             hint="Used when a message does not start with /."
           >
             {select('mode', 'Collaboration mode', Object.keys(modes))}
           </Row>
-          <Row icon={<FileText />} label="Synthesis format">
+          <Row label="Synthesis format">
             {select('format', 'Synthesis format', defaultFormats)}
           </Row>
         </section>
         <section>
           <h2>Included models</h2>
-          <p className="usage-note">
-            GPT, DeepSeek, Mistral and the other included models share one daily total. It is not the
-            usage of a single model.
-          </p>
-          <Row icon={<Gauge />} label="Today">
-            <div className="account-action">
+          <div className="usage-today">
+            <div>
+              <span>Used today</span>
               <span>
                 {allowance
-                  ? allowance.used.toLocaleString() +
-                    ' of ' +
-                    allowance.limit.toLocaleString() +
-                    ' tokens'
+                  ? allowance.used.toLocaleString() + ' of ' + allowance.limit.toLocaleString() + ' tokens'
                   : 'Loading…'}
               </span>
             </div>
-          </Row>
+            <progress
+              aria-label="Daily allowance used"
+              max={allowance?.limit || 1}
+              value={allowance?.used || 0}
+            />
+            <p className="usage-note">One daily total covers all included models.</p>
+          </div>
           {allowance && <UsageChart days={allowance.days} />}
         </section>
         <section>
           <h2>Account &amp; data</h2>
           {developer() && (
-            <Row icon={<Plug />} label="Model accounts">
+            <Row label="Model accounts">
               <div className="account-action">
                 {!!count && <span>{count} connected</span>}
                 <Button
@@ -355,26 +332,28 @@ export function SettingsPage({ store }: { store: Store }) {
               </div>
             </Row>
           )}
-          <Row icon={<Download />} label="Download workspace">
+          <Row label="Download workspace">
             <Button variant="outline" aria-label="Download workspace" onClick={store.backup}>
               Export JSON
             </Button>
           </Row>
-          <button
-            className="sign-out"
-            onClick={async () => {
-              await store.writer.flush()
-              if (store.error) return
-              try {
-                await signOut()
-                location.replace('/')
-              } catch {
-                store.toast('Couldn’t sign out. Try again.')
-              }
-            }}
-          >
-            <LogOut size={18} /> Sign out{email && <span className="signed-in-as">{email}</span>}
-          </button>
+          <Row label="This device">
+            <Button
+              variant="outline"
+              onClick={async () => {
+                await store.writer.flush()
+                if (store.error) return
+                try {
+                  await signOut()
+                  location.replace('/')
+                } catch {
+                  store.toast('Couldn’t sign out. Try again.')
+                }
+              }}
+            >
+              Sign out
+            </Button>
+          </Row>
         </section>
       </div>
     </section>

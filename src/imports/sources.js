@@ -2,39 +2,6 @@ import {parseTranscript} from './parse.ts';
 
 const MiB=1024*1024;
 const maxSize=64*MiB;
-const rawHosts=new Set(['gist.githubusercontent.com','raw.githubusercontent.com']);
-const allowedHosts=new Map([['chatgpt.com','GPT'],['chat.openai.com','GPT'],['claude.ai','Claude']]);
-export function linkInfo(input){
-  let url;
-  try{url=new URL(input.trim());}catch{throw new Error('Enter a full HTTPS link to a public chat or transcript file.');}
-  const host=url.hostname.toLowerCase().replace(/\.$/,'');
-  if(url.protocol!=='https:'||url.username||url.password||url.port||!host.includes('.')||
-    /(?:^|\.)(?:internal|local|localhost|invalid|home|test|onion|lan|arpa)$|\.\d+$/i.test(host)){
-    throw new Error('Use a public HTTPS link without account details or a custom port.');
-  }
-  const provider=allowedHosts.get(host);
-  if(provider){
-    if(!/^\/share\/[a-z0-9_-]{6,140}\/?$/i.test(url.pathname)){
-      throw new Error('That looks like a private chat or an invalid share link. Paste its text or select a downloaded file instead.');
-    }
-    return {kind:'share',provider,url:url.origin+url.pathname,host};
-  }
-  if(!/\.(?:txt|md|markdown|json)$/i.test(url.pathname)&&!rawHosts.has(host)){
-    throw new Error('Use a ChatGPT or Claude share link or a direct .md, .txt or .json file link. For other websites, copy the conversation into Paste.');
-  }
-  url.hash='';
-  return {kind:'file',url:url.href,host};
-}
-const shareNames={GPT:'ChatGPT',Claude:'Claude'};
-// Share pages are never fetched: the providers' terms forbid automated access.
-// `ready` gates Review messages until real text, not just a link, is pasted.
-export function shareGuide(info,text=''){
-  const name=shareNames[info.provider]||info.provider,pasted=text.trim();
-  return {name,
-    lead:`${name} doesn't let other apps read shared chats, so copy the messages yourself.`,
-    privacy:"Tandem doesn't open this link. Selected messages are saved to your workspace.",
-    ready:!!pasted&&!/^https?:\/\/\S+$/i.test(pasted)};
-}
 async function readLimited(stream,limit){
   const reader=stream.getReader(),blocks=[];
   let total=0;
@@ -59,23 +26,6 @@ function decode(bytes){
   try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
   catch{throw new Error('Use a UTF-8 text file or an original JSON export.');}
 }
-export async function readLink(input,request=fetch){
-  const info=linkInfo(input);
-  if(info.kind!=='file')throw new Error('Open the shared chat and paste its contents to continue.');
-  let response;
-  try{
-    response=await request(info.url,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',
-      mode:'cors',cache:'no-store',signal:AbortSignal.timeout(15000)});
-  }catch{
-    throw new Error('This host did not allow a direct browser download, or the link timed out. Download the file and choose File instead.');
-  }
-  if(!response.ok||!response.body)throw new Error('The file could not be read. Check its sharing permissions or upload a local copy.');
-  if(/html|^image\/|pdf/i.test(response.headers.get('content-type')||''))throw new Error('This link opened a webpage. Use a raw transcript URL or paste the conversation.');
-  if(Number(response.headers.get('content-length'))>maxSize)throw new Error('The file exceeds 64 MB. Choose a smaller export.');
-  const content=decode(await readLimited(response.body,maxSize));
-  return parseTranscript(content,new URL(info.url).pathname);
-}
-
 // ZIP32 central directory. Read only conversation JSON entries. Never extract
 // paths, images or account metadata onto the device.
 async function bytesAt(blob,start,length){
@@ -139,10 +89,7 @@ async function readArchive(blob){
   }
   return result;
 }
-export async function readSource({type,text,file,url}){
-  if(type==='link')return readLink(url);
-  if(type==='paste')return parseTranscript(text);
-  if(!file||!/\.(md|markdown|txt|json|zip)$/i.test(file.name))throw new Error('Choose a Markdown, text, JSON or ZIP file.');
+export async function readSource(file){
   if(/\.zip$/i.test(file.name))return readArchive(file);
   if(file.size>maxSize)throw new Error('Choose a file with less than 64 MB of conversation text.');
   return parseTranscript(decode(await file.arrayBuffer()),file.name);

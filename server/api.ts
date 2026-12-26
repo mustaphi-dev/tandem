@@ -1,4 +1,5 @@
-import { DriveError, readDrive } from './drive.ts'
+import { LinkError, readDrive } from './drive.ts'
+import { readGitHub } from './github.ts'
 import { maxAttachments } from '../core/attachments.ts'
 import { sql } from 'drizzle-orm'
 import { imageKey, imageMime } from '../core/images.ts'
@@ -93,24 +94,29 @@ api.get('/usage', async (c) => {
   const { used, limit } = await usage(c.env.db, c.env.owner)
   return c.json({ used, limit, scope: 'included', days: await usageHistory(c.env.db, c.env.owner) })
 })
-api.post('/drive', async (c) => {
-  const input = z
-    .object({ url: z.string().trim().min(1).max(2048) })
-    .safeParse(await c.req.json().catch(() => null))
-  if (!input.success) return c.json({ error: 'Enter a Google Drive file link.' }, 400)
-  try {
-    const { data, name, mime } = await readDrive(input.data.url, c.req.raw.signal)
-    c.header('Content-Type', 'application/octet-stream')
-    c.header('Content-Disposition', 'attachment')
-    c.header('X-Content-Type-Options', 'nosniff')
-    c.header('X-File-Name', encodeURIComponent(name))
-    c.header('X-File-Type', mime)
-    return c.body(data)
-  } catch (error) {
-    if (error instanceof DriveError) return c.json({ error: error.message }, 400)
-    return c.json({ error: 'Couldn’t reach Google Drive. Try again.' }, 502)
-  }
-})
+// Files people attach by link. Only what the link points to is read, without any sign-in.
+for (const [path, site, read] of [
+  ['/drive', 'Google Drive', readDrive],
+  ['/github', 'GitHub', readGitHub],
+] as const)
+  api.post(path, async (c) => {
+    const input = z
+      .object({ url: z.string().trim().min(1).max(2048) })
+      .safeParse(await c.req.json().catch(() => null))
+    if (!input.success) return c.json({ error: 'Enter a ' + site + ' file link.' }, 400)
+    try {
+      const { data, name, mime } = await read(input.data.url, c.req.raw.signal)
+      c.header('Content-Type', 'application/octet-stream')
+      c.header('Content-Disposition', 'attachment')
+      c.header('X-Content-Type-Options', 'nosniff')
+      c.header('X-File-Name', encodeURIComponent(name))
+      c.header('X-File-Type', mime)
+      return c.body(data)
+    } catch (error) {
+      if (error instanceof LinkError) return c.json({ error: error.message }, 400)
+      return c.json({ error: 'Couldn’t reach ' + site + '. Try again.' }, 502)
+    }
+  })
 api.get('/images/:session/:id', async (c) => {
   const { session, id } = c.req.param()
   if (!identifier.safeParse(session).success || !imageKey.test(id)) return c.notFound()
