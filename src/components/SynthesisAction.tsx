@@ -1,5 +1,5 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
-import { Check, ChevronUp, ListChecks, Sparkles } from 'lucide-react'
+import { Check, ChevronUp, ListChecks } from 'lucide-react'
 import { isReady } from '../library.js'
 import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
@@ -33,14 +33,19 @@ export function SynthesisAction({ store, state, combine }: Props) {
 
   return (
     <div className={'synthesis-action' + (current ? ' current' : '')}>
-      <Button
-        title={title}
-        disabled={!!store.run || current}
-        onClick={() => (writer ? store.synthesize(writer) : combine())}
-      >
-        {current ? <Check size={16} /> : <Sparkles size={16} />}
-        {current ? 'Up to date' : state === 'create' ? 'Create synthesis' : 'Update synthesis'}
-      </Button>
+      {current ? (
+        <span className="synthesis-state" title={title}>
+          <Check size={16} /> Up to date
+        </span>
+      ) : (
+        <Button
+          title={title}
+          disabled={!!store.run}
+          onClick={() => (writer ? store.synthesize(writer) : combine())}
+        >
+          {state === 'create' ? 'Create synthesis' : 'Update synthesis'}
+        </Button>
+      )}
       {more && (
         <Menu.Root modal={false}>
           <Menu.Trigger
@@ -48,8 +53,9 @@ export function SynthesisAction({ store, state, combine }: Props) {
             type="button"
             disabled={!!store.run}
             title="More synthesis options"
-            aria-label="More synthesis options"
+            aria-label={current ? 'Rewrite, more synthesis options' : 'More synthesis options'}
           >
+            {current && 'Rewrite'}
             <ChevronUp size={16} />
           </Menu.Trigger>
           <Menu.Portal>

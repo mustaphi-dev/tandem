@@ -1,11 +1,11 @@
 import { linkAttachment, readAttachment } from '../../core/attachments.ts'
 import type { Attachment, Context as Shared } from '../../core/types.ts'
 import { useEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { FileText, Image, Link2, Paperclip, X } from 'lucide-react'
 import type { Store } from '../store.ts'
 import { formats, titleFrom } from '../workspace.js'
 import { encodeImage } from '../images.ts'
-import { IconButton } from './ui/button'
+import { Button, IconButton } from './ui/button'
 
 const maxFiles = 4
 // The maxLength values match the guest /draft limits in draftFields (server/api.ts).
@@ -15,6 +15,8 @@ export function ContextPanel({ store }: { store: Store }) {
   const view = store.viewOnly()
   const [draft, setDraft] = useState<Shared>(s.context)
   const [link, setLink] = useState('')
+  const [over, setOver] = useState(false)
+  const full = (draft.files?.length || 0) >= maxFiles
   const timer = useRef(0)
   const file = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -83,130 +85,148 @@ export function ContextPanel({ store }: { store: Store }) {
   }
   return (
     <div
-      className="context-sheet"
-      onDragOver={(e) => e.preventDefault()}
+      className="context-page"
+      onDragOver={(e) => {
+        e.preventDefault()
+        if (!view && e.dataTransfer.types.includes('Files')) setOver(true)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false)
+      }}
       onDrop={(e) => {
         e.preventDefault()
+        setOver(false)
         if (e.dataTransfer.files.length) void addFiles(e.dataTransfer.files)
       }}
     >
-      <header>
-        <div>
-          <h2>Shared context</h2>
-          <p>The brief and these files are read on every message.</p>
+      <div className="context-sheet">
+        <header>
+          <div>
+            <h1>Shared context</h1>
+            <p>Every model reads this with each message.</p>
+          </div>
+          <IconButton
+            label="Back to conversation"
+            onClick={() => {
+              store.contextOpen = false
+              store.refresh()
+            }}
+          >
+            <X />
+          </IconButton>
+        </header>
+        <div className="context-fields">
+          <label className="full">
+            Brief
+            <textarea
+              rows={5}
+              maxLength={8000}
+              value={draft.brief}
+              disabled={view}
+              placeholder="What this session is about"
+              onChange={(e) => patch({ brief: e.target.value })}
+            />
+          </label>
+          <label>
+            Audience
+            <input
+              maxLength={2000}
+              value={draft.audience}
+              disabled={view}
+              placeholder="Who this is for"
+              onChange={(e) => patch({ audience: e.target.value })}
+            />
+          </label>
+          <label>
+            Deliverable
+            <input
+              list="context-formats"
+              maxLength={80}
+              value={draft.format}
+              disabled={view}
+              onChange={(e) => patch({ format: e.target.value })}
+            />
+            <datalist id="context-formats">
+              {formats.map((item) => (
+                <option key={item} value={item} />
+              ))}
+            </datalist>
+          </label>
+          <label className="full">
+            Constraints
+            <textarea
+              rows={3}
+              maxLength={4000}
+              value={draft.constraints}
+              disabled={view}
+              placeholder="Limits, decisions already made, things to avoid"
+              onChange={(e) => patch({ constraints: e.target.value })}
+            />
+          </label>
         </div>
-        <IconButton
-          label="Back to conversation"
-          onClick={() => {
-            store.contextOpen = false
-            store.refresh()
-          }}
-        >
-          <X size={18} />
-        </IconButton>
-      </header>
-      <label>
-        Brief
-        <textarea
-          rows={6}
-          maxLength={8000}
-          value={draft.brief}
-          disabled={view}
-          placeholder="What this session is about, in as much detail as you want."
-          onChange={(e) => patch({ brief: e.target.value })}
-        />
-      </label>
-      <div className="pair">
-        <label>
-          Audience
-          <input
-            maxLength={2000}
-            value={draft.audience}
-            disabled={view}
-            placeholder="Who this is for"
-            onChange={(e) => patch({ audience: e.target.value })}
-          />
-        </label>
-        <label>
-          Deliverable
-          <input
-            list="context-formats"
-            maxLength={80}
-            value={draft.format}
-            disabled={view}
-            onChange={(e) => patch({ format: e.target.value })}
-          />
-          <datalist id="context-formats">
-            {formats.map((item) => (
-              <option key={item} value={item} />
-            ))}
-          </datalist>
-        </label>
+        <section className="context-files" aria-labelledby="context-files-title">
+          <div>
+            <h2 id="context-files-title">Files and links</h2>
+            <span>
+              {draft.files?.length || 0} of {maxFiles}
+            </span>
+          </div>
+          <p>Models see a link’s address, not the page behind it.</p>
+          {!!draft.files?.length && (
+            <ul>
+              {draft.files.map((item) => (
+                <li key={item.id}>
+                  {item.kind === 'link' ? <Link2 /> : item.kind === 'image' ? <Image /> : <FileText />}
+                  <span className="truncate" title={item.name}>
+                    {item.name}
+                  </span>
+                  <IconButton label={'Remove ' + item.name} disabled={view} onClick={() => remove(item)}>
+                    <X />
+                  </IconButton>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className={'context-add' + (over ? ' over' : '')}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={view || full}
+              onClick={() => file.current?.click()}
+            >
+              <Paperclip />
+              Add files
+            </Button>
+            <input
+              ref={file}
+              type="file"
+              multiple
+              hidden
+              onChange={(e) => {
+                if (e.target.files) void addFiles(e.target.files)
+                e.target.value = ''
+              }}
+            />
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                addLink()
+              }}
+            >
+              <input
+                value={link}
+                disabled={view || full}
+                placeholder="Paste a link"
+                aria-label="Add a link to shared context"
+                onChange={(e) => setLink(e.target.value)}
+              />
+              <Button type="submit" variant="ghost" disabled={view || full || !link.trim()}>
+                Add link
+              </Button>
+            </form>
+          </div>
+        </section>
       </div>
-      <label>
-        Constraints
-        <textarea
-          rows={3}
-          maxLength={4000}
-          value={draft.constraints}
-          disabled={view}
-          placeholder="Limits, decisions already made, things to avoid."
-          onChange={(e) => patch({ constraints: e.target.value })}
-        />
-      </label>
-      <label>
-        Files
-        <span className="context-note">
-          Notes, code, tables and images stay with the session. A file on a message is only for that turn. A link is
-          passed as its address.
-        </span>
-      </label>
-      <div className="context-drop">
-        <button type="button" className="basic" disabled={view} onClick={() => file.current?.click()}>
-          Add files
-        </button>
-        <span>or drop them here</span>
-        <input
-          ref={file}
-          type="file"
-          multiple
-          hidden
-          onChange={(e) => {
-            if (e.target.files) void addFiles(e.target.files)
-            e.target.value = ''
-          }}
-        />
-      </div>
-      {!!draft.files?.length && (
-        <ul className="context-files">
-          {draft.files.map((item) => (
-            <li key={item.id}>
-              <span>{item.name}</span>
-              <button type="button" aria-label={'Remove ' + item.name} disabled={view} onClick={() => remove(item)}>
-                <X size={14} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <form
-        className="context-link"
-        onSubmit={(e) => {
-          e.preventDefault()
-          addLink()
-        }}
-      >
-        <input
-          value={link}
-          disabled={view}
-          placeholder="https://"
-          aria-label="Add a link to shared context"
-          onChange={(e) => setLink(e.target.value)}
-        />
-        <button type="submit" className="basic" disabled={view || !link.trim()}>
-          Add link
-        </button>
-      </form>
     </div>
   )
 }

@@ -2,17 +2,17 @@ import { useLayoutEffect, useEffect, useState, useSyncExternalStore } from 'reac
 import { createRoot } from 'react-dom/client'
 import {
   BookOpen,
-  HelpCircle,
+  CircleQuestionMark,
   FileInput,
   PanelLeft,
   PanelRight,
-  Plus,
   Plug,
   Search,
-  Settings,
+  SlidersHorizontal,
+  SquarePen,
   Menu,
 } from 'lucide-react'
-import { accessOf } from './session.ts'
+import { accessOf, sessionGroups } from './session.ts'
 import { Store, refreshSignIn } from './store.ts'
 import { openWorkspace } from './storage.ts'
 import { currentUser } from './account.ts'
@@ -39,14 +39,13 @@ import './style.css'
 import './split.css'
 import './editor.css'
 import './imports/import.css'
-import './panels.css'
 import './welcome.css'
 import './integrations.css'
 import './team.css'
 import './theme.css'
-import './react.css'
 function Sidebar({ store }: { store: Store }) {
   const { db, history } = store
+  const integrations = store.page === 'integrations' || store.page === 'accounts'
   return (
     <aside id="sidebar" aria-label="Session history">
       <div className="brand">
@@ -60,60 +59,56 @@ function Sidebar({ store }: { store: Store }) {
           Tandem
         </button>
         <IconButton label="Close sidebar" onClick={() => store.toggle('left')}>
-          <PanelLeft size={19} />
+          <PanelLeft />
         </IconButton>
       </div>
       <div className="side-top">
-        <Button className="new" onClick={() => store.create()}>
-          <Plus size={17} />
+        <button className="navitem new" onClick={() => store.create()}>
+          <SquarePen />
           New session
-        </Button>
+        </button>
         <button className="navitem search" onClick={() => store.show('search')}>
-          <Search size={17} />
+          <Search />
           Search <kbd>{/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd>
         </button>
         <button className="navitem" onClick={() => store.importChat(true)}>
-          <FileInput size={17} />
+          <FileInput />
           Import conversation
         </button>
-      </div>
-      <div id="history">
-        {history.some((s) => s.pinned) && <h2>Pinned</h2>}
-        {history
-          .filter((s) => s.pinned)
-          .map((s) => (
-            <SessionMenu key={s.id} store={store} session={s} sidebar />
-          ))}
-        {history.some((s) => !s.pinned) && <h2>Sessions</h2>}
-        {history
-          .filter((s) => !s.pinned)
-          .map((s) => (
-            <SessionMenu key={s.id} store={store} session={s} sidebar />
-          ))}
-      </div>
-      <div className="bottomnav">
         <button
-          className="navitem"
+          className={'navitem' + (integrations ? ' current' : '')}
+          aria-current={integrations ? 'page' : undefined}
           data-act="integrations"
           onClick={() => store.navigate('integrations')}
         >
-          <Plug size={18} />
+          <Plug />
           Integrations
         </button>
-        <button className="navitem" onClick={() => store.show('help')}>
-          <HelpCircle size={18} />
-          Help & shortcuts
-        </button>
+      </div>
+      <div id="history">
+        {sessionGroups(history).map(([label, sessions]) => (
+          <section key={label} aria-label={label}>
+            <h2>{label}</h2>
+            {sessions.map((s) => (
+              <SessionMenu key={s.id} store={store} session={s} sidebar />
+            ))}
+          </section>
+        ))}
+      </div>
+      <div className="bottomnav">
         <button
           className="me"
           title="Settings"
-          aria-label="Settings"
+          aria-label={'Settings, ' + db.name}
+          aria-current={store.page === 'settings' ? 'page' : undefined}
           onClick={() => store.navigate('settings')}
         >
           <Avatar family="You" name={db.name} />
           <span className="truncate">{db.name}</span>
-          <Settings size={17} />
         </button>
+        <IconButton label="Help & shortcuts" onClick={() => store.show('help')}>
+          <CircleQuestionMark />
+        </IconButton>
       </div>
     </aside>
   )
@@ -138,6 +133,7 @@ function App({ store }: { store: Store }) {
   useSyncExternalStore(store.subscribe, store.getSnapshot)
   const { session: s } = store
   const empty = !s.messages.length
+  const canEdit = accessOf(s) !== 'view'
   useLayoutEffect(() => {
     const el = (key: string) => document.getElementById(key)!
     splitController({
@@ -219,12 +215,13 @@ function App({ store }: { store: Store }) {
     if (location.hash) document.title = store.pageTitle + ' · Tandem'
   }, [store.pageTitle])
   const layout = [
-    empty ? 'first-turn' : '',
+    empty && !store.contextOpen ? 'first-turn' : '',
     store.left ? 'show-side' : 'collapsed',
     store.right ? 'doc-tab' : 'hide-doc',
     store.expanded ? 'expanded' : '',
     store.directory ? 'directory' : '',
     store.page === 'settings' ? 'settings-page' : '',
+    store.contextOpen ? 'context-open' : '',
   ].join(' ')
   return (
     <div id="workspace" className={layout} data-text-size={store.db.textSize}>
@@ -238,12 +235,25 @@ function App({ store }: { store: Store }) {
       <main>
         <header id="topbar">
           <IconButton label="Open sidebar" className="reopen" onClick={() => store.toggle('left')}>
-            <Menu size={19} />
+            <Menu />
           </IconButton>
           <SessionMenu key={s.id} store={store} session={s} />
           <div className="top-actions">
-            <ShareMenu store={store} />
-            {accessOf(s) !== 'view' && (
+            {canEdit && !!s.team.length && (
+              <button
+                className="context"
+                aria-label="Model roles"
+                title="Model roles"
+                onClick={() => {
+                  store.activeRole = s.lead
+                  store.show('roles')
+                }}
+              >
+                <SlidersHorizontal />
+                <span>Roles</span>
+              </button>
+            )}
+            {canEdit && (
               <button
                 className={store.contextOpen ? 'context on' : 'context'}
                 aria-label="Edit shared context"
@@ -251,22 +261,24 @@ function App({ store }: { store: Store }) {
                 onClick={() => {
                   store.contextOpen = !store.contextOpen
                   store.modal = null
+                  // On a phone the synthesis tab would cover the page being opened.
+                  if (store.contextOpen && matchMedia('(max-width:820px)').matches) store.right = false
                   store.refresh()
                 }}
               >
-                <BookOpen size={18} />
+                <BookOpen />
                 <span>Shared context</span>
               </button>
             )}
-            <button
-              className={'paneltoggle basic' + (store.right || empty ? '' : ' off')}
-              title={store.right ? 'Hide synthesis' : 'Show synthesis'}
-              aria-label={store.right ? 'Hide synthesis' : 'Show synthesis'}
+            <ShareMenu store={store} />
+            <IconButton
+              className="paneltoggle"
+              label={store.right ? 'Hide synthesis' : 'Show synthesis'}
+              aria-expanded={store.right}
               onClick={() => store.toggle('right')}
             >
-              <PanelRight size={17} />
-              {!empty && !store.right && 'Show synthesis'}
-            </button>
+              <PanelRight />
+            </IconButton>
           </div>
         </header>
         {!empty && (
@@ -290,9 +302,34 @@ function App({ store }: { store: Store }) {
             {store.contextOpen ? (
               <ContextPanel key={s.id} store={store} />
             ) : (
-              <Transcript key={s.id} store={store} />
+              <>
+                <Transcript key={s.id} store={store} />
+                <Composer key={'composer' + s.id} store={store} />
+                {empty && canEdit && (
+                  <div className="starters">
+                    <button
+                      onClick={() => {
+                        store.contextOpen = true
+                        store.refresh()
+                      }}
+                    >
+                      Write a brief
+                    </button>
+                    <button onClick={() => store.importChat(false)}>Import a conversation</button>
+                    {!s.team.length && (
+                      <button
+                        onClick={() => {
+                          store.picker = ''
+                          store.refresh()
+                        }}
+                      >
+                        Choose models
+                      </button>
+                    )}
+                  </div>
+                )}
+              </>
             )}
-            <Composer key={'composer' + s.id} store={store} />
           </section>
           <div
             id="splitter"

@@ -5,303 +5,199 @@
   overscroll-behavior: contain;
   container-type: inline-size;
 }
-#settings .hub-nav {
-  justify-content: flex-start;
-  gap: 4px;
-}
 #settings .hub-view {
-  max-width: 856px;
-  padding-block: clamp(24px, 4cqw, 46px) 56px;
-}
-.settings-page #sidebar .me,
-.settings-page #sidebar .me svg {
-  color: var(--accent);
-}
-.pref-label small,
-.usage-note,
-.size-sample {
-  display: block;
-  color: #696977;
-  font-size: 0.84rem;
-  font-weight: 430;
-  line-height: 1.4;
-}
-.pref-label small {
-  margin-top: 2px;
-}
-.usage-note {
-  margin: 4px 0 8px;
-  max-width: 46rem;
-}
-.size-sample {
-  margin: 0 0 8px 30px;
-  font-size: 14px;
-}
-.size-sample.size-Small {
-  font-size: 13px;
-}
-.size-sample.size-Large {
-  font-size: 16px;
-}
-.usage-chart {
-  margin: 8px 0 0;
-}
-.usage-chart figcaption {
-  font-size: 0.84rem;
-  color: #696977;
-  margin-bottom: 10px;
-}
-.usage-plot {
-  width: 100%;
-  height: 200px;
-}
-#settings h2 {
-  font-weight: 625;
-  font-size: 1.08rem;
-  letter-spacing: -0.03em;
-  margin-bottom: 7px;
+  max-width: calc(44rem + var(--pad) * 2);
 }
 #settings section {
-  padding-top: 25px;
+  margin-top: 40px;
 }
-#settings section + section {
-  margin-top: 14px;
-  border-top: 1px solid var(--stroke);
+#settings h2 {
+  margin-bottom: 4px;
+  font-size: var(--text-read);
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
-.settings-profile,
-.profile-edit,
-.preference,
-.pref-label,
-.account-action,
-#settings .sign-out {
+.preference {
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 60px;
+  padding: 10px 0;
 }
-.settings-profile,
-.profile-edit {
-  padding: 22px 0 23px;
-  border-bottom: 1px solid var(--stroke);
+.preference + .preference {
+  border-top: 1px solid var(--stroke);
+}
+.pref-label {
+  min-width: 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.pref-label small {
+  display: block;
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.settings-profile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 24px;
+  padding: 14px 16px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
 }
 .settings-profile .avatar {
-  width: 32px;
-  height: 32px;
-  font-size: 12px;
-  font-weight: 600;
+  width: 40px;
+  height: 40px;
+  font-size: 14px;
 }
-.settings-profile div {
+.settings-profile > div {
   flex: 1;
   min-width: 0;
-}
-.settings-profile div span,
-.account-action span {
-  font-size: 0.875rem;
-  color: #696977;
 }
 .settings-profile strong {
   display: block;
-  margin-top: 3px;
-  letter-spacing: -0.022em;
-  font-weight: 590;
-  font-size: 1.06rem;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
-.settings-profile .basic {
-  margin-right: -8px;
+.settings-profile div > span {
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
-.profile-edit input {
-  flex: 1;
+.settings-profile input {
+  flex: 1 1 200px;
+  margin: 0;
   min-width: 0;
-  margin: 0;
-  height: 48px;
 }
-.preference {
-  min-height: 54px;
-  justify-content: space-between;
-  padding: 6px 0;
-}
-.pref-label,
-#settings .sign-out {
-  font-size: 1rem;
-  font-weight: 460;
-  letter-spacing: -0.016em;
-  line-height: 1.4;
-}
-.pref-label svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  stroke-width: 1.8;
-  color: #737381;
-}
-#settings .select,
-.text-sizes.themes {
-  width: 248px;
-}
-.text-sizes {
-  width: 204px;
+#settings .select {
+  width: 216px;
   flex: none;
   margin: 0;
 }
-#settings select {
-  height: 38px;
-  font-size: 0.9rem;
-  font-weight: 500;
-  padding-block: 0;
-  text-overflow: ellipsis;
-}
 .text-sizes {
-  display: flex;
-  padding: 3px;
-  border-radius: 10px;
-  background: #f2f2f6;
+  width: 216px;
+  flex: none;
 }
 .text-sizes button {
-  height: 32px;
-  flex: 1;
-  color: #656571;
-  border-radius: 7px;
+  padding: 0;
 }
-.text-sizes button[aria-pressed='true'] {
-  background: white;
-  color: var(--ink);
-  box-shadow: 0 1px 3px #1d19311c;
+.account-action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 .pref-switch {
-  width: 40px;
-  height: 24px;
-  border-radius: 20px;
-  flex: none;
-  background: #b4b5c1;
-  justify-content: flex-start;
-  padding: 3px;
   position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  padding: 3px;
+  justify-content: flex-start;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--muted) 70%, var(--paper));
 }
 .pref-switch::before {
   content: '';
   position: absolute;
-  inset: -8px -2px;
+  inset: -9px -4px;
 }
 .pref-switch::after {
   content: '';
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
-  background: white;
-  box-shadow: 0 1px 3px #15102126;
-  transition: transform 0.15s;
+  background: #ffffff;
+  transition: transform 0.15s ease-out;
 }
 .pref-switch:hover:not(:disabled) {
-  background: #9e9fad;
+  background: var(--muted);
 }
-.pref-switch[aria-checked='true'] {
-  background: var(--accent);
-}
+.pref-switch[aria-checked='true'],
 .pref-switch[aria-checked='true']:hover:not(:disabled) {
-  background: #5737cf;
+  background: var(--accent);
 }
 .pref-switch[aria-checked='true']::after {
   transform: translateX(16px);
 }
-#settings .bordered {
-  height: 36px;
-  padding-inline: 12px;
+.usage-today {
+  padding: 12px 0 20px;
 }
-#settings .sign-out {
-  color: #b13447;
-  text-decoration: none;
-  min-height: 45px;
-  width: fit-content;
-  margin-top: 5px;
+.usage-today div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
 }
-#settings .sign-out:hover {
-  text-decoration: underline;
-  background: none;
-}
-#settings .signed-in-as {
+.usage-today div span:last-child,
+.usage-note,
+.usage-chart figcaption {
   color: var(--muted);
-  font-weight: 450;
-  margin-left: 4px;
+  font-size: var(--text-sm);
+  line-height: 1.5;
 }
-#workspace[data-text-size='Small'] :is(#feed, #synthesis) .prose,
-#workspace[data-text-size='Small'] .bn-editor,
-#workspace[data-text-size='Small'] #input {
-  font-size: 13px;
+.usage-today progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin: 10px 0 8px;
+  border: 0;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--active);
 }
-#workspace[data-text-size='Large'] :is(#feed, #synthesis) .prose,
-#workspace[data-text-size='Large'] .bn-editor,
-#workspace[data-text-size='Large'] #input {
-  font-size: 16px;
+.usage-today progress::-webkit-progress-bar {
+  background: var(--active);
 }
+.usage-today progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 3px;
+}
+.usage-today progress::-moz-progress-bar {
+  background: var(--accent);
+}
+.usage-chart {
+  margin: 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--stroke);
+}
+.usage-plot {
+  height: 180px;
+  margin-top: 12px;
+}
+/* Conversation, synthesis and composer follow the reading size. */
+#workspace[data-text-size='Small'] :is(#feed .prose, #synthesis .prose, .bn-editor, #input) {
+  font-size: 0.875rem;
+}
+#workspace[data-text-size='Large'] :is(#feed .prose, #synthesis .prose, .bn-editor, #input) {
+  font-size: 1.0625rem;
+}
+/* iOS zooms the page when a focused field is under 16px. */
 @media (pointer: coarse) {
-  #workspace #input {
-    font-size: 16px;
+  #workspace :is(input, textarea, select),
+  :is(.dialog, dialog) :is(input, textarea, select) {
+    font-size: 1rem;
   }
 }
-@container (max-width:540px) {
-  #settings .hub-view {
-    padding: 22px 18px 40px;
+@container (max-width: 480px) {
+  .preference {
+    gap: 12px;
   }
-  .pref-label,
-  #settings .sign-out {
-    font-size: 0.94rem;
-    gap: 9px;
-  }
-  .preference,
-  .profile-edit {
-    gap: 8px;
-  }
-  #settings .select {
-    max-width: 47%;
-  }
-  .account-action {
-    flex-direction: column-reverse;
-    gap: 4px;
-  }
-  #settings .bordered {
-    padding-inline: 10px;
-  }
-  .settings-profile,
-  .profile-edit {
-    padding: 18px 0;
-  }
-  .profile-edit {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-  .profile-edit input {
-    flex: 1 0 100%;
-    height: 42px;
-  }
-}
-@container (max-width:410px) {
-  .pref-label svg {
-    display: none;
-  }
-  .text-sizes {
-    width: 186px;
-  }
-  #settings .hub-view {
-    padding-inline: 15px;
-  }
-  #settings select {
-    padding-left: 9px;
-    padding-right: 26px;
-  }
-  #settings .select svg {
-    right: 7px;
-  }
-}
-@container (max-width:350px) {
-  .preference:has(.text-sizes),
-  .preference:has(.select) {
+  .preference:has(.text-sizes, .select) {
     align-items: stretch;
     flex-direction: column;
-    padding-block: 9px;
+    gap: 8px;
+    padding-block: 14px;
   }
   .text-sizes,
   #settings .select {
     width: 100%;
-    max-width: none;
+  }
+  .settings-profile {
+    flex-wrap: wrap;
   }
 }

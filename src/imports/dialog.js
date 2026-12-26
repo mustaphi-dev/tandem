@@ -39,8 +39,8 @@ export function openImporter({icon,active,available=active.team,preferNew,commit
   }
   function render(heading,content,submit,back,action){
     dialog.innerHTML=`<form>
-      <div class="modal-head"><h2 id="import-title">${icon('FileInput',21,'accent')}${heading}</h2>
-      <button class="iconbtn muted" type="button" id="exit-import" aria-label="Close import">${icon('X',20)}</button></div>
+      <div class="modal-head"><h2 id="import-title">${heading}</h2>
+      <button class="iconbtn muted" type="button" id="exit-import" aria-label="Close import">${icon('X',18)}</button></div>
       <div class="modal-body">${content}<p role="alert" class="import-error" hidden></p></div>
       <div class="modal-footer"><span class="import-status"></span><button type="button" class="bordered" id="import-back">${back?'Back':'Cancel'}</button>
       ${submit?`<button type="submit" class="primary" id="import-submit">${submit}</button>`:''}</div>

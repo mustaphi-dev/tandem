@@ -45,6 +45,26 @@ export function orderedSessions(sessions: Session[]) {
     .filter((s) => !isUntouched(s))
     .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updated - a.updated)
 }
+// Sidebar headings, in the order the sessions already have. Empty groups are left out.
+export function sessionGroups(sessions: Session[], now = Date.now()) {
+  const day = (back: number) => {
+    const d = new Date(now)
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() - back).getTime()
+  }
+  const since: [string, number][] = [
+    ['Today', day(0)],
+    ['Yesterday', day(1)],
+    ['Previous 7 days', day(7)],
+    ['Previous 30 days', day(30)],
+    ['Older', -Infinity],
+  ]
+  const groups = new Map<string, Session[]>()
+  for (const s of sessions) {
+    const label = s.pinned ? 'Pinned' : since.find(([, start]) => s.updated >= start)?.[0] || 'Older'
+    groups.set(label, [...(groups.get(label) || []), s])
+  }
+  return [...groups]
+}
 export function isUntouched(s: Session) {
   return (
     !s.guest &&

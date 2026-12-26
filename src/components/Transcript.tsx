@@ -1,15 +1,14 @@
 import { safeSources } from '../../core/search.ts'
 import { feedNudge, feedPin } from '../feed.ts'
 import { inlineRuns, shapeReply, streamingParts } from '../prose.ts'
-import { accessOf, greeting } from '../session.ts'
-import { memo, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { greeting } from '../session.ts'
+import { memo, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Markdown } from './Markdown.ts'
 export { Markdown } from './Markdown.ts'
-import { CornerDownRight, SlidersHorizontal, BookOpen } from 'lucide-react'
+import { ArrowDown, CornerDownRight, BookOpen } from 'lucide-react'
 import type { Source, Turn } from '../../core/types.ts'
 import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
-import { Button } from './ui/button'
 import { AttachmentList } from './Attachments'
 import { MessageMenu } from './MessageMenu'
 // A reply shows the links its own search returned. Old sessions kept links on the person's turn,
@@ -57,6 +56,7 @@ const Message = memo(function Message({
   label,
   timestamps,
   replies,
+  last,
   onJump,
 }: {
   turn: Turn
@@ -65,55 +65,54 @@ const Message = memo(function Message({
   label: string
   timestamps: boolean
   replies: Turn[]
+  last: boolean
   onJump: (id: string) => void
 }) {
   const mine = m.author === 'You'
   const target = m.replyTo ? store.session.messages.find((item) => item.id === m.replyTo) : undefined
   const replyLabel = m.note || (target ? 'Replying to ' + speaker(target, store) : '')
+  const own = mine && label === 'You'
+  const kind = own ? 'person mine' : mine ? 'person' : 'reply'
   return (
-    <article className="message" id={'turn-' + m.id}>
-      <Avatar family={m.family || m.author} name={name} />
+    <article className={'message ' + kind + (last ? ' last' : '')} id={'turn-' + m.id}>
+      {!own && <Avatar family={m.family || m.author} name={name} />}
       <div className="message-content">
-        <div className="by">
-          <b>{label}</b>
-          {m.manual ? (
-            <button
-              className="import-badge"
-              onClick={() => {
-                store.message = m
-                store.show('importInfo')
-              }}
-            >
-              Imported
-            </button>
-          ) : (
-            !mine && (
-              <>
-                <AIBadge />
-                {m.role && (
-                  <button
-                    className={'role ' + m.family}
-                    onClick={() => {
-                      store.activeRole = m.author
-                      store.show('roles')
-                    }}
-                  >
-                    {m.role}
-                  </button>
-                )}
-                <span className={m.live ? 'live-badge' : 'simulated-flag'}>
-                  {m.live ? 'Live' : 'Simulated'}
-                </span>
-              </>
-            )
-          )}
-          {timestamps && (
-            <time dateTime={new Date(m.time).toISOString()}>
-              {new Date(m.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-            </time>
-          )}
-          <MessageMenu store={store} turn={m} />
-        </div>
+        {own && !m.manual ? (
+          <b className="sr-only">You</b>
+        ) : (
+          <div className="by">
+            <b>{label}</b>
+            {m.manual ? (
+              <button
+                className="import-badge"
+                onClick={() => {
+                  store.message = m
+                  store.show('importInfo')
+                }}
+              >
+                Imported
+              </button>
+            ) : (
+              !mine && (
+                <>
+                  <AIBadge />
+                  {m.role && (
+                    <button
+                      className="role"
+                      onClick={() => {
+                        store.activeRole = m.author
+                        store.show('roles')
+                      }}
+                    >
+                      {m.role}
+                    </button>
+                  )}
+                  {!m.live && <span className="simulated-flag">Simulated</span>}
+                </>
+              )
+            )}
+          </div>
+        )}
         {replyLabel &&
           (target ? (
             <button type="button" className="note" onClick={() => onJump(target.id)}>
@@ -132,17 +131,25 @@ const Message = memo(function Message({
             <Markdown text={shapeReply(m.text)} />
           </div>
         )}
-        {m.author !== 'You' && <Sources sources={roundSources(store, m)} />}
+        {!mine && <Sources sources={roundSources(store, m)} />}
         {m.error && (
           <p className="error-turn" role="status">
             Reply failed · {m.error}
           </p>
         )}
-        {replies.length > 0 && (
-          <button type="button" className="replies" onClick={() => onJump(replies[0].id)}>
-            {replies.length === 1 ? '1 reply' : replies.length + ' replies'}
-          </button>
-        )}
+        <div className="msg-foot">
+          <MessageMenu store={store} turn={m} />
+          {replies.length > 0 && (
+            <button type="button" className="replies" onClick={() => onJump(replies[0].id)}>
+              {replies.length === 1 ? '1 reply' : replies.length + ' replies'}
+            </button>
+          )}
+          {timestamps && (
+            <time dateTime={new Date(m.time).toISOString()}>
+              {new Date(m.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </time>
+          )}
+        </div>
       </div>
     </article>
   )
@@ -235,6 +242,7 @@ export function Transcript({ store }: { store: Store }) {
   const s = store.session,
     feed = useRef<HTMLDivElement>(null),
     follow = useRef(true)
+  const [away, setAway] = useState(false)
   const pending = [...(store.active?.steps.values() || [])]
   useLayoutEffect(() => {
     const el = feed.current
@@ -252,26 +260,13 @@ export function Transcript({ store }: { store: Store }) {
   }
   return (
     <>
-      {accessOf(s) !== 'view' && !!s.team.length && (
-        <div className="toolbar" id="tools">
-          <Button
-            variant="ghost"
-            onClick={() => {
-              store.activeRole = s.lead
-              store.show('roles')
-            }}
-          >
-            <SlidersHorizontal size={16} />
-            Model roles
-          </Button>
-        </div>
-      )}
       <div
         id="feed"
         ref={feed}
         onScroll={(e) => {
           const el = e.currentTarget
           follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < feedPin
+          setAway(!follow.current)
         }}
         className={s.messages.length ? '' : 'empty'}
       >
@@ -313,6 +308,7 @@ export function Transcript({ store }: { store: Store }) {
                     label={guest ? m.by || 'Guest' : m.author}
                     timestamps={store.db.timestamps}
                     replies={s.messages.filter((item) => item.replyTo === m.id)}
+                    last={m === s.messages.at(-1)}
                     onJump={jump}
                   />
                 )
@@ -324,6 +320,23 @@ export function Transcript({ store }: { store: Store }) {
           </div>
         )}
       </div>
+      {away && !!s.messages.length && (
+        <div className="jump">
+          <button
+            type="button"
+            title="Latest message"
+            aria-label="Go to latest message"
+            onClick={() => {
+              const el = feed.current!
+              follow.current = true
+              setAway(false)
+              el.scrollTop = el.scrollHeight
+            }}
+          >
+            <ArrowDown />
+          </button>
+        </div>
+      )}
     </>
   )
 }

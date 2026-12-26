@@ -9,6 +9,7 @@ import {
   X,
   Layers,
   ExternalLink,
+  Menu,
 } from 'lucide-react'
 import { catalogue, memberNames, nextHandle, addMember, removeMember } from '../models.ts'
 import { accountModels, connect, connected, developer, disconnect, type Variant } from '../openrouter.ts'
@@ -181,6 +182,9 @@ export function Integrations({ store }: { store: Store }) {
   return (
     <section ref={page} id="integrations" aria-label="Integrations">
       <header className="hub-nav">
+        <IconButton label="Open sidebar" className="reopen" onClick={() => store.toggle('left')}>
+          <Menu />
+        </IconButton>
         <Button
           variant="ghost"
           className="back-session"
