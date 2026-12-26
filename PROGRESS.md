@@ -865,3 +865,10 @@ Format:
 - Not verified: Safari, Firefox, a real phone.
 - Next: review. On preview only.
 - Problems seen (for the improver): none.
+
+## 2026-12-26 22:08 UTC | builder | issue #130 | done
+- Did: owner feedback. The homepage message box types its suggestions like a typewriter instead of swapping them.
+- Verified (command and result): test files run in two halves: 494 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed: typing at 1440 px with a steady box height, pause, focus, text kept, reduced motion at 1280 px dark. At 375 px the box still says "Message".
+- Not verified: a screen reader, Safari, Firefox, a real phone.
+- Next: review. On preview only.
+- Problems seen (for the improver): none.

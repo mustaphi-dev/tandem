@@ -136,3 +136,17 @@ export class HomeDraft implements ComposerStore {
     this.options.navigate?.(...target)
   }
 }
+
+export const typeMs = 45
+const hold = 50 // ticks a finished line stays, about 2 seconds
+const gap = 8
+
+// What a typewriter shows after `tick` steps: type a line, hold it, delete it twice as fast, next line.
+export function typed(lines: string[], tick: number) {
+  const spans = lines.map((line) => line.length + hold + Math.ceil(line.length / 2) + gap)
+  let at = tick % spans.reduce((sum, span) => sum + span, 0)
+  const index = spans.findIndex((span) => at < span || ((at -= span), false))
+  const line = lines[index]
+  const deleting = Math.max(0, at - line.length - hold)
+  return { line, text: line.slice(0, Math.max(0, Math.min(at, line.length) - deleting * 2)) }
+}

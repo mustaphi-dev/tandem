@@ -1,7 +1,7 @@
-# Handoff: issue #128
+# Handoff: issue #130
 
-Branch: `agent/128-format-and-usage`
-Last updated: 2026-12-26 20:44 UTC by builder (Claude Code)
+Branch: `agent/130-typewriter`
+Last updated: 2026-12-26 22:08 UTC by builder (Claude Code)
 
 ## State
 
@@ -9,8 +9,7 @@ done
 
 ## Done so far
 
-- The synthesis format is chosen per session beside the synthesis button (`FormatPicker` in `src/components/SynthesisAction.tsx`). It is gone from Settings, and a saved default is no longer read (`preferences` in `src/session.ts`).
-- Today's tokens show above the sidebar divider (`src/components/Usage.tsx`), read from the existing `/api/usage`.
+- The homepage message box types, holds and deletes each suggestion (`typed` in `src/home.ts`, `HomeBox` in `src/components/Welcome.tsx`). It stops on focus, with text, when paused and with reduced motion.
 
 ## Next steps, in order
 

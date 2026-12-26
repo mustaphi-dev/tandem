@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { HomeDraft } from '../src/home.ts'
+import { HomeDraft, typed } from '../src/home.ts'
 import { keepIdea, takeIdea } from '../src/idea.ts'
 import { starterTeam } from '../src/library.js'
 import { modelList } from '../server/bedrock.ts'
@@ -74,4 +74,23 @@ test('the models shown before sign-in are ones the server includes, under the sa
   const included = modelList()
   for (const { modelId, name } of starterTeam)
     assert.equal(included.find((m) => m.id === modelId)?.name, name)
+})
+
+test('homepage suggestions are typed, held, deleted and followed by the next', () => {
+  const shown = Array.from({ length: 400 }, (_, tick) => typed(['Plan a trip', 'Compare'], tick).text)
+  assert.deepEqual(shown.slice(0, 4), ['', 'P', 'Pl', 'Pla'])
+  const runs = shown.filter((text, i) => text !== shown[i - 1])
+  const full = runs.indexOf('Plan a trip')
+  assert.deepEqual(runs.slice(full, full + 8), [
+    'Plan a trip',
+    'Plan a tr',
+    'Plan a ',
+    'Plan ',
+    'Pla',
+    'P',
+    '',
+    'C',
+  ])
+  assert.ok(runs.lastIndexOf('Plan a trip') > runs.indexOf('Compare'), 'starts over')
+  assert.equal(shown.filter((text) => text === 'Compare').length > 90, true)
 })
