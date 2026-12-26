@@ -255,7 +255,7 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
         ? 'Models'
         : keys.length === 1
           ? keys[0]
-          : keys.length + ' models'
+          : '' // The icons say it.
   const composer = useRef<HTMLDivElement>(null)
   const menuOpen = store.picker !== null || !!range || !!slash
   useLayoutEffect(() => {
@@ -334,7 +334,7 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
       input.current?.setSelectionRange(caret, caret)
     })
   }
-  useCapsule(input, s.input + label, !!quote || !!s.attachments?.length)
+  useCapsule(input, s.input + label + keys.length, !!quote || !!s.attachments?.length)
   useLayoutEffect(() => {
     document.getElementById('suggest-' + index)?.scrollIntoView({ block: 'nearest' })
   }, [index, range, slash])
@@ -500,11 +500,12 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
                 {keys.slice(0, 3).map((k) => (
                   <Avatar key={k} family={member(s, k)?.family || k} />
                 ))}
+                {keys.length > 3 && <small>+{keys.length - 3}</small>}
               </span>
             ) : (
               <UsersRound size={16} />
             )}
-            <span className="truncate">{label}</span>
+            {label && <span className="truncate">{label}</span>}
             <ChevronDown size={14} />
           </button>
           {store.run ? (

@@ -760,3 +760,10 @@ Format:
 - Not verified: Safari, Firefox, a real phone, a screen reader.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-26 18:18 UTC | builder | issue #124 | done
+- Did: owner feedback. The models button shows up to three icons and "+N" for the rest, without a count. Its accessible name still says how many are selected.
+- Verified (command and result): test files run in two halves: 493 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. One to five models checked in Chrome at 1000 and 375 px.
+- Not verified: Safari, Firefox, a real phone, a screen reader.
+- Next: review.
+- Problems seen (for the improver): none.

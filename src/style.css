@@ -1167,6 +1167,10 @@ button.note {
 .duo > .avatar + .avatar {
   margin-left: -5px;
 }
+.duo > small {
+  margin-left: 5px;
+  font-size: var(--text-xs);
+}
 .send {
   border-radius: 50%;
 }
