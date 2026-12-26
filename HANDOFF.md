@@ -12,10 +12,11 @@ done
 - One token layer: light values in `:root` (`src/style.css`), dark values in `src/theme.css`. Workspace styles use tokens only, and a test enforces it.
 - Rebuilt the sidebar, top bar, conversation, composer, Shared context, synthesis panel, search, dialogs, menus, Settings, Integrations and importer on it.
 - `src/panels.css` and `src/react.css` are gone. Their rules live with the components they style.
+- ADR-0018 (proposed) records the token decision.
 
 ## Next steps, in order
 
-1. Review the PR.
+1. Review the PR. Owner accepts ADR-0018, then rebuild `docs/INTERVIEW.md`.
 2. #16 and #27 touch some of the same files. Whichever merges second needs a rebase.
 
 ## Commands to resume
