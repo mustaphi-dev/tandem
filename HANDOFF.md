@@ -14,7 +14,7 @@ done
 - `src/panels.css` and `src/react.css` are gone. Their rules live with the components they style.
 - Message lines, matching suggestion-list widths and quiet field edges, from owner feedback.
 - The homepage uses the workspace message box through `HomeDraft` (`src/home.ts`). Integrations has Models and Tools. Tools lists accounts to link, and linking is not built. GitHub files attach by public link (`server/github.ts`, ADR-0019 proposed).
-- The import window is gone, at the owner's request. Long pastes and GitHub or Drive links pasted into the message box become attachments (`pasteKind` in `core/attachments.ts`). Older sessions keep their "Imported" labels.
+- The import window is gone, at the owner's request. The message box takes pasted conversations and ChatGPT or Claude exports instead (`src/imports/chat.ts`): they wait as one item and become separate imported messages on send. Other long pastes and GitHub or Drive links pasted into the message box become attachments (`pasteKind` in `core/attachments.ts`). Older sessions keep their "Imported" labels.
 - ADR-0018 (proposed) records the token decision.
 
 ## Next steps, in order

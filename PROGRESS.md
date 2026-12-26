@@ -823,3 +823,10 @@ Format:
 - Not verified: a real Google Drive link by paste, Safari, Firefox, a real phone.
 - Next: review. On preview only.
 - Problems seen (for the improver): none.
+
+## 2026-12-26 19:48 UTC | builder | issue #124 | done
+- Did: owner feedback. The message box now takes what the import window took: a pasted conversation, or a ChatGPT or Claude export (ZIP or JSON, with a picker when it holds several). It waits as one item and becomes separate imported messages on send. The removed parser and ZIP reader are back for this.
+- Verified (command and result): test files run in two halves: 492 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0; `scripts/check-adr.sh` passed. Chrome checks passed with made-up chats: paste, preview, send, refresh, ZIP picker, one-chat JSON, plain JSON, damaged ZIP, and signed out at 375 px.
+- Not verified: a real ChatGPT or Claude export or copied page, carrying a pasted chat through sign-in, Safari, Firefox, a real phone.
+- Next: owner decides the prompt size for included models. Every request is cut to 24,000 characters whoever pays (`BUDGET` in `core/prompt.ts`).
+- Problems seen (for the improver): none.

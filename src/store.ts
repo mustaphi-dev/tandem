@@ -30,6 +30,7 @@ import { accountModels, complete, request, RequestError, supportsImages } from '
 import { applyShared, createWriter, openWorkspace, sharedPath, type SharedData } from './storage.ts'
 import { panelState } from './shortcuts.js'
 import type { Idea } from './idea.ts'
+import { chatTurns } from './imports/chat.ts'
 export type Setup = { agent: Agent; status: string; mention?: Range & { draft: string } }
 export type Modal = 'roles' | 'search' | 'history' | 'help' | 'confirm' | 'mode' | 'importInfo'
 export type Confirmation = {
@@ -528,21 +529,30 @@ export class Store {
             ' can’t read photos, so they skip this message.',
         )
     }
+    const chats = (s.attachments || []).filter((item) => item.kind === 'chat')
+    const files = s.attachments?.filter((item) => item.kind !== 'chat')
+    // A conversation on its own still needs a message for the models to answer.
+    const text = s.input.trim() || (chats.length && !files?.length ? 'Continue this conversation.' : '')
     const user: Turn = {
-      attachments: s.attachments,
+      attachments: files?.length ? files : undefined,
       id: crypto.randomUUID(),
       time: Date.now(),
       author: 'You',
-      text: s.input.trim(),
-      request: result.prompt || 'Review the attached material.',
+      text,
+      request: result.prompt || text || 'Review the attached material.',
       replyTo: s.quoteId,
       recipients: agents.map((a) => a.handle),
       ...((s.guest || s.shared) && { by: this.db.name, byId: this.db.user }),
     }
-    const view = { ...s, mode: asked.mode, messages: [...s.messages, user], input: '' }
-    this.confirm(view, agents, 'reply', () => void this.begin(s, view, user, agents))
+    const added = chats.flatMap((item) => chatTurns(item))
+    const view = { ...s, mode: asked.mode, messages: [...s.messages, ...added, user], input: '' }
+    this.confirm(view, agents, 'reply', () => {
+      if (added.length)
+        s.imports = { ...s.imports, ...Object.fromEntries(chats.map((c) => [c.id, { label: c.name }])) }
+      void this.begin(s, view, user, agents, added)
+    })
   }
-  begin = async (s: Session, view: Session, user: Turn, agents: Agent[]) => {
+  begin = async (s: Session, view: Session, user: Turn, agents: Agent[], added: Turn[] = []) => {
     if (this.run || !agents.every((a) => isReady(a, this.db.library))) return
     const run = (this.run = {
       id: s.id,
@@ -558,7 +568,7 @@ export class Store {
       s.title = titleFrom(subject)
       if (!s.guest) fallback = s.title
     }
-    s.messages.push(user)
+    s.messages.push(...added, user)
     s.updated = Date.now()
     s.input = ''
     delete s.attachments

@@ -20,6 +20,8 @@ export type Attachment =
   | { kind: 'image'; id: string; name: string }
   | { kind: 'file' | 'chart'; id: string; name: string; text: string }
   | { kind: 'link'; id: string; name: string; url: string }
+  // A conversation waiting in the message box. Sending turns `text` into separate messages.
+  | { kind: 'chat'; id: string; name: string; count: number; text: string }
 export type Turn = {
   attachments?: Attachment[]
   id: string
@@ -37,6 +39,7 @@ export type Turn = {
   role?: string
   originalModel?: string
   importId?: string
+  hasOriginalTime?: boolean
   replyTo?: string
   recipients?: string[]
   section?: number
