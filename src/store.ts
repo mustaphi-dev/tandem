@@ -29,9 +29,6 @@ import { member, route, type Range } from './models.ts'
 import { accountModels, complete, request, RequestError, supportsImages } from './openrouter.ts'
 import { applyShared, createWriter, openWorkspace, sharedPath, type SharedData } from './storage.ts'
 import { panelState } from './shortcuts.js'
-import { openImporter } from './imports/dialog.js'
-import { makeSession } from './imports/session.js'
-import { icons } from './icons.js'
 import type { Idea } from './idea.ts'
 export type Setup = { agent: Agent; status: string; mention?: Range & { draft: string } }
 export type Modal = 'roles' | 'search' | 'history' | 'help' | 'confirm' | 'mode' | 'importInfo'
@@ -416,33 +413,6 @@ export class Store {
     } catch (e) {
       this.toast((e as Error).message)
     }
-  }
-  importChat = (preferNew = false) => {
-    this.show(null)
-    if (compact()) this.left = false
-    const active = this.session
-    openImporter({
-      active,
-      available: this.pool.team,
-      preferNew,
-      icon: (name: string, size = 18) =>
-        `<svg class="icon" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none">${icons[name as keyof typeof icons] || ''}</svg>`,
-      commit: (options: {
-        target: Session | undefined
-        title: string
-        rows: unknown[]
-        source: object
-      }) => {
-        if (options.target && this.run?.id === options.target.id)
-          throw Error('Wait until this round ends or import to a new session.')
-        const session = makeSession(options) as Session
-        if (!options.target) applyDefaults(session, this.db.defaults)
-        if (options.target) Object.assign(options.target, session)
-        else this.db.sessions.unshift(session)
-        this.use(options.target || session)
-        this.save()
-      },
-    })
   }
   viewOnly() {
     if (accessOf(this.session) !== 'view') return false

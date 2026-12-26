@@ -816,3 +816,10 @@ Format:
 - Not verified: Safari, Firefox, a real phone.
 - Next: review. On preview only.
 - Problems seen (for the improver): none.
+
+## 2026-12-26 19:40 UTC | builder | issue #124 | done
+- Did: owner feedback. Removed the sidebar's Import conversation button with its window and parsing code. In the message box, a paste over 4,000 characters becomes a text file (50,000 at most), a public GitHub or Google Drive file link pasted on its own is attached, and a chat link says to copy the conversation instead. Old sessions keep their "Imported" labels.
+- Verified (command and result): test files run in two halves: 479 pass, 0 fail (18 importer tests went with the importer or were rewritten, 1 paste test is new); `npm run typecheck` and `npm run build` exit 0; `scripts/check-adr.sh` passed. Chrome checks passed: short, long and too-long pastes, a chat link, a real GitHub README, a missing repository, and the homepage signed out at 375 px.
+- Not verified: a real Google Drive link by paste, Safari, Firefox, a real phone.
+- Next: review. On preview only.
+- Problems seen (for the improver): none.

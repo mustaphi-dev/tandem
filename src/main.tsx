@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client'
 import {
   BookOpen,
   CircleQuestionMark,
-  FileInput,
   PanelLeft,
   PanelRight,
   Plug,
@@ -39,7 +38,6 @@ import { Button, IconButton } from './components/ui/button'
 import './style.css'
 import './split.css'
 import './editor.css'
-import './imports/import.css'
 import './welcome.css'
 import './integrations.css'
 import './team.css'
@@ -79,10 +77,6 @@ function Sidebar({ store }: { store: Store }) {
         >
           <SquarePen />
           New session
-        </button>
-        <button className="navitem" onClick={() => store.importChat(true)}>
-          <FileInput />
-          Import conversation
         </button>
         <button
           className={'navitem' + (integrations ? ' current' : '')}

@@ -380,9 +380,12 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
       <div
         className={'writebox' + (dragging ? ' drop-files' : '')}
         onPaste={(e) => {
-          if (!e.clipboardData.files.length) return
-          e.preventDefault()
-          void uploads.upload(Array.from(e.clipboardData.files))
+          const { files } = e.clipboardData
+          if (files.length) {
+            e.preventDefault()
+            void uploads.upload(Array.from(files))
+          } else if (e.target === input.current && uploads.paste(e.clipboardData.getData('text/plain')))
+            e.preventDefault()
         }}
         onDragOver={(e) => {
           if (!e.dataTransfer.types.includes('Files')) return

@@ -10,10 +10,11 @@ done
 ## Done so far
 
 - One token layer: light values in `:root` (`src/style.css`), dark values in `src/theme.css`. Workspace styles use tokens only, and a test enforces it.
-- Rebuilt the sidebar, top bar, conversation, composer, Shared context, synthesis panel, search, dialogs, menus, Settings, Integrations and importer on it.
+- Rebuilt the sidebar, top bar, conversation, composer, Shared context, synthesis panel, search, dialogs, menus, Settings and Integrations on it.
 - `src/panels.css` and `src/react.css` are gone. Their rules live with the components they style.
 - Message lines, matching suggestion-list widths and quiet field edges, from owner feedback.
 - The homepage uses the workspace message box through `HomeDraft` (`src/home.ts`). Integrations has Models and Tools. Tools lists accounts to link, and linking is not built. GitHub files attach by public link (`server/github.ts`, ADR-0019 proposed).
+- The import window is gone, at the owner's request. Long pastes and GitHub or Drive links pasted into the message box become attachments (`pasteKind` in `core/attachments.ts`). Older sessions keep their "Imported" labels.
 - ADR-0018 (proposed) records the token decision.
 
 ## Next steps, in order

@@ -17,7 +17,7 @@ The owner asked for Integrations to have two parts, tools such as GitHub and mod
 
 ## Decision
 
-Attach public files by link, through `POST /api/github` in `server/github.ts`. A link to a repository attaches its README. It is offered only in the message box's + menu. The Tools page lists GitHub and Google Drive as accounts that can't be linked yet.
+Attach public files by link, through `POST /api/github` in `server/github.ts`. A link to a repository attaches its README. It is offered in the message box's + menu, and a file or repository link pasted on its own into the box is attached the same way. The Tools page lists GitHub and Google Drive as accounts that can't be linked yet.
 
 ## Why
 

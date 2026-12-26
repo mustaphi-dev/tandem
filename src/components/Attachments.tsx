@@ -21,11 +21,19 @@ import {
   LoaderCircle,
 } from 'lucide-react'
 import type { Attachment, Session } from '../../core/types.ts'
-import { chartData, textTypes, maxAttachments, readAttachment } from '../../core/attachments.ts'
+import {
+  chartData,
+  textTypes,
+  maxAttachments,
+  maxText,
+  pasteKind,
+  readAttachment,
+  textAttachment,
+} from '../../core/attachments.ts'
 import { imageSource, pruneImages } from '../../core/images.ts'
 import { encodeImage, fileTypes, portable } from '../images.ts'
 import type { ComposerStore } from '../home.ts'
-import { LinkImport, linkTools, type LinkTool } from './LinkImport'
+import { LinkImport, linkTools, readLink, type LinkTool } from './LinkImport'
 import { IconButton } from './ui/button'
 import './attachments.css'
 
@@ -255,17 +263,16 @@ export function useAttachments(store: ComposerStore) {
     store.save(s)
     inputFocus()
   }
-  async function upload(files: File[]) {
-    if (!files.length || running.current) return
-    if (files.length + (s.attachments?.length || 0) > maxAttachments)
+  async function attach(count: number, read: () => Promise<{ item: Attachment; data?: string }[]>) {
+    if (!count || running.current) return
+    if (count + (s.attachments?.length || 0) > maxAttachments)
       return store.toast('Attach up to ' + maxAttachments + ' items per message.')
     running.current = true
     setBusy(true)
     try {
-      const ready = []
-      for (const file of files) ready.push(await readAttachment(file, encodeImage))
-      for (const { item, data } of ready) add(item, data)
+      for (const { item, data } of await read()) add(item, data)
       if (store.session === s && !store.directory) inputFocus()
+      return true
     } catch (e) {
       store.toast((e as Error).message)
     } finally {
@@ -273,7 +280,33 @@ export function useAttachments(store: ComposerStore) {
       setBusy(false)
     }
   }
-  return { busy, upload, remove, add }
+  const upload = (files: File[]) =>
+    attach(files.length, async () => {
+      const ready = []
+      for (const file of files) ready.push(await readAttachment(file, encodeImage))
+      return ready
+    })
+  /** Returns true when the text was taken as a file and must not also land in the message. */
+  function paste(text: string) {
+    const kind = pasteKind(text)
+    if (kind === 'chat')
+      store.toast('Tandem can’t open chat links. Copy the conversation and paste it here instead.')
+    if (kind === 'file') {
+      if (text.length > maxText)
+        store.toast(
+          'That’s over ' + maxText.toLocaleString('en') + ' characters. Paste it in smaller parts.',
+        )
+      else void attach(1, async () => [{ item: textAttachment('Pasted text.txt', text) }])
+      return true
+    }
+    // Reading a link needs an account. It stays in the message until its file is attached.
+    if ((kind === 'github' || kind === 'drive') && !store.signedOut)
+      void attach(1, async () => [await readLink(kind, text.trim())]).then((done) => {
+        if (done && store.session === s) store.input(s.input.replace(text.trim(), '').trim())
+      })
+    return false
+  }
+  return { busy, upload, paste, remove, add }
 }
 
 function PreviousFiles({ store, choose }: Props & { choose: (s: Session, item: Attachment) => void }) {

@@ -43,7 +43,8 @@ function check(place, tokens, pairs) {
   for (const [fg, bg, min = 4.5] of pairs) {
     test(`--${fg} on --${bg} reaches ${min}:1 (${place})`, () => {
       const [a, b] = [tokens['--' + fg], tokens['--' + bg]]
-      for (const value of [a, b]) assert.match(value || '', /^#[0-9a-f]{6}$/i, `${fg} ${a} on ${bg} ${b}`)
+      for (const value of [a, b])
+        assert.match(value || '', /^#[0-9a-f]{6}$/i, `${fg} ${a} on ${bg} ${b}`)
       assert.ok(ratio(a, b) >= min, `${a} on ${b} is ${ratio(a, b).toFixed(2)}:1`)
     })
   }
@@ -51,7 +52,7 @@ function check(place, tokens, pairs) {
 
 const surfaces = ['paper', 'bg', 'raised', 'field']
 const pairs = [
-  // Body text, notes, placeholders, sidebar headings and importer text.
+  // Body text, notes, placeholders, and sidebar headings.
   ...surfaces.flatMap((s) => [
     ['ink', s],
     ['text', s],
@@ -105,12 +106,13 @@ check('dark start screen', startScreen, [
 ])
 
 test('the delete button text reaches 4.5:1 in both states', () => {
-  for (const fill of ['--danger-fill', '--danger-fill-hover']) assert.ok(ratio('#ffffff', light[fill]) >= 4.5)
+  for (const fill of ['--danger-fill', '--danger-fill-hover'])
+    assert.ok(ratio('#ffffff', light[fill]) >= 4.5)
 })
 
 test('workspace styles use the tokens, not their own colours', () => {
   const files = [
-    ...['style', 'split', 'editor', 'team', 'integrations', 'imports/import'].map((f) => f + '.css'),
+    ...['style', 'split', 'editor', 'team', 'integrations'].map((f) => f + '.css'),
     ...readdirSync(new URL('../src/components/', import.meta.url))
       .filter((f) => f.endsWith('.css') && f !== 'auth.css') // The sign-in page has its own look.
       .map((f) => 'components/' + f),
@@ -120,7 +122,11 @@ test('workspace styles use the tokens, not their own colours', () => {
       if (selector === ':root' || selector === '::selection') continue
       for (const [name, value] of Object.entries(decls)) {
         // White on a fixed dark or accent fill is the same in both themes.
-        assert.doesNotMatch(value, /#(?!ffffff\b)[0-9a-f]{3,8}\b/i, `${file}: ${selector} { ${name}: ${value} }`)
+        assert.doesNotMatch(
+          value,
+          /#(?!ffffff\b)[0-9a-f]{3,8}\b/i,
+          `${file}: ${selector} { ${name}: ${value} }`,
+        )
       }
     }
   }
@@ -128,20 +134,17 @@ test('workspace styles use the tokens, not their own colours', () => {
 
 test('the main surfaces take their text and fill from the tokens', () => {
   const find = (file, selector, prop) =>
-    rules(src(file)).findLast((r) => r.selector.split(/, ?/).includes(selector) && r.decls[prop])?.decls[prop]
+    rules(src(file)).findLast((r) => r.selector.split(/, ?/).includes(selector) && r.decls[prop])?.decls[
+      prop
+    ]
   for (const [file, selector, prop, value] of [
-    ['style.css', 'dialog', 'background', 'var(--raised)'],
-    ['style.css', 'dialog', 'color', 'var(--ink)'],
+    ['style.css', '.dialog', 'background', 'var(--raised)'],
+    ['style.css', '.dialog', 'color', 'var(--ink)'],
     ['style.css', 'textarea', 'background', 'var(--field)'],
     ['style.css', 'textarea::placeholder', 'color', 'var(--muted)'],
     ['style.css', 'textarea::placeholder', 'opacity', '1'],
     ['style.css', '#history h2 button', 'color', 'var(--muted)'],
     ['style.css', '.live-badge', 'color', 'var(--live)'],
-    ['imports/import.css', '.importer .import-error', 'color', 'var(--danger)'],
-    ['imports/import.css', '.importer .import-error', 'background', 'var(--danger-bg)'],
-    ['imports/import.css', '.review-by .match', 'color', 'var(--warn-text)'],
-    ['imports/import.css', '.turn-text', 'color', 'var(--text)'],
-    ['imports/import.css', '#duplicates', 'color', 'var(--warn-text)'],
     ['team.css', "#mentions button[aria-selected='true']", 'background', 'var(--hover)'],
     ['team.css', '#mentions button:hover', 'background', 'var(--hover)'],
     ['style.css', '.writebox', 'border', '1px solid var(--stroke)'],
@@ -151,12 +154,6 @@ test('the main surfaces take their text and fill from the tokens', () => {
     ['team.css', '#mentions .truncate', 'color', 'var(--muted)'],
   ])
     assert.equal(find(file, selector, prop), value, `${file} ${selector} ${prop}`)
-})
-
-test('the importer error keeps its red over the dialog paragraph colour', () => {
-  // `.modal-body p:where(...)` is one class and one element; `.importer .import-error` is two classes.
-  assert.match(src('style.css'), /\.modal-body p:where\(/)
-  assert.match(src('imports/import.css'), /\.importer \.import-error \{/)
 })
 
 test('theme.css loads after every other stylesheet', () => {

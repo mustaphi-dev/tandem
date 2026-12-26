@@ -52,6 +52,15 @@ export const linkTools = [
 ] as const
 export type LinkTool = (typeof linkTools)[number]
 
+export async function readLink(id: LinkTool['id'], url: string, signal?: AbortSignal) {
+  const response = await request(id, { url }, signal)
+  const name = decodeURIComponent(response.headers.get('X-File-Name') || '')
+  const file = new File([await response.blob()], name, {
+    type: response.headers.get('X-File-Type') || '',
+  })
+  return readAttachment(file, encodeImage)
+}
+
 type Props = {
   tool: LinkTool
   add: (item: Attachment, data?: string) => void
@@ -72,12 +81,7 @@ export function LinkImport({ tool, add, done }: Props) {
     setBusy(true)
     setError('')
     try {
-      const response = await request(tool.id, { url }, controller.signal)
-      const name = decodeURIComponent(response.headers.get('X-File-Name') || '')
-      const file = new File([await response.blob()], name, {
-        type: response.headers.get('X-File-Type') || '',
-      })
-      const { item, data } = await readAttachment(file, encodeImage)
+      const { item, data } = await readLink(tool.id, url, controller.signal)
       if (controller.signal.aborted) return
       add(item, data)
       done()
