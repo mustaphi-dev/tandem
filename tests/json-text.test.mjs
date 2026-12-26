@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { sql } from 'drizzle-orm'
 import { memoryDatabase } from '../server/memory.ts'
 import { writeRecord } from '../server/database.ts'
+import { api } from '../server/api.ts'
 import { appendTurns, invite, join, saveDraft } from '../server/sharing.ts'
 
 // Postgres refuses these escapes when it parses JSON, so each one used to fail the whole save.
@@ -101,3 +102,55 @@ test('emoji and an escaped backslash round-trip exactly in turns, versions, gues
     { id: 'g1', author: 'You', text: emoji, by: 'Bea', byId: 'bea' },
   ])
 })
+
+const call = (env, method, path, body) =>
+  api.request(
+    '/api/' + path,
+    {
+      method,
+      headers: { 'X-Tandem': '1', 'Content-Type': 'application/json' },
+      body: body && JSON.stringify(body),
+    },
+    env,
+  )
+const png =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/abYAAAAASUVORK5CYII='
+
+for (const [name, text] of Object.entries(bad)) {
+  test(`a display name holding a ${name} is saved with U+FFFD on invite and join (#115)`, async () => {
+    const { db } = await setup()
+    const ada = { db, owner: 'ada', display: 'Ada', secret: '' }
+    // The sign-in name is the fallback when the body has no name; it is cleaned too.
+    const bea = { db, owner: 'bea', display: text, secret: '' }
+    const invited = await call(ada, 'POST', 'sessions/s1/invite', { name: text })
+    assert.equal(invited.status, 200)
+    const { token } = await invited.json()
+    const joined = await call(bea, 'POST', 'join', { token })
+    assert.equal(joined.status, 200)
+    assert.equal((await joined.json()).name, 'a\ufffdb')
+    const view = await (await call(bea, 'GET', 'shared/ada/s1')).json()
+    assert.deepEqual(view.members, [{ id: 'bea', name: 'a\ufffdb', role: 'edit' }])
+  })
+
+  test(`an image id holding a ${name} is dropped, and the save still succeeds (#115)`, async () => {
+    const { db, token } = await setup()
+    const id = '0123456789abcdef'
+    const save = (revision, images, uploads) =>
+      writeRecord(db, 'ada', 's1', {
+        revision,
+        metadata: { title: 'Plan', images },
+        uploads,
+        messages: [],
+        versions: [],
+      })
+    // The keep list is only parsed when a stored image row exists, so store one first.
+    const first = await save(token, { [id]: '' }, { [id]: png })
+    assert.ok(first)
+    assert.ok(await save(first, { [id]: '', [text]: '' }))
+    const [rows] = await db.atomic([sql`select id from tandem.draft_images where owner='ada'`])
+    assert.deepEqual(
+      rows.map((row) => row.id),
+      [id],
+    )
+  })
+}

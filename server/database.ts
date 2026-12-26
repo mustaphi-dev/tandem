@@ -102,7 +102,8 @@ export async function writeRecord(db: Database, user: string, id: string, patch:
     // A file and the draft that references it commit under the same revision guard.
     const images = patch.metadata?.images
     if (images && typeof images === 'object') {
-      const keep = JSON.stringify(Object.keys(images))
+      // Ids come from the client. Only the format it generates reaches ::json (#115).
+      const keep = JSON.stringify(Object.keys(images).filter((key) => imageKey.test(key)))
       queries.push(
         sql`delete from tandem.draft_images where owner=${user} and session=${id} and id not in (select json_array_elements_text(${keep}::json)) and ${guard}`,
       )
