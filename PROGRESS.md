@@ -718,3 +718,10 @@ Format:
 - Not verified: Safari and Firefox, a real phone, a screen reader, real model replies, a deployed build, CI.
 - Next: review. #16 and #27 overlap and will need a rebase.
 - Problems seen (for the improver): five test files matched literal CSS text, so any restyle broke them while contrast was fine.
+
+## 2026-12-26 17:00 UTC | builder | issue #124 | done
+- Did: owner feedback on the preview. Suggestion lists now match the input's width on the start screen and in the workspace. Every text field has one focus style. Added message lines (`src/components/TurnRail.tsx`): one line per message sent, opening into a list that jumps to it.
+- Verified (command and result): test files run in two halves: 483 pass, 0 fail; `npm run typecheck` exit 0; `npm run build` exit 0. Scripted Chrome checks passed for list and input edges at three sizes, focus colour on five fields, and the message list by mouse, keyboard and emulated touch.
+- Not verified: Safari, Firefox, a real phone, a screen reader.
+- Next: review. Past about 150 sent messages the lines merge; the list still scrolls.
+- Problems seen (for the improver): none.

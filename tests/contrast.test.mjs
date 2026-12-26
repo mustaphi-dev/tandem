@@ -144,6 +144,9 @@ test('the main surfaces take their text and fill from the tokens', () => {
     ['imports/import.css', '#duplicates', 'color', 'var(--warn-text)'],
     ['team.css', "#mentions button[aria-selected='true']", 'background', 'var(--hover)'],
     ['team.css', '#mentions button:hover', 'background', 'var(--hover)'],
+    ['style.css', '.writebox:has(#input:focus)', 'border-color', 'var(--ink)'],
+    ['welcome.css', '.idea-box:has(textarea:focus)', 'border-color', 'var(--ink)'],
+    ['components/auth.css', '.auth-field input:focus', 'border-color', 'var(--ink)'],
     ['team.css', '#mentions.commands .command-note', 'color', 'var(--muted)'],
     ['team.css', '#mentions .truncate', 'color', 'var(--muted)'],
   ])

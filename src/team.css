@@ -1,6 +1,6 @@
 /* Suggestion lists above the composer. The landing page uses the command list too. */
 #mentions {
-  width: min(360px, calc(100% - var(--pad) * 2));
+  right: var(--pad);
   padding: 6px;
   max-height: min(355px, 37dvh);
   overflow: auto;
@@ -38,14 +38,8 @@
   font-size: var(--text-sm);
   font-weight: 400;
 }
-#mentions.commands {
-  left: var(--pad);
-  right: var(--pad);
-  width: auto;
-}
 #mentions.commands button {
   height: auto;
-  align-items: baseline;
   white-space: normal;
   text-align: left;
 }
@@ -57,15 +51,6 @@
   color: var(--muted);
   font-size: var(--text-sm);
   font-weight: 400;
-}
-#composer[data-placement='sheet'] #mentions.commands {
-  position: absolute;
-  top: auto;
-  bottom: calc(100% + 8px);
-  left: var(--pad);
-  right: var(--pad);
-  width: auto;
-  transform: none;
 }
 
 /* Model picker */

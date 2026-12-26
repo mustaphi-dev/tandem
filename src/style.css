@@ -238,12 +238,12 @@ textarea:hover:not(:disabled, :focus),
 select:hover:not(:disabled, :focus) {
   border-color: var(--muted);
 }
+/* One focus style for everything you type in: the edge turns to ink. Keyboard focus on buttons uses the ring. */
 input:focus,
 textarea:focus,
 select:focus {
   outline: none;
-  border-color: var(--focus);
-  box-shadow: 0 0 0 1px var(--focus);
+  border-color: var(--ink);
 }
 textarea {
   resize: vertical;
@@ -268,6 +268,9 @@ input[type='checkbox'] {
   height: 16px;
   accent-color: var(--accent);
   margin: 0;
+}
+input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--focus);
 }
 
 /* A row of mutually exclusive choices. One look for every segmented control. */
@@ -825,6 +828,89 @@ button.note {
   box-shadow: var(--shadow-raised);
 }
 
+/* One line per message sent. It opens into a list of them. */
+.rail {
+  position: absolute;
+  top: 45%;
+  right: 6px;
+  translate: 0 -50%;
+  z-index: 3;
+}
+.rail-lines {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  width: 24px;
+  max-height: 44vh;
+  padding: 6px 4px;
+  overflow: hidden;
+}
+.rail-lines span {
+  flex: 0 1 11px;
+  min-height: 0;
+  width: 10px;
+  display: flex;
+  align-items: center;
+}
+.rail-lines span::before {
+  content: '';
+  width: 100%;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--field-line);
+}
+.rail-lines .on {
+  width: 16px;
+}
+.rail-lines .on::before {
+  background: var(--ink);
+}
+.rail-list {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  translate: 0 -50%;
+  width: min(300px, calc(100vw - 32px));
+  max-height: min(440px, 56vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--raised);
+  border-radius: 14px;
+  box-shadow: var(--shadow-menu);
+  animation: rail-open 0.14s ease-out;
+}
+@keyframes rail-open {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+.rail-list button {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  justify-content: flex-start;
+  text-align: left;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.rail-list span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rail-list button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.rail-list [aria-current] {
+  color: var(--ink);
+  font-weight: 500;
+}
+
 /* Long-form text, shared by replies and the synthesis */
 .prose {
   font-size: var(--text-read);
@@ -967,8 +1053,8 @@ button.note {
   box-shadow: var(--shadow-raised);
   transition: border-color 0.12s ease-out;
 }
-.writebox:focus-within {
-  border-color: var(--muted);
+.writebox:has(#input:focus) {
+  border-color: var(--ink);
 }
 .writebox.drop-files {
   border-color: var(--accent);
@@ -1274,7 +1360,7 @@ button.note {
 #composer #mentions {
   max-height: min(350px, var(--menu-space, 37dvh));
 }
-#composer[data-placement='sheet'] :is(#pop, #mentions) {
+#composer[data-placement='sheet'] #pop {
   position: fixed;
   top: auto;
   bottom: var(--menu-floor);
@@ -1633,6 +1719,7 @@ dialog form {
     height: 44px;
   }
   .navitem,
+  .rail-list button,
   .session > button:first-child {
     height: 44px;
   }

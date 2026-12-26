@@ -125,8 +125,8 @@ export function Welcome({
             start(idea.trim())
           }}
         >
+          {slash && !!choices.length && <CommandList items={choices} index={index} choose={choose} />}
           <div className="idea-entry">
-            {slash && !!choices.length && <CommandList items={choices} index={index} choose={choose} />}
             {!idea && (
               <span key={focused ? 'hint' : prompt} aria-hidden="true" className="idea-placeholder">
                 {focused ? hint : prompts[prompt]}

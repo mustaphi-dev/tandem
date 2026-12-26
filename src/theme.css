@@ -51,7 +51,7 @@
   filter: invert(1) hue-rotate(180deg); /* keeps its blue dot blue */
 }
 /* Raised surfaces are lighter, so their hover, selected and pressed fills step up too. */
-[data-theme='dark'] :is(.dialog, dialog, .action-menu, .attachment-flyout, .share-panel, #pop, #composer #mentions, .writebox) {
+[data-theme='dark'] :is(.dialog, dialog, .action-menu, .attachment-flyout, .share-panel, #pop, #composer #mentions, .rail-list, .writebox) {
   --hover: #35353a;
   --active: #404046;
   --segment: #55555d;

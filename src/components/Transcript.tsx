@@ -11,6 +11,7 @@ import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
 import { AttachmentList } from './Attachments'
 import { MessageMenu } from './MessageMenu'
+import { TurnRail } from './TurnRail'
 // A reply shows the links its own search returned. Old sessions kept links on the person's turn,
 // so a reply without its own falls back to those.
 function roundSources(store: Store, turn?: Turn, own = turn?.sources) {
@@ -249,11 +250,12 @@ export function Transcript({ store }: { store: Store }) {
     if (!el || !follow.current) return
     el.scrollTop = el.scrollHeight
   }, [s.messages.length])
-  function jump(id: string) {
+  function jump(id: string, block: ScrollLogicalPosition = 'center') {
     const el = document.getElementById('turn-' + id)
     if (!el) return
     follow.current = false
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block })
     el.classList.remove('turn-mark')
     void el.offsetWidth
     el.classList.add('turn-mark')
@@ -320,6 +322,16 @@ export function Transcript({ store }: { store: Store }) {
           </div>
         )}
       </div>
+      <TurnRail
+        turns={s.messages
+          .filter((m) => m.author === 'You')
+          .map((m) => {
+            const who = speaker(m, store)
+            const text = m.text.slice(0, 160).replace(/\s+/g, ' ').trim() || m.attachments?.[0]?.name || 'Attachment'
+            return { id: m.id, label: who === 'You' ? text : who + ': ' + text }
+          })}
+        onJump={(id) => jump(id, 'start')}
+      />
       {away && !!s.messages.length && (
         <div className="jump">
           <button

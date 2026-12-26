@@ -95,8 +95,7 @@
   opacity: 1;
 }
 .auth-field input:focus {
-  border-color: #937bef;
-  box-shadow: 0 0 0 3px #8060eb20;
+  border-color: var(--ink);
 }
 .auth-field input[aria-invalid] {
   border-color: #d54944;

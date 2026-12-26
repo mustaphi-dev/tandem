@@ -130,6 +130,7 @@
   color: var(--violet);
 }
 .idea-box {
+  position: relative;
   width: 100%;
   padding: 20px 15px 15px;
   background: white;
@@ -142,11 +143,13 @@
     box-shadow 0.2s,
     border-color 0.2s;
 }
-.idea-box:focus-within {
-  border-color: #af9fe8;
-  box-shadow:
-    0 12px 36px -10px #361c751c,
-    0 0 0 3px #7452ed0e;
+.idea-box:has(textarea:focus) {
+  border-color: var(--ink);
+}
+/* Outer edge to outer edge with the box, whose border sits outside the anchor. */
+.idea-box #mentions {
+  left: -1px;
+  right: -1px;
 }
 .idea-entry {
   position: relative;

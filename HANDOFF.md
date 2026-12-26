@@ -1,7 +1,7 @@
 # Handoff: issue #124
 
 Branch: `agent/124-workspace-redesign`
-Last updated: 2026-12-26 16:14 UTC by builder (Claude Code)
+Last updated: 2026-12-26 17:00 UTC by builder (Claude Code)
 
 ## State
 
@@ -12,6 +12,7 @@ done
 - One token layer: light values in `:root` (`src/style.css`), dark values in `src/theme.css`. Workspace styles use tokens only, and a test enforces it.
 - Rebuilt the sidebar, top bar, conversation, composer, Shared context, synthesis panel, search, dialogs, menus, Settings, Integrations and importer on it.
 - `src/panels.css` and `src/react.css` are gone. Their rules live with the components they style.
+- Message lines, matching suggestion-list widths and one field focus style, from owner feedback.
 - ADR-0018 (proposed) records the token decision.
 
 ## Next steps, in order
