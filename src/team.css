@@ -15,7 +15,8 @@
 #mentions{position:absolute;left:var(--pad);bottom:calc(100% - 2px);width:min(355px,calc(100% - var(--pad) * 2));padding:6px;z-index:3;border:1px solid var(--stroke);border-radius:15px;background:white;box-shadow:0 6px 24px #2419571a;max-height:min(355px,37dvh);overflow:auto;overscroll-behavior:contain}
 #mentions button{width:100%;justify-content:flex-start;min-height:45px;gap:10px;padding:7px 11px;line-height:1.35}
 #mentions button[aria-selected=true]{background:#f1edff;color:#5f3dd6}
-#mentions button:hover{background:#f5f4fa}
+#mentions button:hover{background:var(--hover)}
+#mentions button:is([aria-selected=true],:hover) .truncate{color:inherit}
 #mentions .all-mark,#mentions .avatar{width:18px;height:18px;flex:none}
 #mentions .all-mark{background:var(--lav);display:grid;place-items:center;border-radius:50%;color:var(--accent)}
 #mentions strong{flex:none;max-width:58%;white-space:nowrap;font-weight:570;overflow:hidden;text-overflow:ellipsis}

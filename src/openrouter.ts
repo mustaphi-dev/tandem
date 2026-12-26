@@ -1,6 +1,7 @@
 import { portable } from './images.ts'
 import { liveModels } from './models.ts'
-import type { Stream } from '../core/types.ts'
+import { safeSources } from '../core/search.ts'
+import { builtin, type SearchEvent, type Stream } from '../core/types.ts'
 import { accessToken } from './account.ts'
 let sessionEnded = () => {}
 export const onSessionEnded = (handler: () => void) => (sessionEnded = handler)
@@ -95,7 +96,11 @@ export async function connect(id: string, signal: AbortSignal) {
     if (!popup.closed) popup.close()
   }
 }
-export async function* readStream(body: ReadableStream<Uint8Array<ArrayBuffer>>) {
+// Yields reply text. Search events go to onEvent, in stream order; other tandem events are ignored.
+export async function* readStream(
+  body: ReadableStream<Uint8Array<ArrayBuffer>>,
+  onEvent?: (event: SearchEvent) => void,
+) {
   const reader = body.pipeThrough(new TextDecoderStream()).getReader()
   let buffer = ''
   try {
@@ -110,6 +115,9 @@ export async function* readStream(body: ReadableStream<Uint8Array<ArrayBuffer>>)
         if (data === '[DONE]') return
         if (!data) continue
         const event = JSON.parse(data)
+        const search = event.tandem?.search
+        if (typeof search === 'string') onEvent?.({ search })
+        if (Array.isArray(event.tandem?.sources)) onEvent?.({ sources: safeSources(event.tandem.sources) })
         const choice = event.choices?.[0]
         if (event.error || choice?.error || choice?.finish_reason === 'error')
           throw Error('Model stream interrupted.')
@@ -125,7 +133,7 @@ export async function* readStream(body: ReadableStream<Uint8Array<ArrayBuffer>>)
 export const supportsImages = (a: { accountId?: string; modelId?: string }) =>
   !!a.accountId && accountModels(a.accountId).some((m) => m.modelId === a.modelId && m.vision)
 
-export const complete: Stream = async function* ({ agent, kind, prompt, signal, images }) {
+export const complete: Stream = async function* ({ agent, kind, prompt, signal, images, onEvent }) {
   if (!agent.accountId || !accountModels(agent.accountId).some((m) => m.modelId === agent.modelId))
     throw Error('Check this model in Integrations.')
   if (images?.length && !supportsImages(agent))
@@ -137,5 +145,6 @@ export const complete: Stream = async function* ({ agent, kind, prompt, signal, 
     signal,
   )
   if (!response.body) throw Error('No stream received.')
-  yield* readStream(response.body)
+  // Only Tandem's own relay sends search events. Other accounts' streams pass through untouched (#80).
+  yield* readStream(response.body, agent.accountId === builtin.id ? onEvent : undefined)
 }

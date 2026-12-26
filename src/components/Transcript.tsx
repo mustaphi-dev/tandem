@@ -12,7 +12,10 @@ import { Avatar } from './Avatar'
 import { Button } from './ui/button'
 import { AttachmentList } from './Attachments'
 import { MessageMenu } from './MessageMenu'
-function roundSources(store: Store, turn?: Turn) {
+// A reply shows the links its own search returned. Old sessions kept links on the person's turn,
+// so a reply without its own falls back to those.
+function roundSources(store: Store, turn?: Turn, own = turn?.sources) {
+  if (own?.length) return safeSources(own)
   const messages = store.session.messages
   const start = turn ? messages.findIndex((item) => item.id === turn.id) - 1 : messages.length - 1
   for (let i = start; i >= 0; i--) {
@@ -178,9 +181,11 @@ function LiveReply({
   index: number
   follow: { current: boolean }
 }) {
-  const read = () => store.active?.steps.get(index)?.text ?? ''
-  const text = useSyncExternalStore(store.watchStream, read, read)
-  const agent = store.active?.steps.get(index)?.agent
+  // Each step is a new object, so a search or its links repaint the bubble before any text does.
+  const read = () => store.active?.steps.get(index)
+  const step = useSyncExternalStore(store.watchStream, read, read)
+  const text = step?.text ?? ''
+  const agent = step?.agent
   const { done, tail, code } = streamingParts(text)
   useLayoutEffect(() => {
     const el = document.getElementById('feed')
@@ -188,7 +193,7 @@ function LiveReply({
     const gap = el.scrollHeight - el.clientHeight - el.scrollTop
     const nudge = feedNudge(gap)
     if (nudge) el.scrollTop += nudge
-  }, [text, follow])
+  }, [step, follow])
   if (!agent) return null
   return (
     <article className="message streaming">
@@ -197,12 +202,23 @@ function LiveReply({
         <div className="by">
           <b>{agent.handle}</b>
           <AIBadge />
-          <span className="live-badge">
+          <span className={step?.searching ? 'live-badge truncate' : 'live-badge'}>
             Live
-            <span className="typing" role="status" aria-label="Writing">
-              <i />
-              <i />
-              <i />
+            {/* One element throughout, so screen readers announce the change to "Searching: …". */}
+            <span
+              className={step?.searching ? undefined : 'typing'}
+              role="status"
+              aria-label={step?.searching ? undefined : 'Writing'}
+            >
+              {step?.searching ? (
+                ' · Searching: ' + step.searching
+              ) : (
+                <>
+                  <i />
+                  <i />
+                  <i />
+                </>
+              )}
             </span>
           </span>
         </div>
@@ -210,7 +226,7 @@ function LiveReply({
           {done && <Markdown text={shapeReply(done)} session={store.session} />}
           <StreamTail text={tail} code={code} />
         </div>
-        <Sources sources={roundSources(store)} />
+        <Sources sources={roundSources(store, undefined, step?.sources)} />
       </div>
     </article>
   )

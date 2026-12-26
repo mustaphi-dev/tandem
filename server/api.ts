@@ -5,7 +5,7 @@ import { imageKey, imageMime } from '../core/images.ts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
-import { patchSchema, readWorkspace, writeRecord, type Database } from './database.ts'
+import { patchSchema, readWorkspace, wellFormedJson, writeRecord, type Database } from './database.ts'
 import { start, finish, loadKey, unlink } from './oauth.ts'
 import {
   appendTurns,
@@ -22,7 +22,7 @@ import {
 } from './sharing.ts'
 import { BUDGET } from '../core/prompt.ts'
 import { model, modelList, record, relay, searchable, usage, usageHistory } from './bedrock.ts'
-import { searchWeb, webSearch } from './search.ts'
+import { webSearch } from './search.ts'
 import { isDeleted } from './tombstone.ts'
 import { builtin as included } from '../core/types.ts'
 // Replies on the included account run on this deployment's Bedrock access within a daily allowance.
@@ -89,11 +89,6 @@ api.get('/workspace', async (c) =>
     memberships: await memberships(c.env.db, c.env.owner),
   }),
 )
-api.post('/search', async (c) => {
-  const body = await c.req.json().catch(() => null)
-  const query = typeof body?.query === 'string' ? body.query : ''
-  return c.json({ results: await searchWeb(query) })
-})
 api.get('/usage', async (c) => {
   const { used, limit } = await usage(c.env.db, c.env.owner)
   return c.json({ used, limit, scope: 'included', days: await usageHistory(c.env.db, c.env.owner) })
@@ -180,7 +175,15 @@ api.post('/join', async (c) => {
   const joined = token.success && (await join(c.env.db, c.env.owner, name, token.data))
   return joined ? c.json(joined) : c.json({ error: 'This invite link is no longer active.' }, 404)
 })
-const displayName = (fallback: string) => z.string().trim().min(1).max(80).catch(fallback)
+// Postgres refuses NUL in text, so a name with one failed invite and join with a 500 (#115).
+const displayName = (fallback: string) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .catch(fallback)
+    .transform((name): string => JSON.parse(wellFormedJson(name)))
 const shared = (c: { req: { param: (key: string) => string } }) => {
   const owner = identifier.safeParse(c.req.param('owner')),
     id = identifier.safeParse(c.req.param('id'))

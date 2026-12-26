@@ -114,6 +114,14 @@ This supersedes the "owner's routine save" loss case accepted in ADR-0012.
     is bound as text, but it stored the escapes; it uses the same helper, so every stored turn and
     version is valid JSON for Postgres. `tests/json-text.test.mjs` covers all four writes and all
     three characters.
+  - Amended 2026-12-26 (#115): display names (invite, join, shared turns, and the sign-in name
+    used as their fallback) pass through `wellFormedJson` in `server/api.ts`, so NUL is stored as
+    U+FFFD instead of failing the insert with a 500. Only `metadata.images` ids in the client's
+    format (`imageKey`, `core/images.ts`) reach the `::json` keep list in `writeRecord`; a bad id
+    is dropped and the save succeeds. `tests/json-text.test.mjs` covers both.
+  - Amended 2026-12-26 (#120): `saveDraft` reads a version's `tag` column from the cleaned body
+    (`body::json->>'tag'`), as `writeRecord` already did, so a NUL in a guest's tag is stored as
+    U+FFFD instead of failing the draft save with a 500.
   - If guest edits to the brief or draft are lost in practice, apply the same rule to those fields
     or add a real merge.
 
