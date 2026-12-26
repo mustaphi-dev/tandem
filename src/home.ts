@@ -17,7 +17,6 @@ export type ComposerStore = Pick<
   | 'modal'
   | 'directory'
   | 'right'
-  | 'tool'
   | 'refresh'
   | 'save'
   | 'toast'
@@ -46,7 +45,6 @@ export class HomeDraft implements ComposerStore {
   modal = null
   directory = false
   right = false
-  tool = undefined
   notice = ''
   private options: Options
   private version = 0

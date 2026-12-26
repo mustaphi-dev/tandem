@@ -380,12 +380,6 @@ export function AttachmentMenu({
     if (store.directory || store.modal) hide()
     return () => window.removeEventListener('hashchange', hide)
   }, [store.directory, store.modal])
-  // A tool chosen on the Integrations page opens here.
-  useEffect(() => {
-    if (!store.tool || store.directory) return
-    select(store.tool)
-    store.tool = undefined
-  }, [store.tool, store.directory])
   const tool = linkTools.find((t) => t.id === panel)
   function option(label: string, icon: ReactNode, action: () => void, hint?: string, upload = false) {
     return (

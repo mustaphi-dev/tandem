@@ -103,9 +103,8 @@ export class Store {
   modal: Modal | null = null
   contextOpen = false
   setup?: Setup
-  // The half of Integrations on screen, and a tool waiting to open in the message box.
-  hub: 'Tools' | 'Models' = 'Tools'
-  tool?: 'drive' | 'github'
+  // The half of Integrations on screen. Models first, until accounts can be linked in Tools.
+  hub: 'Tools' | 'Models' = 'Models'
   message?: Turn
   confirmation?: Confirmation
   notice = ''
@@ -246,14 +245,6 @@ export class Store {
     if (compact()) this.left = false
     const hash = '#' + page
     if (location.hash !== hash) history.pushState(null, '', hash)
-    this.refresh()
-  }
-  openTool = (tool: Store['tool']) => {
-    this.navigate('workspace')
-    if (this.viewOnly()) return
-    this.contextOpen = false
-    if (mobile()) this.right = false
-    this.tool = tool
     this.refresh()
   }
   private selectSession(s: Session) {

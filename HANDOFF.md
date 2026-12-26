@@ -13,7 +13,7 @@ done
 - Rebuilt the sidebar, top bar, conversation, composer, Shared context, synthesis panel, search, dialogs, menus, Settings, Integrations and importer on it.
 - `src/panels.css` and `src/react.css` are gone. Their rules live with the components they style.
 - Message lines, matching suggestion-list widths and quiet field edges, from owner feedback.
-- The homepage uses the workspace message box through `HomeDraft` (`src/home.ts`). Integrations has Tools and Models. GitHub files attach by public link (`server/github.ts`, ADR-0019 proposed).
+- The homepage uses the workspace message box through `HomeDraft` (`src/home.ts`). Integrations has Models and Tools. Tools lists accounts to link, and linking is not built. GitHub files attach by public link (`server/github.ts`, ADR-0019 proposed).
 - ADR-0018 (proposed) records the token decision.
 
 ## Next steps, in order

@@ -767,3 +767,10 @@ Format:
 - Not verified: Safari, Firefox, a real phone, a screen reader.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-26 18:25 UTC | builder | issue #124 | done
+- Did: owner feedback. Tools no longer opens the chat. It lists GitHub and Google Drive as accounts to link, marked "Not available yet" because linking is not built. Integrations opens on Models. The model list, model page and My models lose repeated names, logos and status text. Adding a model a second time is behind one button.
+- Verified (command and result): test files run in two halves: 493 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1280 and 375 px: open a model, add it, add it again, remove it.
+- Not verified: Safari, Firefox, a real phone, a screen reader, a workspace with a second connected account.
+- Next: review. Account linking for GitHub and Google Drive needs its own issue and ADR.
+- Problems seen (for the improver): none.

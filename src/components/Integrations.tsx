@@ -41,6 +41,8 @@ export function Integrations({ store }: { store: Store }) {
   const [pending, setPending] = useState<AbortController>(),
     [error, setError] = useState('')
   const [selecting, setSelecting] = useState(!!setup)
+  // Adding a model that is already in My models, under a second name.
+  const [again, setAgain] = useState(false)
   const account = (id?: string) => accounts.find((a) => a.id === id)
   const active = source && connected(source) ? source : ''
   const choices: Model[] = active ? accountModels(active) : catalogue
@@ -60,6 +62,7 @@ export function Integrations({ store }: { store: Store }) {
   function change(t: string) {
     setTab(t)
     setDetail(undefined)
+    setAgain(false)
     setFamilyFilter('')
     setSearch('')
     setLimit(36)
@@ -108,36 +111,37 @@ export function Integrations({ store }: { store: Store }) {
     }
   }
   useEffect(() => () => pending?.abort(), [pending])
-  function row(agent: Agent) {
+  // On the model's own page its logo and name are already above the row.
+  function row(agent: Agent, onModelPage = false) {
     const { accountId, handle, family } = agent,
       status = profileStatus(agent)
     const a = account(accountId)
+    const info = [
+      !(onModelPage && status === 'ready') && (agent.name || family),
+      accountId !== builtin.id && a?.name,
+      status !== 'ready' && (status === 'signin' ? 'Offline' : 'Unavailable'),
+      library.roles[handle]?.name,
+    ].filter(Boolean)
     return (
       <div className="team-entry" key={handle}>
-        <Avatar family={family} />
+        {!onModelPage && <Avatar family={family} />}
         <div className="team-text">
           <strong>@{handle}</strong>
-          <small>
-            {agent.name || family} ·{' '}
-            {a
-              ? a.name +
-                ' · ' +
-                (status === 'ready' ? 'Live' : status === 'signin' ? 'Offline' : 'Unavailable')
-              : 'Unavailable'}
-          </small>
+          {!!info.length && <small>{info.join(' · ')}</small>}
         </div>
-        {library.roles[handle]?.name && <span className="team-role">{library.roles[handle].name}</span>}
         {status === 'ready' ? (
-          <IconButton
-            data-act="prompt"
-            label={'Copy prompt for ' + handle}
-            onClick={() => {
-              const prompt = manualPrompt(manualSession(store.session, library, handle), handle)
-              void navigator.clipboard.writeText(prompt).then(() => store.toast('Copied prompt'))
-            }}
-          >
-            <Copy size={16} />
-          </IconButton>
+          !onModelPage && (
+            <IconButton
+              data-act="prompt"
+              label={'Copy prompt for ' + handle}
+              onClick={() => {
+                const prompt = manualPrompt(manualSession(store.session, library, handle), handle)
+                void navigator.clipboard.writeText(prompt).then(() => store.toast('Copied prompt'))
+              }}
+            >
+              <Copy size={16} />
+            </IconButton>
+          )
         ) : (
           <Button
             variant="outline"
@@ -200,12 +204,6 @@ export function Integrations({ store }: { store: Store }) {
       <div className="hub-view">
         <div className="hub-heading">
           <h1>Integrations</h1>
-          {models && dev && tab !== 'Accounts' && !detail && (
-            <Button onClick={() => change('Accounts')}>
-              <Plug size={16} />
-              Connect account
-            </Button>
-          )}
         </div>
         <div className="hub-tabs">
           {(['Tools', 'Models'] as const).map((part) => (
@@ -222,24 +220,26 @@ export function Integrations({ store }: { store: Store }) {
             </button>
           ))}
         </div>
-        {models ? modelPages() : <Tools store={store} />}
+        {models ? modelPages() : <Tools />}
       </div>
     </section>
   )
   function modelPages() {
     return (
       <>
-        <div className="hub-filter">
-          {['Explore', 'team', ...(dev ? ['Accounts'] : [])].map((t) => (
-            <button key={t} disabled={!!pending} aria-pressed={t === tab} onClick={() => change(t)}>
-              {t === 'team' ? (
-                <>My models {library.team.length > 0 && <span>{memberNames(library).length}</span>}</>
-              ) : (
-                t
-              )}
-            </button>
-          ))}
-        </div>
+        {!detail && (
+          <div className="hub-filter">
+            {['Explore', 'team', ...(dev ? ['Accounts'] : [])].map((t) => (
+              <button key={t} disabled={!!pending} aria-pressed={t === tab} onClick={() => change(t)}>
+                {t === 'team' ? (
+                  <>My models {library.team.length > 0 && <span>{memberNames(library).length}</span>}</>
+                ) : (
+                  t
+                )}
+              </button>
+            ))}
+          </div>
+        )}
         {tab === 'Explore' && !detail && (
           <>
             <div className="hub-tools">
@@ -253,23 +253,20 @@ export function Integrations({ store }: { store: Store }) {
                   onChange={(e) => setSearch(e.target.value)}
                 />
               </label>
-              {!!online.length && (
+              {online.length > 1 && (
                 <label className="catalog-source">
                   <Layers size={16} className="icon" />
                   <select
                     aria-label="Model source"
                     value={active}
-                    onChange={(e) =>
-                      e.target.value === 'connect' ? change('Accounts') : browse(e.target.value)
-                    }
+                    onChange={(e) => browse(e.target.value)}
                   >
                     <option value="">All providers</option>
                     {online.map((a) => (
                       <option key={a.id} value={a.id}>
-                        Live · {a.name}
+                        {a.name}
                       </option>
                     ))}
-                    {dev && <option value="connect">Connect account…</option>}
                   </select>
                   <ChevronDown size={15} className="icon" />
                 </label>
@@ -283,26 +280,20 @@ export function Integrations({ store }: { store: Store }) {
                   page.current?.scrollTo(0, 0)
                 }
                 return (
-                  <article className="model-card" key={'modelId' in m ? m.modelId : m.family}>
-                    <button className="model-page" aria-label={'View ' + label(m)} onClick={view}>
-                      <Avatar family={m.family} />
-                      <span className="model-label">{label(m)}</span>
-                      <span className="provider-label">{m.provider}</span>
-                    </button>
-                    <button
-                      className={'model-add' + (added ? ' present' : '')}
-                      onClick={view}
-                      aria-label={(added ? 'Manage ' : 'Configure ') + label(m)}
-                    >
-                      {added ? (
-                        <>
-                          <Check size={15} /> Added
-                        </>
-                      ) : (
-                        'Configure'
-                      )}
-                    </button>
-                  </article>
+                  <button
+                    className="model-page"
+                    key={'modelId' in m ? m.modelId : m.family}
+                    onClick={view}
+                  >
+                    <Avatar family={m.family} />
+                    <span className="model-label">{label(m)}</span>
+                    <span className="provider-label">{m.provider}</span>
+                    {added && (
+                      <span className="model-added">
+                        <Check size={15} /> Added
+                      </span>
+                    )}
+                  </button>
                 )
               })}
             </div>
@@ -316,7 +307,7 @@ export function Integrations({ store }: { store: Store }) {
         )}
         {tab === 'Explore' && detail && (
           <div className="hub-section model-detail">
-            <Button variant="ghost" onClick={() => change('Explore')}>
+            <Button variant="ghost" onClick={() => browse(active || online[0]?.id || '')}>
               <ChevronLeft size={16} />
               All models
             </Button>
@@ -325,15 +316,20 @@ export function Integrations({ store }: { store: Store }) {
               <div>
                 <h2>{label(detail)}</h2>
                 <p>
-                  {detail.provider}
-                  {active ? ' · Live with ' + account(active)?.name : ''}
+                  {[
+                    detail.provider,
+                    active && active !== builtin.id && account(active)?.name,
+                    'pricing' in detail &&
+                      (active === builtin.id
+                        ? 'Included in your daily allowance'
+                        : rate(detail.pricing)),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </p>
               </div>
             </div>
-            {'pricing' in detail && (
-              <p>{active === builtin.id ? 'Included in your daily allowance' : rate(detail.pricing)}</p>
-            )}
-            {matches(detail).map(row)}
+            {matches(detail).map((agent) => row(agent, true))}
             {!('modelId' in detail) ? (
               <div className="model-paths">
                 <Button onClick={() => chooseAccount(detail.family)}>
@@ -341,6 +337,10 @@ export function Integrations({ store }: { store: Store }) {
                   {online.length ? 'Browse live models' : 'Connect account'}
                 </Button>
               </div>
+            ) : matches(detail).length && !selecting && !again ? (
+              <Button variant="ghost" className="add-another" onClick={() => setAgain(true)}>
+                Add again with another role
+              </Button>
             ) : (
               <form
                 className="profile-form"
@@ -383,7 +383,7 @@ export function Integrations({ store }: { store: Store }) {
         )}
         {tab === 'team' && (
           <div className="hub-section">
-            {library.team.map(row)}
+            {library.team.map((agent) => row(agent))}
             <Button variant="ghost" className="add-another accent" onClick={() => change('Explore')}>
               Add models
             </Button>
