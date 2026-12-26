@@ -296,3 +296,44 @@ fail, the issue goes back to the planner (mantle endpoint, or a per-model fallba
   searches pass 165 a day or users report the allowance running out.
 - Retries with backoff only if failures pass 1% of searches. A result cache only if the same query
   keeps repeating.
+
+## Part 2: the client (#79)
+
+- Date: 2026-12-26. Status: proposed with the #79 PR.
+- **Events reach the client.** `readStream(body, onEvent?)` in `src/openrouter.ts` still yields only
+  reply text. A `{"tandem":{"search":q}}` event calls `onEvent({ search: q })`. A
+  `{"tandem":{"sources":[…]}}` event calls `onEvent({ sources })` after `safeSources`. Other
+  `tandem` events are ignored. `Call` (`core/types.ts`) gets an optional `onEvent`, and `complete`
+  passes it on. `Stream` stays `AsyncIterable<string>`, so `synthesize`, `suggestTitle` and the
+  server tests that read text are unchanged. This was chosen over yielding event objects from the
+  stream, which would have made every reader of `Stream` filter them out.
+- **The runner** (`core/runner.ts`): a step carries `searching: <query>` from the search event
+  until the next text arrives, and `sources`: every link that reply was sent so far, one per URL.
+  The finished reply `Turn` gets `sources` when there are any, also when the reply failed part way,
+  because the partial text may use the results. Simulated models and synthesis never search.
+- **The transcript** (`src/components/Transcript.tsx`): the live bubble's status (`role="status"`,
+  the same element as the typing dots) reads "Live · Searching: <query>" and the links appear
+  under the bubble as they arrive. A finished reply shows its own `turn.sources`. A reply without
+  its own falls back to the sources on the person's turn before it, so sessions from the Wikipedia
+  lookup keep their links. Every list goes through `safeSources` again when it is drawn (https
+  only, no username or password), and links open with `rel="noreferrer noopener"`.
+- **Removed:** the Search button and its `.web` styles, the lookup before each round in
+  `src/store.ts` `begin`, `src/search.ts`, `wantsSources`, `searchQuery`, `wikiResults`, the
+  Wikipedia `searchWeb`, the `POST /api/search` route, and `Session.web`. Saved sessions with
+  `web: true` still load; the field is ignored. No request goes to Wikimedia any more.
+- **Citations (AWS term).** Every reply shows the links its searches returned while it streams.
+  Replies in the owner's own sessions keep them after saving, because the owner's record keeps
+  `sources` on replies (`PUT /records/:id`).
+- **Open: replies run by an invited member.** `server/sharing.ts` `appendTurns` drops `sources` from
+  every turn a member sends, so a member cannot plant links. That also drops the links of a reply
+  the member's own included model searched for. The member sees the links while it streams, but
+  the stored reply, which the owner and the member see after a reload, has none. That breaks the
+  AWS citation term for those replies. The fix needs `server/sharing.ts` and the reply route,
+  outside #79's file list. Suggested fix: the reply route signs each `sources` event with the
+  server secret, bound to the caller and the reply's turn id, and `appendTurns` keeps `sources`
+  only when the signature checks. A member can then store only links Tandem's search returned for
+  that reply. **Until that ships, either keep `TANDEM_WEB_SEARCH` off in production, or the owner
+  accepts in writing that searched replies by invited members lose their links once saved.**
+- Not changed: `core/prompt.ts` still cites sources found on the person's turn, which only old
+  sessions have. ADR 0011 still describes search as the Wikipedia lookup; it needs a line for
+  model-driven search.

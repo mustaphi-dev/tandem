@@ -1,5 +1,5 @@
 import { useState, useRef, useLayoutEffect, useEffect } from 'react'
-import { ArrowUp, Check, ChevronDown, Globe, Plug, Reply, Search, Square, UsersRound, X } from 'lucide-react'
+import { ArrowUp, Check, ChevronDown, Plug, Reply, Search, Square, UsersRound, X } from 'lucide-react'
 import type { Agent } from '../../core/types.ts'
 import {
   memberNames,
@@ -491,20 +491,6 @@ export function Composer({ store }: { store: Store }) {
             )}
             <span className="truncate">{label}</span>
             <ChevronDown size={14} />
-          </button>
-          <button
-            type="button"
-            className={s.web ? 'web on' : 'web'}
-            aria-pressed={!!s.web}
-            title="Search Wikipedia and show those links under each reply"
-            disabled={view}
-            onClick={() => {
-              s.web = !s.web
-              store.save()
-            }}
-          >
-            <Globe size={15} />
-            Search
           </button>
           {store.run ? (
             <IconButton label="Stop responses" className="send stop" onClick={store.stop}>

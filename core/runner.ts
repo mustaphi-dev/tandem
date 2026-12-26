@@ -1,9 +1,17 @@
 import { imageInputs } from './attachments.ts'
 import { splitDisagreements } from './review.ts'
 import { buildPrompt, takeaway } from './prompt.ts'
-import type { Agent, Session, Stream, Turn, Version } from './types.ts'
+import type { Agent, Session, Source, Stream, Turn, Version } from './types.ts'
 import { member, mentionedModels, route } from '../src/models.ts'
-export type Step = { agent: Agent; index: number; text: string; done?: Turn }
+// searching: the query a model is searching for, until its next text arrives.
+export type Step = {
+  agent: Agent
+  index: number
+  text: string
+  searching?: string
+  sources?: Source[]
+  done?: Turn
+}
 export type Runner = {
   live: Stream
   simulate?: (session: Session, agent: Agent, signal: AbortSignal) => AsyncIterable<string>
@@ -32,6 +40,9 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
     if (signal.aborted) return
     const view = { ...context, messages: context.messages.slice() }
     let text = ''
+    // Every link this reply was given, once each. AWS requires them shown with the reply (ADR 0010).
+    let sources: Source[] = []
+    let searching: string | undefined
     const turn: Turn = {
       id: crypto.randomUUID(),
       author: agent.handle,
@@ -77,12 +88,24 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
               view,
               view.messages.findLast((m) => m.author === 'You'),
             ),
+            onEvent: (event) => {
+              if (signal.aborted) return
+              if ('search' in event) searching = event.search
+              else {
+                // A new array each time, so every step keeps the links it was sent with.
+                sources = sources.slice()
+                for (const item of event.sources)
+                  if (!sources.some((known) => known.url === item.url)) sources.push(item)
+              }
+              onStep?.({ agent, index, text, searching, sources })
+            },
           })
         : options.simulate!(view, agent, signal)
       for await (const delta of stream) {
         if (signal.aborted) return
         text += delta
-        onStep?.({ agent, index, text })
+        searching = undefined
+        onStep?.({ agent, index, text, sources })
       }
       if (signal.aborted) return
       const match = /\n+\s*(?:\*\*)?Takeaway\s*:(?:\*\*)?\s*(.*)\s*$/i.exec(text)
@@ -96,6 +119,7 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
       turn.error = errorText(error)
       turn.text = text.trim()
     }
+    if (sources.length) turn.sources = sources
     turn.time = Date.now()
     if (!turn.error && context.mode !== 'Parallel') context.messages.push(turn)
     onStep?.({ agent, index, text: turn.text, done: turn })

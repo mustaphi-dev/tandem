@@ -13,9 +13,7 @@ import {
 import { runRound, synthesize, type Step } from '../core/runner.ts'
 import { buildPrompt, rate } from '../core/prompt.ts'
 import { savedCover } from '../core/images.ts'
-import { searchQuery, wantsSources } from '../core/search.ts'
 import { readCommand, snapshot, titleFrom } from './workspace.js'
-import { lookup } from './search.ts'
 import { suggestTitle } from './title.ts'
 import { combineTakeaways } from './editor.ts'
 import { apply, changes, compare } from '../core/review.ts'
@@ -572,26 +570,6 @@ export class Store {
       agents,
       frame: 0,
     })
-    const askedFor = user.request || user.text
-    const query = searchQuery(askedFor)
-    if ((s.web || wantsSources(askedFor)) && query.length > 2) {
-      this.toast('Looking up sources…')
-      try {
-        const sources = await lookup(query, run.controller.signal)
-        if (this.run !== run) return
-        if (sources.length) {
-          user.sources = sources
-          this.notice = ''
-          clearTimeout(this.timer)
-        } else this.toast('No sources matched this message.')
-      } catch {
-        if (this.run !== run || run.controller.signal.aborted) {
-          if (this.run === run) this.finish(run)
-          return
-        }
-        this.toast('Search is unavailable, so this reply has no links.')
-      }
-    }
     const subject = (user.text ? user.request : user.attachments?.[0]?.name || user.request) || ''
     // The word-trimmed title shows at once. A model title replaces it later, unless the user renamed it.
     let fallback = ''
