@@ -1,4 +1,5 @@
 import { referenceText } from './attachments.ts'
+import { current } from './turns.ts'
 import { safeSources, sourcesText } from './search.ts'
 import type { Session, Turn, Agent, Generation } from './types.ts'
 import { mentionedModels } from '../src/models.ts'
@@ -18,7 +19,8 @@ function crop(s: string, n: number) {
 export function buildPrompt(session: Session, agent: Agent, kind: Generation = 'reply', person = '') {
   // The name is accepted from the caller and kept out of the prompt, so a reply cannot echo it.
   void person
-  const { context, roles, mode, messages } = session,
+  const messages = current(session.messages)
+  const { context, roles, mode } = session,
     role = roles[agent.handle] || { name: '', task: '' },
     previous = session.versions.at(-1)
   const quote = messages.find((m) => m.id === session.quoteId)
@@ -45,9 +47,8 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
   const caller = after.findLast((m) => model(m) && mentionedModels(session, spoken(m)).includes(agent.handle))
   const last = after.at(-1)
   const peer = caller || (!quote && (mode === 'Critique' || mode === 'Handoff') && model(last) ? last : undefined)
-  const range = messages
-    .slice(kind === 'synthesis' ? previous?.at || 0 : 0)
-    .filter((m) => !m.error && m !== quote && m !== request && m !== peer)
+  const range = (kind === 'synthesis' ? current(session.messages.slice(previous?.at || 0)) : messages).filter(
+    (m) => !m.error && m !== quote && m !== request && m !== peer)
   const present = [
     ...(session.lead && session.lead !== agent.handle ? [session.lead] : []),
     ...session.team

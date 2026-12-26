@@ -1,4 +1,5 @@
 import { Check, ChevronRight } from 'lucide-react'
+import { current } from '../../core/turns.ts'
 import type { Comparison, Turn } from '../../core/types.ts'
 import { accessOf } from '../session.ts'
 import type { Store } from '../store.ts'
@@ -16,7 +17,7 @@ function sides(views: Comparison['differ'][number]['views']) {
 }
 
 export function Compare({ store, turn, value: { agree, differ }, onJump }: Props) {
-  const messages = store.session.messages
+  const messages = current(store.session.messages)
   const round = messages.slice(0, messages.indexOf(turn) + 1)
   const replies = round.slice(round.findLastIndex((m) => m.author === 'You') + 1)
   const models = new Set(replies.map((m) => m.author)).size

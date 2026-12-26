@@ -1,3 +1,4 @@
+import { current } from '../core/turns.ts'
 import { turnMarkdown } from '../core/attachments.ts'
 import type { Session, SessionDefaults, Preferences } from '../core/types.ts'
 import { formats, modes, freshSession } from './workspace.js'
@@ -151,7 +152,7 @@ export function sessionMarkdown(s: Session) {
     '## Shared context',
     ...Object.entries(s.context).map(([key, value]) => key + ' — ' + value),
     '## Conversation',
-    ...s.messages.map((m) => {
+    ...current(s.messages).map((m) => {
       const source = m.live ? 'live' : m.manual ? 'imported' : 'simulated'
       const label = m.author === 'You' ? '' : ' (' + source + ')'
       return '### ' + m.author + label + '\n\n' + (m.error || turnMarkdown(m))

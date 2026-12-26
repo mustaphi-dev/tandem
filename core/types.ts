@@ -42,6 +42,8 @@ export type Turn = {
   hasOriginalTime?: boolean
   replyTo?: string
   recipients?: string[]
+  // Earlier turns this one stands in for: a retried reply or an edited message (ADR-0022).
+  replaces?: string[]
   section?: number
   // Who wrote a message in a shared session.
   by?: string

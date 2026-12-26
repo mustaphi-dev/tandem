@@ -886,3 +886,10 @@ Format:
 - Not verified: a screen reader, Safari, Firefox, a real phone.
 - Next: review. On preview only.
 - Problems seen (for the improver): none.
+
+## 2026-12-26 23:37 UTC | builder | issue #134 | done
+- Did: retry a reply and edit your latest message. New turns list the ones they replace (ADR-0022).
+- Verified (command and result): test files run in two halves: 505 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1440 px and 375 px (dark): retry a failed reply, retry in place, edit, cancel, reload.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

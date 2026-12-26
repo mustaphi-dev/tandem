@@ -237,7 +237,7 @@ export async function appendTurns(
   session: string,
   user: string,
   name: string,
-  messages: { author: string; manual?: unknown }[],
+  messages: { author: string; manual?: unknown; replaces?: unknown }[],
 ) {
   const role = await roleOf(db, owner, session, user)
   if (role !== 'edit' && role !== 'owner') return role === 'view' ? 'view' : null
@@ -256,6 +256,22 @@ export async function appendTurns(
   })
   const skipped = messages.length - kept.length
   if (skipped) console.warn('Tandem shared turns: skipped', skipped, 'in session', session)
+  // ADR-0022: a member may replace model replies and their own messages, never someone else's.
+  const wanted = kept.flatMap((m) => (Array.isArray(m.replaces) ? m.replaces.slice(0, 500) : []))
+  const theirs = new Set<unknown>()
+  if (wanted.length && user !== owner) {
+    const [rows] = await db.atomic([
+      sql`select body from tandem.turns where owner=${owner} and session=${session} and id in (select value from json_array_elements_text(${wellFormedJson(wanted.map(String))}::json))`,
+    ])
+    for (const row of rows) {
+      const turn = parse(row.body) as { id: string; author: string; byId?: string; manual?: boolean }
+      if ((turn.author === 'You' || turn.manual) && turn.byId !== user) theirs.add(turn.id)
+    }
+  }
+  const replaces = (ids: unknown) =>
+    Array.isArray(ids)
+      ? ids.slice(0, 500).filter((id) => typeof id === 'string' && !theirs.has(id))
+      : undefined
   // by/byId always come from the signed-in member, never the client: on their own messages and on
   // turns they import (ADR-0012), and on nothing else. Sources are dropped: only Tandem's own search
   // may put links under a reply, so a member cannot plant them (ADR 0010).
@@ -263,6 +279,7 @@ export async function appendTurns(
     kept.map((m) => ({
       ...m,
       sources: undefined,
+      replaces: replaces(m.replaces),
       by: undefined,
       byId: undefined,
       // Readers treat any truthy manual as imported, so only the boolean the filter accepted is kept.

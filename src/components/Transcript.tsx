@@ -1,11 +1,12 @@
+import { current, latestRound } from '../../core/turns.ts'
 import { safeSources } from '../../core/search.ts'
 import { feedNudge, feedPin } from '../feed.ts'
 import { inlineRuns, shapeReply, streamingParts } from '../prose.ts'
-import { greeting } from '../session.ts'
+import { accessOf, greeting } from '../session.ts'
 import { Fragment, memo, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Markdown } from './Markdown.ts'
 export { Markdown } from './Markdown.ts'
-import { ArrowDown, CornerDownRight } from 'lucide-react'
+import { ArrowDown, CornerDownRight, RotateCcw } from 'lucide-react'
 import type { Source, Turn } from '../../core/types.ts'
 import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
@@ -18,7 +19,7 @@ import { TurnRail } from './TurnRail'
 // so a reply without its own falls back to those.
 function roundSources(store: Store, turn?: Turn, own = turn?.sources) {
   if (own?.length) return safeSources(own)
-  const messages = store.session.messages
+  const messages = current(store.session.messages)
   const start = turn ? messages.findIndex((item) => item.id === turn.id) - 1 : messages.length - 1
   for (let i = start; i >= 0; i--) {
     if (messages[i].author === 'You') return safeSources(messages[i].sources)
@@ -60,6 +61,7 @@ const Message = memo(function Message({
   timestamps,
   replies,
   last,
+  again,
   onJump,
 }: {
   turn: Turn
@@ -69,10 +71,12 @@ const Message = memo(function Message({
   timestamps: boolean
   replies: Turn[]
   last: boolean
+  // This reply can be tried again, or this message edited.
+  again: boolean
   onJump: (id: string) => void
 }) {
   const mine = m.author === 'You'
-  const target = m.replyTo ? store.session.messages.find((item) => item.id === m.replyTo) : undefined
+  const target = m.replyTo ? current(store.session.messages).find((item) => item.id === m.replyTo) : undefined
   const replyLabel = m.note || (target ? 'Replying to ' + speaker(target, store) : '')
   const own = mine && label === 'You'
   const kind = own ? 'person mine' : mine ? 'person' : 'reply'
@@ -137,8 +141,14 @@ const Message = memo(function Message({
             Reply failed · {m.error}
           </p>
         )}
+        {m.error && again && (
+          <button type="button" className="retry" onClick={() => store.redo(m)}>
+            <RotateCcw size={15} />
+            Try again
+          </button>
+        )}
         <div className="msg-foot">
-          <MessageMenu store={store} turn={m} />
+          <MessageMenu store={store} turn={m} again={again} />
           {replies.length > 0 && (
             <button type="button" className="replies" onClick={() => onJump(replies[0].id)}>
               {replies.length === 1 ? '1 reply' : replies.length + ' replies'}
@@ -243,7 +253,10 @@ export function Transcript({ store }: { store: Store }) {
     feed = useRef<HTMLDivElement>(null),
     follow = useRef(true)
   const [away, setAway] = useState(false)
-  const pending = [...(store.active?.steps.values() || [])]
+  const messages = current(s.messages)
+  const redo = store.active?.redo
+  const pending = redo ? [] : [...(store.active?.steps.values() || [])]
+  const latest = store.active || accessOf(s) === 'view' ? [] : latestRound(s.messages)
   const count = useRef(s.messages.length)
   useLayoutEffect(() => {
     const el = feed.current
@@ -304,9 +317,11 @@ export function Transcript({ store }: { store: Store }) {
               aria-live="polite"
               aria-relevant="additions"
             >
-              {s.messages.map((m) => {
+              {messages.map((m) => {
                 // Messages from collaborators in a shared session carry their name.
                 const guest = m.author === 'You' && !!m.byId && m.byId !== store.db.user
+                if (redo === m.id && store.active?.steps.size)
+                  return <LiveReply key={m.id} store={store} index={0} follow={follow} />
                 return (
                   <Fragment key={m.id}>
                   <Message
@@ -315,8 +330,9 @@ export function Transcript({ store }: { store: Store }) {
                     name={guest ? m.by || 'Guest' : store.db.name}
                     label={guest ? m.by || 'Guest' : m.author}
                     timestamps={store.db.timestamps}
-                    replies={s.messages.filter((item) => item.replyTo === m.id)}
-                    last={m === s.messages.at(-1)}
+                    replies={messages.filter((item) => item.replyTo === m.id)}
+                    last={m === messages.at(-1)}
+                    again={latest.includes(m) && !guest && !m.manual}
                     onJump={jump}
                   />
                   {s.comparisons?.[m.id] ? (
@@ -335,7 +351,7 @@ export function Transcript({ store }: { store: Store }) {
         )}
       </div>
       <TurnRail
-        turns={s.messages
+        turns={messages
           .filter((m) => m.author === 'You')
           .map((m) => {
             const who = speaker(m, store)

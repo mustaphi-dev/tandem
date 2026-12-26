@@ -10,6 +10,7 @@ import {
   type Version,
   type Preferences,
 } from '../core/types.ts'
+import { current, latestRound } from '../core/turns.ts'
 import { runRound, synthesize, type Step } from '../core/runner.ts'
 import { buildPrompt, rate } from '../core/prompt.ts'
 import { savedCover } from '../core/images.ts'
@@ -121,6 +122,8 @@ export class Store {
     draft?: string
     agents: Agent[]
     frame?: number
+    // The reply being tried again.
+    redo?: string
   }
   // Turns already read from the server for each shared session.
   private remote = new Map<string, number>()
@@ -261,6 +264,7 @@ export class Store {
     this.refresh()
   }
   private selectSession(s: Session) {
+    if (s.id !== this.db.active) this.cancelEdit()
     this.hello++
     const switching = s.id !== this.db.active
     this.db.active = s.id
@@ -557,11 +561,102 @@ export class Store {
       ...((s.guest || s.shared) && { by: this.db.name, byId: this.db.user }),
     }
     const added = chats.flatMap((item) => chatTurns(item))
-    const view = { ...s, mode: asked.mode, messages: [...s.messages, ...added, user], input: '' }
+    const old = this.editing && latestRound(s.messages)
+    // The edited message and the replies to it make way for the new one.
+    if (old?.[0]?.id === this.editing?.id) (added[0] || user).replaces = old?.map((m) => m.id)
+    const messages = current([...s.messages, ...added, user])
+    const view = { ...s, mode: asked.mode, messages, input: '' }
     this.confirm(view, agents, 'reply', () => {
       if (added.length)
         s.imports = { ...s.imports, ...Object.fromEntries(chats.map((c) => [c.id, { label: c.name }])) }
       void this.begin(s, view, user, agents, added)
+    })
+  }
+  // The message being edited, and what was in the box before.
+  editing?: { id: string; input: string; attachments?: Session["attachments"]; quoteId?: string }
+  edit = (turn: Turn) => {
+    const s = this.session
+    if (this.viewOnly() || this.run) return
+    if (this.editing) this.cancelEdit()
+    this.editing = { id: turn.id, input: s.input, attachments: s.attachments, quoteId: s.quoteId }
+    s.attachments = turn.attachments
+    s.quoteId = turn.replyTo
+    this.input(turn.text)
+    this.save(s)
+    requestAnimationFrame(() => document.getElementById('input')?.focus())
+  }
+  cancelEdit = () => {
+    if (!this.editing) return
+    const { input, attachments, quoteId } = this.editing
+    this.editing = undefined
+    Object.assign(this.session, { input, attachments, quoteId })
+    this.save()
+  }
+  // Asks the same model again, with what it saw the first time.
+  redo = (turn: Turn) => {
+    const s = this.session
+    if (this.viewOnly() || this.run) return
+    const agent = member(s, turn.author)
+    if (!agent || !isReady(agent, this.db.library))
+      return this.toast('Add ' + turn.author + ' to this session to try again.')
+    const messages = current(s.messages)
+    const before = messages.slice(0, messages.indexOf(turn))
+    const asked = before.findLast((m) => m.author === 'You')
+    if (!asked) return
+    const view = {
+      ...s,
+      mode: readCommand(asked.text, s.mode).mode,
+      quoteId: asked.replyTo,
+      messages: before,
+    }
+    this.confirm(view, [agent], 'reply', () => void this.again(s, view, asked, agent, turn))
+  }
+  private again = async (s: Session, view: Session, asked: Turn, agent: Agent, old: Turn) => {
+    if (this.run) return
+    const run = (this.run = {
+      id: s.id,
+      controller: new AbortController(),
+      steps: new Map<number, Step>(),
+      agents: [agent],
+      frame: 0,
+      redo: old.id,
+    })
+    this.refresh()
+    let done: Turn | undefined
+    try {
+      await runRound(view, [agent], {
+        signal: run.controller.signal,
+        live: complete,
+        solo: true,
+        person: (asked.by || this.db.name).trim().split(/\s+/)[0],
+        onStep: (event) => {
+          if (run !== this.run) return
+          if (event.done) done = event.done
+          else this.paint(run, event)
+        },
+      })
+    } finally {
+      this.finish(run)
+    }
+    if (!done || run.controller.signal.aborted) return
+    // A failed retry never costs the person a reply they already have.
+    if (done.error && !old.error) return this.toast('Couldn’t get a new reply. ' + done.error)
+    const round = latestRound(s.messages)
+    s.messages.push({ ...done, replaces: [old.id], replyTo: old.replyTo, note: old.note })
+    s.updated = Date.now()
+    for (const m of round) delete s.comparisons?.[m.id]
+    this.save(s)
+    void this.compare(s, asked.request || asked.text, latestRound(s.messages).slice(1), s.team)
+  }
+  private paint = (run: NonNullable<Store['run']>, event: Step) => {
+    const started = !run.steps.has(event.index)
+    run.steps.set(event.index, event)
+    // The first piece mounts the live bubble. Later pieces paint only that text.
+    if (started) this.refresh()
+    if (run.frame) return
+    run.frame = requestAnimationFrame(() => {
+      run.frame = 0
+      if (this.run === run) this.paintStream()
     })
   }
   // Rounds whose replies are being compared, by the ID of the last reply.
@@ -599,9 +694,10 @@ export class Store {
     }
     s.messages.push(...added, user)
     s.updated = Date.now()
-    s.input = ''
-    delete s.attachments
-    delete s.quoteId
+    // What was in the box before the edit goes back.
+    const { input = '', attachments, quoteId } = this.editing || {}
+    this.editing = undefined
+    Object.assign(s, { input, attachments, quoteId })
     this.save(s)
     let turns: (Turn | undefined)[] = []
     try {
@@ -627,17 +723,7 @@ export class Store {
                 this.save(s)
               })
             }
-          } else {
-            const started = !run.steps.has(event.index)
-            run.steps.set(event.index, event)
-            // The first piece mounts the live bubble. Later pieces paint only that text.
-            if (started) this.refresh()
-            if (run.frame) return
-            run.frame = requestAnimationFrame(() => {
-              run.frame = 0
-              if (this.run === run) this.paintStream()
-            })
-          }
+          } else this.paint(run, event)
         },
       })
     } finally {

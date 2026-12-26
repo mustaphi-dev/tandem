@@ -1,3 +1,4 @@
+import { current } from '../../core/turns.ts'
 import { savedCover, coverSource } from '../../core/images.ts'
 import { useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronRight, Search } from 'lucide-react'
@@ -76,7 +77,7 @@ export function Dialogs({ store }: { store: Store }) {
         )
       case 'search': {
         const found = store.history.filter((a) =>
-          [a.title, a.context.brief, ...a.messages.map((m) => m.text)].some((t) =>
+          [a.title, a.context.brief, ...current(a.messages).map((m) => m.text)].some((t) =>
             t.toLowerCase().includes(query.trim().toLowerCase()),
           ),
         )

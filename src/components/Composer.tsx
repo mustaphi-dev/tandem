@@ -1,5 +1,5 @@
 import { useState, useRef, useLayoutEffect, useEffect, type RefObject } from 'react'
-import { ArrowUp, Check, ChevronDown, Plug, Reply, Search, Square, UsersRound, X } from 'lucide-react'
+import { ArrowUp, Check, ChevronDown, Pencil, Plug, Reply, Search, Square, UsersRound, X } from 'lucide-react'
 import type { Agent } from '../../core/types.ts'
 import {
   memberNames,
@@ -403,6 +403,15 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
         }}
       >
         <AttachmentList items={s.attachments} session={s} remove={uploads.remove} />
+        {store.editing && (
+          <div className="quoting">
+            <Pencil size={16} />
+            <span className="truncate">Editing your message</span>
+            <IconButton label="Cancel edit" onClick={() => store.cancelEdit?.()}>
+              <X size={16} />
+            </IconButton>
+          </div>
+        )}
         {quote && (
           <div className="quoting">
             <Reply size={16} />
