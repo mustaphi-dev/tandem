@@ -704,3 +704,10 @@ Format:
 - Not verified: rendering in real mail clients and dark-mode inversion (nothing is sent without SMTP); a signed-in retry in the browser; compliance rows marked "Not re-verified" were not re-checked against primary sources.
 - Next: owner merges. Owner follow-ups, none of which has an issue yet: the SMTP provider, `from`, secrets, DPA and privacy-notice entry (#27); a decision on `requireEmailVerification`; es/zh reset templates.
 - Problems seen (for the improver): the coordinator opens owner PRs without the AGENTS.md section 6 body (verified / not verified, skill outputs), so the reviewer has to supply them. The Stations test asserts on source text, not on render output.
+
+## 2026-12-26 15:05 UTC | builder | no issue | partial
+- Did: pulled `origin/main` into `fix-origin`. Redrew the recovery cable, made Try again report a failed reconnect, and added Tandem password-reset and verification email templates. ADR-0017: templates stay unused until SMTP secrets exist.
+- Verified (command and result): `npm test` 415/415 before the last cable tweak; `node --test tests/email-templates.test.mjs` passed after it; `npm run typecheck` exit 0. Browser check of the recovery page: Try again ends on "Still unable to connect. Please try again shortly." Cable close-up shows one even cord, hands on the cord, and a gap between plug and socket.
+- Not verified: a signed-in retry against production; a real auth email, because custom templates are not sent without SMTP; live deploy, because the AWS CLI and credentials are not in this environment.
+- Next: owner supplies SMTP details, then deploy and send one reset email.
+- Problems seen (for the improver): `npm run dev` on this checkout serves a blank page (`jsxDEV` missing) because the installed-resolve plugin rewrites React to its CommonJS file.

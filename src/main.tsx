@@ -377,7 +377,10 @@ async function start() {
   try {
     rememberInvite()
     if (token) history.replaceState(null, '', location.pathname + '#workspace')
-    if (token || !(await currentUser())) return root.render(<SignedOut token={token} />)
+    if (token || !(await currentUser())) {
+      root.render(<SignedOut token={token} />)
+      return true
+    }
     signedIn = true
     // During bootstrap a rejected token must not trigger a page reload loop.
     onSessionEnded(() => {
@@ -395,8 +398,10 @@ async function start() {
     setInterval(() => void store.poll(), 4000)
     root.render(<App store={store} />)
     if (joined) store.toast(joined)
+    return true
   } catch {
     root.render(<RecoveryPage signedIn={signedIn} expired={expired} retry={start} />)
+    return false
   }
 }
 document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches

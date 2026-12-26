@@ -5,7 +5,7 @@ import { Greeting } from '../space/Workshop'
 import { BrandMark } from './BrandMark'
 import './auth.css'
 
-type Props = { signedIn: boolean; expired: boolean; retry: () => Promise<void> }
+type Props = { signedIn: boolean; expired: boolean; retry: () => Promise<boolean> }
 
 export function RecoveryPage({ signedIn, expired, retry }: Props) {
   const heading = useRef<HTMLHeadingElement>(null)
@@ -55,8 +55,7 @@ export function RecoveryPage({ signedIn, expired, retry }: Props) {
         location.replace(login ? '/#workspace' : '/')
         return
       }
-      await retry()
-      setNotice('Still unable to connect. Please try again shortly.')
+      if (!(await retry())) setNotice('Still unable to connect. Please try again shortly.')
     } catch {
       if (action === 'leave') setSignOutFailed(true)
       else setNotice('Please try again shortly.')

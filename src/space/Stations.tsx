@@ -136,25 +136,47 @@ export function Portrait() {
   )
 }
 
-// Both hands grip the same cable. Keep the plug anchored while the agents look around.
-function Cable({ plug }: { plug: boolean }) {
+const cableAt = (plug: boolean) =>
+  plug ? 'translate(92 72) scale(1.2)' : 'translate(268 72) scale(-1.2 1.2)'
+
+// The held length stays on the lower body. Hands and the connector are drawn in front.
+function Cord({ plug }: { plug: boolean }) {
   return (
-    <g transform={plug ? 'translate(92 72)' : 'translate(268 72) scale(-1 1)'}>
-      <g strokeLinecap="round" fill="none">
-        <path d="M-35 6Q-53 21-30 27M32 16Q45 41 53 16" stroke="#201e2b" strokeWidth="5" />
-        <path
-          d="M-37 61C-56 61-84 66-84 51C-84 38-62 40-66 53C-52 49-52 26-30 27S6 40 47 12"
-          stroke="#5534C2"
-          strokeWidth="6"
-        />
-        {plug && <path d="M67 6h11M67 17h11" stroke="#746D91" strokeWidth="4.5" />}
+    <g transform={cableAt(plug)}>
+      <path
+        d="M-22 29C-8 34 12 34 28 27C38 22 46 18 54 16"
+        fill="none"
+        stroke="#5534C2"
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+    </g>
+  )
+}
+
+function Grip({ plug }: { plug: boolean }) {
+  return (
+    <g transform={cableAt(plug)}>
+      <g fill="none" stroke="#201e2b" strokeWidth="3.6" strokeLinecap="round">
+        <path d="M-27 9Q-42 20-22 29" />
+        <path d="M27 9Q42 18 28 27" />
       </g>
-      <rect x="43" y="5" width="15" height="13" rx="4" fill="#5131BB" />
-      <path d="M69 0H58A11.5 11.5 0 0 0 58 23H69Z" fill="#8061F5" />
-      <rect x="65" y="-2" width="6" height="27" rx="3" fill="#593ACB" />
+      <rect x="50" y="10" width="8" height="12" rx="2.5" fill="#5131BB" />
+      {plug ? (
+        <>
+          <rect x="56" y="7" width="12" height="18" rx="4" fill="#8061F5" />
+          <path d="M68 12h5M68 20h5" stroke="#746D91" strokeWidth="3.2" strokeLinecap="round" />
+        </>
+      ) : (
+        <>
+          <rect x="56" y="6" width="14" height="20" rx="4" fill="#8061F5" />
+          <circle cx="63" cy="12.5" r="2.1" fill="#3d2a86" />
+          <circle cx="63" cy="19.5" r="2.1" fill="#3d2a86" />
+        </>
+      )}
       <g fill="#201e2b">
-        <circle cx="-30" cy="27" r="6.5" />
-        <circle cx="51" cy="16" r="6.5" />
+        <circle cx="-22" cy="29" r="5.2" />
+        <circle cx="28" cy="27" r="5.2" />
       </g>
     </g>
   )
@@ -165,13 +187,15 @@ export function Disconnected() {
     <>
       <Agent shape="orb" job="connect" x={92} y={72} look={0.86} size={1.2} tilt={5} />
       <Agent shape="bun" job="connect" x={268} y={72} look={-0.86} size={1.2} tilt={-5} />
-      <Cable plug />
-      <Cable plug={false} />
+      <Cord plug />
+      <Cord plug={false} />
+      <Grip plug />
+      <Grip plug={false} />
       <path
-        d="M168 51l-8-9m23 4V31m15 20 8-9"
+        d="M178 46v-8m7 6-4-6m9 6 4-6"
         fill="none"
         stroke="#F7AD21"
-        strokeWidth="5"
+        strokeWidth="3.2"
         strokeLinecap="round"
       />
     </>
