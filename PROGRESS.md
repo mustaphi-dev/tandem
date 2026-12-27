@@ -935,3 +935,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 00:56 UTC | builder | issue #133 | done
+- Did: the public page shows the same character as the app while it loads, and the first screen follows dark mode. Owner feedback.
+- Verified (command and result): test files run in two halves: 519 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome check passed at 1280 px and 375 px (dark): the character is centred and goes away.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

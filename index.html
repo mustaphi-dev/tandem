@@ -41,6 +41,7 @@
       }
       @keyframes agent-shadow {0%,100% {transform:scale(1)} 47% {transform:scale(.64);opacity:.34}}
       @keyframes agent-blink {0%,88%,94%,100% {transform:scaleY(1)} 91% {transform:scaleY(.1)}}
+      @media(prefers-color-scheme:dark) {.boot-agent {background:#1d1d1f} .boot-agent::before {background:#38344a}}
       @media(prefers-reduced-motion:reduce) {
         .boot-agent i,.boot-agent::before,.boot-agent i::before,.boot-agent i::after {animation:none}
       }
@@ -50,7 +51,7 @@
   <body>
     <section id="welcome" aria-labelledby="greeting" hidden></section>
     <div id="root">
-      <div class="boot-agent" role="status" aria-label="Opening your workspace"><i aria-hidden="true"></i></div>
+      <div class="boot-agent" role="status" aria-label="Opening Tandem"><i aria-hidden="true"></i></div>
     </div>
     <noscript><style>.boot-agent{display:none}</style>Tandem needs JavaScript to run the workspace.</noscript>
   </body>

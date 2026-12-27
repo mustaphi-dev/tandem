@@ -107,9 +107,10 @@ export function PublicPage({ token }: { token: string }) {
             {failed !== 404 && <Button onClick={load}>Try again</Button>}
           </div>
         ) : !page ? (
-          <p className="public-gone" role="status">
-            Loading…
-          </p>
+          // The same character as index.html shows, so nothing jumps between the two.
+          <div className="boot-agent" role="status" aria-label="Opening the page">
+            <i aria-hidden="true" />
+          </div>
         ) : (
           <>
             <h1>{page.title}</h1>
