@@ -1,7 +1,7 @@
-# Handoff: issue #175
+# Handoff: issue #177
 
-Branch: `agent/175-landing`
-Last updated: 2026-12-27 14:14 UTC by builder (Claude Code)
+Branch: `agent/177-fast-landing`
+Last updated: 2026-12-27 14:35 UTC by builder (Claude Code)
 
 ## State
 
@@ -38,6 +38,7 @@ done
 - #172 on `agent/172-session-models-and-sharing`, stacked on PR #169; replaces PR #171. The canvas plan is saved on #150, paused.
 - #175 on `agent/175-landing`. The canvas plan is saved on #150, paused.
 - #175 on `agent/175-landing`. The canvas plan is saved on #150, paused.
+- #177 on `agent/177-fast-landing`. The canvas plan is saved on #150, paused.
 
 ## Next steps, in order
 

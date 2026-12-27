@@ -136,6 +136,9 @@
   padding-top: 20px;
   border-top: 1px solid var(--stroke);
 }
+.usage-wait {
+  height: 233px;
+}
 .usage-plot {
   height: 180px;
   margin-top: 12px;
