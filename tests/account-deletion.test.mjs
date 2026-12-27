@@ -28,6 +28,7 @@ async function setup() {
       sql`insert into tandem.accounts(owner,id,sealed) values (${user},'openrouter','sealed')`,
       sql`insert into tandem.challenges(owner,state,account,verifier,expires) values (${user},'state','openrouter','verifier',1)`,
       sql`insert into tandem.usage(owner,day,tokens) values (${user},'2026-12-19',10)`,
+      sql`insert into tandem.account_usage(owner,account,day,tokens) values (${user},'openrouter','2026-12-19',10)`,
       sql`insert into tandem.public_pages(token,owner,session,created,body) values (${user + '-page'},${user},${user + '-s'},1,'{}')`,
     ])
   }

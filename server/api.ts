@@ -24,6 +24,7 @@ import {
 } from './sharing.ts'
 import { publish, published, unpublish } from './public.ts'
 import { BUDGET } from '../core/prompt.ts'
+import { accountHistory, countTokens, recordAccount } from './account-usage.ts'
 import { model, modelList, record, relay, searchable, usage, usageHistory } from './bedrock.ts'
 import { webSearch } from './search.ts'
 import { isDeleted } from './tombstone.ts'
@@ -94,7 +95,11 @@ api.get('/workspace', async (c) =>
 )
 api.get('/usage', async (c) => {
   const { used, limit } = await usage(c.env.db, c.env.owner)
-  return c.json({ used, limit, scope: 'included', days: await usageHistory(c.env.db, c.env.owner) })
+  const [days, accounts] = await Promise.all([
+    usageHistory(c.env.db, c.env.owner),
+    accountHistory(c.env.db, c.env.owner),
+  ])
+  return c.json({ used, limit, scope: 'included', days, accounts })
 })
 // Files people attach by link. Only what the link points to is read, without any sign-in.
 for (const [path, site, read] of [
@@ -505,7 +510,10 @@ for (const kind of ['reply', 'synthesis', 'models']) {
       c.header('Cache-Control', 'no-cache, no-store, no-transform')
       c.header('X-Accel-Buffering', 'no')
     }
-    return new Response(result.body, {
+    const body = models
+      ? result.body
+      : countTokens(result.body, (tokens) => recordAccount(db, owner, input.accountId, tokens))
+    return new Response(body, {
       headers: {
         'Content-Type': models ? 'application/json' : 'text/event-stream',
         'Cache-Control': models ? 'no-store' : 'no-cache, no-transform',

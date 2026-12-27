@@ -10,7 +10,7 @@ import { textSizes, themes } from '../session.ts'
 import type { Store } from '../store.ts'
 import { builtin } from '../../core/types.ts'
 import { Avatar } from './Avatar'
-import { UsageBar, useUsage, type UsageDay } from './Usage'
+import { UsageBar, useUsage, type AccountDay, type Part, type UsageDay } from './Usage'
 import { Button, IconButton } from './ui/button'
 import './settings.css'
 
@@ -118,11 +118,37 @@ function formatTokens(value: number) {
 function formatDay(iso: string) {
   return new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
-function UsageChart({ days }: { days: UsageDay[] }) {
-  const data = days.map((day) => ({ label: formatDay(day.day), tokens: day.tokens }))
+const colours = ['var(--accent)', 'var(--live)', 'var(--warn-text)']
+function UsageChart({
+  days,
+  accounts,
+  parts,
+}: {
+  days: UsageDay[]
+  accounts: AccountDay[]
+  parts: Part[]
+}) {
+  // One colour per account, as in the bar above. Accounts since disconnected share one more.
+  const series = parts.map((part, i) => ({
+    name: part.name,
+    colour: colours[Math.min(i, 2)],
+    on: (day: UsageDay) =>
+      i ? (accounts.find((a) => a.account === part.id && a.day === day.day)?.tokens ?? 0) : day.tokens,
+  }))
+  const gone = accounts.filter((a) => !parts.some((part) => part.id === a.account))
+  if (gone.length)
+    series.push({
+      name: 'Disconnected accounts',
+      colour: 'var(--muted)',
+      on: (day) => gone.reduce((sum, a) => sum + (a.day === day.day ? a.tokens : 0), 0),
+    })
+  const data = days.map((day) => ({
+    label: formatDay(day.day),
+    ...Object.fromEntries(series.map((item, i) => ['s' + i, item.on(day)])),
+  }))
   return (
     <figure className="usage-chart">
-      <figcaption>Included tokens, last 30 days</figcaption>
+      <figcaption>Tokens, last 30 days</figcaption>
       <div className="usage-plot">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="28%">
@@ -150,9 +176,20 @@ function UsageChart({ days }: { days: UsageDay[] }) {
                 boxShadow: 'var(--shadow-menu)',
                 color: 'var(--ink)',
               }}
-              formatter={(value) => [Number(value).toLocaleString() + ' tokens', 'Included']}
+              formatter={(value, name) => [Number(value).toLocaleString(), name]}
             />
-            <Bar dataKey="tokens" fill="var(--accent)" radius={[3, 3, 0, 0]} maxBarSize={14} />
+            {series.map((item, i) => (
+              <Bar
+                key={item.name + i}
+                stackId="day"
+                dataKey={'s' + i}
+                name={item.name}
+                fill={item.colour}
+                stroke="var(--paper)"
+                strokeWidth={series.length > 1 ? 1 : 0}
+                maxBarSize={14}
+              />
+            ))}
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -293,7 +330,7 @@ export function SettingsPage({ store }: { store: Store }) {
                   </li>
                 ))}
               </ul>
-              <UsageChart days={usage.days} />
+              <UsageChart {...usage} />
             </>
           )}
         </section>

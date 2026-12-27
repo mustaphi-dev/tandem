@@ -15,6 +15,7 @@ const owned = [
   'accounts',
   'challenges',
   'usage',
+  'account_usage',
   'invites',
   'members',
   'public_pages',

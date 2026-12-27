@@ -1033,3 +1033,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 10:44 UTC | builder | issue #162 | done
+- Did: the 30-day chart is split by account; tokens used on connected accounts are counted per day in a new table (ADR-0031).
+- Verified (command and result): test files run in two halves: 544 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with a stand-in for OpenRouter: a reply on an own account shows in the chart, 1280 and 375 px.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

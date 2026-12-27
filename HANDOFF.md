@@ -1,7 +1,7 @@
 # Handoff: issue #162
 
 Branch: `agent/162-files-and-usage`
-Last updated: 2026-12-27 10:34 UTC by builder (Claude Code)
+Last updated: 2026-12-27 10:44 UTC by builder (Claude Code)
 
 ## State
 
@@ -32,6 +32,7 @@ done
 - #162 on `agent/162-files-and-usage`, stacked on PR #161. Next: canvas plan #150.
 - #162 on `agent/162-files-and-usage` (PR #163), stacked on PR #161. Next: canvas plan #150.
 - #162 on `agent/162-files-and-usage` (PR #163), stacked on PR #161. Next: canvas plan #150.
+- #162 on `agent/162-files-and-usage` (PR #163), stacked on PR #161. New migration 20261227200000_account_usage. Next: canvas plan #150.
 
 ## Next steps, in order
 

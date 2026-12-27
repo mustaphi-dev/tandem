@@ -15,7 +15,8 @@ function resetTime() {
 type Limit = Awaited<ReturnType<typeof keyLimit>>
 
 export type UsageDay = { day: string; tokens: number }
-type Part = {
+export type AccountDay = UsageDay & { account: string }
+export type Part = {
   id: string
   name: string
   share: number
@@ -27,7 +28,12 @@ type Part = {
 
 /** What each account has used of its own limit. Read again after each run and when the tab is shown again. */
 export function useUsage(store: Store) {
-  const [today, setToday] = useState<{ used: number; limit: number; days: UsageDay[] }>()
+  const [today, setToday] = useState<{
+    used: number
+    limit: number
+    days: UsageDay[]
+    accounts?: AccountDay[]
+  }>()
   const [limits, setLimits] = useState<Record<string, Limit>>({})
   const running = !!store.run
   const own = store.db.accounts.filter((a) => a.id !== builtin.id && connected(a.id))
@@ -57,7 +63,7 @@ export function useUsage(store: Store) {
     }
   }, [running, ids])
   if (!today) return
-  const { used, limit, days } = today
+  const { used, limit, days, accounts = [] } = today
   const parts: Part[] = [
     {
       id: builtin.id,
@@ -82,7 +88,7 @@ export function useUsage(store: Store) {
       }
     }),
   ]
-  return { parts, days, spent: used >= limit }
+  return { parts, days, accounts, spent: used >= limit }
 }
 
 /** One bar with a part for each account, because tokens and dollars cannot be added up. */
