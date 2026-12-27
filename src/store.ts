@@ -1,6 +1,13 @@
 import { exportImages, portableMarkdown } from './images.ts'
 import { accessToken } from './account.ts'
-import { accessOf, isStarting, isUntouched, newSession, applyDefaults, orderedSessions } from './session.ts'
+import {
+  accessOf,
+  isStarting,
+  isUntouched,
+  newSession,
+  applyDefaults,
+  orderedSessions,
+} from './session.ts'
 import {
   builtin,
   type Agent,
@@ -17,6 +24,7 @@ import { savedCover } from '../core/images.ts'
 import { readCommand, snapshot, titleFrom } from './workspace.js'
 import { suggestTitle } from './title.ts'
 import { comparable, compareReplies } from './compare.ts'
+import { summarise, unsummarised } from './summary.ts'
 import { combineTakeaways } from './editor.ts'
 import { apply, changes, compare } from '../core/review.ts'
 import {
@@ -58,7 +66,10 @@ export function download(data: unknown, name: string) {
 // The token refresh that runs while the workspace is open. accessToken() returns '' once the
 // sign-in has ended (ADR-0008). A thrown error is a network fault: the next refresh retries.
 export const refreshSignIn = (ended: () => void, token = accessToken) =>
-  token().then((value) => void (value || ended()), () => {})
+  token().then(
+    (value) => void (value || ended()),
+    () => {},
+  )
 const compact = () => matchMedia('(max-width:1080px)').matches
 const mobile = () => matchMedia('(max-width:820px)').matches
 export class Store {
@@ -580,10 +591,14 @@ export class Store {
     if (reply) picks[asked.id] = reply.id
     else delete picks[asked.id]
     this.session.picks = picks
+    // A summary that covers these answers was written before the choice, so it starts again.
+    const ids = current(this.session.messages).map((m) => m.id)
+    if (ids.indexOf(asked.id) <= ids.indexOf(this.session.summary?.through || ''))
+      delete this.session.summary
     this.save()
   }
   // The message being edited, and what was in the box before.
-  editing?: { id: string; input: string; attachments?: Session["attachments"]; quoteId?: string }
+  editing?: { id: string; input: string; attachments?: Session['attachments']; quoteId?: string }
   edit = (turn: Turn) => {
     const s = this.session
     if (this.viewOnly() || this.run) return
@@ -684,7 +699,9 @@ export class Store {
     this.comparing.delete(last.id)
     if (!found || accessOf(s) === 'view' || !this.db.sessions.includes(s)) return this.refresh()
     // ponytail: the whole map is saved with the session's settings, so only the latest 40 rounds keep a card.
-    s.comparisons = Object.fromEntries([...Object.entries(s.comparisons || {}), [last.id, found]].slice(-40))
+    s.comparisons = Object.fromEntries(
+      [...Object.entries(s.comparisons || {}), [last.id, found]].slice(-40),
+    )
     this.save(s)
   }
   begin = async (s: Session, view: Session, user: Turn, agents: Agent[], added: Turn[] = []) => {
@@ -740,7 +757,26 @@ export class Store {
     } finally {
       this.finish(run)
     }
-    if (!run.controller.signal.aborted) void this.compare(s, user.request || user.text, turns, view.team)
+    if (run.controller.signal.aborted) return
+    void this.compare(s, user.request || user.text, turns, view.team)
+    void this.summarise(s, view.team)
+  }
+  private summarising = new Set<string>()
+  // Also runs after the round. Until it is done, models get the older messages cut short, as before.
+  summarise = async (s: Session, agents: Agent[]) => {
+    const turns = unsummarised(s)
+    const agent = agents.find((a) => a.accountId)
+    if (!turns.length || !agent || this.summarising.has(s.id)) return
+    const before = s.summary
+    const picks = JSON.stringify(s.picks)
+    this.summarising.add(s.id)
+    const text = await summarise(before?.text || '', turns, agent)
+    this.summarising.delete(s.id)
+    if (!text || accessOf(s) === 'view' || !this.db.sessions.includes(s)) return
+    // Someone else's summary, or another answer chosen meanwhile, makes this one out of date.
+    if (s.summary?.through !== before?.through || JSON.stringify(s.picks) !== picks) return
+    s.summary = { text, through: turns.at(-1)!.id }
+    this.save(s)
   }
   finish = (run: NonNullable<Store['run']>) => {
     if (this.run !== run) return
@@ -769,7 +805,8 @@ export class Store {
     this.show(null)
   }
   publish = (s: Session, version: Version) => {
-    if (accessOf(s) === 'view') return this.toast('You can view this session. Ask the owner for edit access.')
+    if (accessOf(s) === 'view')
+      return this.toast('You can view this session. Ask the owner for edit access.')
     s.versions.push(version)
     s.updated = version.time
     this.save(s)

@@ -10,7 +10,7 @@ export const instruction = {
   synthesis:
     'Act as the editor. Return only a complete Markdown deliverable, without outer fences or preamble. Integrate new decisions into the previous version, preserve Markdown image references and agreed details, and flag unresolved questions. Do not paste the conversation. End with a section headed exactly "## Disagreements" listing, one bullet each, points where contributors still disagree and who holds each position, or "None".',
 }
-function crop(s: string, n: number) {
+export function crop(s: string, n: number) {
   if (n <= 0) return ''
   if (s.length <= n) return s
   const end = Math.floor(n * 0.25)
@@ -45,12 +45,22 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
   // quote, the previous speaker in Critique and Handoff.
   const spoken = (m: Turn) => [m.text, m.takeaway].filter(Boolean).join('\n')
   const after = request ? messages.slice(messages.indexOf(request) + 1) : []
-  const model = (m?: Turn) => !!m && !m.error && m !== quote && m.author !== 'You' && m.author !== agent.handle
-  const caller = after.findLast((m) => model(m) && mentionedModels(session, spoken(m)).includes(agent.handle))
+  const model = (m?: Turn) =>
+    !!m && !m.error && m !== quote && m.author !== 'You' && m.author !== agent.handle
+  const caller = after.findLast(
+    (m) => model(m) && mentionedModels(session, spoken(m)).includes(agent.handle),
+  )
   const last = after.at(-1)
-  const peer = caller || (!quote && (mode === 'Critique' || mode === 'Handoff') && model(last) ? last : undefined)
-  const range = (kind === 'synthesis' ? current(session.messages.slice(previous?.at || 0)) : messages).filter(
-    (m) => !m.error && !aside.has(m.id) && m !== quote && m !== request && m !== peer)
+  const peer =
+    caller || (!quote && (mode === 'Critique' || mode === 'Handoff') && model(last) ? last : undefined)
+  const covered = session.summary ? everything.findIndex((m) => m.id === session.summary!.through) : -1
+  const old = new Set(everything.slice(0, covered + 1).map((m) => m.id))
+  const span = kind === 'synthesis' ? current(session.messages.slice(previous?.at || 0)) : messages
+  // A draft already holds what came before it, so it needs the summary only for newer messages.
+  const summary = span.some((m) => old.has(m.id)) ? session.summary!.text : ''
+  const range = span.filter(
+    (m) => !m.error && !old.has(m.id) && !aside.has(m.id) && m !== quote && m !== request && m !== peer,
+  )
   const present = [
     ...(session.lead && session.lead !== agent.handle ? [session.lead] : []),
     ...session.team
@@ -102,7 +112,9 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
     // Sized with the other fields, but written last, after the transcript (indexes 9 and 10).
     [
       'Latest message from the person' +
-        (request?.recipients?.length === 1 && request.recipients[0] === agent.handle ? ', addressed to you' : ''),
+        (request?.recipients?.length === 1 && request.recipients[0] === agent.handle
+          ? ', addressed to you'
+          : ''),
       request?.request || request?.text || '',
       4500,
     ],
@@ -124,6 +136,7 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
     ]),
   ]
   if (cited) fields.push(['Sources', cited, 1800])
+  if (summary) fields.push(['Summary of the earlier conversation', summary, 5000])
   // Reserve a minimum for recent turns. Donate unused space to oversized source fields.
   const reserve = range.length
     ? Math.min(
@@ -154,8 +167,9 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
   }
   const block = (i: number) => (fields[i][1] ? [fields[i][0] + '\n' + crop(fields[i][1], sizes[i])] : [])
   const header =
-    [instruction[kind], ...fields.flatMap((_, i) => (i === 9 || i === 10 ? [] : block(i)))].join('\n\n') +
-    (range.length ? '\n\n' + (kind === 'synthesis' ? 'New turns' : 'Transcript') + '\n' : '')
+    [instruction[kind], ...fields.flatMap((_, i) => (i === 9 || i === 10 ? [] : block(i)))].join(
+      '\n\n',
+    ) + (range.length ? '\n\n' + (kind === 'synthesis' ? 'New turns' : 'Transcript') + '\n' : '')
   const latest = [...block(9), ...block(10)].map((text) => '\n\n' + text).join('')
   const lines: string[] = []
   let remaining = BUDGET - header.length - latest.length

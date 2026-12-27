@@ -167,6 +167,7 @@ export async function saveDraft(
     context?: { brief: string; audience: string; constraints: string; format: string }
     comparisons?: Record<string, unknown>
     picks?: Record<string, string>
+    summary?: { text: string; through: string } | null
     workingDraft?: string | null
     proposal?: unknown
     decisions?: unknown
@@ -195,6 +196,8 @@ export async function saveDraft(
     const metadata = parse(read) as Record<string, unknown>
     if (patch.context) metadata.context = patch.context
     if (patch.picks) metadata.picks = patch.picks
+    if (patch.summary) metadata.summary = patch.summary
+    else if (patch.summary === null) delete metadata.summary
     if (patch.comparisons)
       metadata.comparisons = Object.fromEntries(
         Object.entries({ ...(metadata.comparisons as object), ...patch.comparisons }).slice(-40),

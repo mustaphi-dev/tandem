@@ -66,7 +66,10 @@ export function applyShared(
 ) {
   s.members = data.members
   if (data.metadata.comparisons) s.comparisons = { ...data.metadata.comparisons, ...s.comparisons }
-  if (!options.pending) s.picks = data.metadata.picks
+  if (!options.pending) {
+    s.picks = data.metadata.picks
+    s.summary = data.metadata.summary
+  }
   if (s.guest && (data.role === 'view' || data.role === 'edit')) s.guest.role = data.role
   // A viewer cannot keep a draft or a version this tab invented. An editor can
   // keep an unsaved edit, but a restore belongs to the owner and never lands.
@@ -245,6 +248,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
           context: metadata.context,
           comparisons: metadata.comparisons,
           picks: metadata.picks,
+          summary: metadata.summary || null,
           versions: versions
             .slice(cursor.versions)
             .filter((version) => !/^Restored\b/i.test(version.tag || '')),

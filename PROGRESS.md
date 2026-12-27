@@ -942,3 +942,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 01:15 UTC | builder | issue #136 | done
+- Did: a running summary of older messages for long chats (ADR-0027).
+- Verified (command and result): test files run in two halves: 524 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. The real DeepSeek model kept all seven planted facts in three of three tries, and ignored an injected instruction.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

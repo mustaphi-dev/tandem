@@ -261,6 +261,11 @@ const comparison = z.object({
     .max(5),
 })
 const draftFields = z.object({
+  summary: z
+    .object({ text: z.string().max(5000), through: z.string().max(80) })
+    .nullable()
+    .optional()
+    .catch(undefined),
   picks: z
     .record(z.string().max(80), z.string().max(80))
     .refine((all) => Object.keys(all).length <= 500)

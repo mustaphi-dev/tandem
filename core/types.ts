@@ -108,6 +108,8 @@ export type Session = Team & {
   comparisons?: Record<string, Comparison>
   // The answer the person chose to continue from, by the ID of their message.
   picks?: Record<string, string>
+  // Older messages in short, up to and including the turn `through` (ADR-0027).
+  summary?: { text: string; through: string }
   quoteId?: string
   cover?: boolean
   draftCover?: Cover

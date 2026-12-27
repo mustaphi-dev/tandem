@@ -82,24 +82,25 @@ export function parseComparison(text: string, names: string[]): Comparison | und
 
 // Of the included models tried on the same answers (ADR 0021), this one compared them best.
 const comparer = 'deepseek/deepseek-v3.2'
-// One call, no retry. Any failure leaves the round without a card.
-export async function compareReplies(asked: string, replies: Turn[], { accountId, modelId }: Agent) {
+// One call, no retry. Any failure returns nothing, and the caller goes without.
+export async function ask(prompt: string, { accountId, modelId }: Agent, timeout: number) {
   const included =
     accountId === builtin.id && accountModels(accountId).some((m) => m.modelId === comparer)
   try {
     const response = await request(
       'reply',
-      { accountId, model: included ? comparer : modelId, prompt: comparePrompt(asked, replies) },
-      AbortSignal.timeout(30000),
+      { accountId, model: included ? comparer : modelId, prompt },
+      AbortSignal.timeout(timeout),
     )
-    if (!response.body) return
     let text = ''
-    for await (const piece of readStream(response.body)) text += piece
-    return parseComparison(
-      text,
-      replies.map((t) => t.author),
-    )
+    if (response.body) for await (const piece of readStream(response.body)) text += piece
+    return text
   } catch {
-    return
+    return ''
   }
 }
+export const compareReplies = async (asked: string, replies: Turn[], agent: Agent) =>
+  parseComparison(
+    await ask(comparePrompt(asked, replies), agent, 30000),
+    replies.map((t) => t.author),
+  )
