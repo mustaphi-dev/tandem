@@ -43,37 +43,90 @@
   letter-spacing: -0.025em;
   line-height: 1.3;
 }
-.hub-tabs {
+/* On Integrations the title, tabs and search stay put and only the list below them scrolls. */
+#integrations {
   display: flex;
-  gap: 24px;
-  margin-top: 16px;
+  flex-direction: column;
+  overflow: hidden;
+}
+.hub-top {
+  flex: none;
   border-bottom: 1px solid var(--stroke);
 }
-.hub-tabs button {
-  height: 44px;
-  gap: 6px;
-  margin-bottom: -1px;
-  border-radius: 0;
-  border-bottom: 2px solid transparent;
-  color: var(--muted);
+.hub-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
-.hub-tabs button:hover:not(:disabled) {
-  background: none;
+/* Room for the scrollbar in both, so the search lines up with the list. */
+.hub-top,
+.hub-scroll {
+  scrollbar-gutter: stable;
+}
+.hub-top {
+  overflow: hidden;
+}
+.hub-bar {
+  max-width: 1040px;
+  margin-inline: auto;
+  padding: 12px var(--pad) 16px;
+}
+.hub-scroll .hub-view {
+  padding-top: 20px;
+}
+.hub-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -8px;
+}
+.hub-title h1 {
+  margin-right: auto;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.hub-tabs {
+  display: flex;
+  padding: 3px;
+  border-radius: var(--radius-lg);
+  background: var(--hover);
+}
+.hub-tabs button {
+  height: 30px;
+  padding: 0 14px;
+  color: var(--muted);
 }
 .hub-tabs button[aria-pressed='true'] {
+  background: var(--active);
   color: var(--ink);
-  border-color: var(--ink);
 }
-.hub-tabs button span {
-  color: var(--muted);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
+.hub-top .hub-tools {
+  margin: 12px 0 0;
+}
+.hub-top .model-search {
+  max-width: none;
+}
+.hub-top .hub-filter {
+  flex: none;
+  flex-wrap: nowrap;
+  margin: 0;
+}
+/* Too short for a fixed header, such as a phone on its side. */
+@media (max-height: 480px) {
+  #integrations {
+    display: block;
+    overflow: auto;
+  }
+  .hub-scroll {
+    overflow: visible;
+  }
 }
 .tool-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
   gap: 12px;
-  margin-top: 24px;
 }
 .tool-card {
   display: flex;
@@ -354,8 +407,17 @@
   .hub-view {
     padding-top: 12px;
   }
-  .hub-tabs button {
-    height: 48px;
+  .hub-top .hub-tools {
+    flex-wrap: wrap;
+  }
+  .hub-top .hub-filter {
+    flex-basis: 100%;
+  }
+  .hub-top .catalog-source select {
+    max-width: 150px;
+  }
+  .hub-scroll .hub-view {
+    padding-top: 16px;
   }
   .account-row {
     flex-wrap: wrap;
@@ -370,4 +432,9 @@
 }
 .accounts .hub-error {
   color: var(--danger);
+}
+/* At the bottom here, where it covers neither the tabs nor the search. */
+body:has(#integrations) #toast {
+  top: auto;
+  bottom: 24px;
 }

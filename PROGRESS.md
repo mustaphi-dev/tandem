@@ -998,3 +998,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 09:58 UTC | builder | issue #8 | done
+- Did: the owner's real OpenRouter sign-in works on preview. Integrations has a fixed header (title, tabs, search) and only the list scrolls; search also covers My models.
+- Verified (command and result): test files run in two halves: 538 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with a stand-in for OpenRouter and 64 models: 1280, 900, 375 px and 700x375, dark; the connect flow again.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

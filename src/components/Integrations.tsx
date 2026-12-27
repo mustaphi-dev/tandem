@@ -85,7 +85,11 @@ export function Integrations({ store }: { store: Store }) {
         (a.accountId || '') === active &&
         (!active || ('modelId' in m && a.modelId === m.modelId)),
     )
-  const page = useRef<HTMLElement>(null)
+  const mine = library.team.filter((a) =>
+    [a.handle, a.name, a.family].some((x) => x?.toLowerCase().includes(search.toLowerCase().trim())),
+  )
+  const placeholder = !models ? 'Search tools' : tab === 'team' ? 'Search my models' : 'Search models'
+  const page = useRef<HTMLDivElement>(null)
   function change(t: string) {
     setTab(t)
     setDetail(undefined)
@@ -243,92 +247,105 @@ export function Integrations({ store }: { store: Store }) {
     }
   }
   return (
-    <section ref={page} id="integrations" aria-label="Integrations">
-      <header className="hub-nav">
-        <IconButton label="Open sidebar" className="reopen" onClick={() => store.toggle('left')}>
-          <Menu />
-        </IconButton>
-        <Button
-          variant="ghost"
-          className="back-session"
-          aria-label={fromSettings ? 'Back to settings' : 'Back to workspace'}
-          onClick={store.back}
-        >
-          <ChevronLeft size={17} />
-          <span className="truncate">{fromSettings ? 'Settings' : 'Workspace'}</span>
-        </Button>
-      </header>
-      <div className="hub-view">
-        <div className="hub-heading">
-          <h1>Integrations</h1>
-        </div>
-        <div className="hub-tabs">
-          {(['Tools', 'Models'] as const).map((part) => (
-            <button
-              key={part}
-              disabled={!!pending}
-              aria-pressed={part === store.hub}
-              onClick={() => {
-                store.hub = part
-                store.refresh()
-              }}
+    <section id="integrations" aria-label="Integrations">
+      <header className="hub-top">
+        <div className="hub-bar">
+          <div className="hub-title">
+            <IconButton label="Open sidebar" className="reopen" onClick={() => store.toggle('left')}>
+              <Menu />
+            </IconButton>
+            <IconButton
+              label={fromSettings ? 'Back to settings' : 'Back to workspace'}
+              onClick={store.back}
             >
-              {part}
-            </button>
-          ))}
+              <ChevronLeft />
+            </IconButton>
+            <h1>Integrations</h1>
+            <div className="hub-tabs" role="group" aria-label="Integrations">
+              {(['Tools', 'Models'] as const).map((part) => (
+                <button
+                  key={part}
+                  disabled={!!pending}
+                  aria-pressed={part === store.hub}
+                  onClick={() => {
+                    setSearch('')
+                    store.hub = part
+                    store.refresh()
+                  }}
+                >
+                  {part}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="hub-tools">
+            <label className="model-search">
+              <Search className="icon" size={17} />
+              <input
+                type="search"
+                aria-label={placeholder}
+                placeholder={placeholder}
+                disabled={!!pending}
+                value={search}
+                onChange={(e) => {
+                  // Searching from a model's page or from Accounts goes to the list of models.
+                  if (models && (detail || tab === 'Accounts')) change('Explore')
+                  setSearch(e.target.value)
+                  page.current?.scrollTo(0, 0)
+                }}
+              />
+            </label>
+            {models && tab === 'Explore' && !detail && online.length > 1 && (
+              <label className="catalog-source">
+                <Layers size={16} className="icon" />
+                <select
+                  aria-label="Model source"
+                  value={active}
+                  onChange={(e) => browse(e.target.value)}
+                >
+                  <option value="">All providers</option>
+                  {online.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={15} className="icon" />
+              </label>
+            )}
+            {models && (
+              <div className="hub-filter" role="group" aria-label="Models">
+                {['Explore', 'team', 'Accounts'].map((t) => (
+                  <button
+                    key={t}
+                    disabled={!!pending}
+                    aria-pressed={t === tab}
+                    onClick={() => change(t)}
+                  >
+                    {t === 'team' ? (
+                      <>
+                        My models {library.team.length > 0 && <span>{memberNames(library).length}</span>}
+                      </>
+                    ) : (
+                      t
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-        {models ? modelPages() : <Tools />}
+      </header>
+      <div ref={page} className="hub-scroll" key={store.hub}>
+        <div className="hub-view">{models ? modelPages() : <Tools search={search} />}</div>
       </div>
     </section>
   )
   function modelPages() {
     return (
       <>
-        {!detail && (
-          <div className="hub-filter">
-            {['Explore', 'team', 'Accounts'].map((t) => (
-              <button key={t} disabled={!!pending} aria-pressed={t === tab} onClick={() => change(t)}>
-                {t === 'team' ? (
-                  <>My models {library.team.length > 0 && <span>{memberNames(library).length}</span>}</>
-                ) : (
-                  t
-                )}
-              </button>
-            ))}
-          </div>
-        )}
         {tab === 'Explore' && !detail && (
           <>
-            <div className="hub-tools">
-              <label className="model-search">
-                <Search className="icon" size={17} />
-                <input
-                  type="search"
-                  aria-label="Search models or providers"
-                  placeholder="Search models"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </label>
-              {online.length > 1 && (
-                <label className="catalog-source">
-                  <Layers size={16} className="icon" />
-                  <select
-                    aria-label="Model source"
-                    value={active}
-                    onChange={(e) => browse(e.target.value)}
-                  >
-                    <option value="">All providers</option>
-                    {online.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown size={15} className="icon" />
-                </label>
-              )}
-            </div>
             <div className="catalog-grid">{filtered.slice(0, limit).map(card)}</div>
             {!filtered.length && !others.length && <p className="catalog-empty">No matching models</p>}
             {filtered.length > limit && (
@@ -424,7 +441,8 @@ export function Integrations({ store }: { store: Store }) {
         )}
         {tab === 'team' && (
           <div className="hub-section">
-            {library.team.map((agent) => row(agent))}
+            {mine.map((agent) => row(agent))}
+            {!mine.length && !!search && <p className="catalog-empty">No matching models</p>}
             <Button variant="ghost" className="add-another accent" onClick={() => change('Explore')}>
               Add models
             </Button>
