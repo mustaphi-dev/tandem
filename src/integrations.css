@@ -360,10 +360,14 @@
   .account-row {
     flex-wrap: wrap;
   }
+  /* Beside the logo, with the buttons on the next line. */
   .account-row .team-text {
-    flex-basis: 100%;
+    flex-basis: calc(100% - 60px);
   }
   :is(.profile-form, .connect-form) {
     display: grid;
   }
+}
+.accounts .hub-error {
+  color: var(--danger);
 }

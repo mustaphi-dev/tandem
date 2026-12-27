@@ -90,11 +90,10 @@ export async function connect(id: string, signal: AbortSignal) {
       channel.onmessage = ({ data }) => {
         if (data !== id && data !== 'failed') return
         cleanup()
-        data === id ? resolve() : reject(Error('Could not sign in. Try again.'))
+        data === id ? resolve() : reject(Error('Couldn’t connect to OpenRouter.'))
       }
       popup.location.replace(url)
     })
-    await refreshAccount(id)
   } finally {
     channel.close()
     if (!popup.closed) popup.close()

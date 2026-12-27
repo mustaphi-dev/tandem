@@ -22,7 +22,7 @@
     const id = location.hash.slice(1)
     document.querySelector('p').textContent =
       id === 'failed'
-        ? 'Sign-in failed or expired. Try again.'
+        ? 'Couldn’t connect. Close this tab and try again in Tandem.'
         : 'Account connected. You can close this tab.'
     new BroadcastChannel('tandem-result').postMessage(id)
     window.close()

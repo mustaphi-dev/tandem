@@ -991,3 +991,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 09:49 UTC | builder | issue #8 | done
+- Did: a connected account always shows, even when its models fail to load; one button both connects and retries. The owner set TANDEM_KEY again and preview accepts it.
+- Verified (command and result): test files run in two halves: 538 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with a stand-in for OpenRouter: failed sign-in then retry, models failing then recovering, refresh, 1280 and 375 px, dark.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

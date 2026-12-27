@@ -7,6 +7,7 @@ import {
   connect,
   connected,
   disconnect,
+  refreshAccount,
   request,
   type Variant,
 } from '../openrouter.ts'
@@ -115,6 +116,11 @@ export function Integrations({ store }: { store: Store }) {
     setFamilyFilter(family)
     void authorize({ id: crypto.randomUUID(), name: accountName(accounts) }, family)
   }
+  const problem = error && (
+    <p className="hub-error" role="alert">
+      {error}
+    </p>
+  )
   async function authorize(a: Account, family = familyFilter) {
     if (pending) return
     const controller = new AbortController()
@@ -124,8 +130,10 @@ export function Integrations({ store }: { store: Store }) {
     setLeft(false)
     try {
       await connect(a.id, controller.signal)
+      // Saved before its models load, so a connected account always shows.
       if (!account(a.id)) accounts.push(a)
       store.settings()
+      await refreshAccount(a.id, controller.signal)
       if (setup?.agent.accountId === a.id && profileStatus(setup.agent) === 'ready') {
         store.configured(setup.agent.handle, setup)
         return
@@ -426,6 +434,7 @@ export function Integrations({ store }: { store: Store }) {
           <div className="hub-section accounts">
             {own.map((a) => (
               <div className="account-row" key={a.id}>
+                <Avatar family="OpenRouter" />
                 <div className="team-text">
                   <strong>{a.name}</strong>
                   <small>
@@ -486,9 +495,10 @@ export function Integrations({ store }: { store: Store }) {
                 <div className="connect-form">
                   <Button variant={own.length ? 'outline' : undefined} onClick={() => connectNew()}>
                     <Plug size={16} />
-                    {own.length ? 'Connect another account' : 'Connect OpenRouter'}
+                    {own.length ? 'Connect another account' : error ? 'Try again' : 'Connect OpenRouter'}
                   </Button>
                 </div>
+                {problem}
                 <p className="account-hint">
                   Use Claude, Gemini, Grok and more with your own OpenRouter account. Your prompts go to
                   OpenRouter and the model’s provider, and OpenRouter bills you. We suggest a $10 limit,
@@ -498,11 +508,7 @@ export function Integrations({ store }: { store: Store }) {
             )}
           </div>
         )}
-        {error && (
-          <p className="hub-error" role="alert">
-            {error}
-          </p>
-        )}
+        {tab !== 'Accounts' && problem}
       </>
     )
   }
