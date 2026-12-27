@@ -9,6 +9,8 @@ export { Markdown } from './Markdown.ts'
 import { ArrowDown, CornerDownRight, Maximize2, Minimize2, RotateCcw } from 'lucide-react'
 import type { Agent, Source, Turn } from '../../core/types.ts'
 import type { Store } from '../store.ts'
+import { AIBadge } from './AIBadge'
+export { AIBadge } from './AIBadge'
 import { Avatar } from './Avatar'
 import { BrandMark } from './BrandMark'
 import { AttachmentList } from './Attachments'
@@ -39,15 +41,6 @@ function Sources({ sources }: { sources: Source[] }) {
         </li>
       ))}
     </ul>
-  )
-}
-// AI Act Art 50(1): handles can be any name, so every model reply says it is AI in text.
-export function AIBadge() {
-  return (
-    <span className="ai-badge">
-      <span aria-hidden="true">AI</span>
-      <span className="sr-only">, AI model</span>
-    </span>
   )
 }
 function speaker(turn: Turn, store: Store) {
@@ -317,7 +310,15 @@ export function Transcript({ store }: { store: Store }) {
   }
   const card = (m: Turn) =>
     s.comparisons?.[m.id] ? (
-      <Compare key={m.id} store={store} turn={m} value={s.comparisons[m.id]} onJump={jump} />
+      <Compare
+        key={m.id}
+        messages={messages}
+        turn={m}
+        value={s.comparisons[m.id]}
+        onJump={jump}
+        settle={view ? undefined : store.discuss}
+        busy={!!store.run}
+      />
     ) : (
       store.comparing.has(m.id) && (
         <p key={m.id} className="comparing">

@@ -21,6 +21,7 @@ import {
   setRole,
   stopSharing,
 } from './sharing.ts'
+import { publish, published, unpublish } from './public.ts'
 import { BUDGET } from '../core/prompt.ts'
 import { model, modelList, record, relay, searchable, usage, usageHistory } from './bedrock.ts'
 import { webSearch } from './search.ts'
@@ -170,6 +171,20 @@ api.delete('/sessions/:id/members/:member', async (c) => {
 api.delete('/sessions/:id/invite', async (c) => {
   await stopSharing(c.env.db, c.env.owner, c.req.param('id'))
   return c.json({ shared: false })
+})
+api.get('/sessions/:id/public', async (c) => {
+  const id = identifier.safeParse(c.req.param('id'))
+  return c.json((id.success && (await published(c.env.db, c.env.owner, id.data))) || { token: null })
+})
+api.post('/sessions/:id/public', async (c) => {
+  const id = identifier.safeParse(c.req.param('id'))
+  const name = displayName(c.env.display).parse((await c.req.json()).name)
+  const page = id.success && (await publish(c.env.db, c.env.owner, id.data, name))
+  return page ? c.json(page) : c.json({ error: 'Send a message before making a public link.' }, 404)
+})
+api.delete('/sessions/:id/public', async (c) => {
+  await unpublish(c.env.db, c.env.owner, c.req.param('id'))
+  return c.json({ token: null })
 })
 api.post('/join', async (c) => {
   const input = await c.req.json()

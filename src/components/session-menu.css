@@ -125,3 +125,23 @@ input.title-rename {
     width: auto;
   }
 }
+
+.public-link {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--stroke);
+}
+.public-link p {
+  margin: 2px 0 12px;
+}
+.public-link > button {
+  width: 100%;
+}
+.public-link > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.public-link .stop-sharing {
+  margin: 0 0 0 auto;
+}

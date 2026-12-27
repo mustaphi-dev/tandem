@@ -17,6 +17,7 @@ import { currentUser } from './account.ts'
 import { onSessionEnded, request } from './openrouter.ts'
 import { BrandMark } from './components/BrandMark'
 import { AuthPage } from './components/AuthPage'
+import { PublicPage } from './components/PublicPage'
 import { RecoveryPage } from './components/RecoveryPage'
 import { takeIdea } from './idea.ts'
 import { mountWelcome } from './welcome.js'
@@ -359,8 +360,15 @@ async function acceptInvite() {
     return (e as Error).message
   }
 }
-window.addEventListener('hashchange', () => location.hash.startsWith('#join=') && location.reload())
+window.addEventListener('hashchange', () => /^#(join|read)=/.test(location.hash) && location.reload())
 async function start() {
+  // The part after # is never sent to a server or read by search engines.
+  const page = /^#read=([\w-]{24})$/.exec(location.hash)?.[1]
+  if (page) {
+    root.render(<PublicPage token={page} />)
+    addEventListener('hashchange', () => location.reload())
+    return true
+  }
   const token = new URLSearchParams(location.search).get('token')
   let signedIn = false
   let expired = false

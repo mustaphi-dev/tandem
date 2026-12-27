@@ -1,7 +1,7 @@
-# Handoff: issue #144
+# Handoff: issue #133
 
-Branch: `agent/144-prompt-limit`
-Last updated: 2026-12-27 00:43 UTC by builder (Claude Code)
+Branch: `agent/133-public-link`
+Last updated: 2026-12-27 00:48 UTC by builder (Claude Code)
 
 ## State
 
@@ -17,6 +17,7 @@ done
 - #135: `readFile` in `src/documents.ts` reads PDF (`pdfjs-dist`, loaded on demand) and .docx on the device (ADR-0024).
 - #142: shortcut and guide text are in `src/shortcuts.js` and `src/panels.js`.
 - #144: `BUDGET` in `core/prompt.ts` is 60,000 (ADR-0025).
+- #133: `server/public.ts` builds and serves the copy; the page is `src/components/PublicPage.tsx` (ADR-0026). Adds a migration.
 
 ## Next steps, in order
 

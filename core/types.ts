@@ -59,6 +59,25 @@ export type Comparison = {
   agree: { point: string; names: string[] }[]
   differ: { point: string; views: { name: string; view: string }[] }[]
 }
+// What anyone with a public link can read (ADR-0026).
+export type PublicPage = {
+  title: string
+  by: string
+  created: number
+  messages: {
+    person: boolean
+    author: string
+    family?: string
+    simulated?: boolean
+    imported?: boolean
+    text: string
+    files?: number
+    sources?: { title: string; url: string }[]
+  }[]
+  // By the position of the round's last reply.
+  comparisons: Record<string, Comparison>
+  synthesis?: string
+}
 // true identifies the original bundled cover. Uploaded covers use an image ID.
 export type Cover = boolean | string
 export type Version = {

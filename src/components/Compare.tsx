@@ -1,13 +1,19 @@
 import { Check, ChevronRight } from 'lucide-react'
-import { current } from '../../core/turns.ts'
 import type { Comparison, Turn } from '../../core/types.ts'
-import { accessOf } from '../session.ts'
-import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
-import { AIBadge } from './Transcript'
+import { AIBadge } from './AIBadge'
 import './compare.css'
 
-type Props = { store: Store; turn: Turn; value: Comparison; onJump: (id: string) => void }
+type Reply = Pick<Turn, 'id' | 'author' | 'family'>
+type Props = {
+  messages: Reply[]
+  turn: Reply
+  value: Comparison
+  onJump: (id: string) => void
+  // Left out where nobody can send a message.
+  settle?: (point: string) => void
+  busy?: boolean
+}
 
 // Models that hold the same view stand together on one side.
 function sides(views: Comparison['differ'][number]['views']) {
@@ -16,8 +22,7 @@ function sides(views: Comparison['differ'][number]['views']) {
   return [...groups]
 }
 
-export function Compare({ store, turn, value: { agree, differ }, onJump }: Props) {
-  const messages = current(store.session.messages)
+export function Compare({ messages, turn, value: { agree, differ }, onJump, settle, busy }: Props) {
   const round = messages.slice(0, messages.indexOf(turn) + 1)
   const replies = round.slice(round.findLastIndex((m) => m.author === 'You') + 1)
   const models = new Set(replies.map((m) => m.author)).size
@@ -66,13 +71,13 @@ export function Compare({ store, turn, value: { agree, differ }, onJump }: Props
                   </li>
                 ))}
               </ul>
-              {accessOf(store.session) !== 'view' && (
+              {settle && (
                 <button
                   type="button"
                   className="settle"
-                  disabled={!!store.run}
+                  disabled={busy}
                   title="Ask the models to settle this"
-                  onClick={() => store.discuss(point)}
+                  onClick={() => settle(point)}
                 >
                   Settle this
                 </button>

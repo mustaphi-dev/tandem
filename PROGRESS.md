@@ -928,3 +928,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 00:48 UTC | builder | issue #133 | done
+- Did: a public read-only link: a copy of the chat and saved synthesis that anyone can open, with a Report button (ADR-0026).
+- Verified (command and result): test files run in two halves: 519 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed: create, open signed out at 1280 px and 375 px (dark), report, update, turn off.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
