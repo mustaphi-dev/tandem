@@ -1,7 +1,7 @@
-# Handoff: issue #172
+# Handoff: issue #175
 
-Branch: `agent/172-session-models-and-sharing`
-Last updated: 2026-12-27 12:41 UTC by builder (Claude Code)
+Branch: `agent/175-landing`
+Last updated: 2026-12-27 13:52 UTC by builder (Claude Code)
 
 ## State
 
@@ -36,6 +36,7 @@ done
 - #166 on `agent/166-one-time-tokens`, stacked on PR #163. The canvas plan is with the owner.
 - #168 on `agent/168-help-dot`, stacked on PR #167. The canvas plan is with the owner.
 - #172 on `agent/172-session-models-and-sharing`, stacked on PR #169; replaces PR #171. The canvas plan is saved on #150, paused.
+- #175 on `agent/175-landing`. The canvas plan is saved on #150, paused.
 
 ## Next steps, in order
 

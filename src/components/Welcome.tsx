@@ -86,6 +86,7 @@ export function Welcome({ home, enter }: Props) {
         <h1 id="greeting">
           Think in <em>Tandem.</em>
         </h1>
+        <p>Ask several AI models at once and see where they disagree.</p>
         <HomeBox home={home} motion={motion} />
       </div>
       <div id="toast" role="status" className={home.notice ? 'visible' : ''}>

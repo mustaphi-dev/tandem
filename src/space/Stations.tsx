@@ -118,7 +118,6 @@ export const stations = {
   meeting: <Meeting />,
   courier: <Agent shape="drop" job="carry" y={-4} size={0.88} />,
   editor: <Agent shape="ghost" job="deliver" y={-3} size={0.85} />,
-  reader: <Agent shape="sky" job="carry" y={-4} size={0.88} />,
   reviewer: <Agent shape="bloom" job="mail" y={-4} size={0.89} />,
 }
 

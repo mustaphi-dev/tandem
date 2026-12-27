@@ -1061,3 +1061,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 13:52 UTC | builder | issue #175 | done
+- Did: the landing page says what Tandem does in one sentence, uses one typeface and has fewer characters; Sign up is a filled button (ADR-0035).
+- Verified (command and result): test files run in two halves: 544 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome at seven sizes from 320 to 1920 px: nothing overlaps the text and nothing scrolls.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
