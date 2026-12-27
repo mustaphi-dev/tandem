@@ -26,7 +26,10 @@ export type ComposerStore = Pick<
   | 'stop'
   | 'navigate'
 > &
-  Partial<Pick<Store, 'editing' | 'cancelEdit'>> & { db: Pick<Workspace, 'accounts' | 'sessions'>; signedOut?: boolean }
+  Partial<Pick<Store, 'editing' | 'cancelEdit' | 'deleteFile'>> & {
+    db: Pick<Workspace, 'accounts' | 'sessions'> & { user?: string }
+    signedOut?: boolean
+  }
 
 type Options = {
   store?: Store

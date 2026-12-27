@@ -5,6 +5,7 @@ import {
   CircleQuestionMark,
   PanelLeft,
   PanelRight,
+  FolderOpen,
   Plug,
   Search,
   SquarePen,
@@ -17,6 +18,7 @@ import { currentUser } from './account.ts'
 import { onSessionEnded, request } from './openrouter.ts'
 import { BrandMark } from './components/BrandMark'
 import { AuthPage } from './components/AuthPage'
+import { Files } from './components/Files'
 import { PublicPage } from './components/PublicPage'
 import { RecoveryPage } from './components/RecoveryPage'
 import { takeIdea } from './idea.ts'
@@ -88,6 +90,14 @@ function Sidebar({ store }: { store: Store }) {
         >
           <Plug />
           Integrations
+        </button>
+        <button
+          className={'navitem' + (store.page === 'files' ? ' current' : '')}
+          aria-current={store.page === 'files' ? 'page' : undefined}
+          onClick={() => store.navigate('files')}
+        >
+          <FolderOpen />
+          Files
         </button>
       </div>
       <SessionList store={store} />
@@ -229,6 +239,8 @@ function App({ store }: { store: Store }) {
       <Sidebar store={store} />
       {store.page === 'settings' ? (
         <SettingsPage store={store} />
+      ) : store.page === 'files' ? (
+        <Files store={store} />
       ) : (
         store.directory && <Integrations key={store.page} store={store} />
       )}

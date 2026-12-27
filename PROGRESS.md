@@ -956,3 +956,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 01:26 UTC | builder | issue #148 | done
+- Did: a Files page with search, type filters, preview and delete, and delete in the message box's own list.
+- Verified (command and result): test files run in two halves: 532 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1280 px: list, filter, preview, delete two, delete from the + menu, reload; layout checked at 375 px and in dark mode.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

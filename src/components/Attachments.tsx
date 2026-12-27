@@ -1,4 +1,4 @@
-import { savedFiles } from '../../core/files.ts'
+import { canDelete, savedFiles } from '../../core/files.ts'
 import {
   Fragment,
   useState,
@@ -21,6 +21,7 @@ import {
   X,
   LoaderCircle,
   MessagesSquare,
+  Trash2,
 } from 'lucide-react'
 import type { Attachment, Session } from '../../core/types.ts'
 import {
@@ -46,6 +47,7 @@ import {
   type Chat,
 } from '../imports/chat.ts'
 import './attachments.css'
+import './files.css'
 
 const osKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'
 const inputFocus = () => document.getElementById('input')?.focus({ preventScroll: true })
@@ -134,7 +136,7 @@ function Chart({ text }: { text: string }) {
     </figure>
   )
 }
-function FilePreview({ item, session }: { item: Attachment; session: Session }) {
+export function FilePreview({ item, session }: { item: Attachment; session: Session }) {
   if (item.kind === 'deleted') return null
   if (item.kind === 'chart') return <Chart text={item.text} />
   if (item.kind === 'chat')
@@ -154,7 +156,7 @@ function FilePreview({ item, session }: { item: Attachment; session: Session }) 
     ) : null
   return <pre>{item.text}</pre>
 }
-function FileInfo({ item, session }: { item: Attachment; session: Session }) {
+export function FileInfo({ item, session }: { item: Attachment; session: Session }) {
   const icon =
     item.kind === 'chart' ? (
       <ChartNoAxesColumn />
@@ -371,8 +373,10 @@ export function useAttachments(store: ComposerStore) {
 
 function PreviousFiles({ store, choose }: Props & { choose: (s: Session, item: Attachment) => void }) {
   const [query, setQuery] = useState('')
+  // The file about to be deleted, until that is confirmed.
+  const [asking, setAsking] = useState('')
   const rows = savedFiles(store.db.sessions)
-    .map(([{ session: s, item }]) => ({ s, item }))
+    .map((copies) => ({ s: copies[0].session, item: copies[0].item, copies }))
     .filter(({ s, item }) => (item.name + ' ' + s.title).toLowerCase().includes(query.toLowerCase()))
   return (
     <div className="previous-files">
@@ -386,10 +390,41 @@ function PreviousFiles({ store, choose }: Props & { choose: (s: Session, item: A
       {!rows.length && (
         <p>{query ? 'No matches' : 'Photos and files from your sessions will appear here.'}</p>
       )}
-      {rows.slice(0, 80).map(({ s, item }) => (
-        <button key={s.id + item.id} onClick={() => choose(s, item)} title={s.title}>
-          <FileInfo session={s} item={item} />
-        </button>
+      {rows.slice(0, 80).map(({ s, item, copies }) => (
+        <div className="previous-file" key={s.id + item.id}>
+          {asking === item.id ? (
+            <>
+              <span className="ask">Delete it everywhere?</span>
+              <button className="confirm" autoFocus onClick={() => setAsking('')}>
+                Cancel
+              </button>
+              <button
+                className="confirm danger-text"
+                onClick={() => {
+                  setAsking('')
+                  void store.deleteFile?.(copies)
+                }}
+              >
+                Delete
+              </button>
+            </>
+          ) : (
+            <>
+              <button onClick={() => choose(s, item)} title={s.title}>
+                <FileInfo session={s} item={item} />
+              </button>
+              {store.deleteFile && copies.some((f) => canDelete(f, store.db.user || '')) && (
+                <button
+                  className="drop"
+                  aria-label={'Delete ' + item.name}
+                  onClick={() => setAsking(item.id)}
+                >
+                  <Trash2 size={15} />
+                </button>
+              )}
+            </>
+          )}
+        </div>
       ))}
     </div>
   )

@@ -1,5 +1,6 @@
 /* Integrations and Settings fill the workspace and scroll on their own. */
-#integrations {
+#integrations,
+#files {
   flex: 1;
   min-width: 0;
   overflow: auto;

@@ -106,12 +106,13 @@ export class Store {
   // Which greeting an empty session shows. Random on load, then the next one each time a session opens.
   hello = Math.floor(Math.random() * 1000)
   hosted: boolean
-  page: 'workspace' | 'settings' | 'integrations' | 'accounts' = 'workspace'
+  page: 'workspace' | 'settings' | 'integrations' | 'accounts' | 'files' = 'workspace'
   get directory() {
     return this.page !== 'workspace'
   }
   get pageTitle() {
     if (this.page === 'settings') return 'Settings'
+    if (this.page === 'files') return 'Files'
     return this.directory ? 'Integrations' : this.session.title
   }
   modal: Modal | null = null
@@ -259,7 +260,9 @@ export class Store {
   openRoute = () => {
     const route = location.hash.slice(1)
     this.navigate(
-      route === 'settings' || route === 'integrations' || route === 'accounts' ? route : 'workspace',
+      route === 'settings' || route === 'integrations' || route === 'accounts' || route === 'files'
+        ? route
+        : 'workspace',
     )
   }
   back = () => this.navigate(this.page === 'accounts' ? 'settings' : 'workspace')
