@@ -1026,3 +1026,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 10:34 UTC | builder | issue #162 | done
+- Did: Settings shows usage for every connected account, from the same data as the sidebar.
+- Verified (command and result): test files run in two halves: 541 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with sample data: Settings with and without a connected account, 1280 and 375 px, light and dark; the sidebar popup again.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

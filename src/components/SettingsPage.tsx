@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChevronDown, ChevronLeft, Menu } from 'lucide-react'
 import { modes } from '../workspace.js'
-import { connected, request } from '../openrouter.ts'
+import { connected } from '../openrouter.ts'
 import { currentUser, signOut } from '../account.ts'
 import { isReady } from '../library.js'
 import { member } from '../models.ts'
@@ -10,6 +10,7 @@ import { textSizes, themes } from '../session.ts'
 import type { Store } from '../store.ts'
 import { builtin } from '../../core/types.ts'
 import { Avatar } from './Avatar'
+import { UsageBar, useUsage, type UsageDay } from './Usage'
 import { Button, IconButton } from './ui/button'
 import './settings.css'
 
@@ -109,7 +110,6 @@ function Profile({ store, email }: { store: Store; email: string }) {
   )
 }
 
-type UsageDay = { day: string; tokens: number }
 function formatTokens(value: number) {
   const n = Number(value)
   if (n >= 1000) return Math.round(n / 1000) + 'k'
@@ -122,7 +122,7 @@ function UsageChart({ days }: { days: UsageDay[] }) {
   const data = days.map((day) => ({ label: formatDay(day.day), tokens: day.tokens }))
   return (
     <figure className="usage-chart">
-      <figcaption>Last 30 days</figcaption>
+      <figcaption>Included tokens, last 30 days</figcaption>
       <div className="usage-plot">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="28%">
@@ -150,7 +150,7 @@ function UsageChart({ days }: { days: UsageDay[] }) {
                 boxShadow: 'var(--shadow-menu)',
                 color: 'var(--ink)',
               }}
-              formatter={(value) => [Number(value).toLocaleString() + ' tokens', 'Included models']}
+              formatter={(value) => [Number(value).toLocaleString() + ' tokens', 'Included']}
             />
             <Bar dataKey="tokens" fill="var(--accent)" radius={[3, 3, 0, 0]} maxBarSize={14} />
           </BarChart>
@@ -163,16 +163,13 @@ export function SettingsPage({ store }: { store: Store }) {
   const { db, preferences } = store
   const count = db.accounts.filter((a) => connected(a.id) && a.id !== builtin.id).length
   const leads = db.library.team.filter((agent) => isReady(agent, db.library))
-  const [allowance, setAllowance] = useState<{ used: number; limit: number; days: UsageDay[] }>()
+  const usage = useUsage(store)
   const [email, setEmail] = useState('')
   useEffect(() => {
     void currentUser().then(
       (user) => setEmail(user?.email || ''),
       () => {},
     )
-    void request('usage')
-      .then((response) => response.json())
-      .then(setAllowance, () => {})
   }, [])
   return (
     <section id="settings" aria-label="Settings">
@@ -282,27 +279,23 @@ export function SettingsPage({ store }: { store: Store }) {
           </Row>
         </section>
         <section>
-          <h2>Included models</h2>
-          <div className="usage-today">
-            <div>
-              <span>Used today</span>
-              <span>
-                {allowance
-                  ? allowance.used.toLocaleString() +
-                    ' of ' +
-                    allowance.limit.toLocaleString() +
-                    ' tokens'
-                  : 'Loading…'}
-              </span>
-            </div>
-            <progress
-              aria-label="Daily allowance used"
-              max={allowance?.limit || 1}
-              value={allowance?.used || 0}
-            />
-            <p className="usage-note">One daily total covers all included models.</p>
-          </div>
-          {allowance && <UsageChart days={allowance.days} />}
+          <h2>Usage</h2>
+          {usage && (
+            <>
+              <UsageBar parts={usage.parts} />
+              <ul className="usage-list">
+                {usage.parts.map((part) => (
+                  <li key={part.id}>
+                    <i aria-hidden="true" />
+                    <span className="truncate">{part.name}</span>
+                    <b>{part.exact}</b>
+                    <small>{part.note}</small>
+                  </li>
+                ))}
+              </ul>
+              <UsageChart days={usage.days} />
+            </>
+          )}
         </section>
         <section>
           <h2>Account &amp; data</h2>

@@ -14,16 +14,21 @@ function resetTime() {
 
 type Limit = Awaited<ReturnType<typeof keyLimit>>
 
-/**
- * One bar with a part for each account, because tokens and dollars cannot be added up. Each part fills
- * as its own limit is used. The numbers show on hover, focus or tap.
- * Read again after each run and when the tab is shown again.
- */
-export function Usage({ store }: { store: Store }) {
-  const [today, setToday] = useState<{ used: number; limit: number }>()
+export type UsageDay = { day: string; tokens: number }
+type Part = {
+  id: string
+  name: string
+  share: number
+  amount: string
+  exact: string
+  note: string
+  page: 'settings' | 'accounts'
+}
+
+/** What each account has used of its own limit. Read again after each run and when the tab is shown again. */
+export function useUsage(store: Store) {
+  const [today, setToday] = useState<{ used: number; limit: number; days: UsageDay[] }>()
   const [limits, setLimits] = useState<Record<string, Limit>>({})
-  const [open, setOpen] = useState(false)
-  const id = useId()
   const running = !!store.run
   const own = store.db.accounts.filter((a) => a.id !== builtin.id && connected(a.id))
   const ids = own.map((a) => a.id).join(' ')
@@ -51,30 +56,55 @@ export function Usage({ store }: { store: Store }) {
       document.removeEventListener('visibilitychange', load)
     }
   }, [running, ids])
-  if (!today) return null
-  const { used, limit } = today
-  const spent = used >= limit
-  const parts = [
+  if (!today) return
+  const { used, limit, days } = today
+  const parts: Part[] = [
     {
       id: builtin.id,
       name: 'Included tokens',
       share: Math.min(1, used / limit),
       amount: short(used) + ' of ' + short(limit),
+      exact: used.toLocaleString() + ' of ' + limit.toLocaleString(),
       note: 'Resets at ' + resetTime(),
-      page: 'settings' as const,
+      page: 'settings',
     },
     ...own.map((a) => {
       const key = limits[a.id]
+      const amount = !key ? '' : key.limit ? key.spent + ' of ' + key.limit : key.spent
       return {
         id: a.id,
         name: a.name,
         share: key?.share ?? 0,
-        amount: !key ? '' : key.limit ? key.spent + ' of ' + key.limit : key.spent,
+        amount,
+        exact: amount,
         note: !key ? 'Usage unavailable' : key.limit ? key.left + ' left' : 'No spending limit',
         page: 'accounts' as const,
       }
     }),
   ]
+  return { parts, days, spent: used >= limit }
+}
+
+/** One bar with a part for each account, because tokens and dollars cannot be added up. */
+export function UsageBar({ parts }: { parts: Part[] }) {
+  return (
+    <span className="usage-parts" aria-hidden="true">
+      {parts.map((part) => (
+        <i key={part.id}>
+          <i style={{ width: part.share * 100 + '%' }} />
+        </i>
+      ))}
+    </span>
+  )
+}
+
+/** The bar in the sidebar. Its numbers show on hover, focus or tap. */
+export function Usage({ store }: { store: Store }) {
+  const usage = useUsage(store)
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  if (!usage) return null
+  const { parts, spent } = usage
   return (
     <div
       className="usage"
@@ -99,15 +129,9 @@ export function Usage({ store }: { store: Store }) {
       >
         <span>
           {spent ? 'Tokens reset at ' + resetTime() : 'Usage'}
-          {parts.length === 1 && <small>{short(used) + ' / ' + short(limit)}</small>}
+          {parts.length === 1 && <small>{parts[0].amount}</small>}
         </span>
-        <span className="usage-parts" aria-hidden="true">
-          {parts.map((part) => (
-            <i key={part.id}>
-              <i style={{ width: part.share * 100 + '%' }} />
-            </i>
-          ))}
-        </span>
+        <UsageBar parts={parts} />
       </button>
       <div id={id} className="usage-pop" hidden={!open}>
         <div>
