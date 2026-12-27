@@ -1,7 +1,7 @@
 # Handoff: issue #132
 
 Branch: `agent/132-side-by-side`
-Last updated: 2026-12-26 23:40 UTC by builder (Claude Code)
+Last updated: 2026-12-27 00:13 UTC by builder (Claude Code)
 
 ## State
 
@@ -13,6 +13,7 @@ done
 - This branch also holds #130 (PR #131), which was not merged yet.
 - #134: `current()` in `core/turns.ts` hides replaced turns; `redo` and `edit` are in `src/store.ts` (ADR-0022).
 - #132: Parallel rounds render as columns in `src/components/Transcript.tsx`; `picks` and `setAside()` keep the chosen answer (ADR-0023).
+- #132 cards: styles in `src/components/answers.css`; the expanded card is local state in `src/components/Transcript.tsx`.
 
 ## Next steps, in order
 

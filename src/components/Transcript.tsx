@@ -6,7 +6,7 @@ import { accessOf, greeting } from '../session.ts'
 import { Fragment, memo, type CSSProperties, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Markdown } from './Markdown.ts'
 export { Markdown } from './Markdown.ts'
-import { ArrowDown, CornerDownRight, RotateCcw } from 'lucide-react'
+import { ArrowDown, CornerDownRight, Maximize2, Minimize2, RotateCcw } from 'lucide-react'
 import type { Agent, Source, Turn } from '../../core/types.ts'
 import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
@@ -254,6 +254,8 @@ export function Transcript({ store }: { store: Store }) {
     feed = useRef<HTMLDivElement>(null),
     follow = useRef(true)
   const [away, setAway] = useState(false)
+  // The side-by-side answer shown at full size.
+  const [opened, setOpened] = useState('')
   const view = accessOf(s) === 'view'
   const messages = current(s.messages)
   const redo = store.active?.redo
@@ -391,9 +393,22 @@ export function Transcript({ store }: { store: Store }) {
                       <div className="answers" style={{ '--n': columns.length } as CSSProperties}>
                         {columns.map(({ name, view: column }) => {
                           const reply = turns.find((m) => m.author === name && !m.error)
+                          const card = asked.id + ' ' + name
+                          const open = opened === card
+                          const label = open ? 'Shrink' : 'Expand'
                           return (
-                            <div key={name}>
+                            <div key={name} className={open ? 'open' : ''}>
                               {column}
+                              <button
+                                type="button"
+                                className="size"
+                                title={label}
+                                aria-label={label + ' ' + name + '’s answer'}
+                                aria-expanded={open}
+                                onClick={() => setOpened(open ? '' : card)}
+                              >
+                                {open ? <Minimize2 /> : <Maximize2 />}
+                              </button>
                               {reply && !view && turns.length > 1 && !store.active && (
                                 <button
                                   type="button"

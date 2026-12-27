@@ -900,3 +900,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 00:13 UTC | builder | issue #132 | done
+- Did: Parallel answers are now cards of equal height: name on top, long answers scroll inside, Use this one at the bottom, expand button. Owner feedback.
+- Verified (command and result): test files run in two halves: 507 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1440 (dark), 1100 and 375 px (dark) with long and short answers: equal height, no overlap, scroll, expand, choose, reload, undo.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
