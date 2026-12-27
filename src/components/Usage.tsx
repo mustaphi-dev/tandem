@@ -3,14 +3,9 @@ import { builtin } from '../../core/types.ts'
 import { connected, keyLimit, request } from '../openrouter.ts'
 import type { Store } from '../store.ts'
 
-const short = (n: number) => (n >= 1000 ? Math.round(n / 1000) + 'k' : String(n))
-
-// The allowance follows the UTC day, so the reset is shown in the person's own time.
-function resetTime() {
-  const midnight = new Date()
-  midnight.setUTCHours(24, 0, 0, 0)
-  return midnight.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-}
+// Rounded down, so a limit that is nearly used never reads as full.
+const short = (n: number) =>
+  n >= 1e6 ? Math.floor(n / 1e5) / 10 + 'M' : n >= 1000 ? Math.floor(n / 1000) + 'k' : String(n)
 
 type Limit = Awaited<ReturnType<typeof keyLimit>>
 
@@ -71,8 +66,13 @@ export function useUsage(store: Store) {
       share: Math.min(1, used / limit),
       amount: short(used) + ' of ' + short(limit),
       exact: used.toLocaleString() + ' of ' + limit.toLocaleString(),
-      note: 'Resets at ' + resetTime(),
-      page: 'settings',
+      note:
+        used < limit
+          ? short(limit - used) + ' left'
+          : own.length
+            ? 'All used'
+            : 'Connect an account to continue',
+      page: used < limit ? 'settings' : 'accounts',
     },
     ...own.map((a) => {
       const key = limits[a.id]
@@ -134,8 +134,8 @@ export function Usage({ store }: { store: Store }) {
         }}
       >
         <span>
-          {spent ? 'Tokens reset at ' + resetTime() : 'Usage'}
-          {parts.length === 1 && <small>{parts[0].amount}</small>}
+          {spent ? 'Included tokens used up' : 'Usage'}
+          {parts.length === 1 && !spent && <small>{parts[0].amount}</small>}
         </span>
         <UsageBar parts={parts} />
       </button>

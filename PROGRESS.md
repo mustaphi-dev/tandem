@@ -1040,3 +1040,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 11:47 UTC | builder | issue #166 | done
+- Did: each person gets 1,000,000 included tokens once instead of 300,000 a day; running out offers connecting an account; the site-wide daily limit has its own message (ADR-0032).
+- Verified (command and result): test files run in two halves: 544 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with sample data: tokens left and tokens used up, 1280 and 375 px.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

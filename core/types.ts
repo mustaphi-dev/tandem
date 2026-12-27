@@ -167,3 +167,5 @@ export type Call = {
   signal: AbortSignal
 }
 export type Stream = (request: Call) => AsyncIterable<string>
+// Saved with a failed reply, so the conversation can offer the way forward.
+export const tokensSpent = 'You’ve used all your included tokens. Connect your own account to continue.'

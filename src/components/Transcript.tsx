@@ -3,11 +3,20 @@ import { safeSources } from '../../core/search.ts'
 import { feedNudge, feedPin } from '../feed.ts'
 import { inlineRuns, shapeReply, streamingParts } from '../prose.ts'
 import { accessOf, greeting } from '../session.ts'
-import { Fragment, memo, type CSSProperties, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  Fragment,
+  memo,
+  type CSSProperties,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { Markdown } from './Markdown.ts'
 export { Markdown } from './Markdown.ts'
-import { ArrowDown, CornerDownRight, Maximize2, Minimize2, RotateCcw } from 'lucide-react'
+import { ArrowDown, CornerDownRight, Maximize2, Minimize2, Plug, RotateCcw } from 'lucide-react'
 import type { Agent, Source, Turn } from '../../core/types.ts'
+import { tokensSpent } from '../../core/types.ts'
 import type { Store } from '../store.ts'
 import { AIBadge } from './AIBadge'
 export { AIBadge } from './AIBadge'
@@ -70,7 +79,9 @@ const Message = memo(function Message({
   onJump: (id: string) => void
 }) {
   const mine = m.author === 'You'
-  const target = m.replyTo ? current(store.session.messages).find((item) => item.id === m.replyTo) : undefined
+  const target = m.replyTo
+    ? current(store.session.messages).find((item) => item.id === m.replyTo)
+    : undefined
   const replyLabel = m.note || (target ? 'Replying to ' + speaker(target, store) : '')
   const own = mine && label === 'You'
   const kind = own ? 'person mine' : mine ? 'person' : 'reply'
@@ -98,10 +109,7 @@ const Message = memo(function Message({
                 <>
                   <AIBadge />
                   {m.role && (
-                    <button
-                      className="role"
-                      onClick={() => store.showContext(true, m.author)}
-                    >
+                    <button className="role" onClick={() => store.showContext(true, m.author)}>
                       {m.role}
                     </button>
                   )}
@@ -135,7 +143,13 @@ const Message = memo(function Message({
             Reply failed · {m.error}
           </p>
         )}
-        {m.error && again && (
+        {m.error === tokensSpent && (
+          <button type="button" className="retry" onClick={() => store.navigate('accounts')}>
+            <Plug size={15} />
+            Connect an account
+          </button>
+        )}
+        {m.error && m.error !== tokensSpent && again && (
           <button type="button" className="retry" onClick={() => store.redo(m)}>
             <RotateCcw size={15} />
             Try again
@@ -263,7 +277,8 @@ export function Transcript({ store }: { store: Store }) {
     else rows.push({ turns: [m] })
     if (m.author === 'You' && m.parallel) rows.push({ asked: m, turns: [] })
   }
-  for (const row of rows) if (row.asked) row.pick = row.turns.find((m) => m.id === s.picks?.[row.asked!.id])
+  for (const row of rows)
+    if (row.asked) row.pick = row.turns.find((m) => m.id === s.picks?.[row.asked!.id])
   const count = useRef(s.messages.length)
   useLayoutEffect(() => {
     const el = feed.current
@@ -439,7 +454,10 @@ export function Transcript({ store }: { store: Store }) {
           .filter((m) => m.author === 'You')
           .map((m) => {
             const who = speaker(m, store)
-            const text = m.text.slice(0, 160).replace(/\s+/g, ' ').trim() || m.attachments?.[0]?.name || 'Attachment'
+            const text =
+              m.text.slice(0, 160).replace(/\s+/g, ' ').trim() ||
+              m.attachments?.[0]?.name ||
+              'Attachment'
             return { id: m.id, label: who === 'You' ? text : who + ': ' + text }
           })}
         onJump={(id) => jump(id, 'start')}

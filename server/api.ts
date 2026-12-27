@@ -28,8 +28,8 @@ import { accountHistory, countTokens, recordAccount } from './account-usage.ts'
 import { model, modelList, record, relay, searchable, usage, usageHistory } from './bedrock.ts'
 import { webSearch } from './search.ts'
 import { isDeleted } from './tombstone.ts'
-import { builtin as included } from '../core/types.ts'
-// Replies on the included account run on this deployment's Bedrock access within a daily allowance.
+import { builtin as included, tokensSpent } from '../core/types.ts'
+// Replies on the included account run on this deployment's Bedrock access within a one-time allowance.
 const builtin = included.id
 export type Runtime = { db: Database; owner: string; secret: string; display: string; hosted?: boolean }
 const identifier = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/)
@@ -428,9 +428,11 @@ for (const kind of ['reply', 'synthesis', 'models']) {
       if (models) return c.json({ data: modelList() })
       const languageModel = model(input.model)
       if (!languageModel) return c.json({ error: 'This model is no longer included.' }, 400)
-      if ((await usage(db, owner)).remaining <= 0)
+      const { used, limit, remaining } = await usage(db, owner)
+      if (used >= limit) return c.json({ error: tokensSpent }, 429)
+      if (remaining <= 0)
         return c.json(
-          { error: 'You’ve used today’s included model allowance. It resets at midnight UTC.' },
+          { error: 'Tandem’s included models have reached today’s limit. Try again after midnight UTC.' },
           429,
         )
       c.header('Cache-Control', 'no-cache, no-store, no-transform')

@@ -1,7 +1,7 @@
-# Handoff: issue #162
+# Handoff: issue #166
 
-Branch: `agent/162-files-and-usage`
-Last updated: 2026-12-27 10:44 UTC by builder (Claude Code)
+Branch: `agent/166-one-time-tokens`
+Last updated: 2026-12-27 11:47 UTC by builder (Claude Code)
 
 ## State
 
@@ -33,6 +33,7 @@ done
 - #162 on `agent/162-files-and-usage` (PR #163), stacked on PR #161. Next: canvas plan #150.
 - #162 on `agent/162-files-and-usage` (PR #163), stacked on PR #161. Next: canvas plan #150.
 - #162 on `agent/162-files-and-usage` (PR #163), stacked on PR #161. New migration 20261227200000_account_usage. Next: canvas plan #150.
+- #166 on `agent/166-one-time-tokens`, stacked on PR #163. The canvas plan is with the owner.
 
 ## Next steps, in order
 

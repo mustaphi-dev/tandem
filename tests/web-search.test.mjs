@@ -106,9 +106,9 @@ test('no model makes more than two searches in one reply', async () => {
   assert.equal((await usage(env.db, env.owner)).used, 2 * SEARCH_TOKENS)
 })
 
-test('no search runs once the daily allowance is used, and an empty query is not sent', async (t) => {
-  process.env.TANDEM_DAILY_TOKENS = '1000'
-  t.after(() => delete process.env.TANDEM_DAILY_TOKENS)
+test('no search runs once the included tokens are used, and an empty query is not sent', async (t) => {
+  process.env.TANDEM_USER_TOKENS = '1000'
+  t.after(() => delete process.env.TANDEM_USER_TOKENS)
   const env = await setup()
   await record(env.db, env.owner, 1000)
   let calls = 0
@@ -120,7 +120,7 @@ test('no search runs once the daily allowance is used, and an empty query is not
   assert.equal(calls, 0)
   assert.deepEqual(toolResults(languageModel, 1), [
     'Search failed: the query was empty.',
-    'Search is paused: today’s allowance is used up.',
+    'Search is paused: the included tokens are used up.',
   ])
   assert.ok(!list.some((e) => e.tandem))
   assert.equal((await usage(env.db, env.owner)).used, 1000)

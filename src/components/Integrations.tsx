@@ -383,7 +383,7 @@ export function Integrations({ store }: { store: Store }) {
                       account(detail.accountId)?.name,
                     'pricing' in detail &&
                       (detail.accountId === builtin.id
-                        ? 'Included in your daily allowance'
+                        ? 'Uses your included tokens'
                         : rate(detail.pricing)),
                   ]
                     .filter(Boolean)
