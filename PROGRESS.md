@@ -1005,3 +1005,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 10:05 UTC | builder | issue #8 | done
+- Did: All models in Integrations lists every model from every connected account, labelled Included or by account, and is the default.
+- Verified (command and result): test files run in two halves: 538 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with a stand-in for OpenRouter: the full connect flow, choosing a model from the combined list and sending to it.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

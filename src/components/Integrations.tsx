@@ -19,7 +19,8 @@ import { rate } from '../../core/prompt.ts'
 import { Avatar } from './Avatar'
 import { Tools } from './Tools'
 import { Button, IconButton } from './ui/button'
-type Model = Variant | (typeof catalogue)[number]
+// A model on a connected account, or a family nobody has connected yet.
+type Model = (Variant & { accountId: string }) | (typeof catalogue)[number]
 /** What is left on the person's key. Says nothing when OpenRouter does not answer. */
 function KeyLimit({ id }: { id: string }) {
   const [text, setText] = useState('')
@@ -55,7 +56,7 @@ export function Integrations({ store }: { store: Store }) {
     [limit, setLimit] = useState(36)
   const online = accounts.filter((a) => connected(a.id))
   const own = accounts.filter((a) => a.id !== builtin.id)
-  const [source, setSource] = useState(setup ? setup.agent.accountId || '' : online[0]?.id || '')
+  const [source, setSource] = useState(setup?.agent.accountId || '')
   const [familyFilter, setFamilyFilter] = useState('')
   const [detail, setDetail] = useState<Model | undefined>(
     setup?.status === 'configure' ? catalogue.find((a) => a.family === setup.agent.family) : undefined,
@@ -67,8 +68,11 @@ export function Integrations({ store }: { store: Store }) {
   // Adding a model that is already in My models, under a second name.
   const [again, setAgain] = useState(false)
   const account = (id?: string) => accounts.find((a) => a.id === id)
+  // Empty shows the models of every connected account.
   const active = source && connected(source) ? source : ''
-  const choices: Model[] = active ? accountModels(active) : catalogue
+  const choices: Model[] = online
+    .filter((a) => !active || a.id === active)
+    .flatMap((a) => accountModels(a.id).map((m) => ({ ...m, accountId: a.id })))
   const found = (a: Model) =>
     [label(a), a.family, a.provider, 'modelId' in a && a.modelId].some(
       (x) => x && x.toLowerCase().includes(search.toLowerCase().trim()),
@@ -77,13 +81,12 @@ export function Integrations({ store }: { store: Store }) {
   // Which connected account has a model family. The rest need an account of the person's own.
   const holder = (family: string) =>
     online.find((a) => accountModels(a.id).some((m) => m.family === family))
-  const others = active ? catalogue.filter((m) => !holder(m.family) && found(m)) : []
+  const others = catalogue.filter((m) => !holder(m.family) && found(m))
   const matches = (m: Model) =>
     library.team.filter(
       (a) =>
         a.family === m.family &&
-        (a.accountId || '') === active &&
-        (!active || ('modelId' in m && a.modelId === m.modelId)),
+        ('modelId' in m ? a.accountId === m.accountId && a.modelId === m.modelId : !a.accountId),
     )
   const mine = library.team.filter((a) =>
     [a.handle, a.name, a.family].some((x) => x?.toLowerCase().includes(search.toLowerCase().trim())),
@@ -208,7 +211,7 @@ export function Integrations({ store }: { store: Store }) {
     return (
       <button
         className="model-page"
-        key={'modelId' in m ? m.modelId : m.family}
+        key={'modelId' in m ? m.accountId + ' ' + m.modelId : m.family}
         onClick={() => {
           setDetail(m)
           page.current?.scrollTo(0, 0)
@@ -216,7 +219,13 @@ export function Integrations({ store }: { store: Store }) {
       >
         <Avatar family={m.family} />
         <span className="model-label">{label(m)}</span>
-        <span className="provider-label">{m.provider}</span>
+        <span className="provider-label">
+          {m.provider}
+          {!active &&
+            online.length > 1 &&
+            'modelId' in m &&
+            ' · ' + (m.accountId === builtin.id ? 'Included' : account(m.accountId)?.name)}
+        </span>
         {matches(m).some((a) => profileStatus(a) === 'ready') && (
           <span className="model-added">
             <Check size={15} /> Added
@@ -228,12 +237,12 @@ export function Integrations({ store }: { store: Store }) {
   function save(fields: FormData) {
     if (!detail || !('modelId' in detail)) return
     const handle = String(fields.get('handle')).trim()
-    if (!active || !accountModels(active).some((m) => m.modelId === detail.modelId))
+    if (!accountModels(detail.accountId).some((m) => m.modelId === detail.modelId))
       return setError('Sign in to this account again.')
     const agent: Agent = {
       handle,
       family: detail.family,
-      accountId: active,
+      accountId: detail.accountId,
       modelId: detail.modelId,
       name: detail.name,
       pricing: detail.pricing,
@@ -303,7 +312,7 @@ export function Integrations({ store }: { store: Store }) {
                   value={active}
                   onChange={(e) => browse(e.target.value)}
                 >
-                  <option value="">All providers</option>
+                  <option value="">All models</option>
                   {online.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}
@@ -355,7 +364,7 @@ export function Integrations({ store }: { store: Store }) {
             )}
             {!!others.length && (
               <>
-                <h2 className="catalog-heading">Needs your own account</h2>
+                {!!online.length && <h2 className="catalog-heading">Needs your own account</h2>}
                 <div className="catalog-grid">{others.map(card)}</div>
               </>
             )}
@@ -363,7 +372,7 @@ export function Integrations({ store }: { store: Store }) {
         )}
         {tab === 'Explore' && detail && (
           <div className="hub-section model-detail">
-            <Button variant="ghost" onClick={() => browse(active || online[0]?.id || '')}>
+            <Button variant="ghost" onClick={() => browse(active)}>
               <ChevronLeft size={16} />
               All models
             </Button>
@@ -374,9 +383,11 @@ export function Integrations({ store }: { store: Store }) {
                 <p>
                   {[
                     detail.provider,
-                    'modelId' in detail && active !== builtin.id && account(active)?.name,
+                    'modelId' in detail &&
+                      detail.accountId !== builtin.id &&
+                      account(detail.accountId)?.name,
                     'pricing' in detail &&
-                      (active === builtin.id
+                      (detail.accountId === builtin.id
                         ? 'Included in your daily allowance'
                         : rate(detail.pricing)),
                   ]
