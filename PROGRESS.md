@@ -1061,3 +1061,24 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 13:52 UTC | builder | issue #175 | done
+- Did: the landing page says what Tandem does in one sentence, uses one typeface and has fewer characters; Sign up is a filled button (ADR-0035).
+- Verified (command and result): test files run in two halves: 544 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome at seven sizes from 320 to 1920 px: nothing overlaps the text and nothing scrolls.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 14:14 UTC | builder | issue #175 | done
+- Did: after the owner's review: the italic headline is back and the sentence under it is gone; the black header button and fewer characters stay. This replaces the entry above; there is no ADR-0035.
+- Verified (command and result): test files run in two halves: 544 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome on preview at seven sizes from 320 to 1920 px.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 14:35 UTC | builder | issue #177 | done
+- Did: the workspace, shared pages and the usage chart are separate downloads, so the landing page's first script is about a third of its old size. Styles stay in one file in the same order.
+- Verified (command and result): test files run in two halves: 545 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome on the built files with sample data: landing, sign-in, workspace, Settings chart, files, sharing, public link, and a failed download followed by Try again.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

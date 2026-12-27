@@ -93,6 +93,15 @@
   background: #f6f6f9;
   color: var(--night);
 }
+#welcome #resume {
+  border-color: var(--night);
+  background: var(--night);
+  color: #fff;
+}
+#welcome #resume:hover:not(:disabled) {
+  background: #34343d;
+  color: #fff;
+}
 .welcome-copy {
   position: absolute;
   /* Centred without a transform, which would trap the popups that are fixed to the screen. */
