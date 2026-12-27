@@ -48,7 +48,7 @@ Open **Settings** from the sidebar to edit your name, chat text size and timesta
 
 **Settings → Download workspace** exports a JSON snapshot of the current workspace including draft text, conversation history, versions, account labels and model profiles. It excludes keys and sign-in challenges. Treat the download as private.
 
-Tandem limits each prompt to 24,000 UTF-16 code units. Prompts and photos for included models go to Amazon Bedrock in the deployment's AWS account. Bedrock does not store them or use them for training. When an included model decides to search the web, the search text it writes goes to AWS AgentCore Web Search in the same account. Sessions are saved to the server.
+Tandem limits each prompt to 60,000 UTF-16 code units. Prompts and photos for included models go to Amazon Bedrock in the deployment's AWS account. Bedrock does not store them or use them for training. When an included model decides to search the web, the search text it writes goes to AWS AgentCore Web Search in the same account. Sessions are saved to the server.
 
 ## Implementation and hosting
 

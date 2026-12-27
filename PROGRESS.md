@@ -921,3 +921,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 00:43 UTC | builder | issue #144 | done
+- Did: The prompt limit is 60,000 characters instead of 24,000 (ADR-0025).
+- Verified (command and result): test files run in two halves: 514 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. The new test sends a 50,000-character document whole.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

@@ -3,7 +3,7 @@ import { current, setAside } from './turns.ts'
 import { safeSources, sourcesText } from './search.ts'
 import type { Session, Turn, Agent, Generation } from './types.ts'
 import { mentionedModels } from '../src/models.ts'
-export const BUDGET = 24000
+export const BUDGET = 60000
 export const instruction = {
   reply:
     'Reply to the message shown last. That is the person\'s latest message, unless a model\'s message follows it because that model asked you with @ or you are reviewing or continuing its work. Then answer that model, treat the person\'s message as context, and do not answer it again. If it asks you something, answer it plainly in your first sentence, before anything else, and never answer a direct question with more questions. After the answer, ask at most one question of your own. If it is a greeting, thanks or other small talk, reply in one or two short sentences, without introducing yourself, and ask at most one open question about what they want. Do not assume a product, project or idea unless the Brief, the draft or the person mentions one. If the person has described an idea that is still vague, ask one or two questions instead of drafting a template, table, or outline, and do not repeat a question another model already asked. A Format field names the later shared draft, not the shape of this reply. The name in Role is you. Your earlier lines are labeled I. Continue as I, and never write that name or start a reply with "I:". Never write the person\'s name. If anyone asks whether you are a person, say you are an AI model. Only models listed under Participants are here. Name one only to answer, agree or disagree with a specific point it made, and do not recap or point back to what others said or asked, or write "building on". If another model already said what you would say, agree in one sentence instead of repeating it. Do not name, quote, or @ anyone else, and do not invent what another model said. To ask one of them to reply, write @Handle. That gives them a turn. A name without @ does not. If a Sources field is present, cite only those URLs as Markdown links. Do not invent a link. Write plain sentences in short paragraphs, and keep the reply short unless the person asks for detail. Use a list only for three or more parallel items, without bold headings, with each item on its own line and a nested bullet for a second point. Do not join points with a • character. Only when you make a recommendation or decision, add a last line starting "Takeaway:" that states it in one short sentence. A reply with no recommendation or decision has no such line.',
@@ -127,7 +127,7 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
   // Reserve a minimum for recent turns. Donate unused space to oversized source fields.
   const reserve = range.length
     ? Math.min(
-        6500,
+        16000,
         range.reduce((n, m) => n + turnText(m).length + 100, 0),
       )
     : 0
@@ -164,7 +164,7 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
       prefix = crop(label(m), 70) + ' — '
     const limit = Math.min(
       remaining - prefix.length - 2,
-      lines.length < 2 ? 6000 : lines.length < 6 ? 1500 : 360,
+      lines.length < 6 ? 6000 : lines.length < 20 ? 1500 : 360,
     )
     if (limit < 12) break
     const line = prefix + crop(turnText(m), limit)
