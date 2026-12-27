@@ -26,13 +26,14 @@ function decode(bytes){
   try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
   catch{throw new Error('Use a UTF-8 text file or an original JSON export.');}
 }
-// ZIP32 central directory. Read only conversation JSON entries. Never extract
+const conversations=/(?:^|\/)conversations?(?:[-_](?:part[-_]?)?\d+)?\.json$/i;
+// ZIP32 central directory. Read only the entries asked for. Never extract
 // paths, images or account metadata onto the device.
 async function bytesAt(blob,start,length){
   if(start<0||length<0||start+length>blob.size)throw new Error('Truncated ZIP. Download the export again.');
   return new DataView(await blob.slice(start,start+length).arrayBuffer());
 }
-async function directory(blob){
+async function directory(blob,wanted){
   const footer=await bytesAt(blob,Math.max(0,blob.size-65557),Math.min(blob.size,65557));
   for(let at=footer.byteLength-22;at>=0;at--){
     if(footer.getUint32(at,true)!==0x06054b50||at+22+footer.getUint16(at+20,true)!==footer.byteLength)continue;
@@ -46,7 +47,7 @@ async function directory(blob){
       const end=i+46+length+dir.getUint16(i+30,true)+dir.getUint16(i+32,true);
       if(end>size)throw new Error('Invalid ZIP entry.');
       const path=new TextDecoder().decode(new Uint8Array(dir.buffer,i+46,length));
-      if(/(?:^|\/)conversations?(?:[-_](?:part[-_]?)?\d+)?\.json$/i.test(path)&&!path.startsWith('__MACOSX/')){
+      if(wanted.test(path)&&!path.startsWith('__MACOSX/')){
         const method=dir.getUint16(i+10,true),length=dir.getUint32(i+24,true),packed=dir.getUint32(i+20,true);
         if(![0,8].includes(method)||dir.getUint16(i+8,true)&1)throw new Error('Unzip this archive first, then select the conversation JSON.');
         total+=length;
@@ -69,9 +70,8 @@ function crc32(bytes){
   for(const byte of bytes)value=(value>>>8)^crcTable[(value^byte)&255];
   return (value^0xffffffff)>>>0;
 }
-async function readArchive(blob){
-  const entries=await directory(blob);
-  const result={chats:[],skipped:0};
+export async function zipTexts(blob,wanted){
+  const entries=await directory(blob,wanted),texts=[];
   for(const file of entries){
     const head=await bytesAt(blob,file.offset,30);
     if(head.getUint32(0,true)!==0x04034b50)throw new Error('Invalid archive. Try the unzipped conversation file.');
@@ -83,7 +83,14 @@ async function readArchive(blob){
       bytes=await readLimited(stream,file.length);
     }catch{throw new Error('Could not decompress the conversations. Unzip the archive and select the JSON file.');}
     if(bytes.length!==file.length||crc32(bytes)!==file.crc)throw new Error('The conversation file is corrupted. Download the original export again.');
-    const part=parseTranscript(decode(bytes),'conversations.json');
+    texts.push(decode(bytes));
+  }
+  return texts;
+}
+async function readArchive(blob){
+  const result={chats:[],skipped:0};
+  for(const text of await zipTexts(blob,conversations)){
+    const part=parseTranscript(text,'conversations.json');
     for(const chat of part.chats)result.chats.push(chat);
     result.skipped+=part.skipped;
   }

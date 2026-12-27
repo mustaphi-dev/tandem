@@ -1,7 +1,7 @@
-# Handoff: issue #132
+# Handoff: issue #135
 
-Branch: `agent/132-side-by-side`
-Last updated: 2026-12-27 00:13 UTC by builder (Claude Code)
+Branch: `agent/135-pdf-and-word`
+Last updated: 2026-12-27 00:22 UTC by builder (Claude Code)
 
 ## State
 
@@ -14,6 +14,7 @@ done
 - #134: `current()` in `core/turns.ts` hides replaced turns; `redo` and `edit` are in `src/store.ts` (ADR-0022).
 - #132: Parallel rounds render as columns in `src/components/Transcript.tsx`; `picks` and `setAside()` keep the chosen answer (ADR-0023).
 - #132 cards: styles in `src/components/answers.css`; the expanded card is local state in `src/components/Transcript.tsx`.
+- #135: `readFile` in `src/documents.ts` reads PDF (`pdfjs-dist`, loaded on demand) and .docx on the device (ADR-0024).
 
 ## Next steps, in order
 

@@ -28,11 +28,11 @@ import {
   maxAttachments,
   maxText,
   pasteKind,
-  readAttachment,
   textAttachment,
 } from '../../core/attachments.ts'
 import { imageSource, pruneImages } from '../../core/images.ts'
-import { encodeImage, fileTypes, portable } from '../images.ts'
+import { documentTypes, readFile } from '../documents.ts'
+import { fileTypes, portable } from '../images.ts'
 import type { ComposerStore } from '../home.ts'
 import { LinkImport, linkTools, readLink, type LinkTool } from './LinkImport'
 import { IconButton } from './ui/button'
@@ -317,7 +317,7 @@ export function useAttachments(store: ComposerStore) {
         const found = await readChats(file)
         if (found?.length === 1) ready.push(chatItem(found[0]))
         else if (found) setChats(found)
-        else ready.push(await readAttachment(file, encodeImage))
+        else ready.push(await readFile(file))
       }
       return ready
     })
@@ -515,7 +515,7 @@ export function AttachmentMenu({
         ref={fileInput}
         type="file"
         multiple
-        accept={fileTypes + ',' + textTypes + ',.zip'}
+        accept={fileTypes + ',' + documentTypes + ',' + textTypes + ',.zip'}
         aria-label="Upload photos and files"
         onChange={(e) => {
           void uploads.upload(Array.from(e.target.files || []))

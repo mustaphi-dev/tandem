@@ -907,3 +907,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 00:22 UTC | builder | issue #135 | done
+- Did: PDF and Word files can be attached in the message box and Shared context (ADR-0024). Fixed: adding several files to Shared context at once kept only the first.
+- Verified (command and result): test files run in two halves: 511 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1440 and 375 px with a real PDF, a real .docx and a long PDF: the text reaches the model from both places.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

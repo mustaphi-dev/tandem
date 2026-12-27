@@ -109,7 +109,7 @@ export async function readAttachment(file: File, encode: (f: File) => Promise<st
     return { item, data }
   }
   if (!textTypes.split(',').some((ext) => file.name.toLowerCase().endsWith(ext)))
-    throw Error('Choose a PNG, JPEG, WebP, text, code or data file.')
+    throw Error('Choose a photo, PDF, Word (.docx), text, code or data file.')
   if (file.size > maxText * 4) throw Error('Choose a text file under 50,000 characters.')
   let text: string
   try {
