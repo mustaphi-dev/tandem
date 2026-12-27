@@ -13,7 +13,12 @@ test('new OpenRouter accounts get a unique default name', () => {
 })
 
 test('sign-in returns to the public address, not the internal one the server is called on', async () => {
-  const env = { db: await memoryDatabase(), owner: 'ada', display: 'Ada', secret: 'x' }
+  const env = {
+    db: await memoryDatabase(),
+    owner: 'ada',
+    display: 'Ada',
+    secret: Buffer.alloc(32, 1).toString('base64'),
+  }
   const start = (headers) =>
     api.request(
       'http://internal.local:3000/api/oauth/start',
@@ -31,4 +36,23 @@ test('sign-in returns to the public address, not the internal one the server is 
   const other = { Origin: 'https://evil.example' }
   assert.equal((await start({ ...other, 'Sec-Fetch-Site': 'cross-site' })).status, 403)
   assert.equal((await start(other)).status, 403)
+})
+
+test('sign-in is refused before OpenRouter issues a key that could not be stored', async () => {
+  const db = await memoryDatabase()
+  const start = (secret) =>
+    api.request(
+      '/api/oauth/start',
+      {
+        method: 'POST',
+        headers: { 'X-Tandem': '1', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: 'work' }),
+      },
+      { db, owner: 'ada', display: 'Ada', secret },
+    )
+  const good = Buffer.alloc(32, 1).toString('base64')
+  // The last one is a command copied over the key on the clipboard.
+  for (const bad of ['', 'short', good.slice(4), 'pbpaste | aws amplifygen3 var set TANDEM_KEY'])
+    assert.equal((await start(bad)).status, 503)
+  assert.equal((await start(good)).status, 200)
 })

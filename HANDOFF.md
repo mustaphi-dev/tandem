@@ -1,7 +1,7 @@
 # Handoff: issue #8
 
 Branch: `agent/8-connect-openrouter`
-Last updated: 2026-12-27 09:25 UTC by builder (Claude Code)
+Last updated: 2026-12-27 09:35 UTC by builder (Claude Code)
 
 ## State
 
@@ -25,6 +25,7 @@ done
 - #149: `savedSyntheses` in `core/files.ts`. Next is #150, a written canvas plan with no code.
 - #159: `core/prompt.ts`. Next is the owner's answer on the three comparison fixes, then #150.
 - #8 on `agent/8-connect-openrouter`, replaces PR #16. The owner tests a real account on preview. Next: one-time allowance, #154, then the canvas plan #150.
+- #8 on `agent/8-connect-openrouter`, PR #161. The owner may need to set TANDEM_KEY again in both environments, then redeploy.
 
 ## Next steps, in order
 

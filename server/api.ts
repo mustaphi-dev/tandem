@@ -8,7 +8,7 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { patchSchema, readWorkspace, wellFormedJson, writeRecord, type Database } from './database.ts'
-import { start, finish, loadKey, unlink } from './oauth.ts'
+import { start, finish, loadKey, unlink, SignInError, usableSecret } from './oauth.ts'
 import {
   appendTurns,
   invite,
@@ -337,8 +337,9 @@ api.delete('/shared/:owner/:id/member', async (c) => {
 })
 api.post('/oauth/start', async (c) => {
   const id = identifier.safeParse((await c.req.json()).id)
-  if (!id.success || id.data === builtin || !c.env.secret)
-    return c.json({ error: 'Sign-in unavailable.' }, 503)
+  // Checked first: a key OpenRouter issues but we cannot seal is left behind on the person's account.
+  if (!id.success || id.data === builtin || !usableSecret(c.env.secret))
+    return c.json({ error: 'Connecting isn’t set up on this site yet.' }, 503)
   // The public address people return to. c.req.url is Amplify's internal one (see rejectedOrigin).
   const origin = c.req.header('origin') || new URL(c.req.url).origin
   return c.json({ url: await start(c.env.db, c.env.owner, id.data, origin) })
@@ -346,10 +347,15 @@ api.post('/oauth/start', async (c) => {
 api.get('/oauth/callback', async (c) => {
   const { code, state } = c.req.query()
   try {
-    if (!state || !code) throw Error()
+    if (!state || !code) throw new SignInError('Not approved')
     const id = await finish(c.env.db, c.env.owner, c.env.secret, code, state)
     return c.redirect('/connected.html#' + encodeURIComponent(id), 303)
-  } catch {
+  } catch (error) {
+    // Database errors can contain details, so only our own messages are logged.
+    console.error(
+      'OpenRouter sign-in failed:',
+      error instanceof SignInError ? error.message : error instanceof Error ? error.name : 'Error',
+    )
     return c.redirect('/connected.html#failed', 303)
   }
 })

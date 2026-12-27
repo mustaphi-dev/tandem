@@ -984,3 +984,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 09:35 UTC | builder | issue #8 | done
+- Did: the server says at startup when TANDEM_KEY cannot be used, refuses a sign-in it cannot finish, and logs why one failed (owner's first real sign-in on preview failed after OpenRouter issued the key).
+- Verified (command and result): test files run in two halves: 538 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Tests, typecheck, build; preview startup log.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

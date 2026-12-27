@@ -3,6 +3,10 @@ import { accounts, challenges, type Database } from './database.ts'
 const encoder = new TextEncoder()
 const encode = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
 const decode = (value: string) => Uint8Array.from(atob(value), (s) => s.charCodeAt(0))
+/** Whether TANDEM_KEY can seal keys: 32 random bytes in base64. */
+export const usableSecret = (secret: string) => /^[A-Za-z0-9+/]{43}=$/.test(secret.trim())
+/** A failure whose message is ours, so it is safe to log. */
+export class SignInError extends Error {}
 const urlSafe = (bytes: Uint8Array) =>
   encode(bytes).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
 export async function authorization(callback: string, verifier: string, state: string) {
@@ -29,7 +33,10 @@ export async function start(db: Database, owner: string, account: string, origin
   return authorization(origin + '/api/oauth/callback', verifier, state)
 }
 async function cipher(secret: string, owner: string, id: string, iv: string) {
-  const key = await crypto.subtle.importKey('raw', decode(secret), 'AES-GCM', false, ['encrypt', 'decrypt'])
+  const key = await crypto.subtle.importKey('raw', decode(secret), 'AES-GCM', false, [
+    'encrypt',
+    'decrypt',
+  ])
   return {
     key,
     algorithm: {
@@ -46,7 +53,7 @@ export async function finish(db: Database, owner: string, secret: string, code: 
       and(eq(challenges.owner, owner), eq(challenges.state, state), gt(challenges.expires, Date.now())),
     )
     .returning()
-  if (!row || !code) throw new Error('Invalid or expired state')
+  if (!row || !code) throw new SignInError('Invalid or expired state')
   const response = await fetch('https://openrouter.ai/api/v1/auth/keys', {
     method: 'POST',
     redirect: 'error',
@@ -54,9 +61,9 @@ export async function finish(db: Database, owner: string, secret: string, code: 
     body: JSON.stringify({ code, code_verifier: row.verifier, code_challenge_method: 'S256' }),
     signal: AbortSignal.timeout(20000),
   })
-  if (!response.ok) throw new Error('Exchange failed')
+  if (!response.ok) throw new SignInError('Exchange failed ' + response.status)
   const { key: raw } = (await response.json()) as { key: string }
-  if (!raw || typeof raw !== 'string') throw new Error('No key')
+  if (!raw || typeof raw !== 'string') throw new SignInError('No key')
   const id = row.account,
     iv = encode(crypto.getRandomValues(new Uint8Array(12)))
   const { key, algorithm } = await cipher(secret, owner, id, iv)
@@ -80,7 +87,5 @@ export async function loadKey(db: Database, owner: string, id: string, secret: s
   }
 }
 export async function unlink(db: Database, owner: string, id: string, old?: string) {
-  await db.orm
-    .delete(accounts)
-    .where(and(where(owner, id), old ? eq(accounts.sealed, old) : undefined))
+  await db.orm.delete(accounts).where(and(where(owner, id), old ? eq(accounts.sealed, old) : undefined))
 }
