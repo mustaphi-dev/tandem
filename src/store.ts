@@ -547,10 +547,7 @@ export class Store {
     // A message without a chosen team goes to the ready models in My models.
     if (!s.team.length && this.pool.team.length) {
       const names = this.pool.team.map((a) => a.handle)
-      const first = names.includes(this.db.defaults.lead) ? this.db.defaults.lead : ''
-      const ordered = first ? [first, ...names.filter((name) => name !== first)] : names
-      if (first) s.lead = first
-      selectModels(s, this.pool, ordered.slice(0, 3), { keepDraft: true })
+      selectModels(s, this.pool, names.slice(0, 3), { keepDraft: true })
       this.writer.modelsChanged(s)
     }
     const asked = readCommand(s.input.trim(), s.mode)

@@ -99,7 +99,7 @@ test('an untouched session stays out of the list, whichever default format it st
   before.context.format = 'Product brief'
   assert.ok(isUntouched(before))
   assert.equal(
-    isUntouched({ ...before, initialDefaults: { mode: 'Co-create', format: 'Summary', lead: '' } }),
+    isUntouched({ ...before, initialDefaults: { mode: 'Co-create', format: 'Summary' } }),
     false,
   )
 })

@@ -306,8 +306,12 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
     [slash, setSlash] = useState<Range | null>(null),
     [index, setIndex] = useState(0)
   const slashItems = slash ? commandChoices(slash.query) : []
+  // A bare @ offers this session's models. Typing a name also finds saved ones that can join it.
+  const joins = (handle: string) => !!s.team.length && handle !== 'all' && !member(s, handle)
   const items = range
-    ? candidates(pool, range.query).filter((a) => a.handle !== 'all' || s.team.length)
+    ? candidates(pool, range.query)
+        .filter((a) => (a.handle === 'all' ? s.team.length : range.query || !joins(a.handle)))
+        .sort((a, b) => Number(joins(a.handle)) - Number(joins(b.handle)))
     : []
   const { keys, unknown } = route({ ...s, setup: pool.setup }, s.input)
   const label =
@@ -427,7 +431,9 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
                 >
                   {a ? <Avatar family={a.family} /> : <UsersRound size={18} />}
                   <strong>@{item.handle}</strong>
-                  <span className="truncate">{a ? a.name : 'Session models'}</span>
+                  <span className="truncate">
+                    {!a ? 'Session models' : joins(a.handle) ? 'Add to session' : a.name}
+                  </span>
                 </button>
               )
             })
