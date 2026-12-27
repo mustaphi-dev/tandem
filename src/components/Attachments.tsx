@@ -1,3 +1,4 @@
+import { savedFiles } from '../../core/files.ts'
 import {
   Fragment,
   useState,
@@ -134,6 +135,7 @@ function Chart({ text }: { text: string }) {
   )
 }
 function FilePreview({ item, session }: { item: Attachment; session: Session }) {
+  if (item.kind === 'deleted') return null
   if (item.kind === 'chart') return <Chart text={item.text} />
   if (item.kind === 'chat')
     return (
@@ -257,14 +259,20 @@ export function AttachmentList({
   if (!items?.length) return null
   return (
     <div ref={list} className="attachment-list">
-      {items.map((item) => (
-        <Chip
-          key={item.id}
-          item={item}
-          session={session}
-          remove={remove ? () => remove(item.id) : undefined}
-        />
-      ))}
+      {items.map((item) =>
+        item.kind === 'deleted' ? (
+          <span key={item.id} className="file-gone">
+            File deleted
+          </span>
+        ) : (
+          <Chip
+            key={item.id}
+            item={item}
+            session={session}
+            remove={remove ? () => remove(item.id) : undefined}
+          />
+        ),
+      )}
     </div>
   )
 }
@@ -363,22 +371,9 @@ export function useAttachments(store: ComposerStore) {
 
 function PreviousFiles({ store, choose }: Props & { choose: (s: Session, item: Attachment) => void }) {
   const [query, setQuery] = useState('')
-  const rows = store.db.sessions.flatMap((s) => {
-    const used = new Set<string>()
-    const result: { s: Session; item: Attachment }[] = []
-    const push = (item: Attachment) => {
-      if (used.has(item.id)) return
-      used.add(item.id)
-      if ((item.name + ' ' + s.title).toLowerCase().includes(query.toLowerCase()))
-        result.push({ s, item })
-    }
-    for (const message of [...s.messages].reverse()) message.attachments?.forEach(push)
-    for (const id of Object.keys(s.images || {})) {
-      if (!s.attachments?.some((a) => a.id === id))
-        push({ kind: 'image', id, name: s.title + ' · Image' })
-    }
-    return result
-  })
+  const rows = savedFiles(store.db.sessions)
+    .map(([{ session: s, item }]) => ({ s, item }))
+    .filter(({ s, item }) => (item.name + ' ' + s.title).toLowerCase().includes(query.toLowerCase()))
   return (
     <div className="previous-files">
       <input
@@ -622,7 +617,13 @@ export function AttachmentMenu({
                       const data =
                         item.kind === 'image' ? await portable(imageSource(s, item.id)) : undefined
                       uploads.add(
-                        { ...item, id: crypto.randomUUID().replaceAll('-', '').slice(0, 16) },
+                        {
+                          ...item,
+                          id: crypto.randomUUID().replaceAll('-', '').slice(0, 16),
+                          ...((item.kind === 'image' || item.kind === 'link') && {
+                            from: item.from || item.id,
+                          }),
+                        },
                         data,
                       )
                       done()

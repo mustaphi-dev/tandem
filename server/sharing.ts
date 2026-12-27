@@ -194,7 +194,8 @@ export async function saveDraft(
     if (!row) return null
     const read = String(row.metadata)
     const metadata = parse(read) as Record<string, unknown>
-    if (patch.context) metadata.context = patch.context
+    // The patch has no files, so the owner's stay.
+    if (patch.context) metadata.context = { ...(metadata.context as object), ...patch.context }
     if (patch.picks) metadata.picks = patch.picks
     if (patch.summary) metadata.summary = patch.summary
     else if (patch.summary === null) delete metadata.summary

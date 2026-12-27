@@ -1,7 +1,7 @@
-# Handoff: issue #136
+# Handoff: issue #147
 
-Branch: `agent/136-long-chat-summary`
-Last updated: 2026-12-27 01:15 UTC by builder (Claude Code)
+Branch: `agent/147-file-library`
+Last updated: 2026-12-27 01:21 UTC by builder (Claude Code)
 
 ## State
 
@@ -20,6 +20,7 @@ done
 - #133: `server/public.ts` builds and serves the copy; the page is `src/components/PublicPage.tsx` (ADR-0026). Adds a migration.
 - #133 loading: `PublicPage.tsx` reuses `.boot-agent` from `index.html`.
 - #136: `src/summary.ts` decides what to fold in and asks for it; `core/prompt.ts` sends it. Deleting a file (#147) must also remove the summary.
+- #147: `core/files.ts` lists and strips; `server/files.ts` deletes; `store.deleteFile` is ready for the Files page (#148).
 
 ## Next steps, in order
 

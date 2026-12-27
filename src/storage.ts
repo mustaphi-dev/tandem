@@ -1,3 +1,4 @@
+import { forgetFile, withoutFile } from '../core/files.ts'
 import { request, refreshAccount, RequestError } from './openrouter.ts'
 import {
   builtin,
@@ -65,6 +66,9 @@ export function applyShared(
   options: { pending?: boolean; keepModels?: boolean } = {},
 ) {
   s.members = data.members
+  for (const id of data.metadata.gone || [])
+    if (!s.gone?.includes(id))
+      Object.assign(s, forgetFile(s, id), { messages: s.messages.map((m) => withoutFile(m, id)) })
   if (data.metadata.comparisons) s.comparisons = { ...data.metadata.comparisons, ...s.comparisons }
   if (!options.pending) {
     s.picks = data.metadata.picks
@@ -113,7 +117,10 @@ export function applyShared(
   const proposal = data.metadata.proposal
   if (proposal && typeof proposal === 'object' && typeof proposal.text === 'string') {
     const decisions = Array.isArray(data.metadata.decisions) ? data.metadata.decisions : []
-    if (s.proposal?.text !== proposal.text || JSON.stringify(s.decisions) !== JSON.stringify(decisions)) {
+    if (
+      s.proposal?.text !== proposal.text ||
+      JSON.stringify(s.decisions) !== JSON.stringify(decisions)
+    ) {
       s.proposal = proposal
       s.decisions = decisions
     }
@@ -361,6 +368,11 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
       enqueue('settings', { library, accounts, name, ...preferences(db) })
     },
     flush,
+    // The server changed the session itself, so the next save starts from there.
+    revised: (id: string, revision: string) => {
+      const cursor = cursors.get(id)
+      if (cursor) cursor.revision = revision
+    },
     pending: () => !!active || !!queue.size,
     modelsChanged: (s: Session) => modelEdits.add(s),
     modelsPending: (s: Session) => modelEdits.has(s),

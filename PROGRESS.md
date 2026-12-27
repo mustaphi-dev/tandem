@@ -949,3 +949,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 01:21 UTC | builder | issue #147 | done
+- Did: the file list and a delete that removes a file everywhere (ADR-0028); a guest's edit to Shared context no longer drops the owner's files.
+- Verified (command and result): test files run in two halves: 532 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Tests read every stored row after a delete and find no trace of the contents.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

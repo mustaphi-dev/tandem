@@ -17,9 +17,12 @@ export type Context = {
   files?: Attachment[]
 }
 export type Attachment =
-  | { kind: 'image'; id: string; name: string }
+  // `from` is the file this one was copied from, so the copies count as one file.
+  | { kind: 'image'; id: string; name: string; from?: string }
+  // What stays in a message after its file is deleted (ADR-0028).
+  | { kind: 'deleted'; id: string; name: string }
   | { kind: 'file' | 'chart'; id: string; name: string; text: string }
-  | { kind: 'link'; id: string; name: string; url: string }
+  | { kind: 'link'; id: string; name: string; url: string; from?: string }
   // A conversation waiting in the message box. Sending turns `text` into separate messages.
   | { kind: 'chat'; id: string; name: string; count: number; text: string }
 export type Turn = {
@@ -110,6 +113,8 @@ export type Session = Team & {
   picks?: Record<string, string>
   // Older messages in short, up to and including the turn `through` (ADR-0027).
   summary?: { text: string; through: string }
+  // Files deleted lately, so a tab that is already open drops them too.
+  gone?: string[]
   quoteId?: string
   cover?: boolean
   draftCover?: Cover

@@ -21,6 +21,7 @@ import { current, latestRound } from '../core/turns.ts'
 import { runRound, synthesize, type Step } from '../core/runner.ts'
 import { buildPrompt, rate } from '../core/prompt.ts'
 import { savedCover } from '../core/images.ts'
+import { canDelete, forgetFile, withoutFile, withoutPicture, type Saved } from '../core/files.ts'
 import { readCommand, snapshot, titleFrom } from './workspace.js'
 import { suggestTitle } from './title.ts'
 import { comparable, compareReplies } from './compare.ts'
@@ -584,6 +585,30 @@ export class Store {
       void this.begin(s, view, user, agents, added)
     })
   }
+  // Deletes every copy of a file. It cannot be undone.
+  deleteFile = async (copies: Saved[]) => {
+    if (this.run) return this.toast('Wait for the replies to finish.')
+    try {
+      for (const { session: s, item } of copies.filter((file) => canDelete(file, this.db.user))) {
+        await this.writer.flush()
+        const path = sharedPath(s.guest?.owner || this.db.user, s.id) + '/files/' + item.id
+        const response = await request(path, undefined, undefined, 'DELETE').catch((e) => {
+          // Another tab or person got there first.
+          if (!(e instanceof RequestError && e.status === 404)) throw e
+        })
+        if (response && !s.guest) this.writer.revised(s.id, (await response.json()).revision)
+        const messages = s.messages.map((m) => withoutFile(m, item.id))
+        const versions = s.versions.map((v) => withoutPicture(v, item.id))
+        const kept = forgetFile({ ...s, messages: [], versions: [] }, item.id)
+        if (!kept.summary) delete s.summary
+        Object.assign(s, kept, { messages, versions })
+      }
+      this.toast('File deleted.')
+    } catch (e) {
+      this.toast('Couldn’t delete the file. ' + (e as Error).message)
+    }
+    this.refresh()
+  }
   // Continue from one answer. The others are left out of the page and of later prompts until it is undone.
   pick = (asked: Turn, reply?: Turn) => {
     if (this.viewOnly()) return
@@ -604,7 +629,7 @@ export class Store {
     if (this.viewOnly() || this.run) return
     if (this.editing) this.cancelEdit()
     this.editing = { id: turn.id, input: s.input, attachments: s.attachments, quoteId: s.quoteId }
-    s.attachments = turn.attachments
+    s.attachments = turn.attachments?.filter((item) => item.kind !== 'deleted')
     s.quoteId = turn.replyTo
     this.input(turn.text)
     this.save(s)

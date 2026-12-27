@@ -3,6 +3,7 @@ import { readGitHub } from './github.ts'
 import { maxAttachments } from '../core/attachments.ts'
 import { sql } from 'drizzle-orm'
 import { imageKey, imageMime } from '../core/images.ts'
+import { deleteFile } from './files.ts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
@@ -319,6 +320,15 @@ api.post('/shared/:owner/:id/draft', async (c) => {
   if (saved === 'restore') return c.json({ error: 'Only the owner can restore a version.' }, 403)
   if (saved == null) return c.json({ error: 'You no longer have access to this session.' }, 404)
   return c.json({ saved: true })
+})
+api.delete('/shared/:owner/:id/files/:file', async (c) => {
+  const key = shared(c)
+  const file = c.req.param('file')
+  const result =
+    key && imageKey.test(file) && (await deleteFile(c.env.db, key.owner, key.id, c.env.owner, file))
+  if (result === 'forbidden')
+    return c.json({ error: 'Only the person who added it can delete it.' }, 403)
+  return result ? c.json(result) : c.json({ error: 'That file is already gone.' }, 404)
 })
 api.delete('/shared/:owner/:id/member', async (c) => {
   const key = shared(c)
