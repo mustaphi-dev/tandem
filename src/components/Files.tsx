@@ -1,6 +1,9 @@
-import { useState } from 'react'
-import { ChevronLeft, FileText, Menu, Search, Trash2 } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { ChevronLeft, FileText, Menu, Plus, Search, Trash2 } from 'lucide-react'
 import { canDelete, lastUsed, savedFiles, savedSyntheses, type Saved } from '../../core/files.ts'
+import { textTypes } from '../../core/attachments.ts'
+import { documentTypes } from '../documents.ts'
+import { fileTypes } from '../images.ts'
 import type { Store } from '../store.ts'
 import { AIBadge } from './AIBadge'
 import { FileInfo, FilePreview } from './Attachments'
@@ -34,7 +37,15 @@ export function Files({ store }: { store: Store }) {
   const [open, setOpen] = useState<Saved[]>()
   const [removing, setRemoving] = useState<Saved[][]>()
   const [busy, setBusy] = useState(false)
-  const all = savedFiles(store.db.sessions)
+  const [adding, setAdding] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  async function add(files: File[]) {
+    if (!files.length || adding) return
+    setAdding(true)
+    await store.addFiles(files)
+    setAdding(false)
+  }
+  const all = savedFiles([...store.db.sessions, ...store.db.files])
   const written = savedSyntheses(store.db.sessions)
   const word = search.toLowerCase().trim()
   const found = all.filter(
@@ -54,10 +65,25 @@ export function Files({ store }: { store: Store }) {
   const mine = (copies: Saved[]) => copies.some((f) => canDelete(f, store.db.user))
   // Only what is on screen, so a filter never hides something about to be deleted.
   const chosen = found.filter((copies) => picked.includes(key(copies)) && mine(copies))
-  const from = (copies: Saved[]) =>
-    copies[0].session.title + (copies.length > 1 ? ' and ' + (copies.length - 1) + ' more' : '')
+  // The chats a file is used in. One added here may be in none.
+  const chats = (copies: Saved[]) => copies.filter((f) => !f.session.library)
+  function from(copies: Saved[]) {
+    const [first, ...rest] = chats(copies)
+    return first ? first.session.title + (rest.length ? ' and ' + rest.length + ' more' : '') : ''
+  }
   return (
-    <section id="files" aria-label="Files">
+    <section
+      id="files"
+      aria-label="Files"
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) e.preventDefault()
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return
+        e.preventDefault()
+        void add([...e.dataTransfer.files])
+      }}
+    >
       <header className="hub-nav">
         <IconButton label="Open sidebar" className="reopen" onClick={() => store.toggle('left')}>
           <Menu />
@@ -75,9 +101,27 @@ export function Files({ store }: { store: Store }) {
       <div className="hub-view">
         <div className="hub-heading">
           <h1>Files</h1>
+          <Button disabled={adding} onClick={() => input.current?.click()}>
+            <Plus size={16} />
+            {adding ? 'Adding…' : 'Add files'}
+          </Button>
+          <input
+            ref={input}
+            type="file"
+            multiple
+            hidden
+            aria-label="Add files"
+            accept={fileTypes + ',' + documentTypes + ',' + textTypes}
+            onChange={(e) => {
+              void add([...(e.target.files || [])])
+              e.target.value = ''
+            }}
+          />
         </div>
         {!all.length && !written.length ? (
-          <p className="catalog-empty">Files you add and syntheses you save appear here.</p>
+          <p className="catalog-empty">
+            Add files here to use them in any chat. Syntheses you save appear here too.
+          </p>
         ) : (
           <>
             <div className="hub-tools">
@@ -181,7 +225,7 @@ export function Files({ store }: { store: Store }) {
           <div className="modal-body file-view">
             <FilePreview item={open[0].item} session={open[0].session} />
             <ul>
-              {open.map((f) => (
+              {chats(open).map((f) => (
                 <li key={f.session.id + f.item.id}>
                   <Button variant="outline" onClick={() => store.use(f.session)}>
                     <span className="truncate">Open {f.session.title}</span>

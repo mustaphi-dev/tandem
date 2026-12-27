@@ -1,3 +1,4 @@
+import { readFile } from './documents.ts'
 import { exportImages, portableMarkdown } from './images.ts'
 import { accessToken } from './account.ts'
 import {
@@ -7,6 +8,7 @@ import {
   newSession,
   applyDefaults,
   orderedSessions,
+  fileRecord,
 } from './session.ts'
 import {
   builtin,
@@ -434,7 +436,7 @@ export class Store {
   backup = async () => {
     try {
       const db = structuredClone(this.db)
-      for (const s of db.sessions) if (s.images) s.images = await exportImages(s)
+      for (const s of [...db.sessions, ...db.files]) if (s.images) s.images = await exportImages(s)
       download(
         { format: 'tandem-workspace-v2', exported: new Date().toISOString(), ...db },
         'tandem-workspace.json',
@@ -599,10 +601,38 @@ export class Store {
     })
   }
   // Deletes every copy of a file. It cannot be undone.
+  /** Keeps files that belong to no chat. Each is its own record, so two open tabs cannot overwrite each other. */
+  addFiles = async (files: File[]) => {
+    const failed: string[] = []
+    let added = 0
+    for (const file of files)
+      try {
+        const { item, data } = await readFile(file)
+        const record = fileRecord(item, this.db.defaults, data)
+        this.db.files.unshift(record)
+        this.writer.session(record)
+        added++
+        this.refresh()
+      } catch (e) {
+        failed.push((e as Error).message)
+      }
+    await this.writer.flush()
+    if (failed.length)
+      this.toast(
+        failed[0] + (failed.length > 1 ? ' ' + (failed.length - 1) + ' more couldn’t be added.' : ''),
+      )
+    else if (added) this.toast(added > 1 ? added + ' files added.' : 'File added.')
+  }
   deleteFile = async (copies: Saved[]) => {
     if (this.run) return this.toast('Wait for the replies to finish.')
     try {
       for (const { session: s, item } of copies.filter((file) => canDelete(file, this.db.user))) {
+        if (s.library) {
+          this.db.files = this.db.files.filter((f) => f !== s)
+          this.writer.remove(s.id)
+          await this.writer.flush()
+          continue
+        }
         await this.writer.flush()
         const path = sharedPath(s.guest?.owner || this.db.user, s.id) + '/files/' + item.id
         const response = await request(path, undefined, undefined, 'DELETE').catch((e) => {

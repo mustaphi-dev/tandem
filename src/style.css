@@ -515,16 +515,20 @@ main,
   display: block;
   width: 100%;
   height: auto;
-  margin-bottom: 6px;
   padding: 8px;
   text-align: left;
   font-size: var(--text-sm);
   font-weight: 400;
   color: var(--muted);
 }
-.usage span {
+.usages {
+  flex: none;
+  margin-bottom: 6px;
+}
+.usage > span {
   display: flex;
   justify-content: space-between;
+  gap: 8px;
 }
 .usage small {
   font-size: inherit;

@@ -98,6 +98,8 @@ export type Session = Team & {
   title: string
   mode: string
   pinned?: boolean
+  // Holds one file added on the Files page. It is not a chat and is never listed as one (ADR-0030).
+  library?: boolean
   initialDefaults?: SessionDefaults
   updated: number
   input: string
@@ -147,7 +149,12 @@ export type Settings = Preferences & {
   accounts: Account[]
   name: string
 }
-export type Workspace = Settings & { sessions: Session[]; active: string; user: string }
+export type Workspace = Settings & {
+  sessions: Session[]
+  files: Session[]
+  active: string
+  user: string
+}
 export type Generation = 'reply' | 'synthesis'
 // Sent by the server when an included model searches (ADR 0010).
 export type SearchEvent = { search: string } | { sources: Source[] }

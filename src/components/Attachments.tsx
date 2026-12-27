@@ -375,7 +375,7 @@ function PreviousFiles({ store, choose }: Props & { choose: (s: Session, item: A
   const [query, setQuery] = useState('')
   // The file about to be deleted, until that is confirmed.
   const [asking, setAsking] = useState('')
-  const rows = savedFiles(store.db.sessions)
+  const rows = savedFiles([...store.db.sessions, ...store.db.files])
     .map((copies) => ({ s: copies[0].session, item: copies[0].item, copies }))
     .filter(({ s, item }) => (item.name + ' ' + s.title).toLowerCase().includes(query.toLowerCase()))
   return (
@@ -387,9 +387,7 @@ function PreviousFiles({ store, choose }: Props & { choose: (s: Session, item: A
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
-      {!rows.length && (
-        <p>{query ? 'No matches' : 'Photos and files from your sessions will appear here.'}</p>
-      )}
+      {!rows.length && <p>{query ? 'No matches' : 'Photos and files you add will appear here.'}</p>}
       {rows.slice(0, 80).map(({ s, item, copies }) => (
         <div className="previous-file" key={s.id + item.id}>
           {asking === item.id ? (

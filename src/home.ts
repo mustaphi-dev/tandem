@@ -27,7 +27,7 @@ export type ComposerStore = Pick<
   | 'navigate'
 > &
   Partial<Pick<Store, 'editing' | 'cancelEdit' | 'deleteFile'>> & {
-    db: Pick<Workspace, 'accounts' | 'sessions'> & { user?: string }
+    db: Pick<Workspace, 'accounts' | 'sessions' | 'files'> & { user?: string }
     signedOut?: boolean
   }
 
@@ -74,6 +74,7 @@ export class HomeDraft implements ComposerStore {
     return {
       accounts: db?.accounts ?? [builtin],
       sessions: [this.session, ...(db?.sessions ?? [])],
+      files: db?.files ?? [],
     }
   }
   get pool(): Store['pool'] {

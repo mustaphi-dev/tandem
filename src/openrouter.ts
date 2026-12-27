@@ -60,6 +60,18 @@ export async function refreshAccount(accountId: string, signal?: AbortSignal) {
   if (!models.length) throw Error('No text models available on this account.')
   catalogues.set(accountId, models)
 }
+/** What is left on a connected account's key, in words, such as "$7.40". Empty when there is no limit. */
+export async function keyLimit(id: string) {
+  const { limit, limitRemaining, expiresAt } = await (
+    await request('accounts/' + encodeURIComponent(id) + '/limits')
+  ).json()
+  const money = (n: number) => '$' + Math.max(0, n).toFixed(2)
+  return {
+    left: limit === null ? '' : money(limitRemaining),
+    limit: limit === null ? '' : money(limit),
+    expiresAt: expiresAt as string | null | undefined,
+  }
+}
 export async function disconnect(id: string) {
   await request('accounts/' + encodeURIComponent(id), undefined, undefined, 'DELETE')
   catalogues.delete(id)
@@ -133,6 +145,32 @@ export async function* readStream(
   } finally {
     await reader.cancel().catch(() => {})
   }
+}
+/**
+ * Titles, comparisons and summaries. An included model writes them, so they are not billed to the person's
+ * own account at a large model's price. Once the allowance is used up, the model from the chat does.
+ * Any other failure returns nothing, and the caller goes without.
+ */
+export async function askQuietly(
+  prompt: string,
+  model: string,
+  agent: { accountId?: string; modelId?: string },
+  timeout: number,
+) {
+  const included = accountModels(builtin.id).some((m) => m.modelId === model)
+  const calls = included ? [{ accountId: builtin.id, model }] : []
+  if (!included || agent.accountId !== builtin.id)
+    calls.push({ accountId: agent.accountId!, model: agent.modelId! })
+  for (const call of calls)
+    try {
+      const response = await request('reply', { ...call, prompt }, AbortSignal.timeout(timeout))
+      let text = ''
+      if (response.body) for await (const piece of readStream(response.body)) text += piece
+      return text
+    } catch (e) {
+      if (!(e instanceof RequestError && e.status === 429)) return ''
+    }
+  return ''
 }
 export const supportsImages = (a: { accountId?: string; modelId?: string }) =>
   !!a.accountId && accountModels(a.accountId).some((m) => m.modelId === a.modelId && m.vision)

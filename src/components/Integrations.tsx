@@ -7,8 +7,8 @@ import {
   connect,
   connected,
   disconnect,
+  keyLimit,
   refreshAccount,
-  request,
   type Variant,
 } from '../openrouter.ts'
 import { role, roles, manualPrompt } from '../workspace.js'
@@ -26,16 +26,13 @@ function KeyLimit({ id }: { id: string }) {
   const [text, setText] = useState('')
   useEffect(() => {
     let open = true
-    request('accounts/' + encodeURIComponent(id) + '/limits')
-      .then((r) => r.json())
-      .then(({ limit, limitRemaining, expiresAt }) => {
-        const money = (n: number) => '$' + Math.max(0, n).toFixed(2)
+    keyLimit(id)
+      .then(({ left, limit, expiresAt }) => {
         const ends =
           expiresAt &&
           'expires ' +
             new Date(expiresAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
-        const spend =
-          limit === null ? 'No spending limit' : money(limitRemaining) + ' of ' + money(limit) + ' left'
+        const spend = limit ? left + ' of ' + limit + ' left' : 'No spending limit'
         if (open) setText([spend, ends].filter(Boolean).join(' · '))
       })
       .catch(() => {})
@@ -532,6 +529,10 @@ export function Integrations({ store }: { store: Store }) {
                   Use Claude, Gemini, Grok and more with your own OpenRouter account. Your prompts go to
                   OpenRouter and the model’s provider, and OpenRouter bills you. We suggest a $10 limit,
                   which you can change there before you approve.
+                </p>
+                <p className="account-hint">
+                  Titles, comparisons and summaries of these chats use your included tokens while you
+                  have some left, so those parts also go to Tandem’s included models.
                 </p>
               </>
             )}

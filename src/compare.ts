@@ -1,5 +1,5 @@
-import { builtin, type Agent, type Comparison, type Turn } from '../core/types.ts'
-import { accountModels, readStream, request } from './openrouter.ts'
+import { type Agent, type Comparison, type Turn } from '../core/types.ts'
+import { askQuietly } from './openrouter.ts'
 
 const most = 3 // points of each kind
 // Greetings and one-line answers have nothing to compare, so they cost no model call.
@@ -82,23 +82,8 @@ export function parseComparison(text: string, names: string[]): Comparison | und
 
 // Of the included models tried on the same answers (ADR 0021), this one compared them best.
 const comparer = 'deepseek/deepseek-v3.2'
-// One call, no retry. Any failure returns nothing, and the caller goes without.
-export async function ask(prompt: string, { accountId, modelId }: Agent, timeout: number) {
-  const included =
-    accountId === builtin.id && accountModels(accountId).some((m) => m.modelId === comparer)
-  try {
-    const response = await request(
-      'reply',
-      { accountId, model: included ? comparer : modelId, prompt },
-      AbortSignal.timeout(timeout),
-    )
-    let text = ''
-    if (response.body) for await (const piece of readStream(response.body)) text += piece
-    return text
-  } catch {
-    return ''
-  }
-}
+export const ask = (prompt: string, agent: Agent, timeout: number) =>
+  askQuietly(prompt, comparer, agent, timeout)
 export const compareReplies = async (asked: string, replies: Turn[], agent: Agent) =>
   parseComparison(
     await ask(comparePrompt(asked, replies), agent, 30000),

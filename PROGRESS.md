@@ -1012,3 +1012,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 10:19 UTC | builder | issue #162 | done
+- Did: files can be added on the Files page without a chat; the sidebar shows included tokens and what is left on each connected account; titles, comparisons and summaries use included models first.
+- Verified (command and result): test files run in two halves: 540 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with sample data: add, drop, refresh, attach, delete, usage line, 1280 and 375 px, dark; the older Files checks.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

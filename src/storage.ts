@@ -163,9 +163,11 @@ export async function openWorkspace() {
     hosted?: boolean
   } = await (await workspaceSnapshot()).json()
   const settings = records.find((row) => row.id === 'settings')?.metadata
-  const sessions = records
+  const owned = records
     .filter((row) => row.id !== 'settings')
     .map(({ metadata, id, messages, versions }) => ({ ...metadata, id, messages, versions }) as Session)
+  const sessions = owned.filter((s) => !s.library)
+  const files = owned.filter((s) => s.library)
   const prefs = preferences(settings)
   const extras = AbortSignal.timeout(15000)
   const joined = await Promise.allSettled(
@@ -199,6 +201,7 @@ export async function openWorkspace() {
     name: settings?.name || display,
     ...prefs,
     sessions,
+    files,
     active: '',
     user,
   }

@@ -232,14 +232,14 @@ test('a title call that does not answer in time gives no title', async (t) => {
   assert.equal(await suggestTitle(included, question, 'reply', 5), '')
 })
 
-test('a first reply from the user’s own account is titled by that account and model', async (t) => {
+test('a first reply from the user’s own account is titled by an included model, not billed to them', async (t) => {
   const { store, titles } = await workspace(t)
   const { round } = firstMessage(store, own)
   await round
   await settle()
   assert.deepEqual(
     titles().map(({ accountId, model }) => ({ accountId, model })),
-    [{ accountId: 'mine', model: 'google/gemini-pro' }],
+    [{ accountId: 'tandem', model: 'amazon/nova-2-lite' }],
   )
 })
 

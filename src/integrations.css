@@ -433,8 +433,8 @@
 .accounts .hub-error {
   color: var(--danger);
 }
-/* At the bottom here, where it covers neither the tabs nor the search. */
-body:has(#integrations) #toast {
+/* At the bottom here, where it covers neither the buttons nor the search. */
+body:has(#integrations, #files) #toast {
   top: auto;
   bottom: 24px;
 }
