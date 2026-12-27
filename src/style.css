@@ -918,6 +918,28 @@ button.note {
     height: 44px;
   }
 }
+.unasked {
+  display: grid;
+  text-align: right;
+  gap: 4px;
+  justify-items: end;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.unasked button {
+  min-height: 24px;
+  margin-left: 6px;
+  color: var(--link);
+}
+.unasked button:hover {
+  text-decoration: underline;
+}
+@media (pointer: coarse) {
+  .unasked button {
+    min-height: 44px;
+  }
+}
 .hub-error {
   color: var(--danger);
   font-size: var(--text-ui);

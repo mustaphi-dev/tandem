@@ -21,6 +21,10 @@ export type Runner = {
   solo?: boolean
   person?: string
 }
+// A model's last line when it is asked for the synthesis. It is a signal to Tandem, not part of the reply.
+const offer = /(?:^|\s)[*_]*Synthesis[*_]*\s*:[*_\s]*write[*_.]*\s*(?=\n|$)/i
+const offering = /(?:^|\s)[*_]*Synthesis[*_]*\s*:[*_\s]*(?:w(?:r(?:it?)?)?)?$/i
+const visible = (text: string) => text.replace(offer, '').replace(offering, '')
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : 'The model did not reply.'
 export function recipients(session: Session, text: string) {
@@ -38,6 +42,8 @@ export function recipients(session: Session, text: string) {
 export async function runRound(session: Session, agents: Agent[], options: Runner) {
   const { signal, onStep } = options
   const context = structuredClone(session)
+  // Named by the person but not asked, so a reply that repeats the name does not call them either.
+  const quiet = context.messages.findLast((m) => m.author === 'You')?.mentioned || []
   async function step(agent: Agent, index: number, addressedBy?: Turn) {
     if (signal.aborted) return
     const view = { ...context, messages: context.messages.slice() }
@@ -99,7 +105,7 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
                 for (const item of event.sources)
                   if (!sources.some((known) => known.url === item.url)) sources.push(item)
               }
-              onStep?.({ agent, index, text, searching, sources })
+              onStep?.({ agent, index, text: visible(text), searching, sources })
             },
           })
         : options.simulate!(view, agent, signal)
@@ -107,9 +113,13 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
         if (signal.aborted) return
         text += delta
         searching = undefined
-        onStep?.({ agent, index, text, sources })
+        onStep?.({ agent, index, text: visible(text), sources })
       }
       if (signal.aborted) return
+      if (offer.test(text)) {
+        turn.synthesis = true
+        text = text.replace(offer, '').trim() || 'I’ll write the synthesis now.'
+      }
       const match = /\n+\s*(?:\*\*)?Takeaway\s*:(?:\*\*)?\s*(.*)\s*$/i.exec(text)
       turn.text = (match ? text.slice(0, match.index) : text).trim()
       if (!turn.text) throw new Error('No text returned.')
@@ -140,7 +150,7 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
     if (!turn?.text || turn.error || options.solo) continue
     const spoken = [turn.text, turn.takeaway].filter(Boolean).join('\n')
     for (const name of mentionedModels(context, spoken)) {
-      if (called.has(name)) continue
+      if (called.has(name) || quiet.includes(name)) continue
       const extra = member(context, name)
       if (!extra) continue
       called.add(name)
@@ -156,6 +166,7 @@ export async function synthesize(
   stream: Stream,
   signal: AbortSignal,
   onText?: (text: string) => void,
+  wanted?: string,
 ): Promise<Version> {
   const previous = session.versions.at(-1)
   const base = {
@@ -168,7 +179,7 @@ export async function synthesize(
   for await (const chunk of stream({
     kind: 'synthesis',
     agent,
-    prompt: buildPrompt(session, agent, 'synthesis'),
+    prompt: buildPrompt(session, agent, 'synthesis', '', wanted),
     signal,
   })) {
     signal.throwIfAborted()

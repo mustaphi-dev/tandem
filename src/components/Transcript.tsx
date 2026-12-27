@@ -15,7 +15,7 @@ import {
 import { Markdown } from './Markdown.ts'
 export { Markdown } from './Markdown.ts'
 import { ArrowDown, CornerDownRight, Maximize2, Minimize2, Plug, RotateCcw } from 'lucide-react'
-import type { Agent, Source, Turn } from '../../core/types.ts'
+import type { Agent, Session, Source, Turn } from '../../core/types.ts'
 import { tokensSpent } from '../../core/types.ts'
 import type { Store } from '../store.ts'
 import { AIBadge } from './AIBadge'
@@ -52,6 +52,15 @@ function Sources({ sources }: { sources: Source[] }) {
     </ul>
   )
 }
+// Everyone a reply could name: the models here now, and those that wrote earlier.
+const modelNames = ({ team, messages }: Session) =>
+  [
+    'all',
+    ...new Set([
+      ...team.flatMap((a) => [a.handle, a.family]),
+      ...messages.filter((m) => m.author !== 'You').map((m) => m.author),
+    ]),
+  ].join(' ')
 function speaker(turn: Turn, store: Store) {
   const guest = turn.author === 'You' && !!turn.byId && turn.byId !== store.db.user
   return guest ? turn.by || 'Guest' : turn.author
@@ -65,6 +74,7 @@ const Message = memo(function Message({
   replies,
   last,
   again,
+  unasked,
   onJump,
 }: {
   turn: Turn
@@ -76,6 +86,8 @@ const Message = memo(function Message({
   last: boolean
   // This reply can be tried again, or this message edited.
   again: boolean
+  // Models this message names that were not asked and have not replied, joined with spaces.
+  unasked: string
   onJump: (id: string) => void
 }) {
   const mine = m.author === 'You'
@@ -134,7 +146,7 @@ const Message = memo(function Message({
         <AttachmentList items={m.attachments} session={store.session} />
         {m.text && (
           <div className="prose">
-            <Markdown text={shapeReply(m.text)} />
+            <Markdown text={shapeReply(m.text)} names={mine ? undefined : modelNames(store.session)} />
           </div>
         )}
         {!mine && <Sources sources={roundSources(store, m)} />}
@@ -154,6 +166,18 @@ const Message = memo(function Message({
             <RotateCcw size={15} />
             Try again
           </button>
+        )}
+        {unasked && (
+          <p className="unasked">
+            {unasked.split(' ').map((name) => (
+              <span key={name}>
+                {name} was mentioned, not asked.
+                <button type="button" onClick={() => store.askToo(m, name)}>
+                  Ask {name}
+                </button>
+              </span>
+            ))}
+          </p>
         )}
         <div className="msg-foot">
           <MessageMenu store={store} turn={m} again={again} />
@@ -248,7 +272,13 @@ function LiveReply({
           </span>
         </div>
         <div className="prose" aria-live="off">
-          {done && <Markdown text={shapeReply(done)} session={store.session} />}
+          {done && (
+            <Markdown
+              text={shapeReply(done)}
+              session={store.session}
+              names={modelNames(store.session)}
+            />
+          )}
           <StreamTail text={tail} code={code} />
         </div>
         <Sources sources={roundSources(store, undefined, step?.sources)} />
@@ -319,6 +349,11 @@ export function Transcript({ store }: { store: Store }) {
         replies={messages.filter((item) => item.replyTo === m.id)}
         last={m === messages.at(-1)}
         again={latest.includes(m) && !guest && !m.manual}
+        unasked={
+          latest.includes(m) && !guest
+            ? (m.mentioned || []).filter((name) => !latest.some((r) => r.author === name)).join(' ')
+            : ''
+        }
         onJump={jump}
       />
     )

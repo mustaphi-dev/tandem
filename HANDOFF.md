@@ -1,7 +1,7 @@
-# Handoff: issue #177
+# Handoff: issue #179
 
-Branch: `agent/177-fast-landing`
-Last updated: 2026-12-27 14:35 UTC by builder (Claude Code)
+Branch: `agent/179-who-is-asked`
+Last updated: 2026-12-27 15:55 UTC by builder (Claude Code)
 
 ## State
 
@@ -39,6 +39,7 @@ done
 - #175 on `agent/175-landing`. The canvas plan is saved on #150, paused.
 - #175 on `agent/175-landing`. The canvas plan is saved on #150, paused.
 - #177 on `agent/177-fast-landing`. The canvas plan is saved on #150, paused.
+- #179: who is asked is read by a small model, limited by code (ADR-0035).
 
 ## Next steps, in order
 

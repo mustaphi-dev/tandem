@@ -27,6 +27,7 @@ import { canDelete, forgetFile, withoutFile, withoutPicture, type Saved } from '
 import { readCommand, snapshot, titleFrom } from './workspace.js'
 import { suggestTitle } from './title.ts'
 import { comparable, compareReplies } from './compare.ts'
+import { readMessage } from './addressed.ts'
 import { summarise, unsummarised } from './summary.ts'
 import { combineTakeaways } from './editor.ts'
 import { apply, changes, compare } from '../core/review.ts'
@@ -607,7 +608,9 @@ export class Store {
     this.confirm(view, agents, 'reply', () => {
       if (added.length)
         s.imports = { ...s.imports, ...Object.fromEntries(chats.map((c) => [c.id, { label: c.name }])) }
-      void this.begin(s, view, user, agents, added)
+      // With two or more names, the words between them say who is asked.
+      const names = !result.everyone && agents.length > 1 ? result.tags : []
+      void this.begin(s, view, user, agents, added, names)
     })
   }
   // Deletes every copy of a file. It cannot be undone.
@@ -714,7 +717,23 @@ export class Store {
     }
     this.confirm(view, [agent], 'reply', () => void this.again(s, view, asked, agent, turn))
   }
-  private again = async (s: Session, view: Session, asked: Turn, agent: Agent, old: Turn) => {
+  // Someone named in the latest message who was not asked: ask them now.
+  askToo = (asked: Turn, name: string) => {
+    const s = this.session
+    if (this.viewOnly() || this.run) return
+    const agent = member(s, name)
+    if (!agent || !isReady(agent, this.db.library))
+      return this.toast('Add ' + name + ' to this session to ask it.')
+    const turn = { ...asked, recipients: [name], mentioned: undefined }
+    const view = {
+      ...s,
+      mode: readCommand(asked.text, s.mode).mode,
+      quoteId: asked.replyTo,
+      messages: current(s.messages).map((m) => (m.id === asked.id ? turn : m)),
+    }
+    this.confirm(view, [agent], 'reply', () => void this.again(s, view, turn, agent))
+  }
+  private again = async (s: Session, view: Session, asked: Turn, agent: Agent, old?: Turn) => {
     if (this.run) return
     const run = (this.run = {
       id: s.id,
@@ -722,7 +741,7 @@ export class Store {
       steps: new Map<number, Step>(),
       agents: [agent],
       frame: 0,
-      redo: old.id,
+      redo: old?.id,
     })
     this.refresh()
     let done: Turn | undefined
@@ -743,14 +762,15 @@ export class Store {
     }
     if (!done || run.controller.signal.aborted) return
     // A failed retry never costs the person a reply they already have.
-    if (done.error && !old.error) return this.toast('Couldn’t get a new reply. ' + done.error)
+    if (done.error && old && !old.error) return this.toast('Couldn’t get a new reply. ' + done.error)
     const round = latestRound(s.messages)
-    s.messages.push({ ...done, replaces: [old.id], replyTo: old.replyTo, note: old.note })
+    s.messages.push(old ? { ...done, replaces: [old.id], replyTo: old.replyTo, note: old.note } : done)
     s.updated = Date.now()
     for (const m of round) delete s.comparisons?.[m.id]
-    if (s.picks?.[asked.id] === old.id) s.picks = { ...s.picks, [asked.id]: done.id }
+    if (old && s.picks?.[asked.id] === old.id) s.picks = { ...s.picks, [asked.id]: done.id }
     this.save(s)
     void this.compare(s, asked.request || asked.text, latestRound(s.messages).slice(1), s.team)
+    if (done.synthesis) void this.writeAsked(s, asked, [done])
   }
   private paint = (run: NonNullable<Store['run']>, event: Step) => {
     const started = !run.steps.has(event.index)
@@ -782,7 +802,14 @@ export class Store {
     )
     this.save(s)
   }
-  begin = async (s: Session, view: Session, user: Turn, agents: Agent[], added: Turn[] = []) => {
+  begin = async (
+    s: Session,
+    view: Session,
+    user: Turn,
+    agents: Agent[],
+    added: Turn[] = [],
+    names: string[] = [],
+  ) => {
     if (this.run || !agents.every((a) => isReady(a, this.db.library))) return
     const run = (this.run = {
       id: s.id,
@@ -804,7 +831,26 @@ export class Store {
     const { input = '', attachments, quoteId } = this.editing || {}
     this.editing = undefined
     Object.assign(s, { input, attachments, quoteId })
+    if (names.length > 1) {
+      // A saved message never changes, so this one is shown now and saved once it is read.
+      this.refresh()
+      const reading = await readMessage(user.text, names, agents[0])
+      const chosen = (reading?.asked || []).flatMap(
+        (name) => agents.find((a) => a.handle === name) ?? [],
+      )
+      if (reading && chosen.length) {
+        const mentioned = names.filter((name) => !reading.asked.includes(name))
+        agents = run.agents = chosen
+        Object.assign(user, {
+          recipients: chosen.map((a) => a.handle),
+          synthesis: reading.synthesis,
+          parallel: (user.parallel && chosen.length > 1) || undefined,
+          ...(mentioned.length && { mentioned }),
+        })
+      }
+    }
     this.save(s)
+    if (run.controller.signal.aborted) return
     let turns: (Turn | undefined)[] = []
     try {
       turns = await runRound(view, agents, {
@@ -838,6 +884,28 @@ export class Store {
     if (run.controller.signal.aborted) return
     void this.compare(s, user.request || user.text, turns, view.team)
     void this.summarise(s, view.team)
+    void this.writeAsked(s, user, turns)
+  }
+  // A model writes the synthesis only when the person's message asks for it, once for each message.
+  private written = new Set<string>()
+  private writeAsked = async (s: Session, asked: Turn, turns: (Turn | undefined)[]) => {
+    const replies = turns.filter((t): t is Turn => !!t && !t.error)
+    const by = replies.find((t) => t.synthesis) || (asked.synthesis ? replies.at(-1) : undefined)
+    const agent = by && member(s, by.author)
+    if (!agent || asked.synthesis === false || accessOf(s) === 'view') return
+    if (this.written.has(asked.id) || s.versions.some((v) => v.time > asked.time)) return
+    // The model's word is not enough: the message itself is read before anything is written.
+    const wanted =
+      asked.synthesis || (await readMessage(asked.text, [agent.handle], agent))?.synthesis === true
+    if (!wanted || this.run) return this.toast('Open Synthesis to have it written.')
+    if (s.workingDraft !== undefined || s.proposal)
+      return this.toast('Finish the open draft first, then press Update synthesis.')
+    this.written.add(asked.id)
+    if (s === this.session) {
+      this.contextOpen = false
+      this.right = true
+    }
+    await this.writeDraft(s, agent, asked.request || asked.text)
   }
   private summarising = new Set<string>()
   // Also runs after the round. Until it is done, models get the older messages cut short, as before.
@@ -955,7 +1023,7 @@ export class Store {
     if (this.run || s.workingDraft !== undefined || s.proposal || !isReady(a, this.db.library)) return
     this.confirm(s, [a], 'synthesis', () => void this.writeDraft(s, a))
   }
-  writeDraft = async (s: Session, a: Agent) => {
+  writeDraft = async (s: Session, a: Agent, wanted?: string) => {
     if (this.run || !isReady(a, this.db.library)) return
     const run = (this.run = {
       id: s.id,
@@ -966,10 +1034,17 @@ export class Store {
     })
     this.show(null)
     try {
-      const v = await synthesize(s, a, complete, run.controller.signal, (text) => {
-        run.draft = text
-        this.refresh()
-      })
+      const v = await synthesize(
+        s,
+        a,
+        complete,
+        run.controller.signal,
+        (text) => {
+          run.draft = text
+          this.refresh()
+        },
+        wanted,
+      )
       if (run !== this.run || accessOf(s) === 'view') return
       const previous = s.versions.at(-1)
       if (!previous || !changes(compare(previous.text, v.text))) return this.publish(s, v)

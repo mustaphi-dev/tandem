@@ -47,6 +47,10 @@ export type Turn = {
   recipients?: string[]
   // Earlier turns this one stands in for: a retried reply or an edited message (ADR-0022).
   replaces?: string[]
+  // Models the person named without asking them anything (ADR-0035).
+  mentioned?: string[]
+  // On a person's message: whether it asks for the synthesis, when that is known. On a reply: the model offers to write it.
+  synthesis?: boolean
   // Sent in Parallel to several models, so the answers show side by side.
   parallel?: boolean
   section?: number

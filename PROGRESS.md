@@ -1082,3 +1082,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 15:55 UTC | builder | issue #179 | done
+- Did: a small model reads who is asked when a message names two or more models; mentioned models stay quiet with an Ask button; models can write the synthesis when the message asks; ADR-0035.
+- Verified (command and result): test files run in two halves: 553 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Real models: reader 58/60 on unseen messages; replies replayed 72 times on three models, 68 as wanted. Chrome on built files at 1280 and 375, light and dark.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

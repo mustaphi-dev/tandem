@@ -16,7 +16,14 @@ export function crop(s: string, n: number) {
   const end = Math.floor(n * 0.25)
   return s.slice(0, n - end - 3) + ' … ' + (end ? s.slice(-end) : '')
 }
-export function buildPrompt(session: Session, agent: Agent, kind: Generation = 'reply', person = '') {
+export function buildPrompt(
+  session: Session,
+  agent: Agent,
+  kind: Generation = 'reply',
+  person = '',
+  // For a synthesis that a message asked for, that message.
+  wanted = '',
+) {
   // The name is accepted from the caller and kept out of the prompt, so a reply cannot echo it.
   void person
   const everything = current(session.messages)
@@ -39,6 +46,7 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
   }
   const turnText = (turn: Turn) => [turn.text, ...(turn.attachments || []).map(referenceText)].join('\n')
   const attached = [...(context.files || []), ...(request?.attachments || [])].map(referenceText)
+  const named = (request?.mentioned || []).filter((name) => name !== agent.handle)
   const cited = sourcesText(safeSources(request?.sources))
   // The model turn this reply answers is shown last, after the person's message: the latest model
   // that wrote @ and this handle (in its text or takeaway, as the runner reads it), or, with no
@@ -122,11 +130,11 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
     ['Previous draft', previous?.text || '', kind === 'synthesis' ? 10000 : 4800],
     // Sized with the other fields, but written last, after the transcript (indexes 9 and 10).
     [
-      'Latest message from the person' +
+      (kind === 'synthesis' ? 'What the person asked for' : 'Latest message from the person') +
         (request?.recipients?.length === 1 && request.recipients[0] === agent.handle
           ? ', addressed to you'
           : ''),
-      request?.request || request?.text || '',
+      request?.request || request?.text || wanted,
       4500,
     ],
     [
@@ -147,6 +155,20 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
     ]),
   ]
   if (cited) fields.push(['Sources', cited, 1800])
+  if (kind === 'reply')
+    fields.push([
+      'Synthesis',
+      'The synthesis is a shared document in a panel beside this chat. It is not the website Synthesia. ' +
+        (previous ? 'It exists: see Previous draft.' : 'Nothing is written in it yet.') +
+        (request?.synthesis === false
+          ? ''
+          : ' Models can write it, but not inside a reply. ' +
+            (request?.synthesis
+              ? 'The person wants it written now.'
+              : 'If the person asks what the synthesis is or what is in it, just answer: it is that document, where the useful parts of this chat are brought together. Offer to write it only when their latest message tells you to write or update the synthesis now. Then:') +
+            ' Say in one or two sentences what you will put in it, do not write the document here, and put this exact text alone on the last line: "Synthesis: write". Tandem then asks you for the document. If another model already said it is writing it, leave that line out.'),
+      1400,
+    ])
   if (summary) fields.push(['Summary of the earlier conversation', summary, 5000])
   // Reserve a minimum for recent turns. Donate unused space to oversized source fields.
   const reserve = range.length
@@ -160,7 +182,28 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
     kind === 'reply' && (attached.length || range.some(holdsFile))
       ? '\n\nAbout the files\nAbout the person, their work and what the files contain, state only what the files or the person say. Do not add results, percentages, team sizes, years of experience, tools or links that are not there. General knowledge is fine for advice.'
       : ''
-  const room = BUDGET - instruction[kind].length - 450 - facts.length - reserve
+  // What the person points at, next to the question, so a wrong or missing author is easy to notice.
+  const about = named
+    .map((name) => {
+      const said = messages.filter((m) => m.author === name && !m.error).slice(-2)
+      const each = Math.floor(8000 / named.length / 2)
+      return (
+        '\n\nAbout ' +
+        name +
+        '\nThe person named ' +
+        name +
+        ' but asked it nothing. It will not reply to this message, so do not ask it for anything. ' +
+        (said.length
+          ? 'Its latest messages:\n' + said.map((m) => crop(turnText(m), each)).join('\n\n')
+          : 'It has written nothing in this chat.')
+      )
+    })
+    .join('')
+  const check = about
+    ? '\n\nCheck who wrote it\nPeople mix up names. Before you answer, find what the person refers to. If it is in the messages above, use it. If it is not, look through the whole transcript. When someone else wrote it, do the task with it in this same reply and open with one sentence that names the real author, such as “X wrote these, not Y.” Do not ask whether to use it. When nobody in this chat wrote it, say so and ask for it: do not do the task with examples of your own. If more than one model gave something that fits, use the one the person named and mention the other in one sentence.'
+    : ''
+  const room =
+    BUDGET - instruction[kind].length - 450 - facts.length - about.length - check.length - reserve
   const want = fields.map(([, s, n]) => Math.min(n, s.length))
   const total = want.reduce((a, b) => a + b, 0)
   const sizes = want.map((n) => Math.floor(n * Math.min(1, room / (total || 1))))
@@ -186,7 +229,8 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
     [instruction[kind], ...fields.flatMap((_, i) => (i === 9 || i === 10 ? [] : block(i)))].join(
       '\n\n',
     ) + (range.length ? '\n\n' + (kind === 'synthesis' ? 'New turns' : 'Transcript') + '\n' : '')
-  const latest = facts + [...block(9), ...block(10)].map((text) => '\n\n' + text).join('')
+  const latest =
+    facts + about + check + [...block(9), ...block(10)].map((text) => '\n\n' + text).join('')
   const lines: string[] = []
   let remaining = BUDGET - header.length - latest.length
   for (let i = range.length - 1; i >= 0 && remaining > 50; i--) {
