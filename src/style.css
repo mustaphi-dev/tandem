@@ -632,6 +632,19 @@ main,
   padding: 8px 0;
   border-top: 1px solid var(--stroke);
 }
+.help {
+  position: relative;
+}
+.help i {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg);
+}
 .me {
   flex: 1;
   min-width: 0;

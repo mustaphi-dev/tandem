@@ -113,8 +113,9 @@ function Sidebar({ store }: { store: Store }) {
           <Avatar family="You" name={db.name} />
           <span className="truncate">{db.name}</span>
         </button>
-        <IconButton label="Help & shortcuts" onClick={() => store.show('help')}>
+        <IconButton label="Help & shortcuts" className="help" onClick={() => store.show('help')}>
           <CircleQuestionMark />
+          {!db.helpSeen && <i aria-hidden="true" />}
         </IconButton>
       </div>
     </aside>

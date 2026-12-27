@@ -4,8 +4,6 @@ import { ChevronDown, ChevronLeft, Menu } from 'lucide-react'
 import { modes } from '../workspace.js'
 import { connected } from '../openrouter.ts'
 import { currentUser, signOut } from '../account.ts'
-import { isReady } from '../library.js'
-import { member } from '../models.ts'
 import { textSizes, themes } from '../session.ts'
 import type { Store } from '../store.ts'
 import { builtin } from '../../core/types.ts'
@@ -199,7 +197,6 @@ function UsageChart({
 export function SettingsPage({ store }: { store: Store }) {
   const { db, preferences } = store
   const count = db.accounts.filter((a) => connected(a.id) && a.id !== builtin.id).length
-  const leads = db.library.team.filter((agent) => isReady(agent, db.library))
   const usage = useUsage(store)
   const [email, setEmail] = useState('')
   useEffect(() => {
@@ -272,32 +269,6 @@ export function SettingsPage({ store }: { store: Store }) {
         </section>
         <section>
           <h2>New sessions</h2>
-          <Row label="First to respond" hint="Speaks first. Later models follow in order.">
-            <span className="select">
-              <select
-                aria-label="First to respond"
-                value={leads.some((agent) => agent.handle === db.defaults.lead) ? db.defaults.lead : ''}
-                onChange={(e) => {
-                  const lead = e.target.value
-                  const session = store.session
-                  if (lead && member(session, lead)) {
-                    session.lead = lead
-                    store.writer.modelsChanged(session)
-                    store.save(session)
-                  }
-                  void preferences({ defaults: { ...db.defaults, lead } })
-                }}
-              >
-                <option value="">First selected model</option>
-                {leads.map((agent) => (
-                  <option key={agent.handle} value={agent.handle}>
-                    {agent.handle}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={16} />
-            </span>
-          </Row>
           <Row label="Collaboration mode" hint="Used when a message does not start with /.">
             <span className="select">
               <select

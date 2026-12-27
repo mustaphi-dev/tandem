@@ -18,18 +18,13 @@ function initials(name: string) {
 }
 
 type Published = { token: string | null; created?: number }
+type PublicLinkProps = { store: Store; page: Published | null; setPage: (page: Published) => void }
+const publicPath = (id: string) => 'sessions/' + encodeURIComponent(id) + '/public'
 /** Makes a read-only copy of the session that anyone with the link can open. */
-function PublicLink({ store }: { store: Store }) {
+function PublicLink({ store, page, setPage }: PublicLinkProps) {
   const s = store.session
-  const path = 'sessions/' + encodeURIComponent(s.id) + '/public'
-  const [page, setPage] = useState<Published | null>(null)
+  const path = publicPath(s.id)
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    void request(path)
-      .then((response) => response.json())
-      .then(setPage)
-      .catch(() => {})
-  }, [path])
   async function run(task: () => Promise<void>) {
     setBusy(true)
     try {
@@ -113,7 +108,22 @@ export function ShareMenu({ store }: { store: Store }) {
   const access = accessOf(s)
   const [open, setOpen] = useState(false)
   const [linkRole, setLinkRole] = useState<'view' | 'edit'>('view')
+  const [page, setPage] = useState<Published | null>(null)
   const panel = useRef<HTMLDivElement>(null)
+  // The button says whether the session is public, so this is read before the panel opens.
+  const saved = access === 'owner' && s.messages.length > 0
+  useEffect(() => {
+    setPage(null)
+    if (!saved) return
+    let live = true
+    void request(publicPath(s.id))
+      .then((response) => response.json())
+      .then((next) => live && setPage(next))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [s.id, saved])
   useEffect(() => {
     if (!open) return
     void store.poll()
@@ -140,13 +150,24 @@ export function ShareMenu({ store }: { store: Store }) {
           .slice(0, 3)
           .map((person) => person.name)
           .join(', ')
-      : 'Share'
+      : page?.token
+        ? 'Public'
+        : s.shared
+          ? 'Shared'
+          : 'Share'
+  // Sharing goes on until it is turned off, so the button keeps a mark for as long as it does.
+  const on =
+    !s.guest && [s.shared && 'invite link', page?.token && 'public link'].filter(Boolean).join(' and ')
+  const ShareIcon = page?.token ? Globe : Users
   return (
     <div className="share" ref={panel}>
       <button
         className="context"
         aria-expanded={open}
-        aria-label={people.length ? 'Sharing, ' + label : 'Sharing'}
+        aria-label={[people.length ? 'Sharing, ' + label : 'Sharing', on && on + ' on']
+          .filter(Boolean)
+          .join(', ')}
+        title={on ? on[0].toUpperCase() + on.slice(1) + ' on' : undefined}
         onClick={() => setOpen((value) => !value)}
       >
         {people.length ? (
@@ -159,9 +180,10 @@ export function ShareMenu({ store }: { store: Store }) {
             {people.length > 3 && <span className="share-face more">+{people.length - 3}</span>}
           </span>
         ) : (
-          <Users size={16} />
+          <ShareIcon size={16} />
         )}
         {!people.length && <span>{label}</span>}
+        {on && <i className="share-on" aria-hidden="true" />}
       </button>
       {open && (
         <div className="share-panel" role="dialog" aria-label="Sharing">
@@ -219,7 +241,7 @@ export function ShareMenu({ store }: { store: Store }) {
                   Stop sharing
                 </button>
               )}
-              <PublicLink key={s.id} store={store} />
+              <PublicLink key={s.id} store={store} page={page} setPage={setPage} />
             </>
           ) : (
             <p>{access === 'edit' ? 'You can edit.' : 'You can view.'}</p>

@@ -1047,3 +1047,17 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 12:00 UTC | builder | issue #168 | done
+- Did: a small dot on the help button until help is opened, saved with the account.
+- Verified (command and result): test files run in two halves: 544 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with sample data: shown, gone after opening, still gone after a refresh and in a second browser, light and dark.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 12:41 UTC | builder | issue #172 | done
+- Did: typing @ offers the session's models, and other saved ones only by name; the share button is marked while an invite or public link is on; Settings no longer has First to respond (ADR-0034).
+- Verified (command and result): test files run in two halves: 544 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with sample data: mentions in new and started sessions, invite and public links on and off, after a refresh, 1280 and 375 px.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
