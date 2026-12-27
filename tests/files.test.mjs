@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sql } from 'drizzle-orm'
-import { canDelete, savedFiles } from '../core/files.ts'
+import { canDelete, savedFiles, savedSyntheses } from '../core/files.ts'
 import { buildPrompt } from '../core/prompt.ts'
 import { memoryDatabase } from '../server/memory.ts'
 import { api } from '../server/api.ts'
@@ -183,4 +183,35 @@ test('models are told a file was deleted, and nothing about it', () => {
     context: { brief: '', audience: '', constraints: '', format: 'Summary' },
   }
   assert.match(buildPrompt(s, s.team[0]), /\[File deleted\]/)
+})
+
+test('the latest synthesis of each session is listed, and AI text stays marked after an edit', () => {
+  const v = (number, tag, text, x = {}) => ({ number, tag, text, at: 1, time: number, context: '', ...x })
+  const s = (title, versions, messages = []) => ({
+    id: title,
+    title,
+    versions,
+    messages,
+    context: { format: 'Summary' },
+  })
+  const reply = [{ author: 'GPT', text: 'Hi' }]
+  const list = savedSyntheses([
+    s('None', []),
+    s('Edited', [
+      v(1, 'Synthesis · @GPT', '# Old'),
+      v(2, 'Manual edit', '# Porto plan\n\nGo', { context: '{"format":"Action plan"}' }),
+    ]),
+    s('Mine', [v(1, 'Manual edit', 'No heading')], reply),
+    s('Takeaways', [v(1, 'Combined takeaways', '# T')], reply),
+    s('Brief only', [v(1, 'Combined takeaways', '# B', { at: 0 })]),
+  ])
+  assert.deepEqual(
+    list.map((d) => [d.name, d.format, d.version.number, d.ai]),
+    [
+      ['Porto plan', 'Action plan', 2, true],
+      ['Mine', 'Summary', 1, false],
+      ['T', 'Summary', 1, true],
+      ['B', 'Summary', 1, false],
+    ],
+  )
 })

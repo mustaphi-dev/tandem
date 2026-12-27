@@ -1,7 +1,7 @@
-# Handoff: issue #148
+# Handoff: issue #149
 
-Branch: `agent/148-files-page`
-Last updated: 2026-12-27 01:26 UTC by builder (Claude Code)
+Branch: `agent/149-generated-files`
+Last updated: 2026-12-27 08:28 UTC by builder (Claude Code)
 
 ## State
 
@@ -22,6 +22,7 @@ done
 - #136: `src/summary.ts` decides what to fold in and asks for it; `core/prompt.ts` sends it. Deleting a file (#147) must also remove the summary.
 - #147: `core/files.ts` lists and strips; `server/files.ts` deletes; `store.deleteFile` is ready for the Files page (#148).
 - #148: `src/components/Files.tsx`. Next is #149, syntheses in the same list.
+- #149: `savedSyntheses` in `core/files.ts`. Next is #150, a written canvas plan with no code.
 
 ## Next steps, in order
 

@@ -963,3 +963,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 08:28 UTC | builder | issue #149 | done
+- Did: the latest saved synthesis of each session on the Files page, marked AI when AI wrote any of it; opening one goes to its session.
+- Verified (command and result): test files run in two halves: 533 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1280 px and at 375 px with touch and dark mode: list, filter, open.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

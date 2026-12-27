@@ -389,6 +389,10 @@ export class Store {
     void this.poll()
     requestAnimationFrame(() => document.getElementById('input')?.focus({ preventScroll: true }))
   }
+  openSynthesis = (s: Session) => {
+    this.use(s)
+    if (!this.right || this.contextOpen) this.toggle('right')
+  }
   create = (text = '', mode?: string, { handles = [], attachments, images }: Partial<Idea> = {}) => {
     let s = this.db.sessions.find(isUntouched)
     if (!s) {

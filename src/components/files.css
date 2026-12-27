@@ -156,3 +156,14 @@
 .previous-files .previous-file .danger-text {
   color: var(--danger);
 }
+/* On a phone the types stay on one line and slide. */
+@media (max-width: 640px) {
+  .files-bar .hub-filter {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .files-bar .hub-filter button {
+    flex: none;
+  }
+}

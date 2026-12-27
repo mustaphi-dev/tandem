@@ -1,13 +1,21 @@
 import { useState } from 'react'
-import { ChevronLeft, Menu, Search, Trash2 } from 'lucide-react'
-import { canDelete, savedFiles, type Saved } from '../../core/files.ts'
+import { ChevronLeft, FileText, Menu, Search, Trash2 } from 'lucide-react'
+import { canDelete, lastUsed, savedFiles, savedSyntheses, type Saved } from '../../core/files.ts'
 import type { Store } from '../store.ts'
+import { AIBadge } from './AIBadge'
 import { FileInfo, FilePreview } from './Attachments'
 import { Button, IconButton } from './ui/button'
 import { Dialog } from './ui/dialog'
 import './files.css'
 
-const kinds = { All: '', Photos: 'image', Documents: 'file', Data: 'chart', Links: 'link' }
+const kinds = {
+  All: '',
+  Photos: 'image',
+  Documents: 'file',
+  Data: 'chart',
+  Links: 'link',
+  Syntheses: 'synthesis',
+}
 type Kind = keyof typeof kinds
 const key = (copies: Saved[]) => copies[0].session.id + copies[0].item.id
 const day = (time: number) =>
@@ -17,7 +25,7 @@ const day = (time: number) =>
     ...(new Date(time).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }),
   })
 
-/** Every file in the workspace, each listed once however often it was used. */
+/** Every file in the workspace, each listed once however often it was used, and every synthesis. */
 export function Files({ store }: { store: Store }) {
   const [search, setSearch] = useState('')
   const [kind, setKind] = useState<Kind>('All')
@@ -27,12 +35,22 @@ export function Files({ store }: { store: Store }) {
   const [removing, setRemoving] = useState<Saved[][]>()
   const [busy, setBusy] = useState(false)
   const all = savedFiles(store.db.sessions)
+  const written = savedSyntheses(store.db.sessions)
   const word = search.toLowerCase().trim()
   const found = all.filter(
     (copies) =>
       (!kinds[kind] || copies[0].item.kind === kinds[kind]) &&
       copies.some((f) => (f.item.name + ' ' + f.session.title).toLowerCase().includes(word)),
   )
+  const drafts = written.filter(
+    (d) =>
+      (!kinds[kind] || kind === 'Syntheses') &&
+      (d.name + ' ' + d.session.title).toLowerCase().includes(word),
+  )
+  const rows = [
+    ...found.map((copies) => ({ copies, at: lastUsed(copies) })),
+    ...drafts.map((draft) => ({ draft, at: draft.version.time })),
+  ].sort((a, b) => b.at - a.at)
   const mine = (copies: Saved[]) => copies.some((f) => canDelete(f, store.db.user))
   // Only what is on screen, so a filter never hides something about to be deleted.
   const chosen = found.filter((copies) => picked.includes(key(copies)) && mine(copies))
@@ -58,8 +76,8 @@ export function Files({ store }: { store: Store }) {
         <div className="hub-heading">
           <h1>Files</h1>
         </div>
-        {!all.length ? (
-          <p className="catalog-empty">Files you add to a session appear here.</p>
+        {!all.length && !written.length ? (
+          <p className="catalog-empty">Files you add and syntheses you save appear here.</p>
         ) : (
           <>
             <div className="hub-tools">
@@ -95,9 +113,31 @@ export function Files({ store }: { store: Store }) {
                 </div>
               )}
             </div>
-            {!found.length && <p className="catalog-empty">No matching files</p>}
+            {!rows.length && <p className="catalog-empty">No matching files</p>}
             <ul className={'files' + (chosen.length ? ' picking' : '')}>
-              {found.slice(0, limit).map((copies) => {
+              {rows.slice(0, limit).map((row) => {
+                if ('draft' in row) {
+                  const { session, version, name, format, ai } = row.draft
+                  return (
+                    <li key={session.id}>
+                      <span />
+                      <button className="file-row" onClick={() => store.openSynthesis(session)}>
+                        <span className="item-symbol">
+                          <FileText />
+                        </span>
+                        <span className="file-info">
+                          <span className="truncate">{name}</span>
+                          <small>
+                            {format} {ai && <AIBadge />}
+                          </small>
+                        </span>
+                        <span className="truncate from">{session.title !== name && session.title}</span>
+                        <time>{version.time ? day(version.time) : ''}</time>
+                      </button>
+                    </li>
+                  )
+                }
+                const { copies } = row
                 const { session, item, time } = copies[0]
                 const id = key(copies)
                 return (
@@ -128,7 +168,7 @@ export function Files({ store }: { store: Store }) {
                 )
               })}
             </ul>
-            {found.length > limit && (
+            {rows.length > limit && (
               <Button variant="outline" onClick={() => setLimit(limit + 100)}>
                 Show more
               </Button>

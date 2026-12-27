@@ -1,4 +1,4 @@
-import type { Attachment, Session, Turn } from './types.ts'
+import type { Attachment, Session, Turn, Version } from './types.ts'
 
 export type Saved = { session: Session; item: Attachment; time?: number; by?: string }
 /** Everything uploaded to these sessions, the newest first. A copy counts as the file it came from. */
@@ -20,8 +20,36 @@ export function savedFiles(sessions: Session[]) {
       if (!session.attachments?.some((a) => a.id === id))
         add({ kind: 'image', id, name: session.title + ' · Image' })
   }
-  const latest = (copies: Saved[]) => Math.max(...copies.map((f) => f.time ?? f.session.updated))
-  return [...files.values()].sort((a, b) => latest(b) - latest(a))
+  return [...files.values()].sort((a, b) => lastUsed(b) - lastUsed(a))
+}
+export const lastUsed = (copies: Saved[]) => Math.max(...copies.map((f) => f.time ?? f.session.updated))
+
+export type Synthesis = { session: Session; version: Version; name: string; format: string; ai: boolean }
+/** The latest saved synthesis of each session. */
+export function savedSyntheses(sessions: Session[]): Synthesis[] {
+  return sessions.flatMap((session) => {
+    const version = session.versions.at(-1)
+    if (!version) return []
+    let format = session.context.format
+    try {
+      format = JSON.parse(version.context).format || format
+    } catch {
+      // Old versions may have no readable context.
+    }
+    return {
+      session,
+      version,
+      format,
+      name: /^#\s+(.+)$/m.exec(version.text)?.[1].trim() || session.title,
+      // Editing AI text by hand leaves it partly AI, so every version counts.
+      ai: session.versions.some(
+        (v) =>
+          v.tag?.startsWith('Synthesis') ||
+          (v.tag === 'Combined takeaways' &&
+            session.messages.slice(0, v.at).some((m) => m.author !== 'You')),
+      ),
+    }
+  })
 }
 /** The owner of a session can delete any file in it. Anyone else, only the files they sent. */
 export const canDelete = (file: Saved, user: string) => !file.session.guest || file.by === user
