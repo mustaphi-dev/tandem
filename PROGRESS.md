@@ -1054,3 +1054,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 12:28 UTC | builder | issue #170 | done
+- Did: Settings → First to respond lists every model of every connected account, with search; choosing one saves it to My models.
+- Verified (command and result): test files run in two halves: 545 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with sample data and a stand-in OpenRouter: search, keyboard, saved after refresh, answers first in a new session, 1280 and 375 px; the Shared context role popup, which now shares its keys.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

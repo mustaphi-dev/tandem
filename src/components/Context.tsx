@@ -9,6 +9,7 @@ import { imageSource } from '../../core/images.ts'
 import { readFile } from '../documents.ts'
 import { useAnchor } from './Attachments'
 import { Avatar } from './Avatar'
+import { moveInList } from './LeadPicker'
 import { Button, IconButton } from './ui/button'
 import './attachments.css'
 import './context.css'
@@ -104,25 +105,7 @@ function RolePicker({ current, choose }: { current: string; choose: (next?: Role
     <div
       ref={list}
       className="team-picker"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.preventDefault()
-          e.stopPropagation()
-          return choose()
-        }
-        const stops = Array.from(
-          list.current!.querySelectorAll<HTMLElement>('input, .pick-row > button'),
-        )
-        const at = stops.indexOf(e.target as HTMLElement)
-        if (e.key === 'Enter' && !at && typed) {
-          e.preventDefault()
-          stops[1]?.click()
-        }
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-          e.preventDefault()
-          stops[Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1))]?.focus()
-        }
-      }}
+      onKeyDown={(e) => moveInList(e, list, !!typed, () => choose())}
     >
       <label className="pick-filter">
         <Search className="icon" size={16} />

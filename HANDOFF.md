@@ -1,7 +1,7 @@
-# Handoff: issue #168
+# Handoff: issue #170
 
-Branch: `agent/168-help-dot`
-Last updated: 2026-12-27 12:00 UTC by builder (Claude Code)
+Branch: `agent/170-first-to-respond`
+Last updated: 2026-12-27 12:28 UTC by builder (Claude Code)
 
 ## State
 
@@ -35,6 +35,7 @@ done
 - #162 on `agent/162-files-and-usage` (PR #163), stacked on PR #161. New migration 20261227200000_account_usage. Next: canvas plan #150.
 - #166 on `agent/166-one-time-tokens`, stacked on PR #163. The canvas plan is with the owner.
 - #168 on `agent/168-help-dot`, stacked on PR #167. The canvas plan is with the owner.
+- #170 on `agent/170-first-to-respond`, stacked on PR #169. The canvas plan is saved on #150, paused.
 
 ## Next steps, in order
 

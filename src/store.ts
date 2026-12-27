@@ -490,6 +490,17 @@ export class Store {
     this.settings()
     this.choose([...memberNames(this.session), handle])
   }
+  /** Who answers first in new sessions. A model that is not in My models is saved there. */
+  leadWith = (model: string | ConnectedModel) => {
+    const lead = typeof model === 'string' ? model : keepModel(this.db.library, this.session, model)
+    const s = this.session
+    if (lead && member(s, lead) && accessOf(s) !== 'view') {
+      s.lead = lead
+      this.writer.modelsChanged(s)
+      this.save(s)
+    }
+    void this.preferences({ defaults: { ...this.db.defaults, lead } })
+  }
   configured = (handle: string, setup?: Setup) => {
     if (setup) {
       if (this.viewOnly()) return
