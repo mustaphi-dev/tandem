@@ -1,7 +1,7 @@
-# Handoff: issue #135
+# Handoff: issue #142
 
-Branch: `agent/135-pdf-and-word`
-Last updated: 2026-12-27 00:22 UTC by builder (Claude Code)
+Branch: `agent/142-shortcuts-and-guide`
+Last updated: 2026-12-27 00:37 UTC by builder (Claude Code)
 
 ## State
 
@@ -15,6 +15,7 @@ done
 - #132: Parallel rounds render as columns in `src/components/Transcript.tsx`; `picks` and `setAside()` keep the chosen answer (ADR-0023).
 - #132 cards: styles in `src/components/answers.css`; the expanded card is local state in `src/components/Transcript.tsx`.
 - #135: `readFile` in `src/documents.ts` reads PDF (`pdfjs-dist`, loaded on demand) and .docx on the device (ADR-0024).
+- #142: shortcut and guide text are in `src/shortcuts.js` and `src/panels.js`.
 
 ## Next steps, in order
 

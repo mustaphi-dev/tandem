@@ -1,16 +1,38 @@
 import { current } from '../../core/turns.ts'
 import { savedCover, coverSource } from '../../core/images.ts'
 import { useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronRight, Search } from 'lucide-react'
+import {
+  AtSign,
+  BookOpen,
+  Check,
+  ChevronRight,
+  Columns3,
+  FilePenLine,
+  MessagesSquare,
+  Paperclip,
+  Scale,
+  Search,
+  Slash,
+} from 'lucide-react'
 import { Dialog } from './ui/dialog'
 import { Button } from './ui/button'
 import { AIBadge, Markdown } from './Transcript'
 import type { Store } from '../store.ts'
 import { accessOf } from '../session.ts'
 import { modes } from '../workspace.js'
-import { helpRows } from '../panels.js'
+import { guide, shortcutGroups } from '../panels.js'
 import { BUDGET } from '../../core/prompt.ts'
 
+const guideIcons = {
+  AtSign,
+  BookOpen,
+  Columns3,
+  FilePenLine,
+  MessagesSquare,
+  Paperclip,
+  Scale,
+  Slash,
+}
 const titles = {
   mode: 'Collaboration mode',
   search: 'Search sessions',
@@ -213,35 +235,44 @@ export function Dialogs({ store }: { store: Store }) {
         )
       case 'help': {
         const key = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
-        const rows = helpRows(key)
         return (
           <div className="modal-body">
-            <div className="panel-tabs">
+            <div className="panel-tabs" role="group" aria-label="Help">
               {['Shortcuts', 'Quick guide'].map((t) => (
-                <button key={t} aria-selected={help === t} onClick={() => setHelp(t)}>
+                <button key={t} aria-pressed={help === t} onClick={() => setHelp(t)}>
                   {t}
                 </button>
               ))}
             </div>
             {help === 'Shortcuts'
-              ? rows.keys.map(([label, ...keys]) => (
-                  <div className="panel-entry keybinding" key={label}>
-                    {label}
-                    <span>
-                      {keys.map((k) => (
-                        <kbd key={k}>{k}</kbd>
-                      ))}
-                    </span>
-                  </div>
+              ? shortcutGroups(key).map(([title, rows]) => (
+                  <section className="key-group" key={title}>
+                    <h3>{title}</h3>
+                    {rows.map(([label, ...keys]) => (
+                      <div className="keybinding" key={label}>
+                        {label}
+                        <span>
+                          {keys.map((k) => (
+                            <kbd key={k}>{k}</kbd>
+                          ))}
+                        </span>
+                      </div>
+                    ))}
+                  </section>
                 ))
-              : rows.guide.map(([, title, detail]) => (
-                  <div className="panel-entry" key={title}>
-                    <span className="panel-text">
-                      <strong>{title}</strong>
-                      <span>{detail}</span>
-                    </span>
-                  </div>
-                ))}
+              : guide.map(([icon, title, detail, example]) => {
+                  const Icon = guideIcons[icon as keyof typeof guideIcons]
+                  return (
+                    <div className="guide-entry" key={title}>
+                      <Icon />
+                      <span className="panel-text">
+                        <strong>{title}</strong>
+                        <span>{detail}</span>
+                        {example && <code>{example}</code>}
+                      </span>
+                    </div>
+                  )
+                })}
           </div>
         )
       }

@@ -914,3 +914,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 00:37 UTC | builder | issue #142 | done
+- Did: Cmd/Ctrl+Shift+O opens a new session; shortcuts are grouped by where they work; the quick guide is written around what people want to do.
+- Verified (command and result): test files run in two halves: 513 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed: the shortcut from the message box, Integrations and search; help window at 1280 px and 375 px (dark).
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

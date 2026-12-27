@@ -1521,6 +1521,43 @@ dialog form {
   font-size: var(--text-sm);
   line-height: 1.5;
 }
+.key-group {
+  margin-top: 20px;
+}
+.key-group h3 {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.keybinding {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 36px;
+}
+.guide-entry {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+}
+.guide-entry > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.guide-entry code {
+  justify-self: start;
+  margin-top: 4px;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  font-family: inherit;
+  font-size: var(--text-sm);
+}
 .keybinding span {
   display: flex;
   gap: 4px;

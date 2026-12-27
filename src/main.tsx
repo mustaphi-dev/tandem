@@ -20,7 +20,7 @@ import { AuthPage } from './components/AuthPage'
 import { RecoveryPage } from './components/RecoveryPage'
 import { takeIdea } from './idea.ts'
 import { mountWelcome } from './welcome.js'
-import { panelShortcut, searchShortcut } from './shortcuts.js'
+import { newSessionShortcut, panelShortcut, searchShortcut } from './shortcuts.js'
 import { splitController } from './split.js'
 import { ContextPanel } from './components/Context'
 import { Transcript } from './components/Transcript'
@@ -73,6 +73,7 @@ function Sidebar({ store }: { store: Store }) {
         <button
           className={'navitem new' + (store.starting ? ' current' : '')}
           aria-current={store.starting ? 'page' : undefined}
+          title={'New session (' + (/Mac/.test(navigator.platform) ? '⌘⇧' : 'Ctrl Shift ') + 'O)'}
           onClick={() => store.create()}
         >
           <SquarePen />
@@ -156,9 +157,10 @@ function App({ store }: { store: Store }) {
       store.expanded = false
       store.refresh()
     }
-    // Handle search before an editor or the browser can consume Command/Control + K.
+    // Handle these before an editor or the browser can consume them.
     const search = (e: KeyboardEvent) => {
-      if (!location.hash || !searchShortcut(e)) return
+      const create = newSessionShortcut(e)
+      if (!location.hash || !(create || searchShortcut(e))) return
       if (
         (store.modal && store.modal !== 'search') ||
         document.querySelector('dialog[open], [role="menu"], .attachment-flyout:popover-open')
@@ -166,7 +168,11 @@ function App({ store }: { store: Store }) {
         return
       e.preventDefault()
       e.stopPropagation()
-      if (!e.repeat) store.show(store.modal === 'search' ? null : 'search')
+      if (e.repeat) return
+      if (create) {
+        if (store.modal) store.show(null)
+        store.create()
+      } else store.show(store.modal === 'search' ? null : 'search')
     }
     const keys = (e: KeyboardEvent) => {
       if (
