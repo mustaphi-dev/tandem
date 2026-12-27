@@ -1,7 +1,7 @@
 # Handoff: issue #162
 
 Branch: `agent/162-files-and-usage`
-Last updated: 2026-12-27 10:19 UTC by builder (Claude Code)
+Last updated: 2026-12-27 10:25 UTC by builder (Claude Code)
 
 ## State
 
@@ -30,6 +30,7 @@ done
 - #8 on `agent/8-connect-openrouter`, PR #161. Next: canvas plan #150.
 - #8 on `agent/8-connect-openrouter`, PR #161. Next: canvas plan #150.
 - #162 on `agent/162-files-and-usage`, stacked on PR #161. Next: canvas plan #150.
+- #162 on `agent/162-files-and-usage` (PR #163), stacked on PR #161. Next: canvas plan #150.
 
 ## Next steps, in order
 

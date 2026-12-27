@@ -12,7 +12,7 @@ import {
   type Variant,
 } from '../openrouter.ts'
 import { role, roles, manualPrompt } from '../workspace.js'
-import { manualSession, profileStatus } from '../library.js'
+import { connectedModels, manualSession, profileStatus } from '../library.js'
 import type { Store } from '../store.ts'
 import { builtin, type Agent, type Account } from '../../core/types.ts'
 import { rate } from '../../core/prompt.ts'
@@ -67,9 +67,7 @@ export function Integrations({ store }: { store: Store }) {
   const account = (id?: string) => accounts.find((a) => a.id === id)
   // Empty shows the models of every connected account.
   const active = source && connected(source) ? source : ''
-  const choices: Model[] = online
-    .filter((a) => !active || a.id === active)
-    .flatMap((a) => accountModels(a.id).map((m) => ({ ...m, accountId: a.id })))
+  const choices: Model[] = connectedModels(online.filter((a) => !active || a.id === active))
   const found = (a: Model) =>
     [label(a), a.family, a.provider, 'modelId' in a && a.modelId].some(
       (x) => x && x.toLowerCase().includes(search.toLowerCase().trim()),

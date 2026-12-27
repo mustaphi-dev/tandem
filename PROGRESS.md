@@ -1019,3 +1019,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 10:25 UTC | builder | issue #162 | done
+- Did: the model picker lists every model of every connected account and adds one with a click; usage is one bar split by account, with the numbers in a popup.
+- Verified (command and result): test files run in two halves: 541 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with sample data: search, tick, untick, refresh, homepage, popup by mouse and keyboard, 1280 and 375 px, light and dark.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

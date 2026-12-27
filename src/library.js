@@ -9,6 +9,7 @@ import {
   namedModels,
   replaceMention,
   withoutMentions,
+  nextHandle,
 } from './models.ts'
 import { accountModels, connected } from './openrouter.ts'
 import { builtin } from '../core/types.ts'
@@ -83,6 +84,19 @@ export function isReady(agent, library) {
   if (agent.accountId === builtin.id) return profileStatus(agent) === 'ready'
   const saved = member(library, agent.handle)
   return !!saved && same(agent, saved) && profileStatus(saved) === 'ready'
+}
+
+// Every model of every connected account, included ones first. Each says which account it runs on.
+export const connectedModels = (accounts) =>
+  accounts
+    .filter((a) => connected(a.id))
+    .flatMap((a) => accountModels(a.id).map((m) => ({ ...m, accountId: a.id })))
+
+/** Saves a model to My models under a free name, with no role. Returns the name. */
+export function keepModel(library, s, { family, accountId, modelId, name, pricing }) {
+  const handle = nextHandle({ team: [...library.team, ...s.team] }, family)
+  addMember(library, { handle, family, accountId, modelId, name, pricing }, blank)
+  return handle
 }
 
 // Never turn a historic participant or catalogue entry into a selectable profile.

@@ -33,17 +33,19 @@ import { apply, changes, compare } from '../core/review.ts'
 import {
   availableModels,
   selectConfigured,
+  keepModel,
   reconcileSession,
   attachNamed,
   isReady,
   selectModels,
 } from './library.js'
-import { member, route, type Range } from './models.ts'
+import { member, route, type Range, memberNames } from './models.ts'
 import { accountModels, complete, request, RequestError, supportsImages } from './openrouter.ts'
 import { applyShared, createWriter, openWorkspace, sharedPath, type SharedData } from './storage.ts'
 import { panelState } from './shortcuts.js'
 import type { Idea } from './idea.ts'
 import { chatTurns } from './imports/chat.ts'
+export type ConnectedModel = ReturnType<typeof accountModels>[number] & { accountId: string }
 export type Setup = { agent: Agent; status: string; mention?: Range & { draft: string } }
 export type Modal = 'search' | 'history' | 'help' | 'confirm' | 'mode' | 'importInfo'
 export type Confirmation = {
@@ -476,6 +478,13 @@ export class Store {
     selectModels(this.session, this.pool, handles)
     this.writer.modelsChanged(this.session)
     this.save()
+  }
+  /** Chosen in the model picker: saved to My models and added to this session in one step. */
+  addModel = (model: ConnectedModel) => {
+    if (this.viewOnly()) return
+    const handle = keepModel(this.db.library, this.session, model)
+    this.settings()
+    this.choose([...memberNames(this.session), handle])
   }
   configured = (handle: string, setup?: Setup) => {
     if (setup) {

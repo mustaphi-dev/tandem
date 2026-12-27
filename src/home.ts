@@ -1,7 +1,7 @@
 import { builtin, type Agent, type Session, type Workspace } from '../core/types.ts'
 import type { Setup, Store } from './store.ts'
 import { newSession, preferences } from './session.ts'
-import { availableModels, starterTeam } from './library.js'
+import { availableModels, keepModel, starterTeam } from './library.js'
 import { member, memberNames, namedModels } from './models.ts'
 import { readCommand } from './workspace.js'
 import type { Idea } from './idea.ts'
@@ -22,6 +22,7 @@ export type ComposerStore = Pick<
   | 'toast'
   | 'input'
   | 'choose'
+  | 'addModel'
   | 'send'
   | 'stop'
   | 'navigate'
@@ -113,6 +114,13 @@ export class HomeDraft implements ComposerStore {
   choose = (handles: string[]) => {
     this.pick(handles)
     this.refresh()
+  }
+  addModel: Store['addModel'] = (model) => {
+    const { store } = this.options
+    if (!store) return
+    const handle = keepModel(store.db.library, this.session, model)
+    store.settings()
+    this.choose([...memberNames(this.session), handle])
   }
   input = (text: string, caret?: number) => {
     this.session.input = text

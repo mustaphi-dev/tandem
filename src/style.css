@@ -511,7 +511,21 @@ main,
   display: none;
 }
 .usage {
+  position: relative;
   flex: none;
+  margin-bottom: 6px;
+  /* One colour per account, in order. */
+  --part: var(--accent);
+}
+.usage-parts > :nth-child(2),
+.usage-pop button:nth-child(2) {
+  --part: var(--live);
+}
+.usage-parts > :nth-child(n + 3),
+.usage-pop button:nth-child(n + 3) {
+  --part: var(--warn-text);
+}
+.usage-bar {
   display: block;
   width: 100%;
   height: auto;
@@ -521,25 +535,73 @@ main,
   font-weight: 400;
   color: var(--muted);
 }
-.usages {
-  flex: none;
-  margin-bottom: 6px;
-}
-.usage > span {
+.usage-bar > span {
   display: flex;
   justify-content: space-between;
   gap: 8px;
 }
-.usage small {
+.usage-bar small {
   font-size: inherit;
   font-variant-numeric: tabular-nums;
 }
-.usage progress {
-  margin: 7px 0 0;
-  height: 4px;
-}
-.usage.spent span {
+.usage-bar.spent > span {
   color: var(--warn-text);
+}
+.usage-bar > .usage-parts {
+  gap: 3px;
+  margin-top: 7px;
+}
+.usage-parts > i {
+  flex: 1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--active);
+}
+.usage-parts > i > i {
+  display: block;
+  height: 100%;
+  background: var(--part);
+}
+/* The padding joins it to the bar, so the pointer can move across. */
+.usage-pop {
+  position: absolute;
+  z-index: 5;
+  inset: auto 0 100%;
+  padding-bottom: 4px;
+}
+.usage-pop > div {
+  padding: 6px;
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  box-shadow: var(--shadow-menu);
+}
+.usage-pop button {
+  display: grid;
+  grid-template-columns: 8px 1fr auto;
+  gap: 2px 8px;
+  align-items: center;
+  width: 100%;
+  height: auto;
+  padding: 8px;
+  text-align: left;
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+.usage-pop i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--part);
+}
+.usage-pop b {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.usage-pop small {
+  grid-column: 2 / -1;
+  color: var(--muted);
+  font-size: var(--text-xs);
 }
 .bottomnav {
   display: flex;

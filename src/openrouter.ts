@@ -60,13 +60,16 @@ export async function refreshAccount(accountId: string, signal?: AbortSignal) {
   if (!models.length) throw Error('No text models available on this account.')
   catalogues.set(accountId, models)
 }
-/** What is left on a connected account's key, in words, such as "$7.40". Empty when there is no limit. */
+/** What a connected account's key has spent and has left, in words, such as "$7.40". `left` and `limit` are empty when there is no limit. */
 export async function keyLimit(id: string) {
-  const { limit, limitRemaining, expiresAt } = await (
+  const { limit, limitRemaining, usage, expiresAt } = await (
     await request('accounts/' + encodeURIComponent(id) + '/limits')
   ).json()
   const money = (n: number) => '$' + Math.max(0, n).toFixed(2)
   return {
+    // Counted from the limit when there is one, because a limit can start again each month.
+    spent: money(limit === null ? usage : limit - limitRemaining),
+    share: limit ? Math.min(1, Math.max(0, 1 - limitRemaining / limit)) : limit === 0 ? 1 : 0,
     left: limit === null ? '' : money(limitRemaining),
     limit: limit === null ? '' : money(limit),
     expiresAt: expiresAt as string | null | undefined,

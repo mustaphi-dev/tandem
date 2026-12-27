@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { builtin } from '../../core/types.ts'
 import { connected, keyLimit, request } from '../openrouter.ts'
 import type { Store } from '../store.ts'
@@ -12,11 +12,19 @@ function resetTime() {
   return midnight.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 }
 
-/** Today's included tokens and what is left on each connected account, read again after each run and when the tab is shown again. */
+type Limit = Awaited<ReturnType<typeof keyLimit>>
+
+/**
+ * One bar with a part for each account, because tokens and dollars cannot be added up. Each part fills
+ * as its own limit is used. The numbers show on hover, focus or tap.
+ * Read again after each run and when the tab is shown again.
+ */
 export function Usage({ store }: { store: Store }) {
   const [today, setToday] = useState<{ used: number; limit: number }>()
+  const [limits, setLimits] = useState<Record<string, Limit>>({})
+  const [open, setOpen] = useState(false)
+  const id = useId()
   const running = !!store.run
-  const [left, setLeft] = useState<Record<string, string>>({})
   const own = store.db.accounts.filter((a) => a.id !== builtin.id && connected(a.id))
   const ids = own.map((a) => a.id).join(' ')
   useEffect(() => {
@@ -32,7 +40,7 @@ export function Usage({ store }: { store: Store }) {
         )
       for (const id of ids.split(' ').filter(Boolean))
         keyLimit(id).then(
-          (key) => live && setLeft((old) => ({ ...old, [id]: key.left && key.left + ' left' })),
+          (key) => live && setLimits((old) => ({ ...old, [id]: key })),
           () => {},
         )
     }
@@ -46,30 +54,73 @@ export function Usage({ store }: { store: Store }) {
   if (!today) return null
   const { used, limit } = today
   const spent = used >= limit
-  const exact = used.toLocaleString() + ' of ' + limit.toLocaleString() + ' included tokens used today'
+  const parts = [
+    {
+      id: builtin.id,
+      name: 'Included tokens',
+      share: Math.min(1, used / limit),
+      amount: short(used) + ' of ' + short(limit),
+      note: 'Resets at ' + resetTime(),
+      page: 'settings' as const,
+    },
+    ...own.map((a) => {
+      const key = limits[a.id]
+      return {
+        id: a.id,
+        name: a.name,
+        share: key?.share ?? 0,
+        amount: !key ? '' : key.limit ? key.spent + ' of ' + key.limit : key.spent,
+        note: !key ? 'Usage unavailable' : key.limit ? key.left + ' left' : 'No spending limit',
+        page: 'accounts' as const,
+      }
+    }),
+  ]
   return (
-    <div className="usages">
+    <div
+      className="usage"
+      onPointerEnter={(e) => e.pointerType === 'mouse' && setOpen(true)}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && setOpen(false)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !open) return
+        e.stopPropagation()
+        setOpen(false)
+      }}
+    >
       <button
-        className={'usage' + (spent ? ' spent' : '')}
-        title={exact + '. Resets at ' + resetTime() + '.'}
-        onClick={() => store.navigate('settings')}
+        className={'usage-bar' + (spent ? ' spent' : '')}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={(e) => {
+          // Safari does not focus a button on click, and closing on a tap elsewhere needs focus.
+          e.currentTarget.focus()
+          setOpen(true)
+        }}
       >
         <span>
-          {spent ? 'Resets at ' + resetTime() : 'Included tokens'}
-          <small>
-            {short(used)} / {short(limit)}
-          </small>
+          {spent ? 'Tokens reset at ' + resetTime() : 'Usage'}
+          {parts.length === 1 && <small>{short(used) + ' / ' + short(limit)}</small>}
         </span>
-        <progress aria-label="Included tokens used today" max={limit} value={Math.min(used, limit)} />
+        <span className="usage-parts" aria-hidden="true">
+          {parts.map((part) => (
+            <i key={part.id}>
+              <i style={{ width: part.share * 100 + '%' }} />
+            </i>
+          ))}
+        </span>
       </button>
-      {own.map((a) => (
-        <button key={a.id} className="usage" onClick={() => store.navigate('accounts')}>
-          <span>
-            <span className="truncate">{a.name}</span>
-            <small>{left[a.id] ?? ''}</small>
-          </span>
-        </button>
-      ))}
+      <div id={id} className="usage-pop" hidden={!open}>
+        <div>
+          {parts.map((part) => (
+            <button key={part.id} onClick={() => store.navigate(part.page)}>
+              <i aria-hidden="true" />
+              <span className="truncate">{part.name}</span>
+              <b>{part.amount}</b>
+              <small>{part.note}</small>
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }
