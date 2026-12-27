@@ -339,7 +339,9 @@ api.post('/oauth/start', async (c) => {
   const id = identifier.safeParse((await c.req.json()).id)
   if (!id.success || id.data === builtin || !c.env.secret)
     return c.json({ error: 'Sign-in unavailable.' }, 503)
-  return c.json({ url: await start(c.env.db, c.env.owner, id.data, new URL(c.req.url).origin) })
+  // The public address people return to. c.req.url is Amplify's internal one (see rejectedOrigin).
+  const origin = c.req.header('origin') || new URL(c.req.url).origin
+  return c.json({ url: await start(c.env.db, c.env.owner, id.data, origin) })
 })
 api.get('/oauth/callback', async (c) => {
   const { code, state } = c.req.query()
@@ -457,7 +459,8 @@ for (const kind of ['reply', 'synthesis', 'models']) {
             ? undefined
             : JSON.stringify({
                 model: input.model,
-                max_tokens: kind === 'reply' ? 1500 : 4000,
+                // Room for models that think before they answer. The person's own key limit caps the cost.
+                max_tokens: kind === 'reply' ? 8000 : 16000,
                 stream: true,
                 messages: [
                   {

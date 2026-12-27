@@ -69,7 +69,8 @@ async function setup(t, status = 200) {
   async function authorize(id) {
     const res = await post('oauth/start', { id })
     const { searchParams } = new URL((await res.json()).url)
-    assert.equal(searchParams.get('limit'), '1')
+    assert.equal(searchParams.get('limit'), '10')
+    assert.equal(searchParams.get('expiration'), 'never')
     const callback = await api.request(
       '/api/oauth/callback?code=' + id + '&state=' + searchParams.get('state'),
       {},
@@ -115,7 +116,7 @@ test('each model call uses its own account and the server refuses an oversized p
   assert.ok(calls.every((x) => x.body.stream && x.body.messages[0].content === 'hello'))
   assert.deepEqual(
     calls.map((x) => x.body.max_tokens),
-    [1500, 4000],
+    [8000, 16000],
   )
   assert.equal(
     (await post('reply', { accountId: 'work', model: 'google/gemini-test', prompt: 'x'.repeat(BUDGET + 1) }))

@@ -1,0 +1,34 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { accountName } from '../src/openrouter.ts'
+import { api } from '../server/api.ts'
+import { memoryDatabase } from '../server/memory.ts'
+
+test('new OpenRouter accounts get a unique default name', () => {
+  const named = (...names) => names.map((name) => ({ name }))
+  assert.equal(accountName(named('Tandem')), 'OpenRouter')
+  assert.equal(accountName(named('Tandem', 'OpenRouter')), 'OpenRouter 2')
+  assert.equal(accountName(named('openrouter', 'OPENROUTER 2')), 'OpenRouter 3')
+  assert.equal(accountName(named('OpenRouter 2')), 'OpenRouter')
+})
+
+test('sign-in returns to the public address, not the internal one the server is called on', async () => {
+  const env = { db: await memoryDatabase(), owner: 'ada', display: 'Ada', secret: 'x' }
+  const start = (headers) =>
+    api.request(
+      'http://internal.local:3000/api/oauth/start',
+      {
+        method: 'POST',
+        headers: { 'X-Tandem': '1', 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify({ id: 'work' }),
+      },
+      env,
+    )
+  const res = await start({ Origin: 'https://tandem.example', 'Sec-Fetch-Site': 'same-origin' })
+  const url = new URL((await res.json()).url)
+  assert.equal(url.searchParams.get('callback_url'), 'https://tandem.example/api/oauth/callback')
+  // Another site cannot choose the address.
+  const other = { Origin: 'https://evil.example' }
+  assert.equal((await start({ ...other, 'Sec-Fetch-Site': 'cross-site' })).status, 403)
+  assert.equal((await start(other)).status, 403)
+})

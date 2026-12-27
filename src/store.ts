@@ -489,21 +489,23 @@ export class Store {
   confirm = (s: Session, agents: Agent[], kind: Confirmation['kind'], action: () => void) => {
     const files = kind === 'reply' ? s.messages.at(-1)?.attachments : undefined
     let shortened = false
-    const rows = agents
-      .filter((a) => a.accountId && a.accountId !== builtin.id)
-      .map((a) => {
-        const prompt = buildPrompt(s, a, kind)
-        if (files?.some((item) => 'text' in item && !prompt.includes(item.text))) shortened = true
-        return {
-          handle: a.handle,
-          account: this.db.accounts.find((acc) => acc.id === a.accountId)?.name,
-          price: rate(
-            accountModels(a.accountId!).find((m) => m.modelId === a.modelId)?.pricing || a.pricing,
-          ),
-          size: prompt.length,
-        }
-      })
+    const own = agents.filter((a) => a.accountId && a.accountId !== builtin.id)
+    const rows = own.map((a) => {
+      const prompt = buildPrompt(s, a, kind)
+      if (files?.some((item) => 'text' in item && !prompt.includes(item.text))) shortened = true
+      return {
+        handle: a.handle,
+        account: this.db.accounts.find((acc) => acc.id === a.accountId)?.name,
+        price: rate(
+          accountModels(a.accountId!).find((m) => m.modelId === a.modelId)?.pricing || a.pricing,
+        ),
+        size: prompt.length,
+      }
+    })
     if (!rows.length) return action()
+    // Asked once for each account on this device, and again when a file does not fit.
+    const agreed = (localStorage.getItem('tandem.sends') || '').split(' ')
+    if (!shortened && own.every((a) => agreed.includes(a.accountId!))) return action()
     this.confirmation = {
       attachments: files?.map((item) => item.name),
       hasPhotos: files?.some((item) => item.kind === 'image'),
@@ -511,6 +513,10 @@ export class Store {
       kind,
       rows,
       action: () => {
+        localStorage.setItem(
+          'tandem.sends',
+          [...new Set([...agreed, ...own.map((a) => a.accountId!)])].join(' ').trim(),
+        )
         this.show(null)
         action()
       },

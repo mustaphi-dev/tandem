@@ -9,9 +9,13 @@ export type Variant = ReturnType<typeof liveModels>[number]
 const catalogues = new Map<string, Variant[]>()
 export const connected = (id: string) => catalogues.has(id)
 export const accountModels = (id: string) => catalogues.get(id) || []
-// Personal OpenRouter accounts are a development tool. Set localStorage tandem.dev=1 to show them.
-export const developer = () =>
-  !!import.meta.env?.DEV || globalThis.localStorage?.getItem('tandem.dev') === '1'
+/** "OpenRouter", then "OpenRouter 2" and so on, skipping names already in use. */
+export function accountName(accounts: { name: string }[]) {
+  const used = new Set(accounts.map((a) => a.name.toLowerCase()))
+  let name = 'OpenRouter'
+  for (let n = 2; used.has(name.toLowerCase()); n++) name = 'OpenRouter ' + n
+  return name
+}
 export class RequestError extends Error {
   status: number
   constructor(message: string, status: number) {
@@ -117,7 +121,8 @@ export async function* readStream(
         const event = JSON.parse(data)
         const search = event.tandem?.search
         if (typeof search === 'string') onEvent?.({ search })
-        if (Array.isArray(event.tandem?.sources)) onEvent?.({ sources: safeSources(event.tandem.sources) })
+        if (Array.isArray(event.tandem?.sources))
+          onEvent?.({ sources: safeSources(event.tandem.sources) })
         const choice = event.choices?.[0]
         if (event.error || choice?.error || choice?.finish_reason === 'error')
           throw Error('Model stream interrupted.')

@@ -21,7 +21,6 @@ import type { Store } from '../store.ts'
 import { accessOf } from '../session.ts'
 import { modes } from '../workspace.js'
 import { guide, shortcutGroups } from '../panels.js'
-import { BUDGET } from '../../core/prompt.ts'
 
 const guideIcons = {
   AtSign,
@@ -37,7 +36,7 @@ const titles = {
   mode: 'Collaboration mode',
   search: 'Search sessions',
   history: 'Version history',
-  confirm: 'Send to live models?',
+  confirm: 'Send to OpenRouter?',
   help: 'Help & shortcuts',
   importInfo: 'Import details',
 }
@@ -112,7 +111,9 @@ export function Dialogs({ store }: { store: Store }) {
             onKeyDown={(e) => {
               if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
               e.preventDefault()
-              const stops = [...e.currentTarget.querySelectorAll<HTMLElement>('input, .palette-list button')]
+              const stops = [
+                ...e.currentTarget.querySelectorAll<HTMLElement>('input, .palette-list button'),
+              ]
               const at = stops.indexOf(document.activeElement as HTMLElement)
               // The first result is already marked while typing, so Down moves to the second.
               const next = e.key === 'ArrowUp' ? at - 1 : at === 0 ? 2 : at + 1
@@ -144,7 +145,9 @@ export function Dialogs({ store }: { store: Store }) {
                   </small>
                 </button>
               ))}
-              {!found.length && <p role="status">{query ? 'No matching sessions' : 'No sessions yet'}</p>}
+              {!found.length && (
+                <p role="status">{query ? 'No matching sessions' : 'No sessions yet'}</p>
+              )}
             </div>
           </form>
         )
@@ -225,8 +228,8 @@ export function Dialogs({ store }: { store: Store }) {
                 </div>
               ))}
               <p>
-                OpenRouter receives the brief, relevant turns and draft. Later prompts may grow to{' '}
-                {BUDGET.toLocaleString()} characters as replies arrive.
+                OpenRouter and the model’s provider get your message, the recent chat, shared context and
+                files. Tandem asks this once for each account.
               </p>
             </>,
             c.kind === 'reply' ? 'Send message' : 'Write draft',

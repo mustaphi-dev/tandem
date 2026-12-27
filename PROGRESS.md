@@ -977,3 +977,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 09:25 UTC | builder | issue #8 | done
+- Did: anyone can connect an OpenRouter account in one click, with a $10 limit and no expiry suggested; the return address works behind Amplify; the send confirmation is asked once per account.
+- Verified (command and result): test files run in two halves: 537 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome, with a stand-in for OpenRouter: connect, fail, cancel, add Claude, two messages, limit shown, disconnect, at 1280 and 375 px.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

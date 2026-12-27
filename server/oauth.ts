@@ -13,8 +13,8 @@ export async function authorization(callback: string, verifier: string, state: s
     code_challenge_method: 'S256',
     code_challenge: urlSafe(new Uint8Array(hash)),
     state,
-    limit: '1',
-    expiration: '1-day',
+    limit: '10',
+    expiration: 'never',
     key_label: 'Tandem',
   }).toString()
   return url.href

@@ -1,18 +1,15 @@
 import { useState, useEffect, useRef } from 'react'
-import {
-  ChevronDown,
-  ChevronLeft,
-  Check,
-  Search,
-  Plug,
-  Copy,
-  X,
-  Layers,
-  ExternalLink,
-  Menu,
-} from 'lucide-react'
+import { ChevronDown, ChevronLeft, Check, Search, Plug, Copy, X, Layers, Menu } from 'lucide-react'
 import { catalogue, memberNames, nextHandle, addMember, removeMember } from '../models.ts'
-import { accountModels, connect, connected, developer, disconnect, type Variant } from '../openrouter.ts'
+import {
+  accountModels,
+  accountName,
+  connect,
+  connected,
+  disconnect,
+  request,
+  type Variant,
+} from '../openrouter.ts'
 import { role, roles, manualPrompt } from '../workspace.js'
 import { manualSession, profileStatus } from '../library.js'
 import type { Store } from '../store.ts'
@@ -22,17 +19,41 @@ import { Avatar } from './Avatar'
 import { Tools } from './Tools'
 import { Button, IconButton } from './ui/button'
 type Model = Variant | (typeof catalogue)[number]
+/** What is left on the person's key. Says nothing when OpenRouter does not answer. */
+function KeyLimit({ id }: { id: string }) {
+  const [text, setText] = useState('')
+  useEffect(() => {
+    let open = true
+    request('accounts/' + encodeURIComponent(id) + '/limits')
+      .then((r) => r.json())
+      .then(({ limit, limitRemaining, expiresAt }) => {
+        const money = (n: number) => '$' + Math.max(0, n).toFixed(2)
+        const ends =
+          expiresAt &&
+          'expires ' +
+            new Date(expiresAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+        const spend =
+          limit === null ? 'No spending limit' : money(limitRemaining) + ' of ' + money(limit) + ' left'
+        if (open) setText([spend, ends].filter(Boolean).join(' · '))
+      })
+      .catch(() => {})
+    return () => {
+      open = false
+    }
+  }, [id])
+  return <>{text && ' · ' + text}</>
+}
 const label = (m: Model) => ('name' in m ? m.name : m.family)
 export function Integrations({ store }: { store: Store }) {
   const { db, setup } = store,
     { accounts, library } = db
   const fromSettings = store.page === 'accounts'
-  const dev = developer()
   const models = store.hub === 'Models'
   const [tab, setTab] = useState(fromSettings || setup?.status === 'signin' ? 'Accounts' : 'Explore')
   const [search, setSearch] = useState(''),
     [limit, setLimit] = useState(36)
   const online = accounts.filter((a) => connected(a.id))
+  const own = accounts.filter((a) => a.id !== builtin.id)
   const [source, setSource] = useState(setup ? setup.agent.accountId || '' : online[0]?.id || '')
   const [familyFilter, setFamilyFilter] = useState('')
   const [detail, setDetail] = useState<Model | undefined>(
@@ -40,6 +61,7 @@ export function Integrations({ store }: { store: Store }) {
   )
   const [pending, setPending] = useState<AbortController>(),
     [error, setError] = useState('')
+  const [left, setLeft] = useState(false)
   const [selecting, setSelecting] = useState(!!setup)
   // Adding a model that is already in My models, under a second name.
   const [again, setAgain] = useState(false)
@@ -72,6 +94,7 @@ export function Integrations({ store }: { store: Store }) {
     setLimit(36)
     setSelecting(false)
     setError('')
+    setLeft(false)
     page.current?.scrollTo(0, 0)
   }
   function browse(id: string, family = '') {
@@ -85,17 +108,20 @@ export function Integrations({ store }: { store: Store }) {
   function chooseAccount(family: string) {
     const target = holder(family)
     if (target) browse(target.id, family)
-    else {
-      change('Accounts')
-      setFamilyFilter(family)
-    }
+    else connectNew(family)
   }
-  async function authorize(a: Account) {
+  function connectNew(family = familyFilter) {
+    change('Accounts')
+    setFamilyFilter(family)
+    void authorize({ id: crypto.randomUUID(), name: accountName(accounts) }, family)
+  }
+  async function authorize(a: Account, family = familyFilter) {
     if (pending) return
     const controller = new AbortController()
     setTab('Accounts')
     setPending(controller)
     setError('')
+    setLeft(false)
     try {
       await connect(a.id, controller.signal)
       if (!account(a.id)) accounts.push(a)
@@ -104,7 +130,7 @@ export function Integrations({ store }: { store: Store }) {
         store.configured(setup.agent.handle, setup)
         return
       }
-      browse(a.id, familyFilter)
+      browse(a.id, family)
       store.toast('Connected ' + a.name)
     } catch (e) {
       setError((e as Error).message)
@@ -252,7 +278,7 @@ export function Integrations({ store }: { store: Store }) {
       <>
         {!detail && (
           <div className="hub-filter">
-            {['Explore', 'team', ...(dev ? ['Accounts'] : [])].map((t) => (
+            {['Explore', 'team', 'Accounts'].map((t) => (
               <button key={t} disabled={!!pending} aria-pressed={t === tab} onClick={() => change(t)}>
                 {t === 'team' ? (
                   <>My models {library.team.length > 0 && <span>{memberNames(library).length}</span>}</>
@@ -337,17 +363,16 @@ export function Integrations({ store }: { store: Store }) {
             {matches(detail).map((agent) => row(agent, true))}
             {!('modelId' in detail) ? (
               <div className="model-paths">
-                {dev || holder(detail.family) ? (
-                  <Button onClick={() => chooseAccount(detail.family)}>
-                    <Plug size={16} />
-                    {holder(detail.family) ? 'Browse ' + detail.family + ' models' : 'Connect account'}
-                  </Button>
-                ) : (
+                {!holder(detail.family) && (
                   <p>
-                    {detail.family} isn’t included with Tandem. It needs your own OpenRouter account, and
-                    connecting one isn’t available yet.
+                    {detail.family} runs on your own OpenRouter account. Your prompts go to OpenRouter
+                    and the model’s provider, and OpenRouter bills you.
                   </p>
                 )}
+                <Button onClick={() => chooseAccount(detail.family)}>
+                  <Plug size={16} />
+                  {holder(detail.family) ? 'Browse ' + detail.family + ' models' : 'Connect OpenRouter'}
+                </Button>
               </div>
             ) : matches(detail).length && !selecting && !again ? (
               <Button variant="ghost" className="add-another" onClick={() => setAgain(true)}>
@@ -369,11 +394,7 @@ export function Integrations({ store }: { store: Store }) {
                       name="handle"
                       maxLength={24}
                       required
-                      defaultValue={nextHandle(
-                        library,
-                        detail.family,
-                        active === builtin.id ? '' : account(active)?.name,
-                      )}
+                      defaultValue={nextHandle(library, detail.family)}
                     />
                   </div>
                 </label>
@@ -403,50 +424,56 @@ export function Integrations({ store }: { store: Store }) {
         )}
         {tab === 'Accounts' && (
           <div className="hub-section accounts">
-            {accounts
-              .filter((a) => a.id !== builtin.id)
-              .map((a) => (
-                <div className="account-row" key={a.id}>
-                  <div className="team-text">
-                    <strong>{a.name}</strong>
-                    <small>OpenRouter · {connected(a.id) ? 'Connected' : 'Offline'}</small>
-                  </div>
-                  <Button
-                    disabled={!!pending}
-                    variant="outline"
-                    onClick={() => (connected(a.id) ? browse(a.id) : authorize(a))}
-                  >
-                    {connected(a.id) ? 'Browse' : 'Sign in'}
-                  </Button>
-                  <Button
-                    disabled={!!store.run || !!pending}
-                    variant="ghost"
-                    onClick={async () => {
-                      try {
-                        if (connected(a.id)) await disconnect(a.id)
-                        else {
-                          if (library.team.some((m) => m.accountId === a.id))
-                            return setError('Remove this account’s saved models first.')
-                          await disconnect(a.id)
-                          db.accounts = accounts.filter((m) => m !== a)
-                        }
-                        store.settings()
-                      } catch (e) {
-                        setError((e as Error).message)
-                      }
-                    }}
-                  >
-                    {connected(a.id) ? 'Disconnect' : 'Remove'}
-                  </Button>
+            {own.map((a) => (
+              <div className="account-row" key={a.id}>
+                <div className="team-text">
+                  <strong>{a.name}</strong>
+                  <small>
+                    {connected(a.id) ? 'Connected' : 'Signed out'}
+                    {connected(a.id) && <KeyLimit id={a.id} />}
+                  </small>
                 </div>
-              ))}
-            <div className="detail-title">
-              <Avatar family="OpenRouter" />
-              <div>
-                <h2>OpenRouter</h2>
-                <p>Suggested key limit $1 · Expires in 1 day by default</p>
+                <Button
+                  disabled={!!pending}
+                  variant="outline"
+                  onClick={() => (connected(a.id) ? browse(a.id) : authorize(a))}
+                >
+                  {connected(a.id) ? 'Browse' : 'Sign in'}
+                </Button>
+                <Button
+                  disabled={!!store.run || !!pending}
+                  variant="ghost"
+                  onClick={async () => {
+                    try {
+                      if (connected(a.id)) {
+                        await disconnect(a.id)
+                        setError('')
+                        setLeft(true)
+                      } else {
+                        if (library.team.some((m) => m.accountId === a.id))
+                          return setError('Remove this account’s saved models first.')
+                        await disconnect(a.id)
+                        db.accounts = accounts.filter((m) => m !== a)
+                      }
+                      store.settings()
+                    } catch (e) {
+                      setError((e as Error).message)
+                    }
+                  }}
+                >
+                  {connected(a.id) ? 'Disconnect' : 'Remove'}
+                </Button>
               </div>
-            </div>
+            ))}
+            {left && (
+              <p role="status" className="account-hint">
+                Disconnected. The key still exists on OpenRouter until you{' '}
+                <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">
+                  delete it there
+                </a>
+                .
+              </p>
+            )}
             {pending ? (
               <div className="connect-form">
                 <span role="status">Waiting for OpenRouter…</span>
@@ -455,35 +482,20 @@ export function Integrations({ store }: { store: Store }) {
                 </Button>
               </div>
             ) : (
-              <form
-                className="connect-form"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  const name = String(new FormData(e.currentTarget).get('name')).trim()
-                  if (!name || accounts.some((a) => a.name.toLowerCase() === name.toLowerCase()))
-                    return setError('Choose a unique account name.')
-                  void authorize({ id: crypto.randomUUID(), name })
-                }}
-              >
-                <label>
-                  Account name
-                  <input name="name" maxLength={32} placeholder="Personal or work" required />
-                </label>
-                <Button>Connect with OpenRouter</Button>
-              </form>
+              <>
+                <div className="connect-form">
+                  <Button variant={own.length ? 'outline' : undefined} onClick={() => connectNew()}>
+                    <Plug size={16} />
+                    {own.length ? 'Connect another account' : 'Connect OpenRouter'}
+                  </Button>
+                </div>
+                <p className="account-hint">
+                  Use Claude, Gemini, Grok and more with your own OpenRouter account. Your prompts go to
+                  OpenRouter and the model’s provider, and OpenRouter bills you. We suggest a $10 limit,
+                  which you can change there before you approve.
+                </p>
+              </>
             )}
-            <p className="account-hint">
-              Check both settings on OpenRouter. API usage is billed separately from chat subscriptions.
-              Keys are encrypted on the server.
-            </p>
-            <div className="account-links">
-              <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">
-                Manage keys <ExternalLink size={14} />
-              </a>
-              <a href="https://openrouter.ai/models" target="_blank" rel="noreferrer">
-                Model pricing <ExternalLink size={14} />
-              </a>
-            </div>
           </div>
         )}
         {error && (
