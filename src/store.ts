@@ -220,6 +220,10 @@ export class Store {
     }, 3300)
   }
   show = (modal: Modal | null) => {
+    if (modal === 'help' && !this.db.helpSeen) {
+      this.db.helpSeen = true
+      this.writer.settings(this.db)
+    }
     this.picker = null
     this.pendingMention = undefined
     this.modal = modal

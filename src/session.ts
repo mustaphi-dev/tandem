@@ -22,6 +22,7 @@ export function preferences(saved: Partial<Preferences> = {}): Preferences {
     pins: Array.isArray(saved.pins)
       ? saved.pins.filter((id) => typeof id === 'string' && id.length < 200).slice(0, 200)
       : [],
+    helpSeen: saved.helpSeen === true,
   }
 }
 

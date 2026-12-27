@@ -33,7 +33,7 @@ test('preferences persist per owner, apply to new sessions, and leave existing w
   existing.input = 'Still writing'
   writer.session(existing)
   const defaults = { format: 'Action plan', mode: 'Parallel' }
-  Object.assign(db, { name: 'Edited', defaults, timestamps: false, textSize: 'Large' })
+  Object.assign(db, { name: 'Edited', defaults, timestamps: false, textSize: 'Large', helpSeen: true })
   writer.settings(db)
   await writer.flush()
   const loaded = await openWorkspace()
@@ -45,6 +45,7 @@ test('preferences persist per owner, apply to new sessions, and leave existing w
     timestamps: false,
     textSize: 'Large',
     pins: [],
+    helpSeen: true,
     theme: 'System',
   })
   assert.deepEqual(loaded.db.sessions[0], existing)
@@ -95,6 +96,7 @@ test('old settings and malformed preferences fall back independently', () => {
       timestamps: true,
       defaults: { mode: 'Co-create', format: 'Summary', lead: '' },
       pins: [],
+      helpSeen: false,
       theme: 'System',
     },
   )

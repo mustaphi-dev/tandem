@@ -1047,3 +1047,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 12:00 UTC | builder | issue #168 | done
+- Did: a small dot on the help button until help is opened, saved with the account.
+- Verified (command and result): test files run in two halves: 544 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with sample data: shown, gone after opening, still gone after a refresh and in a second browser, light and dark.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

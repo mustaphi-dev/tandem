@@ -143,6 +143,8 @@ export type Preferences = {
   theme: 'Light' | 'Dark' | 'System'
   defaults: SessionDefaults
   pins: string[]
+  // Whether help was ever opened. Until then its button has a dot.
+  helpSeen: boolean
 }
 export type Settings = Preferences & {
   library: Team & { retired?: { agent: Agent; job: Role }[]; seeded?: boolean }
