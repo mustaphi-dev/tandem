@@ -1,0 +1,169 @@
+.files-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 8px 0;
+  font-size: var(--text-sm);
+}
+.files-bar > span {
+  margin-right: auto;
+}
+.files-bar .hub-filter {
+  margin: 0;
+}
+.files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.files > li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 36px;
+  align-items: center;
+  border-radius: var(--radius-md);
+}
+.files > li:is(:hover, :focus-within) {
+  background: var(--hover);
+}
+.files input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0 0 0 8px;
+}
+.files .file-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) minmax(0, 13rem) 5.5rem;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px;
+  text-align: left;
+}
+.files img {
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+}
+.files :is(.from, time) {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.files time {
+  text-align: right;
+}
+/* With a mouse, the tick box takes the icon's place, so the list lines up with the search box. */
+@media (hover: hover) {
+  .files {
+    margin: 0 -8px;
+  }
+  .files > li {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) 36px;
+  }
+  .files input[type="checkbox"] {
+    position: absolute;
+    left: 18px;
+    z-index: 1;
+    margin: 0;
+  }
+  .files > li > span:first-child {
+    display: none;
+  }
+  .files:not(.picking)
+    > li:not(:hover, :focus-within)
+    > :is(input, button:last-child:not(.file-row)) {
+    opacity: 0;
+  }
+  .files
+    > li:has(input):is(:hover, :focus-within, .picking > *)
+    :is(.item-symbol, img) {
+    visibility: hidden;
+  }
+}
+.file-view img {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  margin: 0 auto;
+  border-radius: var(--radius-md);
+}
+.file-view pre {
+  max-height: 55vh;
+  overflow: auto;
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.file-view ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.file-view li,
+.file-view li button {
+  max-width: 100%;
+}
+.files-confirm {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+.files-confirm .danger {
+  background: var(--danger-fill);
+  color: var(--on-accent);
+}
+.files-confirm .danger:hover {
+  background: var(--danger-fill-hover);
+}
+@media (max-width: 640px) {
+  .files .file-row {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+  }
+  .files .from {
+    display: none;
+  }
+}
+/* A row in the message box's own list. */
+.previous-files .previous-file {
+  display: flex;
+  align-items: center;
+}
+.previous-file > button:first-child {
+  flex: 1;
+}
+.previous-file > .icon-button,
+.previous-file > .drop {
+  flex: none;
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+.previous-file .ask {
+  flex: 1;
+  padding: 0 8px;
+  font-size: var(--text-sm);
+}
+.previous-file .confirm {
+  width: auto;
+  padding: 7px 12px;
+}
+.previous-files .previous-file .danger-text {
+  color: var(--danger);
+}
+/* On a phone the types stay on one line and slide. */
+@media (max-width: 640px) {
+  .files-bar .hub-filter {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .files-bar .hub-filter button {
+    flex: none;
+  }
+}

@@ -279,6 +279,7 @@ function viewOf(messages, steps = new Map()) {
     session: { messages, team: [], context: {}, roles: {}, versions: [] },
     db: { user: 'owner', name: 'Ada', timestamps: false },
     active: { steps },
+    comparing: new Set(),
     watchStream: () => () => {},
   }
 }

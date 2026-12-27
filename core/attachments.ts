@@ -109,7 +109,7 @@ export async function readAttachment(file: File, encode: (f: File) => Promise<st
     return { item, data }
   }
   if (!textTypes.split(',').some((ext) => file.name.toLowerCase().endsWith(ext)))
-    throw Error('Choose a PNG, JPEG, WebP, text, code or data file.')
+    throw Error('Choose a photo, PDF, Word (.docx), text, code or data file.')
   if (file.size > maxText * 4) throw Error('Choose a text file under 50,000 characters.')
   let text: string
   try {
@@ -138,6 +138,7 @@ export function imageInputs(s: Session, turn?: Turn) {
 }
 
 export function referenceText(item: Attachment) {
+  if (item.kind === 'deleted') return '[File deleted]'
   if (item.kind === 'image') return '[Image: ' + item.name + ']'
   if (item.kind === 'link') return '[Link reference only] ' + item.url
   return '[' + (item.kind === 'chart' ? 'Chart data' : 'File') + ': ' + item.name + ']\n' + item.text
@@ -147,6 +148,7 @@ export function referenceText(item: Attachment) {
 // code and notes literal even if they contain a Markdown fence themselves.
 export function turnMarkdown(turn: Turn) {
   const files = turn.attachments?.map((item) => {
+    if (item.kind === 'deleted') return ''
     const label = item.name.replace(/[\[\]\\\r\n]/g, ' ')
     if (item.kind === 'image') return '![' + label + '](images/' + item.id + ')'
     if (item.kind === 'link') return '<' + item.url + '>'

@@ -16,7 +16,7 @@ import {
 } from '../src/library.js'
 import { refreshAccount, disconnect } from '../src/openrouter.ts'
 import { panelShortcut, panelKeys, panelState } from '../src/shortcuts.js'
-import { helpRows } from '../src/panels.js'
+import { shortcutGroups } from '../src/panels.js'
 
 // Exercise real account and variant checks against a test-only provider catalogue.
 const accountId = 'fixture'
@@ -181,7 +181,7 @@ test('shortcuts are discoverable and work with Command or Control, including shi
     ['⌘', 'metaKey'],
     ['Ctrl', 'ctrlKey'],
   ]) {
-    const { keys } = helpRows(modifier)
+    const keys = shortcutGroups(modifier).flatMap(([, rows]) => rows)
     for (const { label, digit, panel } of panelKeys) {
       const event = { [prop]: true, shiftKey: true, code: 'Digit' + digit }
       assert.equal(panelShortcut(event), panel)

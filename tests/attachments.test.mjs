@@ -226,3 +226,13 @@ test('a paste becomes a file only when it is long, or a link to a file Tandem ca
   ])
     assert.equal(pasteKind(text), kind, text.slice(0, 60))
 })
+
+test('a full-size document fits in one prompt', () => {
+  const s = pairedSession()
+  const text = 'start ' + 'x'.repeat(49980) + ' end'
+  s.messages = [
+    { author: 'You', text: 'Summarise this', attachments: [textAttachment('report.txt', text)] },
+  ]
+  const prompt = buildPrompt(s, s.team[0])
+  assert.ok(prompt.includes(text) && prompt.length <= BUDGET)
+})

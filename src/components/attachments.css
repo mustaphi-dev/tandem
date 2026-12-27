@@ -283,3 +283,12 @@
 .cost-files {
   overflow-wrap: anywhere;
 }
+
+.file-gone {
+  align-self: center;
+  padding: 6px 10px;
+  border: 1px dashed var(--stroke-strong);
+  border-radius: var(--radius-md);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}

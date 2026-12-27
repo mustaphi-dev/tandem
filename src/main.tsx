@@ -5,6 +5,7 @@ import {
   CircleQuestionMark,
   PanelLeft,
   PanelRight,
+  FolderOpen,
   Plug,
   Search,
   SquarePen,
@@ -17,10 +18,12 @@ import { currentUser } from './account.ts'
 import { onSessionEnded, request } from './openrouter.ts'
 import { BrandMark } from './components/BrandMark'
 import { AuthPage } from './components/AuthPage'
+import { Files } from './components/Files'
+import { PublicPage } from './components/PublicPage'
 import { RecoveryPage } from './components/RecoveryPage'
 import { takeIdea } from './idea.ts'
 import { mountWelcome } from './welcome.js'
-import { panelShortcut, searchShortcut } from './shortcuts.js'
+import { newSessionShortcut, panelShortcut, searchShortcut } from './shortcuts.js'
 import { splitController } from './split.js'
 import { ContextPanel } from './components/Context'
 import { Transcript } from './components/Transcript'
@@ -73,6 +76,7 @@ function Sidebar({ store }: { store: Store }) {
         <button
           className={'navitem new' + (store.starting ? ' current' : '')}
           aria-current={store.starting ? 'page' : undefined}
+          title={'New session (' + (/Mac/.test(navigator.platform) ? '⌘⇧' : 'Ctrl Shift ') + 'O)'}
           onClick={() => store.create()}
         >
           <SquarePen />
@@ -86,6 +90,14 @@ function Sidebar({ store }: { store: Store }) {
         >
           <Plug />
           Integrations
+        </button>
+        <button
+          className={'navitem' + (store.page === 'files' ? ' current' : '')}
+          aria-current={store.page === 'files' ? 'page' : undefined}
+          onClick={() => store.navigate('files')}
+        >
+          <FolderOpen />
+          Files
         </button>
       </div>
       <SessionList store={store} />
@@ -156,9 +168,10 @@ function App({ store }: { store: Store }) {
       store.expanded = false
       store.refresh()
     }
-    // Handle search before an editor or the browser can consume Command/Control + K.
+    // Handle these before an editor or the browser can consume them.
     const search = (e: KeyboardEvent) => {
-      if (!location.hash || !searchShortcut(e)) return
+      const create = newSessionShortcut(e)
+      if (!location.hash || !(create || searchShortcut(e))) return
       if (
         (store.modal && store.modal !== 'search') ||
         document.querySelector('dialog[open], [role="menu"], .attachment-flyout:popover-open')
@@ -166,7 +179,11 @@ function App({ store }: { store: Store }) {
         return
       e.preventDefault()
       e.stopPropagation()
-      if (!e.repeat) store.show(store.modal === 'search' ? null : 'search')
+      if (e.repeat) return
+      if (create) {
+        if (store.modal) store.show(null)
+        store.create()
+      } else store.show(store.modal === 'search' ? null : 'search')
     }
     const keys = (e: KeyboardEvent) => {
       if (
@@ -222,6 +239,8 @@ function App({ store }: { store: Store }) {
       <Sidebar store={store} />
       {store.page === 'settings' ? (
         <SettingsPage store={store} />
+      ) : store.page === 'files' ? (
+        <Files store={store} />
       ) : (
         store.directory && <Integrations key={store.page} store={store} />
       )}
@@ -353,8 +372,15 @@ async function acceptInvite() {
     return (e as Error).message
   }
 }
-window.addEventListener('hashchange', () => location.hash.startsWith('#join=') && location.reload())
+window.addEventListener('hashchange', () => /^#(join|read)=/.test(location.hash) && location.reload())
 async function start() {
+  // The part after # is never sent to a server or read by search engines.
+  const page = /^#read=([\w-]{24})$/.exec(location.hash)?.[1]
+  if (page) {
+    root.render(<PublicPage token={page} />)
+    addEventListener('hashchange', () => location.reload())
+    return true
+  }
   const token = new URLSearchParams(location.search).get('token')
   let signedIn = false
   let expired = false

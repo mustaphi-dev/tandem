@@ -14,7 +14,7 @@ export function mountWelcome({ open, home, title, store }) {
   const page = document.getElementById('welcome')
   const workspace = document.getElementById('workspace')
   const landing = createRoot(page)
-  const routes = ['#workspace', '#signup', '#integrations', '#settings', '#accounts']
+  const routes = ['#workspace', '#signup', '#integrations', '#settings', '#accounts', '#files']
   /** @type {HomeDraft | undefined} */
   let draft
 

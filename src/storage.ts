@@ -1,3 +1,4 @@
+import { forgetFile, withoutFile } from '../core/files.ts'
 import { request, refreshAccount, RequestError } from './openrouter.ts'
 import {
   builtin,
@@ -65,6 +66,14 @@ export function applyShared(
   options: { pending?: boolean; keepModels?: boolean } = {},
 ) {
   s.members = data.members
+  for (const id of data.metadata.gone || [])
+    if (!s.gone?.includes(id))
+      Object.assign(s, forgetFile(s, id), { messages: s.messages.map((m) => withoutFile(m, id)) })
+  if (data.metadata.comparisons) s.comparisons = { ...data.metadata.comparisons, ...s.comparisons }
+  if (!options.pending) {
+    s.picks = data.metadata.picks
+    s.summary = data.metadata.summary
+  }
   if (s.guest && (data.role === 'view' || data.role === 'edit')) s.guest.role = data.role
   // A viewer cannot keep a draft or a version this tab invented. An editor can
   // keep an unsaved edit, but a restore belongs to the owner and never lands.
@@ -108,7 +117,10 @@ export function applyShared(
   const proposal = data.metadata.proposal
   if (proposal && typeof proposal === 'object' && typeof proposal.text === 'string') {
     const decisions = Array.isArray(data.metadata.decisions) ? data.metadata.decisions : []
-    if (s.proposal?.text !== proposal.text || JSON.stringify(s.decisions) !== JSON.stringify(decisions)) {
+    if (
+      s.proposal?.text !== proposal.text ||
+      JSON.stringify(s.decisions) !== JSON.stringify(decisions)
+    ) {
       s.proposal = proposal
       s.decisions = decisions
     }
@@ -151,9 +163,11 @@ export async function openWorkspace() {
     hosted?: boolean
   } = await (await workspaceSnapshot()).json()
   const settings = records.find((row) => row.id === 'settings')?.metadata
-  const sessions = records
+  const owned = records
     .filter((row) => row.id !== 'settings')
     .map(({ metadata, id, messages, versions }) => ({ ...metadata, id, messages, versions }) as Session)
+  const sessions = owned.filter((s) => !s.library)
+  const files = owned.filter((s) => s.library)
   const prefs = preferences(settings)
   const extras = AbortSignal.timeout(15000)
   const joined = await Promise.allSettled(
@@ -187,6 +201,7 @@ export async function openWorkspace() {
     name: settings?.name || display,
     ...prefs,
     sessions,
+    files,
     active: '',
     user,
   }
@@ -241,6 +256,9 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
         const shareModels = modelEdits.has(session)
         const draft: Record<string, unknown> = {
           context: metadata.context,
+          comparisons: metadata.comparisons,
+          picks: metadata.picks,
+          summary: metadata.summary || null,
           versions: versions
             .slice(cursor.versions)
             .filter((version) => !/^Restored\b/i.test(version.tag || '')),
@@ -353,6 +371,11 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
       enqueue('settings', { library, accounts, name, ...preferences(db) })
     },
     flush,
+    // The server changed the session itself, so the next save starts from there.
+    revised: (id: string, revision: string) => {
+      const cursor = cursors.get(id)
+      if (cursor) cursor.revision = revision
+    },
     pending: () => !!active || !!queue.size,
     modelsChanged: (s: Session) => modelEdits.add(s),
     modelsPending: (s: Session) => modelEdits.has(s),

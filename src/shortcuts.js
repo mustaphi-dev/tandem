@@ -13,6 +13,17 @@ export function searchShortcut(event) {
     event.key.toLowerCase() === 'k'
   )
 }
+// Browsers keep Command/Control + N for a new window and never send it to the page.
+export function newSessionShortcut(event) {
+  return (
+    !event.defaultPrevented &&
+    !event.isComposing &&
+    !event.altKey &&
+    event.shiftKey &&
+    (event.metaKey || event.ctrlKey) &&
+    event.key.toLowerCase() === 'o'
+  )
+}
 export function panelShortcut(event) {
   if (
     event.defaultPrevented ||

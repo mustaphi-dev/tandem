@@ -1,6 +1,6 @@
-import { builtin, type Agent } from '../core/types.ts'
-import { accountModels, readStream, request } from './openrouter.ts'
-// Included replies are titled by this small model when it is enabled.
+import type { Agent } from '../core/types.ts'
+import { askQuietly } from './openrouter.ts'
+// Titles come from this small included model when it is enabled.
 const titler = 'amazon/nova-2-lite'
 // Both parts are cut so a long first message cannot make the title call expensive.
 export const titlePrompt = (asked: string, reply: string) =>
@@ -56,25 +56,6 @@ function cleanLine(line: string) {
   title = title.replace(trailing, '').replace(edgeQuotes, '').trim()
   return /[\p{L}\p{N}]/u.test(title) ? title : ''
 }
-// The account and model that wrote the first reply, except that included replies use the small model.
-export function titleModel(agent: Agent) {
-  if (agent.accountId === builtin.id && accountModels(builtin.id).some((m) => m.modelId === titler))
-    return { accountId: builtin.id, model: titler }
-  return { accountId: agent.accountId, model: agent.modelId }
-}
-// One call, no retry. Any failure, including 401, 429 and the time limit, leaves the title unchanged.
-export async function suggestTitle(agent: Agent, asked: string, reply: string, timeout = 20000) {
-  try {
-    const response = await request(
-      'reply',
-      { ...titleModel(agent), prompt: titlePrompt(asked, reply) },
-      AbortSignal.timeout(timeout),
-    )
-    if (!response.body) return ''
-    let text = ''
-    for await (const piece of readStream(response.body)) text += piece
-    return cleanTitle(text)
-  } catch {
-    return ''
-  }
-}
+/** Any failure, including the time limit, leaves the title unchanged. */
+export const suggestTitle = async (agent: Agent, asked: string, reply: string, timeout = 20000) =>
+  cleanTitle(await askQuietly(titlePrompt(asked, reply), titler, agent, timeout))

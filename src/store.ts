@@ -1,6 +1,15 @@
+import { readFile } from './documents.ts'
 import { exportImages, portableMarkdown } from './images.ts'
 import { accessToken } from './account.ts'
-import { accessOf, isStarting, isUntouched, newSession, applyDefaults, orderedSessions } from './session.ts'
+import {
+  accessOf,
+  isStarting,
+  isUntouched,
+  newSession,
+  applyDefaults,
+  orderedSessions,
+  fileRecord,
+} from './session.ts'
 import {
   builtin,
   type Agent,
@@ -10,27 +19,33 @@ import {
   type Version,
   type Preferences,
 } from '../core/types.ts'
+import { current, latestRound } from '../core/turns.ts'
 import { runRound, synthesize, type Step } from '../core/runner.ts'
 import { buildPrompt, rate } from '../core/prompt.ts'
 import { savedCover } from '../core/images.ts'
+import { canDelete, forgetFile, withoutFile, withoutPicture, type Saved } from '../core/files.ts'
 import { readCommand, snapshot, titleFrom } from './workspace.js'
 import { suggestTitle } from './title.ts'
+import { comparable, compareReplies } from './compare.ts'
+import { summarise, unsummarised } from './summary.ts'
 import { combineTakeaways } from './editor.ts'
 import { apply, changes, compare } from '../core/review.ts'
 import {
   availableModels,
   selectConfigured,
+  keepModel,
   reconcileSession,
   attachNamed,
   isReady,
   selectModels,
 } from './library.js'
-import { member, route, type Range } from './models.ts'
+import { member, route, type Range, memberNames } from './models.ts'
 import { accountModels, complete, request, RequestError, supportsImages } from './openrouter.ts'
 import { applyShared, createWriter, openWorkspace, sharedPath, type SharedData } from './storage.ts'
 import { panelState } from './shortcuts.js'
 import type { Idea } from './idea.ts'
 import { chatTurns } from './imports/chat.ts'
+export type ConnectedModel = ReturnType<typeof accountModels>[number] & { accountId: string }
 export type Setup = { agent: Agent; status: string; mention?: Range & { draft: string } }
 export type Modal = 'search' | 'history' | 'help' | 'confirm' | 'mode' | 'importInfo'
 export type Confirmation = {
@@ -56,7 +71,10 @@ export function download(data: unknown, name: string) {
 // The token refresh that runs while the workspace is open. accessToken() returns '' once the
 // sign-in has ended (ADR-0008). A thrown error is a network fault: the next refresh retries.
 export const refreshSignIn = (ended: () => void, token = accessToken) =>
-  token().then((value) => void (value || ended()), () => {})
+  token().then(
+    (value) => void (value || ended()),
+    () => {},
+  )
 const compact = () => matchMedia('(max-width:1080px)').matches
 const mobile = () => matchMedia('(max-width:820px)').matches
 export class Store {
@@ -92,12 +110,13 @@ export class Store {
   // Which greeting an empty session shows. Random on load, then the next one each time a session opens.
   hello = Math.floor(Math.random() * 1000)
   hosted: boolean
-  page: 'workspace' | 'settings' | 'integrations' | 'accounts' = 'workspace'
+  page: 'workspace' | 'settings' | 'integrations' | 'accounts' | 'files' = 'workspace'
   get directory() {
     return this.page !== 'workspace'
   }
   get pageTitle() {
     if (this.page === 'settings') return 'Settings'
+    if (this.page === 'files') return 'Files'
     return this.directory ? 'Integrations' : this.session.title
   }
   modal: Modal | null = null
@@ -120,6 +139,8 @@ export class Store {
     draft?: string
     agents: Agent[]
     frame?: number
+    // The reply being tried again.
+    redo?: string
   }
   // Turns already read from the server for each shared session.
   private remote = new Map<string, number>()
@@ -243,7 +264,9 @@ export class Store {
   openRoute = () => {
     const route = location.hash.slice(1)
     this.navigate(
-      route === 'settings' || route === 'integrations' || route === 'accounts' ? route : 'workspace',
+      route === 'settings' || route === 'integrations' || route === 'accounts' || route === 'files'
+        ? route
+        : 'workspace',
     )
   }
   back = () => this.navigate(this.page === 'accounts' ? 'settings' : 'workspace')
@@ -260,6 +283,7 @@ export class Store {
     this.refresh()
   }
   private selectSession(s: Session) {
+    if (s.id !== this.db.active) this.cancelEdit()
     this.hello++
     const switching = s.id !== this.db.active
     this.db.active = s.id
@@ -369,6 +393,10 @@ export class Store {
     void this.poll()
     requestAnimationFrame(() => document.getElementById('input')?.focus({ preventScroll: true }))
   }
+  openSynthesis = (s: Session) => {
+    this.use(s)
+    if (!this.right || this.contextOpen) this.toggle('right')
+  }
   create = (text = '', mode?: string, { handles = [], attachments, images }: Partial<Idea> = {}) => {
     let s = this.db.sessions.find(isUntouched)
     if (!s) {
@@ -410,7 +438,7 @@ export class Store {
   backup = async () => {
     try {
       const db = structuredClone(this.db)
-      for (const s of db.sessions) if (s.images) s.images = await exportImages(s)
+      for (const s of [...db.sessions, ...db.files]) if (s.images) s.images = await exportImages(s)
       download(
         { format: 'tandem-workspace-v2', exported: new Date().toISOString(), ...db },
         'tandem-workspace.json',
@@ -451,6 +479,13 @@ export class Store {
     this.writer.modelsChanged(this.session)
     this.save()
   }
+  /** Chosen in the model picker: saved to My models and added to this session in one step. */
+  addModel = (model: ConnectedModel) => {
+    if (this.viewOnly()) return
+    const handle = keepModel(this.db.library, this.session, model)
+    this.settings()
+    this.choose([...memberNames(this.session), handle])
+  }
   configured = (handle: string, setup?: Setup) => {
     if (setup) {
       if (this.viewOnly()) return
@@ -465,21 +500,23 @@ export class Store {
   confirm = (s: Session, agents: Agent[], kind: Confirmation['kind'], action: () => void) => {
     const files = kind === 'reply' ? s.messages.at(-1)?.attachments : undefined
     let shortened = false
-    const rows = agents
-      .filter((a) => a.accountId && a.accountId !== builtin.id)
-      .map((a) => {
-        const prompt = buildPrompt(s, a, kind)
-        if (files?.some((item) => 'text' in item && !prompt.includes(item.text))) shortened = true
-        return {
-          handle: a.handle,
-          account: this.db.accounts.find((acc) => acc.id === a.accountId)?.name,
-          price: rate(
-            accountModels(a.accountId!).find((m) => m.modelId === a.modelId)?.pricing || a.pricing,
-          ),
-          size: prompt.length,
-        }
-      })
+    const own = agents.filter((a) => a.accountId && a.accountId !== builtin.id)
+    const rows = own.map((a) => {
+      const prompt = buildPrompt(s, a, kind)
+      if (files?.some((item) => 'text' in item && !prompt.includes(item.text))) shortened = true
+      return {
+        handle: a.handle,
+        account: this.db.accounts.find((acc) => acc.id === a.accountId)?.name,
+        price: rate(
+          accountModels(a.accountId!).find((m) => m.modelId === a.modelId)?.pricing || a.pricing,
+        ),
+        size: prompt.length,
+      }
+    })
     if (!rows.length) return action()
+    // Asked once for each account on this device, and again when a file does not fit.
+    const agreed = (localStorage.getItem('tandem.sends') || '').split(' ')
+    if (!shortened && own.every((a) => agreed.includes(a.accountId!))) return action()
     this.confirmation = {
       attachments: files?.map((item) => item.name),
       hasPhotos: files?.some((item) => item.kind === 'image'),
@@ -487,6 +524,10 @@ export class Store {
       kind,
       rows,
       action: () => {
+        localStorage.setItem(
+          'tandem.sends',
+          [...new Set([...agreed, ...own.map((a) => a.accountId!)])].join(' ').trim(),
+        )
         this.show(null)
         action()
       },
@@ -553,15 +594,192 @@ export class Store {
       request: result.prompt || text || 'Review the attached material.',
       replyTo: s.quoteId,
       recipients: agents.map((a) => a.handle),
+      parallel: (asked.mode === 'Parallel' && agents.length > 1) || undefined,
       ...((s.guest || s.shared) && { by: this.db.name, byId: this.db.user }),
     }
     const added = chats.flatMap((item) => chatTurns(item))
-    const view = { ...s, mode: asked.mode, messages: [...s.messages, ...added, user], input: '' }
+    const old = this.editing && latestRound(s.messages)
+    // The edited message and the replies to it make way for the new one.
+    if (old?.[0]?.id === this.editing?.id) (added[0] || user).replaces = old?.map((m) => m.id)
+    const messages = current([...s.messages, ...added, user])
+    const view = { ...s, mode: asked.mode, messages, input: '' }
     this.confirm(view, agents, 'reply', () => {
       if (added.length)
         s.imports = { ...s.imports, ...Object.fromEntries(chats.map((c) => [c.id, { label: c.name }])) }
       void this.begin(s, view, user, agents, added)
     })
+  }
+  // Deletes every copy of a file. It cannot be undone.
+  /** Keeps files that belong to no chat. Each is its own record, so two open tabs cannot overwrite each other. */
+  addFiles = async (files: File[]) => {
+    const failed: string[] = []
+    let added = 0
+    for (const file of files)
+      try {
+        const { item, data } = await readFile(file)
+        const record = fileRecord(item, this.db.defaults, data)
+        this.db.files.unshift(record)
+        this.writer.session(record)
+        added++
+        this.refresh()
+      } catch (e) {
+        failed.push((e as Error).message)
+      }
+    await this.writer.flush()
+    if (failed.length)
+      this.toast(
+        failed[0] + (failed.length > 1 ? ' ' + (failed.length - 1) + ' more couldn’t be added.' : ''),
+      )
+    else if (added) this.toast(added > 1 ? added + ' files added.' : 'File added.')
+  }
+  deleteFile = async (copies: Saved[]) => {
+    if (this.run) return this.toast('Wait for the replies to finish.')
+    try {
+      for (const { session: s, item } of copies.filter((file) => canDelete(file, this.db.user))) {
+        if (s.library) {
+          this.db.files = this.db.files.filter((f) => f !== s)
+          this.writer.remove(s.id)
+          await this.writer.flush()
+          continue
+        }
+        await this.writer.flush()
+        const path = sharedPath(s.guest?.owner || this.db.user, s.id) + '/files/' + item.id
+        const response = await request(path, undefined, undefined, 'DELETE').catch((e) => {
+          // Another tab or person got there first.
+          if (!(e instanceof RequestError && e.status === 404)) throw e
+        })
+        if (response && !s.guest) this.writer.revised(s.id, (await response.json()).revision)
+        const messages = s.messages.map((m) => withoutFile(m, item.id))
+        const versions = s.versions.map((v) => withoutPicture(v, item.id))
+        const kept = forgetFile({ ...s, messages: [], versions: [] }, item.id)
+        if (!kept.summary) delete s.summary
+        Object.assign(s, kept, { messages, versions })
+      }
+      this.toast('File deleted.')
+    } catch (e) {
+      this.toast('Couldn’t delete the file. ' + (e as Error).message)
+    }
+    this.refresh()
+  }
+  // Continue from one answer. The others are left out of the page and of later prompts until it is undone.
+  pick = (asked: Turn, reply?: Turn) => {
+    if (this.viewOnly()) return
+    const picks = { ...this.session.picks }
+    if (reply) picks[asked.id] = reply.id
+    else delete picks[asked.id]
+    this.session.picks = picks
+    // A summary that covers these answers was written before the choice, so it starts again.
+    const ids = current(this.session.messages).map((m) => m.id)
+    if (ids.indexOf(asked.id) <= ids.indexOf(this.session.summary?.through || ''))
+      delete this.session.summary
+    this.save()
+  }
+  // The message being edited, and what was in the box before.
+  editing?: { id: string; input: string; attachments?: Session['attachments']; quoteId?: string }
+  edit = (turn: Turn) => {
+    const s = this.session
+    if (this.viewOnly() || this.run) return
+    if (this.editing) this.cancelEdit()
+    this.editing = { id: turn.id, input: s.input, attachments: s.attachments, quoteId: s.quoteId }
+    s.attachments = turn.attachments?.filter((item) => item.kind !== 'deleted')
+    s.quoteId = turn.replyTo
+    this.input(turn.text)
+    this.save(s)
+    requestAnimationFrame(() => document.getElementById('input')?.focus())
+  }
+  cancelEdit = () => {
+    if (!this.editing) return
+    const { input, attachments, quoteId } = this.editing
+    this.editing = undefined
+    Object.assign(this.session, { input, attachments, quoteId })
+    this.save()
+  }
+  // Asks the same model again, with what it saw the first time.
+  redo = (turn: Turn) => {
+    const s = this.session
+    if (this.viewOnly() || this.run) return
+    const agent = member(s, turn.author)
+    if (!agent || !isReady(agent, this.db.library))
+      return this.toast('Add ' + turn.author + ' to this session to try again.')
+    const messages = current(s.messages)
+    const before = messages.slice(0, messages.indexOf(turn))
+    const asked = before.findLast((m) => m.author === 'You')
+    if (!asked) return
+    const view = {
+      ...s,
+      mode: readCommand(asked.text, s.mode).mode,
+      quoteId: asked.replyTo,
+      messages: before,
+    }
+    this.confirm(view, [agent], 'reply', () => void this.again(s, view, asked, agent, turn))
+  }
+  private again = async (s: Session, view: Session, asked: Turn, agent: Agent, old: Turn) => {
+    if (this.run) return
+    const run = (this.run = {
+      id: s.id,
+      controller: new AbortController(),
+      steps: new Map<number, Step>(),
+      agents: [agent],
+      frame: 0,
+      redo: old.id,
+    })
+    this.refresh()
+    let done: Turn | undefined
+    try {
+      await runRound(view, [agent], {
+        signal: run.controller.signal,
+        live: complete,
+        solo: true,
+        person: (asked.by || this.db.name).trim().split(/\s+/)[0],
+        onStep: (event) => {
+          if (run !== this.run) return
+          if (event.done) done = event.done
+          else this.paint(run, event)
+        },
+      })
+    } finally {
+      this.finish(run)
+    }
+    if (!done || run.controller.signal.aborted) return
+    // A failed retry never costs the person a reply they already have.
+    if (done.error && !old.error) return this.toast('Couldn’t get a new reply. ' + done.error)
+    const round = latestRound(s.messages)
+    s.messages.push({ ...done, replaces: [old.id], replyTo: old.replyTo, note: old.note })
+    s.updated = Date.now()
+    for (const m of round) delete s.comparisons?.[m.id]
+    if (s.picks?.[asked.id] === old.id) s.picks = { ...s.picks, [asked.id]: done.id }
+    this.save(s)
+    void this.compare(s, asked.request || asked.text, latestRound(s.messages).slice(1), s.team)
+  }
+  private paint = (run: NonNullable<Store['run']>, event: Step) => {
+    const started = !run.steps.has(event.index)
+    run.steps.set(event.index, event)
+    // The first piece mounts the live bubble. Later pieces paint only that text.
+    if (started) this.refresh()
+    if (run.frame) return
+    run.frame = requestAnimationFrame(() => {
+      run.frame = 0
+      if (this.run === run) this.paintStream()
+    })
+  }
+  // Rounds whose replies are being compared, by the ID of the last reply.
+  comparing = new Set<string>()
+  // Runs after the round, so the person can already type the next message.
+  compare = async (s: Session, asked: string, turns: (Turn | undefined)[], agents: Agent[]) => {
+    const replies = comparable(turns)
+    const last = replies.at(-1)
+    const agent = agents.find((a) => a.handle === replies[0]?.author)
+    if (!last || !agent) return
+    this.comparing.add(last.id)
+    this.refresh()
+    const found = await compareReplies(asked, replies, agent)
+    this.comparing.delete(last.id)
+    if (!found || accessOf(s) === 'view' || !this.db.sessions.includes(s)) return this.refresh()
+    // ponytail: the whole map is saved with the session's settings, so only the latest 40 rounds keep a card.
+    s.comparisons = Object.fromEntries(
+      [...Object.entries(s.comparisons || {}), [last.id, found]].slice(-40),
+    )
+    this.save(s)
   }
   begin = async (s: Session, view: Session, user: Turn, agents: Agent[], added: Turn[] = []) => {
     if (this.run || !agents.every((a) => isReady(a, this.db.library))) return
@@ -581,12 +799,14 @@ export class Store {
     }
     s.messages.push(...added, user)
     s.updated = Date.now()
-    s.input = ''
-    delete s.attachments
-    delete s.quoteId
+    // What was in the box before the edit goes back.
+    const { input = '', attachments, quoteId } = this.editing || {}
+    this.editing = undefined
+    Object.assign(s, { input, attachments, quoteId })
     this.save(s)
+    let turns: (Turn | undefined)[] = []
     try {
-      await runRound(view, agents, {
+      turns = await runRound(view, agents, {
         signal: run.controller.signal,
         live: complete,
         person: (user.by || this.db.name).trim().split(/\s+/)[0],
@@ -608,22 +828,32 @@ export class Store {
                 this.save(s)
               })
             }
-          } else {
-            const started = !run.steps.has(event.index)
-            run.steps.set(event.index, event)
-            // The first piece mounts the live bubble. Later pieces paint only that text.
-            if (started) this.refresh()
-            if (run.frame) return
-            run.frame = requestAnimationFrame(() => {
-              run.frame = 0
-              if (this.run === run) this.paintStream()
-            })
-          }
+          } else this.paint(run, event)
         },
       })
     } finally {
       this.finish(run)
     }
+    if (run.controller.signal.aborted) return
+    void this.compare(s, user.request || user.text, turns, view.team)
+    void this.summarise(s, view.team)
+  }
+  private summarising = new Set<string>()
+  // Also runs after the round. Until it is done, models get the older messages cut short, as before.
+  summarise = async (s: Session, agents: Agent[]) => {
+    const turns = unsummarised(s)
+    const agent = agents.find((a) => a.accountId)
+    if (!turns.length || !agent || this.summarising.has(s.id)) return
+    const before = s.summary
+    const picks = JSON.stringify(s.picks)
+    this.summarising.add(s.id)
+    const text = await summarise(before?.text || '', turns, agent)
+    this.summarising.delete(s.id)
+    if (!text || accessOf(s) === 'view' || !this.db.sessions.includes(s)) return
+    // Someone else's summary, or another answer chosen meanwhile, makes this one out of date.
+    if (s.summary?.through !== before?.through || JSON.stringify(s.picks) !== picks) return
+    s.summary = { text, through: turns.at(-1)!.id }
+    this.save(s)
   }
   finish = (run: NonNullable<Store['run']>) => {
     if (this.run !== run) return
@@ -652,7 +882,8 @@ export class Store {
     this.show(null)
   }
   publish = (s: Session, version: Version) => {
-    if (accessOf(s) === 'view') return this.toast('You can view this session. Ask the owner for edit access.')
+    if (accessOf(s) === 'view')
+      return this.toast('You can view this session. Ask the owner for edit access.')
     s.versions.push(version)
     s.updated = version.time
     this.save(s)

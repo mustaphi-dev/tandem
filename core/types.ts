@@ -17,9 +17,12 @@ export type Context = {
   files?: Attachment[]
 }
 export type Attachment =
-  | { kind: 'image'; id: string; name: string }
+  // `from` is the file this one was copied from, so the copies count as one file.
+  | { kind: 'image'; id: string; name: string; from?: string }
+  // What stays in a message after its file is deleted (ADR-0028).
+  | { kind: 'deleted'; id: string; name: string }
   | { kind: 'file' | 'chart'; id: string; name: string; text: string }
-  | { kind: 'link'; id: string; name: string; url: string }
+  | { kind: 'link'; id: string; name: string; url: string; from?: string }
   // A conversation waiting in the message box. Sending turns `text` into separate messages.
   | { kind: 'chat'; id: string; name: string; count: number; text: string }
 export type Turn = {
@@ -42,6 +45,10 @@ export type Turn = {
   hasOriginalTime?: boolean
   replyTo?: string
   recipients?: string[]
+  // Earlier turns this one stands in for: a retried reply or an edited message (ADR-0022).
+  replaces?: string[]
+  // Sent in Parallel to several models, so the answers show side by side.
+  parallel?: boolean
   section?: number
   // Who wrote a message in a shared session.
   by?: string
@@ -49,6 +56,30 @@ export type Turn = {
   // Links a model's web search returned, set on the reply that searched. Old sessions have them on
   // the person's turn instead, from the removed Wikipedia lookup.
   sources?: Source[]
+}
+// What the models in one round share, and where they conflict.
+export type Comparison = {
+  agree: { point: string; names: string[] }[]
+  differ: { point: string; views: { name: string; view: string }[] }[]
+}
+// What anyone with a public link can read (ADR-0026).
+export type PublicPage = {
+  title: string
+  by: string
+  created: number
+  messages: {
+    person: boolean
+    author: string
+    family?: string
+    simulated?: boolean
+    imported?: boolean
+    text: string
+    files?: number
+    sources?: { title: string; url: string }[]
+  }[]
+  // By the position of the round's last reply.
+  comparisons: Record<string, Comparison>
+  synthesis?: string
 }
 // true identifies the original bundled cover. Uploaded covers use an image ID.
 export type Cover = boolean | string
@@ -67,6 +98,8 @@ export type Session = Team & {
   title: string
   mode: string
   pinned?: boolean
+  // Holds one file added on the Files page. It is not a chat and is never listed as one (ADR-0030).
+  library?: boolean
   initialDefaults?: SessionDefaults
   updated: number
   input: string
@@ -76,6 +109,14 @@ export type Session = Team & {
   context: Context
   messages: Turn[]
   versions: Version[]
+  // One per round, by the ID of the round's last reply.
+  comparisons?: Record<string, Comparison>
+  // The answer the person chose to continue from, by the ID of their message.
+  picks?: Record<string, string>
+  // Older messages in short, up to and including the turn `through` (ADR-0027).
+  summary?: { text: string; through: string }
+  // Files deleted lately, so a tab that is already open drops them too.
+  gone?: string[]
   quoteId?: string
   cover?: boolean
   draftCover?: Cover
@@ -108,7 +149,12 @@ export type Settings = Preferences & {
   accounts: Account[]
   name: string
 }
-export type Workspace = Settings & { sessions: Session[]; active: string; user: string }
+export type Workspace = Settings & {
+  sessions: Session[]
+  files: Session[]
+  active: string
+  user: string
+}
 export type Generation = 'reply' | 'synthesis'
 // Sent by the server when an included model searches (ADR 0010).
 export type SearchEvent = { search: string } | { sources: Source[] }
@@ -121,3 +167,5 @@ export type Call = {
   signal: AbortSignal
 }
 export type Stream = (request: Call) => AsyncIterable<string>
+// Saved with a failed reply, so the conversation can offer the way forward.
+export const tokensSpent = 'You’ve used all your included tokens. Connect your own account to continue.'

@@ -17,6 +17,8 @@ export type Runner = {
   simulate?: (session: Session, agent: Agent, signal: AbortSignal) => AsyncIterable<string>
   signal: AbortSignal
   onStep?: (event: Step) => void
+  // One reply is being tried again, so @names in it call nobody.
+  solo?: boolean
   person?: string
 }
 const errorText = (error: unknown) =>
@@ -135,7 +137,7 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
     const turn = await step(queue[i], i, from.get(queue[i].handle))
     turns.push(turn)
     // @Handle in a reply gives that model one turn. A bare name does not.
-    if (!turn?.text || turn.error) continue
+    if (!turn?.text || turn.error || options.solo) continue
     const spoken = [turn.text, turn.takeaway].filter(Boolean).join('\n')
     for (const name of mentionedModels(context, spoken)) {
       if (called.has(name)) continue

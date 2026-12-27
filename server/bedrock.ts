@@ -59,12 +59,13 @@ export const modelList = () =>
   }))
 const limit = (name: string, fallback: number) => Number(process.env[name]) || fallback
 export const allowance = () => ({
-  user: limit('TANDEM_DAILY_TOKENS', 300_000),
+  // Once per person, not per day (ADR-0032).
+  user: limit('TANDEM_USER_TOKENS', 1_000_000),
   everyone: limit('TANDEM_GLOBAL_DAILY_TOKENS', 6_000_000),
 })
 export async function usage(db: Database, owner: string) {
   const [[mine], [all]] = await db.atomic([
-    sql`select coalesce(sum(tokens),0)::bigint as used from tandem.usage where owner=${owner} and day=current_date`,
+    sql`select coalesce(sum(tokens),0)::bigint as used from tandem.usage where owner=${owner}`,
     sql`select coalesce(sum(tokens),0)::bigint as used from tandem.usage where day=current_date`,
   ])
   const { user, everyone } = allowance()
@@ -104,7 +105,7 @@ export const model = (id: string): LanguageModel | undefined => {
   return provider(entry.bedrock)
 }
 export const MAX_SEARCHES = 2
-// What one search costs the person's daily allowance, in tokens (owner decision, #45).
+// What one search costs the person's allowance, in tokens (owner decision, #45).
 export const SEARCH_TOKENS = 2000
 export type Search = {
   db: Database
@@ -126,7 +127,7 @@ function webSearchTool({ db, owner, find }: Search, signal: AbortSignal, emit: (
       if (!q) return 'Search failed: the query was empty.'
       // Checked and counted before any await, so parallel calls in one step share the cap.
       if (searches++ >= MAX_SEARCHES) return 'Search limit reached. Answer with what you have.'
-      if ((await usage(db, owner)).remaining <= 0) return 'Search is paused: today’s allowance is used up.'
+      if ((await usage(db, owner)).remaining <= 0) return 'Search is paused: the included tokens are used up.'
       emit({ tandem: { search: q } })
       let results: Source[]
       try {

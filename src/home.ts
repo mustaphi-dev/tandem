@@ -1,7 +1,7 @@
 import { builtin, type Agent, type Session, type Workspace } from '../core/types.ts'
 import type { Setup, Store } from './store.ts'
 import { newSession, preferences } from './session.ts'
-import { availableModels, starterTeam } from './library.js'
+import { availableModels, keepModel, starterTeam } from './library.js'
 import { member, memberNames, namedModels } from './models.ts'
 import { readCommand } from './workspace.js'
 import type { Idea } from './idea.ts'
@@ -22,10 +22,15 @@ export type ComposerStore = Pick<
   | 'toast'
   | 'input'
   | 'choose'
+  | 'addModel'
   | 'send'
   | 'stop'
   | 'navigate'
-> & { db: Pick<Workspace, 'accounts' | 'sessions'>; signedOut?: boolean }
+> &
+  Partial<Pick<Store, 'editing' | 'cancelEdit' | 'deleteFile'>> & {
+    db: Pick<Workspace, 'accounts' | 'sessions' | 'files'> & { user?: string }
+    signedOut?: boolean
+  }
 
 type Options = {
   store?: Store
@@ -70,6 +75,7 @@ export class HomeDraft implements ComposerStore {
     return {
       accounts: db?.accounts ?? [builtin],
       sessions: [this.session, ...(db?.sessions ?? [])],
+      files: db?.files ?? [],
     }
   }
   get pool(): Store['pool'] {
@@ -109,6 +115,13 @@ export class HomeDraft implements ComposerStore {
     this.pick(handles)
     this.refresh()
   }
+  addModel: Store['addModel'] = (model) => {
+    const { store } = this.options
+    if (!store) return
+    const handle = keepModel(store.db.library, this.session, model)
+    store.settings()
+    this.choose([...memberNames(this.session), handle])
+  }
   input = (text: string, caret?: number) => {
     this.session.input = text
     const names = memberNames(this.session) as string[]
@@ -135,4 +148,18 @@ export class HomeDraft implements ComposerStore {
     this.pendingMention = undefined
     this.options.navigate?.(...target)
   }
+}
+
+export const typeMs = 45
+const hold = 50 // ticks a finished line stays, about 2 seconds
+const gap = 8
+
+// What a typewriter shows after `tick` steps: type a line, hold it, delete it twice as fast, next line.
+export function typed(lines: string[], tick: number) {
+  const spans = lines.map((line) => line.length + hold + Math.ceil(line.length / 2) + gap)
+  let at = tick % spans.reduce((sum, span) => sum + span, 0)
+  const index = spans.findIndex((span) => at < span || ((at -= span), false))
+  const line = lines[index]
+  const deleting = Math.max(0, at - line.length - hold)
+  return { line, text: line.slice(0, Math.max(0, Math.min(at, line.length) - deleting * 2)) }
 }

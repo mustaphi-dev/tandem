@@ -1,3 +1,4 @@
+import { canDelete, savedFiles } from '../../core/files.ts'
 import {
   Fragment,
   useState,
@@ -20,6 +21,7 @@ import {
   X,
   LoaderCircle,
   MessagesSquare,
+  Trash2,
 } from 'lucide-react'
 import type { Attachment, Session } from '../../core/types.ts'
 import {
@@ -28,11 +30,11 @@ import {
   maxAttachments,
   maxText,
   pasteKind,
-  readAttachment,
   textAttachment,
 } from '../../core/attachments.ts'
 import { imageSource, pruneImages } from '../../core/images.ts'
-import { encodeImage, fileTypes, portable } from '../images.ts'
+import { documentTypes, readFile } from '../documents.ts'
+import { fileTypes, portable } from '../images.ts'
 import type { ComposerStore } from '../home.ts'
 import { LinkImport, linkTools, readLink, type LinkTool } from './LinkImport'
 import { IconButton } from './ui/button'
@@ -45,6 +47,7 @@ import {
   type Chat,
 } from '../imports/chat.ts'
 import './attachments.css'
+import './files.css'
 
 const osKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'
 const inputFocus = () => document.getElementById('input')?.focus({ preventScroll: true })
@@ -133,7 +136,8 @@ function Chart({ text }: { text: string }) {
     </figure>
   )
 }
-function FilePreview({ item, session }: { item: Attachment; session: Session }) {
+export function FilePreview({ item, session }: { item: Attachment; session: Session }) {
+  if (item.kind === 'deleted') return null
   if (item.kind === 'chart') return <Chart text={item.text} />
   if (item.kind === 'chat')
     return (
@@ -152,7 +156,7 @@ function FilePreview({ item, session }: { item: Attachment; session: Session }) 
     ) : null
   return <pre>{item.text}</pre>
 }
-function FileInfo({ item, session }: { item: Attachment; session: Session }) {
+export function FileInfo({ item, session }: { item: Attachment; session: Session }) {
   const icon =
     item.kind === 'chart' ? (
       <ChartNoAxesColumn />
@@ -257,14 +261,20 @@ export function AttachmentList({
   if (!items?.length) return null
   return (
     <div ref={list} className="attachment-list">
-      {items.map((item) => (
-        <Chip
-          key={item.id}
-          item={item}
-          session={session}
-          remove={remove ? () => remove(item.id) : undefined}
-        />
-      ))}
+      {items.map((item) =>
+        item.kind === 'deleted' ? (
+          <span key={item.id} className="file-gone">
+            File deleted
+          </span>
+        ) : (
+          <Chip
+            key={item.id}
+            item={item}
+            session={session}
+            remove={remove ? () => remove(item.id) : undefined}
+          />
+        ),
+      )}
     </div>
   )
 }
@@ -317,7 +327,7 @@ export function useAttachments(store: ComposerStore) {
         const found = await readChats(file)
         if (found?.length === 1) ready.push(chatItem(found[0]))
         else if (found) setChats(found)
-        else ready.push(await readAttachment(file, encodeImage))
+        else ready.push(await readFile(file))
       }
       return ready
     })
@@ -363,22 +373,11 @@ export function useAttachments(store: ComposerStore) {
 
 function PreviousFiles({ store, choose }: Props & { choose: (s: Session, item: Attachment) => void }) {
   const [query, setQuery] = useState('')
-  const rows = store.db.sessions.flatMap((s) => {
-    const used = new Set<string>()
-    const result: { s: Session; item: Attachment }[] = []
-    const push = (item: Attachment) => {
-      if (used.has(item.id)) return
-      used.add(item.id)
-      if ((item.name + ' ' + s.title).toLowerCase().includes(query.toLowerCase()))
-        result.push({ s, item })
-    }
-    for (const message of [...s.messages].reverse()) message.attachments?.forEach(push)
-    for (const id of Object.keys(s.images || {})) {
-      if (!s.attachments?.some((a) => a.id === id))
-        push({ kind: 'image', id, name: s.title + ' · Image' })
-    }
-    return result
-  })
+  // The file about to be deleted, until that is confirmed.
+  const [asking, setAsking] = useState('')
+  const rows = savedFiles([...store.db.sessions, ...store.db.files])
+    .map((copies) => ({ s: copies[0].session, item: copies[0].item, copies }))
+    .filter(({ s, item }) => (item.name + ' ' + s.title).toLowerCase().includes(query.toLowerCase()))
   return (
     <div className="previous-files">
       <input
@@ -388,13 +387,42 @@ function PreviousFiles({ store, choose }: Props & { choose: (s: Session, item: A
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
-      {!rows.length && (
-        <p>{query ? 'No matches' : 'Photos and files from your sessions will appear here.'}</p>
-      )}
-      {rows.slice(0, 80).map(({ s, item }) => (
-        <button key={s.id + item.id} onClick={() => choose(s, item)} title={s.title}>
-          <FileInfo session={s} item={item} />
-        </button>
+      {!rows.length && <p>{query ? 'No matches' : 'Photos and files you add will appear here.'}</p>}
+      {rows.slice(0, 80).map(({ s, item, copies }) => (
+        <div className="previous-file" key={s.id + item.id}>
+          {asking === item.id ? (
+            <>
+              <span className="ask">Delete it everywhere?</span>
+              <button className="confirm" autoFocus onClick={() => setAsking('')}>
+                Cancel
+              </button>
+              <button
+                className="confirm danger-text"
+                onClick={() => {
+                  setAsking('')
+                  void store.deleteFile?.(copies)
+                }}
+              >
+                Delete
+              </button>
+            </>
+          ) : (
+            <>
+              <button onClick={() => choose(s, item)} title={s.title}>
+                <FileInfo session={s} item={item} />
+              </button>
+              {store.deleteFile && copies.some((f) => canDelete(f, store.db.user || '')) && (
+                <button
+                  className="drop"
+                  aria-label={'Delete ' + item.name}
+                  onClick={() => setAsking(item.id)}
+                >
+                  <Trash2 size={15} />
+                </button>
+              )}
+            </>
+          )}
+        </div>
       ))}
     </div>
   )
@@ -515,7 +543,7 @@ export function AttachmentMenu({
         ref={fileInput}
         type="file"
         multiple
-        accept={fileTypes + ',' + textTypes + ',.zip'}
+        accept={fileTypes + ',' + documentTypes + ',' + textTypes + ',.zip'}
         aria-label="Upload photos and files"
         onChange={(e) => {
           void uploads.upload(Array.from(e.target.files || []))
@@ -622,7 +650,13 @@ export function AttachmentMenu({
                       const data =
                         item.kind === 'image' ? await portable(imageSource(s, item.id)) : undefined
                       uploads.add(
-                        { ...item, id: crypto.randomUUID().replaceAll('-', '').slice(0, 16) },
+                        {
+                          ...item,
+                          id: crypto.randomUUID().replaceAll('-', '').slice(0, 16),
+                          ...((item.kind === 'image' || item.kind === 'link') && {
+                            from: item.from || item.id,
+                          }),
+                        },
                         data,
                       )
                       done()

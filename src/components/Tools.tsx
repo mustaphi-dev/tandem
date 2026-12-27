@@ -1,25 +1,10 @@
-import { useState } from 'react'
-import { Search } from 'lucide-react'
 import { linkTools } from './LinkImport'
 
 // Accounts a person will link here. Linking isn't built, so each says so instead of showing a button.
-export function Tools() {
-  const [search, setSearch] = useState('')
+export function Tools({ search }: { search: string }) {
   const found = linkTools.filter((tool) => tool.name.toLowerCase().includes(search.toLowerCase().trim()))
   return (
     <>
-      <div className="hub-tools">
-        <label className="model-search">
-          <Search className="icon" size={17} />
-          <input
-            type="search"
-            aria-label="Search tools"
-            placeholder="Search tools"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </label>
-      </div>
       <div className="tool-grid">
         {found.map((tool) => (
           <article className="tool-card" key={tool.id}>

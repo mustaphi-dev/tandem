@@ -27,6 +27,7 @@ async function render(t, messages, steps = new Map()) {
     session: { messages, team: [], context: {}, roles: {}, versions: [] },
     db: { user: 'owner', name: 'Ada Owner', timestamps: false },
     active: { steps },
+    comparing: new Set(),
     watchStream: () => () => {},
   }
   return renderToStaticMarkup(createElement(Transcript, { store }))

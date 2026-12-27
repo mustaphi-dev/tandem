@@ -1,4 +1,4 @@
-import { linkAttachment, readAttachment } from '../../core/attachments.ts'
+import { linkAttachment } from '../../core/attachments.ts'
 import type { Agent, Attachment, Context as Shared, Role } from '../../core/types.ts'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Check, ChevronDown, FileText, Link2, Plus, Search, X } from 'lucide-react'
@@ -6,7 +6,7 @@ import type { Store } from '../store.ts'
 import { accessOf } from '../session.ts'
 import { roles, titleFrom } from '../workspace.js'
 import { imageSource } from '../../core/images.ts'
-import { encodeImage } from '../images.ts'
+import { readFile } from '../documents.ts'
 import { useAnchor } from './Attachments'
 import { Avatar } from './Avatar'
 import { Button, IconButton } from './ui/button'
@@ -207,13 +207,14 @@ export function ContextPanel({ store }: { store: Store }) {
   async function addFiles(list: FileList | File[]) {
     if (view) return
     const files = [...(draft.files || [])]
-    for (const item of list) {
+    // A copy: the picker empties its own list as soon as it is reset.
+    for (const item of [...list]) {
       if (files.length >= maxFiles) {
         store.toast('Shared context holds up to ' + maxFiles + ' files.')
         break
       }
       try {
-        const read = await readAttachment(item, encodeImage)
+        const read = await readFile(item)
         files.push(read.item)
         if (read.data) {
           s.images = { ...s.images, [read.item.id]: read.data }

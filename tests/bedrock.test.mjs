@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { tokensSpent } from '../core/types.ts'
+import { sql } from 'drizzle-orm'
 import { simulateReadableStream } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import { memoryDatabase } from '../server/memory.ts'
@@ -109,17 +111,21 @@ test('a truncated reply is reported as reaching the output limit', async () => {
   await assert.rejects(collect(stream), /output limit/)
 })
 
-test('replies stop once the daily allowance is used', async (t) => {
-  limit(t, 'TANDEM_DAILY_TOKENS', '1000')
+test('replies stop once the included tokens are used', async (t) => {
+  limit(t, 'TANDEM_USER_TOKENS', '1000')
   const env = await setup()
-  await record(env.db, env.owner, 1000)
+  await record(env.db, env.owner, 400)
+  // Used on an earlier day: it still counts, because the tokens are given once.
+  await env.db.atomic([
+    sql`insert into tandem.usage(owner,day,tokens) values (${env.owner},current_date - 3,600)`,
+  ])
   const response = await post(env, 'reply', {
     accountId: 'tandem',
     model: 'openai/gpt-oss-120b',
     prompt: 'Hi',
   })
   assert.equal(response.status, 429)
-  assert.match((await response.json()).error, /allowance/)
+  assert.equal((await response.json()).error, tokensSpent)
   const other = await usage(env.db, 'bob')
   assert.deepEqual([other.used, other.remaining], [0, 1000])
   const summary = await api.request('/api/usage', {}, env)
@@ -128,8 +134,8 @@ test('replies stop once the daily allowance is used', async (t) => {
   assert.equal(body.limit, 1000)
   assert.equal(body.scope, 'included')
   assert.equal(body.days.length, 30)
-  assert.equal(body.days.at(-1).tokens, 1000)
-  assert.ok(body.days.slice(0, -1).every((day) => day.tokens === 0))
+  assert.equal(body.days.at(-1).tokens, 400)
+  assert.equal(body.days.at(-4).tokens, 600)
 })
 
 test('the shared daily cap applies across all users', async (t) => {
@@ -137,6 +143,11 @@ test('the shared daily cap applies across all users', async (t) => {
   const env = await setup()
   await record(env.db, 'bob', 1500)
   assert.equal((await usage(env.db, env.owner)).remaining, 0)
+  // Someone with tokens left is told to come back tomorrow, not that theirs are gone.
+  const input = { accountId: 'tandem', model: 'openai/gpt-oss-120b', prompt: 'Hi' }
+  const response = await post(env, 'reply', input)
+  assert.equal(response.status, 429)
+  assert.match((await response.json()).error, /today’s limit/)
 })
 
 test('the included account cannot start an OpenRouter sign-in or call an unknown model', async () => {

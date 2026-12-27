@@ -1,23 +1,37 @@
+import { current, latestRound } from '../../core/turns.ts'
 import { safeSources } from '../../core/search.ts'
 import { feedNudge, feedPin } from '../feed.ts'
 import { inlineRuns, shapeReply, streamingParts } from '../prose.ts'
-import { greeting } from '../session.ts'
-import { memo, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { accessOf, greeting } from '../session.ts'
+import {
+  Fragment,
+  memo,
+  type CSSProperties,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { Markdown } from './Markdown.ts'
 export { Markdown } from './Markdown.ts'
-import { ArrowDown, CornerDownRight } from 'lucide-react'
-import type { Source, Turn } from '../../core/types.ts'
+import { ArrowDown, CornerDownRight, Maximize2, Minimize2, Plug, RotateCcw } from 'lucide-react'
+import type { Agent, Source, Turn } from '../../core/types.ts'
+import { tokensSpent } from '../../core/types.ts'
 import type { Store } from '../store.ts'
+import { AIBadge } from './AIBadge'
+export { AIBadge } from './AIBadge'
 import { Avatar } from './Avatar'
 import { BrandMark } from './BrandMark'
 import { AttachmentList } from './Attachments'
+import { Compare } from './Compare'
 import { MessageMenu } from './MessageMenu'
+import './answers.css'
 import { TurnRail } from './TurnRail'
 // A reply shows the links its own search returned. Old sessions kept links on the person's turn,
 // so a reply without its own falls back to those.
 function roundSources(store: Store, turn?: Turn, own = turn?.sources) {
   if (own?.length) return safeSources(own)
-  const messages = store.session.messages
+  const messages = current(store.session.messages)
   const start = turn ? messages.findIndex((item) => item.id === turn.id) - 1 : messages.length - 1
   for (let i = start; i >= 0; i--) {
     if (messages[i].author === 'You') return safeSources(messages[i].sources)
@@ -38,15 +52,6 @@ function Sources({ sources }: { sources: Source[] }) {
     </ul>
   )
 }
-// AI Act Art 50(1): handles can be any name, so every model reply says it is AI in text.
-export function AIBadge() {
-  return (
-    <span className="ai-badge">
-      <span aria-hidden="true">AI</span>
-      <span className="sr-only">, AI model</span>
-    </span>
-  )
-}
 function speaker(turn: Turn, store: Store) {
   const guest = turn.author === 'You' && !!turn.byId && turn.byId !== store.db.user
   return guest ? turn.by || 'Guest' : turn.author
@@ -59,6 +64,7 @@ const Message = memo(function Message({
   timestamps,
   replies,
   last,
+  again,
   onJump,
 }: {
   turn: Turn
@@ -68,10 +74,14 @@ const Message = memo(function Message({
   timestamps: boolean
   replies: Turn[]
   last: boolean
+  // This reply can be tried again, or this message edited.
+  again: boolean
   onJump: (id: string) => void
 }) {
   const mine = m.author === 'You'
-  const target = m.replyTo ? store.session.messages.find((item) => item.id === m.replyTo) : undefined
+  const target = m.replyTo
+    ? current(store.session.messages).find((item) => item.id === m.replyTo)
+    : undefined
   const replyLabel = m.note || (target ? 'Replying to ' + speaker(target, store) : '')
   const own = mine && label === 'You'
   const kind = own ? 'person mine' : mine ? 'person' : 'reply'
@@ -99,10 +109,7 @@ const Message = memo(function Message({
                 <>
                   <AIBadge />
                   {m.role && (
-                    <button
-                      className="role"
-                      onClick={() => store.showContext(true, m.author)}
-                    >
+                    <button className="role" onClick={() => store.showContext(true, m.author)}>
                       {m.role}
                     </button>
                   )}
@@ -136,8 +143,20 @@ const Message = memo(function Message({
             Reply failed · {m.error}
           </p>
         )}
+        {m.error === tokensSpent && (
+          <button type="button" className="retry" onClick={() => store.navigate('accounts')}>
+            <Plug size={15} />
+            Connect an account
+          </button>
+        )}
+        {m.error && m.error !== tokensSpent && again && (
+          <button type="button" className="retry" onClick={() => store.redo(m)}>
+            <RotateCcw size={15} />
+            Try again
+          </button>
+        )}
         <div className="msg-foot">
-          <MessageMenu store={store} turn={m} />
+          <MessageMenu store={store} turn={m} again={again} />
           {replies.length > 0 && (
             <button type="button" className="replies" onClick={() => onJump(replies[0].id)}>
               {replies.length === 1 ? '1 reply' : replies.length + ' replies'}
@@ -242,7 +261,24 @@ export function Transcript({ store }: { store: Store }) {
     feed = useRef<HTMLDivElement>(null),
     follow = useRef(true)
   const [away, setAway] = useState(false)
-  const pending = [...(store.active?.steps.values() || [])]
+  // The side-by-side answer shown at full size.
+  const [opened, setOpened] = useState('')
+  const view = accessOf(s) === 'view'
+  const messages = current(s.messages)
+  const redo = store.active?.redo
+  const pending = redo ? [] : [...(store.active?.steps.values() || [])]
+  const latest = store.active || view ? [] : latestRound(s.messages)
+  const lastAsked = messages.findLast((m) => m.author === 'You')
+  // Answers to a Parallel message share one row. Every other turn has its own.
+  const rows: { asked?: Turn; turns: Turn[]; pick?: Turn }[] = []
+  for (const m of messages) {
+    const open = rows.at(-1)
+    if (m.author !== 'You' && open?.asked) open.turns.push(m)
+    else rows.push({ turns: [m] })
+    if (m.author === 'You' && m.parallel) rows.push({ asked: m, turns: [] })
+  }
+  for (const row of rows)
+    if (row.asked) row.pick = row.turns.find((m) => m.id === s.picks?.[row.asked!.id])
   const count = useRef(s.messages.length)
   useLayoutEffect(() => {
     const el = feed.current
@@ -255,7 +291,7 @@ export function Transcript({ store }: { store: Store }) {
     count.current = s.messages.length
     if (!el || !follow.current) return
     el.scrollTop = el.scrollHeight
-  }, [s.messages.length])
+  }, [s.messages.length, store.comparing.size, s.comparisons])
   function jump(id: string, block: ScrollLogicalPosition = 'center') {
     const el = document.getElementById('turn-' + id)
     if (!el) return
@@ -266,6 +302,51 @@ export function Transcript({ store }: { store: Store }) {
     void el.offsetWidth
     el.classList.add('turn-mark')
   }
+  const writing = ({ agent, index }: { agent: Agent; index: number }) => (
+    <LiveReply key={agent.handle} store={store} index={index} follow={follow} />
+  )
+  const message = (m: Turn) => {
+    if (redo === m.id && store.active?.steps.size) return writing(store.active.steps.get(0)!)
+    // Messages from collaborators in a shared session carry their name.
+    const guest = m.author === 'You' && !!m.byId && m.byId !== store.db.user
+    return (
+      <Message
+        turn={m}
+        store={store}
+        name={guest ? m.by || 'Guest' : store.db.name}
+        label={guest ? m.by || 'Guest' : m.author}
+        timestamps={store.db.timestamps}
+        replies={messages.filter((item) => item.replyTo === m.id)}
+        last={m === messages.at(-1)}
+        again={latest.includes(m) && !guest && !m.manual}
+        onJump={jump}
+      />
+    )
+  }
+  const card = (m: Turn) =>
+    s.comparisons?.[m.id] ? (
+      <Compare
+        key={m.id}
+        messages={messages}
+        turn={m}
+        value={s.comparisons[m.id]}
+        onJump={jump}
+        settle={view ? undefined : store.discuss}
+        busy={!!store.run}
+      />
+    ) : (
+      store.comparing.has(m.id) && (
+        <p key={m.id} className="comparing">
+          Comparing replies…
+        </p>
+      )
+    )
+  const shown = (m: Turn) => (
+    <Fragment key={m.id}>
+      {message(m)}
+      {card(m)}
+    </Fragment>
+  )
   return (
     <>
       <div
@@ -303,36 +384,80 @@ export function Transcript({ store }: { store: Store }) {
               aria-live="polite"
               aria-relevant="additions"
             >
-              {s.messages.map((m) => {
-                // Messages from collaborators in a shared session carry their name.
-                const guest = m.author === 'You' && !!m.byId && m.byId !== store.db.user
+              {rows.map((row) => {
+                if (!row.asked) return shown(row.turns[0])
+                const { asked, turns, pick } = row
+                const live = asked === lastAsked ? pending : []
+                // In the order the models were asked, whoever finishes first.
+                const place = (name: string) => asked.recipients?.indexOf(name) ?? 0
+                const columns = [
+                  ...turns.map((m) => ({ name: m.author, view: message(m) })),
+                  ...live.map((step) => ({ name: step.agent.handle, view: writing(step) })),
+                ].sort((x, y) => place(x.name) - place(y.name))
                 return (
-                  <Message
-                    key={m.id}
-                    turn={m}
-                    store={store}
-                    name={guest ? m.by || 'Guest' : store.db.name}
-                    label={guest ? m.by || 'Guest' : m.author}
-                    timestamps={store.db.timestamps}
-                    replies={s.messages.filter((item) => item.replyTo === m.id)}
-                    last={m === s.messages.at(-1)}
-                    onJump={jump}
-                  />
+                  <Fragment key={'answers-' + asked.id}>
+                    {pick ? (
+                      <div className="picked">
+                        {message(pick)}
+                        {!view && (
+                          <button type="button" className="retry all" onClick={() => store.pick(asked)}>
+                            Show all {turns.length} answers
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="answers" style={{ '--n': columns.length } as CSSProperties}>
+                        {columns.map(({ name, view: column }) => {
+                          const reply = turns.find((m) => m.author === name && !m.error)
+                          const card = asked.id + ' ' + name
+                          const open = opened === card
+                          const label = open ? 'Shrink' : 'Expand'
+                          return (
+                            <div key={name} className={open ? 'open' : ''}>
+                              {column}
+                              <button
+                                type="button"
+                                className="size"
+                                title={label}
+                                aria-label={label + ' ' + name + '’s answer'}
+                                aria-expanded={open}
+                                onClick={() => setOpened(open ? '' : card)}
+                              >
+                                {open ? <Minimize2 /> : <Maximize2 />}
+                              </button>
+                              {reply && !view && turns.length > 1 && !store.active && (
+                                <button
+                                  type="button"
+                                  className="retry"
+                                  title={'Continue from ' + name + '’s answer only'}
+                                  onClick={() => store.pick(asked, reply)}
+                                >
+                                  Use this one
+                                </button>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                    {!pick && turns.map(card)}
+                  </Fragment>
                 )
               })}
             </div>
-            {pending.map(({ agent, index }) => (
-              <LiveReply key={agent.handle} store={store} index={index} follow={follow} />
-            ))}
+            {!lastAsked?.parallel && pending.map(writing)}
           </div>
         )}
       </div>
       <TurnRail
-        turns={s.messages
+        turns={messages
           .filter((m) => m.author === 'You')
           .map((m) => {
             const who = speaker(m, store)
-            const text = m.text.slice(0, 160).replace(/\s+/g, ' ').trim() || m.attachments?.[0]?.name || 'Attachment'
+            const text =
+              m.text.slice(0, 160).replace(/\s+/g, ' ').trim() ||
+              m.attachments?.[0]?.name ||
+              'Attachment'
             return { id: m.id, label: who === 'You' ? text : who + ': ' + text }
           })}
         onJump={(id) => jump(id, 'start')}

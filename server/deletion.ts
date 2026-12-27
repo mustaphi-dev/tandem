@@ -15,8 +15,10 @@ const owned = [
   'accounts',
   'challenges',
   'usage',
+  'account_usage',
   'invites',
   'members',
+  'public_pages',
 ]
 // Not a user id: the client shows a turn whose byId is not the reader's under its `by` name.
 const anonymous = JSON.stringify({ by: 'Former member', byId: 'former-member' })
@@ -64,6 +66,8 @@ export async function deleteAccount(
     // Owned sessions go whole, with collaborators' turns in them (#23 A1).
     ...owned.map((table) => sql`delete from ${sql.raw('tandem.' + table)} where owner=${owner}`),
     sql`delete from tandem.members where member=${owner}`,
+    // A public page holds their first name and words, so it comes down. Its owner can publish again.
+    sql`delete from tandem.public_pages p where exists (select 1 from tandem.turns t where t.owner=p.owner and t.session=p.session and t.body::jsonb->>'byId'=${owner})`,
     // Their turns in other people's sessions stay, without their name or id (#23 B1).
     // ponytail: parses every turn in the table; add an author column with an index if this gets slow.
     sql`update tandem.turns set body=(body::jsonb || ${anonymous}::jsonb)::text where body::jsonb->>'byId'=${owner}`,

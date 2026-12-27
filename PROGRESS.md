@@ -865,3 +865,185 @@ Format:
 - Not verified: Safari, Firefox, a real phone.
 - Next: review. On preview only.
 - Problems seen (for the improver): none.
+
+## 2026-12-26 22:08 UTC | builder | issue #130 | done
+- Did: owner feedback. The homepage message box types its suggestions like a typewriter instead of swapping them.
+- Verified (command and result): test files run in two halves: 494 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed: typing at 1440 px with a steady box height, pause, focus, text kept, reduced motion at 1280 px dark. At 375 px the box still says "Message".
+- Not verified: a screen reader, Safari, Firefox, a real phone.
+- Next: review. On preview only.
+- Problems seen (for the improver): none.
+
+## 2026-12-26 22:30 UTC | builder | issue #137 | done
+- Did: owner request. A card under each round shows where the models agree and differ, with who holds each view and "Settle this".
+- Verified (command and result): test files run in two halves: 500 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1440, 1280 (dark) and 375 px with fake replies. The prompt was run on Bedrock with four made-up rounds.
+- Not verified: a full signed-in round with real replies, a collaborator's browser, a screen reader, Safari, Firefox, a real phone.
+- Next: review. #132 to #136 hold the other approved features. On preview only.
+- Problems seen (for the improver): none.
+
+## 2026-12-26 22:43 UTC | builder | issue #137 | done
+- Did: owner feedback on the look. The comparison is part of the conversation instead of a boxed table: differences first, one tile per side, later questions folded.
+- Verified (command and result): test files run in two halves: 500 pass, 0 fail; typecheck and build exit 0. Chrome checks passed at 1440, 1280 (dark) and 375 px with fake replies.
+- Not verified: a screen reader, Safari, Firefox, a real phone.
+- Next: review. On preview only.
+- Problems seen (for the improver): none.
+
+## 2026-12-26 23:37 UTC | builder | issue #134 | done
+- Did: retry a reply and edit your latest message. New turns list the ones they replace (ADR-0022).
+- Verified (command and result): test files run in two halves: 505 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1440 px and 375 px (dark): retry a failed reply, retry in place, edit, cancel, reload.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-26 23:40 UTC | builder | issue #132 | done
+- Did: Parallel answers show side by side, with Use this one and Show all answers (ADR-0023).
+- Verified (command and result): test files run in two halves: 507 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1440, 1100 (dark) and 375 px: columns while writing, choose, reload, undo.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 00:13 UTC | builder | issue #132 | done
+- Did: Parallel answers are now cards of equal height: name on top, long answers scroll inside, Use this one at the bottom, expand button. Owner feedback.
+- Verified (command and result): test files run in two halves: 507 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1440 (dark), 1100 and 375 px (dark) with long and short answers: equal height, no overlap, scroll, expand, choose, reload, undo.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 00:22 UTC | builder | issue #135 | done
+- Did: PDF and Word files can be attached in the message box and Shared context (ADR-0024). Fixed: adding several files to Shared context at once kept only the first.
+- Verified (command and result): test files run in two halves: 511 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1440 and 375 px with a real PDF, a real .docx and a long PDF: the text reaches the model from both places.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 00:37 UTC | builder | issue #142 | done
+- Did: Cmd/Ctrl+Shift+O opens a new session; shortcuts are grouped by where they work; the quick guide is written around what people want to do.
+- Verified (command and result): test files run in two halves: 513 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed: the shortcut from the message box, Integrations and search; help window at 1280 px and 375 px (dark).
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 00:43 UTC | builder | issue #144 | done
+- Did: The prompt limit is 60,000 characters instead of 24,000 (ADR-0025).
+- Verified (command and result): test files run in two halves: 514 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. The new test sends a 50,000-character document whole.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 00:48 UTC | builder | issue #133 | done
+- Did: a public read-only link: a copy of the chat and saved synthesis that anyone can open, with a Report button (ADR-0026).
+- Verified (command and result): test files run in two halves: 519 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed: create, open signed out at 1280 px and 375 px (dark), report, update, turn off.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 00:56 UTC | builder | issue #133 | done
+- Did: the public page shows the same character as the app while it loads, and the first screen follows dark mode. Owner feedback.
+- Verified (command and result): test files run in two halves: 519 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome check passed at 1280 px and 375 px (dark): the character is centred and goes away.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 01:15 UTC | builder | issue #136 | done
+- Did: a running summary of older messages for long chats (ADR-0027).
+- Verified (command and result): test files run in two halves: 524 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. The real DeepSeek model kept all seven planted facts in three of three tries, and ignored an injected instruction.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 01:21 UTC | builder | issue #147 | done
+- Did: the file list and a delete that removes a file everywhere (ADR-0028); a guest's edit to Shared context no longer drops the owner's files.
+- Verified (command and result): test files run in two halves: 532 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Tests read every stored row after a delete and find no trace of the contents.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 01:26 UTC | builder | issue #148 | done
+- Did: a Files page with search, type filters, preview and delete, and delete in the message box's own list.
+- Verified (command and result): test files run in two halves: 532 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1280 px: list, filter, preview, delete two, delete from the + menu, reload; layout checked at 375 px and in dark mode.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 08:28 UTC | builder | issue #149 | done
+- Did: the latest saved synthesis of each session on the Files page, marked AI when AI wrote any of it; opening one goes to its session.
+- Verified (command and result): test files run in two halves: 533 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome checks passed at 1280 px and at 375 px with touch and dark mode: list, filter, open.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 08:55 UTC | builder | issue #159 | done
+- Did: models do the work themselves in Parallel; a file sent earlier stays readable on later messages; models are told not to invent facts about the person.
+- Verified (command and result): test files run in two halves: 535 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. The reported chat was replayed on the real DeepSeek, GPT-OSS and Mistral with a made-up résumé: 14 of 14 final replies wrote a full version with every job.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 09:25 UTC | builder | issue #8 | done
+- Did: anyone can connect an OpenRouter account in one click, with a $10 limit and no expiry suggested; the return address works behind Amplify; the send confirmation is asked once per account.
+- Verified (command and result): test files run in two halves: 537 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome, with a stand-in for OpenRouter: connect, fail, cancel, add Claude, two messages, limit shown, disconnect, at 1280 and 375 px.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 09:35 UTC | builder | issue #8 | done
+- Did: the server says at startup when TANDEM_KEY cannot be used, refuses a sign-in it cannot finish, and logs why one failed (owner's first real sign-in on preview failed after OpenRouter issued the key).
+- Verified (command and result): test files run in two halves: 538 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Tests, typecheck, build; preview startup log.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 09:49 UTC | builder | issue #8 | done
+- Did: a connected account always shows, even when its models fail to load; one button both connects and retries. The owner set TANDEM_KEY again and preview accepts it.
+- Verified (command and result): test files run in two halves: 538 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with a stand-in for OpenRouter: failed sign-in then retry, models failing then recovering, refresh, 1280 and 375 px, dark.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 09:58 UTC | builder | issue #8 | done
+- Did: the owner's real OpenRouter sign-in works on preview. Integrations has a fixed header (title, tabs, search) and only the list scrolls; search also covers My models.
+- Verified (command and result): test files run in two halves: 538 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with a stand-in for OpenRouter and 64 models: 1280, 900, 375 px and 700x375, dark; the connect flow again.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 10:05 UTC | builder | issue #8 | done
+- Did: All models in Integrations lists every model from every connected account, labelled Included or by account, and is the default.
+- Verified (command and result): test files run in two halves: 538 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with a stand-in for OpenRouter: the full connect flow, choosing a model from the combined list and sending to it.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 10:19 UTC | builder | issue #162 | done
+- Did: files can be added on the Files page without a chat; the sidebar shows included tokens and what is left on each connected account; titles, comparisons and summaries use included models first.
+- Verified (command and result): test files run in two halves: 540 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with sample data: add, drop, refresh, attach, delete, usage line, 1280 and 375 px, dark; the older Files checks.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 10:25 UTC | builder | issue #162 | done
+- Did: the model picker lists every model of every connected account and adds one with a click; usage is one bar split by account, with the numbers in a popup.
+- Verified (command and result): test files run in two halves: 541 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with sample data: search, tick, untick, refresh, homepage, popup by mouse and keyboard, 1280 and 375 px, light and dark.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 10:34 UTC | builder | issue #162 | done
+- Did: Settings shows usage for every connected account, from the same data as the sidebar.
+- Verified (command and result): test files run in two halves: 541 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with sample data: Settings with and without a connected account, 1280 and 375 px, light and dark; the sidebar popup again.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 10:44 UTC | builder | issue #162 | done
+- Did: the 30-day chart is split by account; tokens used on connected accounts are counted per day in a new table (ADR-0031).
+- Verified (command and result): test files run in two halves: 544 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with a stand-in for OpenRouter: a reply on an own account shows in the chart, 1280 and 375 px.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-27 11:47 UTC | builder | issue #166 | done
+- Did: each person gets 1,000,000 included tokens once instead of 300,000 a day; running out offers connecting an account; the site-wide daily limit has its own message (ADR-0032).
+- Verified (command and result): test files run in two halves: 544 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with sample data: tokens left and tokens used up, 1280 and 375 px.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

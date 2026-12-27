@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChevronDown, ChevronLeft, Menu } from 'lucide-react'
 import { modes } from '../workspace.js'
-import { connected, developer, request } from '../openrouter.ts'
+import { connected } from '../openrouter.ts'
 import { currentUser, signOut } from '../account.ts'
 import { isReady } from '../library.js'
 import { member } from '../models.ts'
@@ -10,6 +10,7 @@ import { textSizes, themes } from '../session.ts'
 import type { Store } from '../store.ts'
 import { builtin } from '../../core/types.ts'
 import { Avatar } from './Avatar'
+import { UsageBar, useUsage, type AccountDay, type Part, type UsageDay } from './Usage'
 import { Button, IconButton } from './ui/button'
 import './settings.css'
 
@@ -109,7 +110,6 @@ function Profile({ store, email }: { store: Store; email: string }) {
   )
 }
 
-type UsageDay = { day: string; tokens: number }
 function formatTokens(value: number) {
   const n = Number(value)
   if (n >= 1000) return Math.round(n / 1000) + 'k'
@@ -118,11 +118,37 @@ function formatTokens(value: number) {
 function formatDay(iso: string) {
   return new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
-function UsageChart({ days }: { days: UsageDay[] }) {
-  const data = days.map((day) => ({ label: formatDay(day.day), tokens: day.tokens }))
+const colours = ['var(--accent)', 'var(--live)', 'var(--warn-text)']
+function UsageChart({
+  days,
+  accounts,
+  parts,
+}: {
+  days: UsageDay[]
+  accounts: AccountDay[]
+  parts: Part[]
+}) {
+  // One colour per account, as in the bar above. Accounts since disconnected share one more.
+  const series = parts.map((part, i) => ({
+    name: part.name,
+    colour: colours[Math.min(i, 2)],
+    on: (day: UsageDay) =>
+      i ? (accounts.find((a) => a.account === part.id && a.day === day.day)?.tokens ?? 0) : day.tokens,
+  }))
+  const gone = accounts.filter((a) => !parts.some((part) => part.id === a.account))
+  if (gone.length)
+    series.push({
+      name: 'Disconnected accounts',
+      colour: 'var(--muted)',
+      on: (day) => gone.reduce((sum, a) => sum + (a.day === day.day ? a.tokens : 0), 0),
+    })
+  const data = days.map((day) => ({
+    label: formatDay(day.day),
+    ...Object.fromEntries(series.map((item, i) => ['s' + i, item.on(day)])),
+  }))
   return (
     <figure className="usage-chart">
-      <figcaption>Last 30 days</figcaption>
+      <figcaption>Tokens, last 30 days</figcaption>
       <div className="usage-plot">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="28%">
@@ -150,9 +176,20 @@ function UsageChart({ days }: { days: UsageDay[] }) {
                 boxShadow: 'var(--shadow-menu)',
                 color: 'var(--ink)',
               }}
-              formatter={(value) => [Number(value).toLocaleString() + ' tokens', 'Included models']}
+              formatter={(value, name) => [Number(value).toLocaleString(), name]}
             />
-            <Bar dataKey="tokens" fill="var(--accent)" radius={[3, 3, 0, 0]} maxBarSize={14} />
+            {series.map((item, i) => (
+              <Bar
+                key={item.name + i}
+                stackId="day"
+                dataKey={'s' + i}
+                name={item.name}
+                fill={item.colour}
+                stroke="var(--paper)"
+                strokeWidth={series.length > 1 ? 1 : 0}
+                maxBarSize={14}
+              />
+            ))}
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -163,16 +200,13 @@ export function SettingsPage({ store }: { store: Store }) {
   const { db, preferences } = store
   const count = db.accounts.filter((a) => connected(a.id) && a.id !== builtin.id).length
   const leads = db.library.team.filter((agent) => isReady(agent, db.library))
-  const [allowance, setAllowance] = useState<{ used: number; limit: number; days: UsageDay[] }>()
+  const usage = useUsage(store)
   const [email, setEmail] = useState('')
   useEffect(() => {
     void currentUser().then(
       (user) => setEmail(user?.email || ''),
       () => {},
     )
-    void request('usage')
-      .then((response) => response.json())
-      .then(setAllowance, () => {})
   }, [])
   return (
     <section id="settings" aria-label="Settings">
@@ -195,6 +229,11 @@ export function SettingsPage({ store }: { store: Store }) {
           <h1>Settings</h1>
         </div>
         <Profile store={store} email={email} />
+        <Row label="Files">
+          <button className="bordered" onClick={() => store.navigate('files')}>
+            View all
+          </button>
+        </Row>
         <section>
           <h2>Reading</h2>
           <Row label="Appearance">
@@ -277,44 +316,38 @@ export function SettingsPage({ store }: { store: Store }) {
           </Row>
         </section>
         <section>
-          <h2>Included models</h2>
-          <div className="usage-today">
-            <div>
-              <span>Used today</span>
-              <span>
-                {allowance
-                  ? allowance.used.toLocaleString() +
-                    ' of ' +
-                    allowance.limit.toLocaleString() +
-                    ' tokens'
-                  : 'Loading…'}
-              </span>
-            </div>
-            <progress
-              aria-label="Daily allowance used"
-              max={allowance?.limit || 1}
-              value={allowance?.used || 0}
-            />
-            <p className="usage-note">One daily total covers all included models.</p>
-          </div>
-          {allowance && <UsageChart days={allowance.days} />}
+          <h2>Usage</h2>
+          {usage && (
+            <>
+              <UsageBar parts={usage.parts} />
+              <ul className="usage-list">
+                {usage.parts.map((part) => (
+                  <li key={part.id}>
+                    <i aria-hidden="true" />
+                    <span className="truncate">{part.name}</span>
+                    <b>{part.exact}</b>
+                    <small>{part.note}</small>
+                  </li>
+                ))}
+              </ul>
+              <UsageChart {...usage} />
+            </>
+          )}
         </section>
         <section>
           <h2>Account &amp; data</h2>
-          {developer() && (
-            <Row label="Model accounts">
-              <div className="account-action">
-                {!!count && <span>{count} connected</span>}
-                <Button
-                  variant="outline"
-                  aria-label={count ? 'Manage accounts' : 'Connect account'}
-                  onClick={() => store.navigate('accounts')}
-                >
-                  {count ? 'Manage' : 'Connect'}
-                </Button>
-              </div>
-            </Row>
-          )}
+          <Row label="Model accounts">
+            <div className="account-action">
+              {!!count && <span>{count} connected</span>}
+              <Button
+                variant="outline"
+                aria-label={count ? 'Manage accounts' : 'Connect account'}
+                onClick={() => store.navigate('accounts')}
+              >
+                {count ? 'Manage' : 'Connect'}
+              </Button>
+            </div>
+          </Row>
           <Row label="Download workspace">
             <Button variant="outline" aria-label="Download workspace" onClick={store.backup}>
               Export JSON

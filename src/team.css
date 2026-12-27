@@ -136,6 +136,14 @@
   font-size: var(--text-xs);
   font-weight: 400;
 }
+/* The version is at the end of the name, so the name gets the room. */
+.pick-name.full b {
+  flex: 0 1 auto;
+  max-width: none;
+}
+.pick-name.full small {
+  flex: none;
+}
 .pick-action {
   flex: none;
   color: var(--link);
@@ -160,6 +168,11 @@
   color: var(--on-accent);
   background: var(--accent);
   border-color: var(--accent);
+}
+/* The list can hold hundreds of models; rows out of view are not drawn. */
+.pick-row {
+  content-visibility: auto;
+  contain-intrinsic-height: 36px;
 }
 .pick-group {
   margin-top: 4px;

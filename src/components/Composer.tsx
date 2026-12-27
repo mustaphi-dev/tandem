@@ -1,6 +1,17 @@
 import { useState, useRef, useLayoutEffect, useEffect, type RefObject } from 'react'
-import { ArrowUp, Check, ChevronDown, Plug, Reply, Search, Square, UsersRound, X } from 'lucide-react'
-import type { Agent } from '../../core/types.ts'
+import {
+  ArrowUp,
+  Check,
+  ChevronDown,
+  Pencil,
+  Plug,
+  Reply,
+  Search,
+  Square,
+  UsersRound,
+  X,
+} from 'lucide-react'
+import { builtin, type Agent } from '../../core/types.ts'
 import {
   memberNames,
   member,
@@ -11,7 +22,8 @@ import {
   type Range,
   definition,
 } from '../models.ts'
-import type { Setup } from '../store.ts'
+import type { ConnectedModel, Setup } from '../store.ts'
+import { connectedModels } from '../library.js'
 import type { ComposerStore } from '../home.ts'
 import { accessOf } from '../session.ts'
 import { supportsImages } from '../openrouter.ts'
@@ -33,7 +45,8 @@ function Picker({ store, close }: { store: ComposerStore; close: () => void }) {
     document.addEventListener('pointerdown', dismiss)
     return () => document.removeEventListener('pointerdown', dismiss)
   }, [])
-  const account = (a: Agent) => store.db.accounts.find((acc) => acc.id === a.accountId)?.name
+  const account = (a: { accountId?: string }) =>
+    store.db.accounts.find((acc) => acc.id === a.accountId)?.name
   const match = (a: Agent) =>
     [
       a.handle,
@@ -106,8 +119,53 @@ function Picker({ store, close }: { store: ComposerStore; close: () => void }) {
       </div>
     )
   }
-  const ready = pool.team.filter(match),
-    setup = pool.setup.filter((o) => match(o.agent))
+  const isModel = (a: Agent, m: ConnectedModel) => a.accountId === m.accountId && a.modelId === m.modelId
+  // Fixed while the picker is open, so a model ticked under More models stays where it was.
+  const [more] = useState(() =>
+    store.signedOut
+      ? []
+      : (connectedModels(store.db.accounts) as ConnectedModel[]).filter(
+          (m) => !pool.team.some((a) => isModel(a, m)),
+        ),
+  )
+  const ready = pool.team.filter((a) => match(a) && !more.some((m) => isModel(a, m)))
+  const extra = more.filter((m) =>
+    [m.name, m.family, m.provider, m.modelId, account(m)].some((x) => x?.toLowerCase().includes(q)),
+  )
+  // A family nobody has can't be set up here once the person has connected an account.
+  const own = store.db.accounts.some((a) => a.id !== builtin.id)
+  const setup = pool.setup.filter(
+    ({ agent }) =>
+      match(agent) && (agent.accountId || (!own && !more.some((m) => m.family === agent.family))),
+  )
+  function extraRow(m: ConnectedModel) {
+    const agent = pool.team.find((a) => isModel(a, m))
+    const checked = !!agent && names.includes(agent.handle)
+    return (
+      <div key={m.accountId + m.modelId} className="pick-row">
+        <button
+          type="button"
+          role="checkbox"
+          aria-label={m.name + ', ' + (m.accountId === builtin.id ? 'Included' : account(m))}
+          aria-checked={checked}
+          title={m.name}
+          onClick={() => {
+            if (!agent) return store.addModel(m)
+            store.choose(checked ? names.filter((n) => n !== agent.handle) : [...names, agent.handle])
+          }}
+        >
+          <Avatar family={m.family} />
+          <span className="pick-name full">
+            <b className="truncate">{m.name}</b>
+            <small className="truncate">{m.accountId === builtin.id ? 'Included' : account(m)}</small>
+          </span>
+          <span className="pick-box">
+            <Check size={13} />
+          </span>
+        </button>
+      </div>
+    )
+  }
   return (
     <div
       id="pop"
@@ -145,9 +203,13 @@ function Picker({ store, close }: { store: ComposerStore; close: () => void }) {
         </label>
         <div className="pick-list">
           {ready.map((a) => row(a))}
-          {!!ready.length && !!setup.length && <p className="pick-group">Set up</p>}
+          {!!ready.length && !!extra.length && <p className="pick-group">More models</p>}
+          {extra.map(extraRow)}
+          {!!(ready.length + extra.length) && !!setup.length && <p className="pick-group">Set up</p>}
           {setup.map((o) => row(o.agent, o))}
-          {!ready.length && !setup.length && <p className="pick-empty">No matching models</p>}
+          {!ready.length && !extra.length && !setup.length && (
+            <p className="pick-empty">No matching models</p>
+          )}
         </div>
         <div className="pick-foot">
           {!store.signedOut && (
@@ -403,6 +465,15 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
         }}
       >
         <AttachmentList items={s.attachments} session={s} remove={uploads.remove} />
+        {store.editing && (
+          <div className="quoting">
+            <Pencil size={16} />
+            <span className="truncate">Editing your message</span>
+            <IconButton label="Cancel edit" onClick={() => store.cancelEdit?.()}>
+              <X size={16} />
+            </IconButton>
+          </div>
+        )}
         {quote && (
           <div className="quoting">
             <Reply size={16} />

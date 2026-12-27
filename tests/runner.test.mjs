@@ -338,7 +338,13 @@ test('event parsing handles split UTF-8, keepalives, provider errors and incompl
   await assert.rejects(parse('data: {"error":{"message":"not disclosed"}}\n'), /interrupted/)
 })
 test('an empty or "none" Takeaway line is dropped and the reply stands in for it (#110)', async () => {
-  const endings = ['\nTakeaway:', '\nTakeaway: none', '\n**Takeaway:** None.', '\n**Takeaway: none**', '\nTakeaway:  \n']
+  const endings = [
+    '\nTakeaway:',
+    '\nTakeaway: none',
+    '\n**Takeaway:** None.',
+    '\n**Takeaway: none**',
+    '\nTakeaway:  \n',
+  ]
   for (const ending of endings) {
     const s = round()
     const [turn] = await runRound(s, [s.team[0]], {
@@ -358,4 +364,33 @@ test('an empty or "none" Takeaway line is dropped and the reply stands in for it
     },
   })
   assert.equal(kept.takeaway, 'None of the other steps matter yet.')
+})
+
+test('Parallel models are told to do the work alone, not to hand it out (#159)', () => {
+  const s = pairedSession()
+  add(s, 'You', 'Each write a version', { request: 'Each write a version' })
+  const together = buildPrompt(s, s.team[0])
+  const alone = buildPrompt({ ...s, mode: 'Parallel' }, s.team[0])
+  assert.match(alone, /answering it alone/)
+  assert.match(alone, /Give your own complete answer/)
+  assert.doesNotMatch(together, /answering it alone/)
+})
+
+test('a file sent earlier stays whole on later messages, even once summarised (#159)', () => {
+  const s = pairedSession()
+  const text =
+    'START ' + 'line of the file. '.repeat(500) + 'MIDDLE ' + 'more of it. '.repeat(500) + 'END'
+  const first = add(s, 'You', 'Read this', {
+    attachments: [{ kind: 'file', id: 'a'.repeat(16), name: 'cv.txt', text }],
+  })
+  for (let i = 0; i < 8; i++) add(s, 'GPT', 'Reply ' + i)
+  add(s, 'You', 'Now rewrite it', { request: 'Now rewrite it' })
+  assert.ok(buildPrompt(s, s.team[0]).includes(text))
+  s.summary = { text: 'They sent cv.txt.', through: s.messages[4].id }
+  const later = buildPrompt(s, s.team[0])
+  assert.ok(later.includes(text))
+  assert.ok(!later.includes('Reply 0'))
+  assert.match(later, /state only what the files or the person say/)
+  first.attachments = undefined
+  assert.doesNotMatch(buildPrompt(s, s.team[0]), /state only what the files/)
 })

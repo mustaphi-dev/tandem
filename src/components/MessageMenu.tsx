@@ -9,7 +9,9 @@ import {
   FilePlus2,
   GitFork,
   MessageSquareMore,
+  Pencil,
   Reply,
+  RotateCcw,
 } from 'lucide-react'
 import type { Turn } from '../../core/types.ts'
 import type { Store } from '../store.ts'
@@ -24,12 +26,16 @@ const followUps = [
     icon: MessageSquareMore,
     prompt: 'Critique this suggestion and propose a practical fix.',
   },
-  { label: 'Build on this', icon: GitFork, prompt: 'Build on this suggestion with a concrete next step.' },
+  {
+    label: 'Build on this',
+    icon: GitFork,
+    prompt: 'Build on this suggestion with a concrete next step.',
+  },
 ]
 type FollowUp = (typeof followUps)[number]
-type Props = { store: Store; turn: Turn }
+type Props = { store: Store; turn: Turn; again?: boolean }
 
-export function MessageMenu({ store, turn }: Props) {
+export function MessageMenu({ store, turn, again }: Props) {
   const moveFocus = useRef(false)
   async function copy() {
     try {
@@ -59,6 +65,21 @@ export function MessageMenu({ store, turn }: Props) {
       >
         <Reply />
       </button>
+      {again && turn.author === 'You' && (
+        <button type="button" title="Edit" aria-label="Edit message" onClick={() => store.edit(turn)}>
+          <Pencil />
+        </button>
+      )}
+      {again && turn.author !== 'You' && !turn.error && (
+        <button
+          type="button"
+          title="Try again"
+          aria-label={'Ask ' + turn.author + ' to try again'}
+          onClick={() => store.redo(turn)}
+        >
+          <RotateCcw />
+        </button>
+      )}
       {/* A failed reply has nothing to build on, so it has no menu. */}
       {!turn.error && (
         <Menu.Root
@@ -67,7 +88,11 @@ export function MessageMenu({ store, turn }: Props) {
             if (open) moveFocus.current = false
           }}
         >
-          <Menu.Trigger type="button" title="More" aria-label={'More actions for ' + turn.author + ' message'}>
+          <Menu.Trigger
+            type="button"
+            title="More"
+            aria-label={'More actions for ' + turn.author + ' message'}
+          >
             <Ellipsis size={18} />
           </Menu.Trigger>
           <Menu.Portal>

@@ -1,5 +1,6 @@
+import { current } from '../core/turns.ts'
 import { turnMarkdown } from '../core/attachments.ts'
-import type { Session, SessionDefaults, Preferences } from '../core/types.ts'
+import type { Attachment, Session, SessionDefaults, Preferences } from '../core/types.ts'
 import { formats, modes, freshSession } from './workspace.js'
 
 export const textSizes = ['Small', 'Default', 'Large'] as const
@@ -34,6 +35,18 @@ export function applyDefaults(s: Session, defaults: SessionDefaults) {
 }
 export function newSession(defaults: SessionDefaults) {
   return applyDefaults(freshSession(), defaults)
+}
+/** A record for one file that belongs to no chat. */
+export function fileRecord(item: Attachment, defaults: SessionDefaults, data?: string): Session {
+  return {
+    ...newSession(defaults),
+    library: true,
+    title: item.name,
+    messages: [
+      { id: crypto.randomUUID(), author: 'You', text: '', time: Date.now(), attachments: [item] },
+    ],
+    ...(data && { images: { [item.id]: data } }),
+  }
 }
 
 // An untouched composer is a place to start, not a history entry.
@@ -151,7 +164,7 @@ export function sessionMarkdown(s: Session) {
     '## Shared context',
     ...Object.entries(s.context).map(([key, value]) => key + ' — ' + value),
     '## Conversation',
-    ...s.messages.map((m) => {
+    ...current(s.messages).map((m) => {
       const source = m.live ? 'live' : m.manual ? 'imported' : 'simulated'
       const label = m.author === 'You' ? '' : ' (' + source + ')'
       return '### ' + m.author + label + '\n\n' + (m.error || turnMarkdown(m))

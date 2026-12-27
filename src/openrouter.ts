@@ -9,9 +9,13 @@ export type Variant = ReturnType<typeof liveModels>[number]
 const catalogues = new Map<string, Variant[]>()
 export const connected = (id: string) => catalogues.has(id)
 export const accountModels = (id: string) => catalogues.get(id) || []
-// Personal OpenRouter accounts are a development tool. Set localStorage tandem.dev=1 to show them.
-export const developer = () =>
-  !!import.meta.env?.DEV || globalThis.localStorage?.getItem('tandem.dev') === '1'
+/** "OpenRouter", then "OpenRouter 2" and so on, skipping names already in use. */
+export function accountName(accounts: { name: string }[]) {
+  const used = new Set(accounts.map((a) => a.name.toLowerCase()))
+  let name = 'OpenRouter'
+  for (let n = 2; used.has(name.toLowerCase()); n++) name = 'OpenRouter ' + n
+  return name
+}
 export class RequestError extends Error {
   status: number
   constructor(message: string, status: number) {
@@ -56,6 +60,21 @@ export async function refreshAccount(accountId: string, signal?: AbortSignal) {
   if (!models.length) throw Error('No text models available on this account.')
   catalogues.set(accountId, models)
 }
+/** What a connected account's key has spent and has left, in words, such as "$7.40". `left` and `limit` are empty when there is no limit. */
+export async function keyLimit(id: string) {
+  const { limit, limitRemaining, usage, expiresAt } = await (
+    await request('accounts/' + encodeURIComponent(id) + '/limits')
+  ).json()
+  const money = (n: number) => '$' + Math.max(0, n).toFixed(2)
+  return {
+    // Counted from the limit when there is one, because a limit can start again each month.
+    spent: money(limit === null ? usage : limit - limitRemaining),
+    share: limit ? Math.min(1, Math.max(0, 1 - limitRemaining / limit)) : limit === 0 ? 1 : 0,
+    left: limit === null ? '' : money(limitRemaining),
+    limit: limit === null ? '' : money(limit),
+    expiresAt: expiresAt as string | null | undefined,
+  }
+}
 export async function disconnect(id: string) {
   await request('accounts/' + encodeURIComponent(id), undefined, undefined, 'DELETE')
   catalogues.delete(id)
@@ -86,11 +105,10 @@ export async function connect(id: string, signal: AbortSignal) {
       channel.onmessage = ({ data }) => {
         if (data !== id && data !== 'failed') return
         cleanup()
-        data === id ? resolve() : reject(Error('Could not sign in. Try again.'))
+        data === id ? resolve() : reject(Error('Couldn’t connect to OpenRouter.'))
       }
       popup.location.replace(url)
     })
-    await refreshAccount(id)
   } finally {
     channel.close()
     if (!popup.closed) popup.close()
@@ -117,7 +135,8 @@ export async function* readStream(
         const event = JSON.parse(data)
         const search = event.tandem?.search
         if (typeof search === 'string') onEvent?.({ search })
-        if (Array.isArray(event.tandem?.sources)) onEvent?.({ sources: safeSources(event.tandem.sources) })
+        if (Array.isArray(event.tandem?.sources))
+          onEvent?.({ sources: safeSources(event.tandem.sources) })
         const choice = event.choices?.[0]
         if (event.error || choice?.error || choice?.finish_reason === 'error')
           throw Error('Model stream interrupted.')
@@ -129,6 +148,32 @@ export async function* readStream(
   } finally {
     await reader.cancel().catch(() => {})
   }
+}
+/**
+ * Titles, comparisons and summaries. An included model writes them, so they are not billed to the person's
+ * own account at a large model's price. Once the allowance is used up, the model from the chat does.
+ * Any other failure returns nothing, and the caller goes without.
+ */
+export async function askQuietly(
+  prompt: string,
+  model: string,
+  agent: { accountId?: string; modelId?: string },
+  timeout: number,
+) {
+  const included = accountModels(builtin.id).some((m) => m.modelId === model)
+  const calls = included ? [{ accountId: builtin.id, model }] : []
+  if (!included || agent.accountId !== builtin.id)
+    calls.push({ accountId: agent.accountId!, model: agent.modelId! })
+  for (const call of calls)
+    try {
+      const response = await request('reply', { ...call, prompt }, AbortSignal.timeout(timeout))
+      let text = ''
+      if (response.body) for await (const piece of readStream(response.body)) text += piece
+      return text
+    } catch (e) {
+      if (!(e instanceof RequestError && e.status === 429)) return ''
+    }
+  return ''
 }
 export const supportsImages = (a: { accountId?: string; modelId?: string }) =>
   !!a.accountId && accountModels(a.accountId).some((m) => m.modelId === a.modelId && m.vision)

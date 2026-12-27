@@ -1,7 +1,7 @@
-# Handoff: issue #128
+# Handoff: issue #166
 
-Branch: `agent/128-format-and-usage`
-Last updated: 2026-12-26 20:44 UTC by builder (Claude Code)
+Branch: `agent/166-one-time-tokens`
+Last updated: 2026-12-27 11:47 UTC by builder (Claude Code)
 
 ## State
 
@@ -9,13 +9,37 @@ done
 
 ## Done so far
 
-- The synthesis format is chosen per session beside the synthesis button (`FormatPicker` in `src/components/SynthesisAction.tsx`). It is gone from Settings, and a saved default is no longer read (`preferences` in `src/session.ts`).
-- Today's tokens show above the sidebar divider (`src/components/Usage.tsx`), read from the existing `/api/usage`.
+- After a round, `compareReplies` in `src/compare.ts` makes one model call and `src/components/Compare.tsx` shows the card. Saved in `session.comparisons` (ADR-0021).
+- This branch also holds #130 (PR #131), which was not merged yet.
+- #134: `current()` in `core/turns.ts` hides replaced turns; `redo` and `edit` are in `src/store.ts` (ADR-0022).
+- #132: Parallel rounds render as columns in `src/components/Transcript.tsx`; `picks` and `setAside()` keep the chosen answer (ADR-0023).
+- #132 cards: styles in `src/components/answers.css`; the expanded card is local state in `src/components/Transcript.tsx`.
+- #135: `readFile` in `src/documents.ts` reads PDF (`pdfjs-dist`, loaded on demand) and .docx on the device (ADR-0024).
+- #142: shortcut and guide text are in `src/shortcuts.js` and `src/panels.js`.
+- #144: `BUDGET` in `core/prompt.ts` is 60,000 (ADR-0025).
+- #133: `server/public.ts` builds and serves the copy; the page is `src/components/PublicPage.tsx` (ADR-0026). Adds a migration.
+- #133 loading: `PublicPage.tsx` reuses `.boot-agent` from `index.html`.
+- #136: `src/summary.ts` decides what to fold in and asks for it; `core/prompt.ts` sends it. Deleting a file (#147) must also remove the summary.
+- #147: `core/files.ts` lists and strips; `server/files.ts` deletes; `store.deleteFile` is ready for the Files page (#148).
+- #148: `src/components/Files.tsx`. Next is #149, syntheses in the same list.
+- #149: `savedSyntheses` in `core/files.ts`. Next is #150, a written canvas plan with no code.
+- #159: `core/prompt.ts`. Next is the owner's answer on the three comparison fixes, then #150.
+- #8 on `agent/8-connect-openrouter`, replaces PR #16. The owner tests a real account on preview. Next: one-time allowance, #154, then the canvas plan #150.
+- #8 on `agent/8-connect-openrouter`, PR #161. The owner may need to set TANDEM_KEY again in both environments, then redeploy.
+- #8 on `agent/8-connect-openrouter`, PR #161. Waiting for the owner's real sign-in on preview.
+- #8 on `agent/8-connect-openrouter`, PR #161. Next: canvas plan #150.
+- #8 on `agent/8-connect-openrouter`, PR #161. Next: canvas plan #150.
+- #162 on `agent/162-files-and-usage`, stacked on PR #161. Next: canvas plan #150.
+- #162 on `agent/162-files-and-usage` (PR #163), stacked on PR #161. Next: canvas plan #150.
+- #162 on `agent/162-files-and-usage` (PR #163), stacked on PR #161. Next: canvas plan #150.
+- #162 on `agent/162-files-and-usage` (PR #163), stacked on PR #161. New migration 20261227200000_account_usage. Next: canvas plan #150.
+- #166 on `agent/166-one-time-tokens`, stacked on PR #163. The canvas plan is with the owner.
 
 ## Next steps, in order
 
-1. Review the PR. Owner accepts ADR-0018, ADR-0019 and ADR-0020, then rebuild `docs/INTERVIEW.md`.
-2. #16 and #27 conflict with `main` since #125 merged.
+1. Review the PR. Owner accepts ADR-0018 to ADR-0021, then rebuild `docs/INTERVIEW.md`.
+2. Build #132 to #136, in the order the owner prefers.
+3. #16 and #27 conflict with `main`.
 
 ## Commands to resume
 

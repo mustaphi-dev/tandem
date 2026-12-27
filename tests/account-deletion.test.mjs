@@ -22,17 +22,14 @@ const session = (messages) => ({
 async function setup() {
   const db = await memoryDatabase()
   for (const user of ['ada', 'bea', 'cal']) {
-    await writeRecord(
-      db,
-      user,
-      user + '-s',
-      session([turn(user + '-t1'), turn(user + '-t2', 'kimi')]),
-    )
+    await writeRecord(db, user, user + '-s', session([turn(user + '-t1'), turn(user + '-t2', 'kimi')]))
     await db.atomic([
       sql`insert into tandem.draft_images(owner,session,id,data) values (${user},${user + '-s'},'img','data:image/png;base64,AA==')`,
       sql`insert into tandem.accounts(owner,id,sealed) values (${user},'openrouter','sealed')`,
       sql`insert into tandem.challenges(owner,state,account,verifier,expires) values (${user},'state','openrouter','verifier',1)`,
       sql`insert into tandem.usage(owner,day,tokens) values (${user},'2026-12-19',10)`,
+      sql`insert into tandem.account_usage(owner,account,day,tokens) values (${user},'openrouter','2026-12-19',10)`,
+      sql`insert into tandem.public_pages(token,owner,session,created,body) values (${user + '-page'},${user},${user + '-s'},1,'{}')`,
     ])
   }
   const adaLink = await invite(db, 'ada', 'ada-s', 'Ada plan')
@@ -55,9 +52,7 @@ const tables = async (db) =>
 async function dump(db) {
   const all = {}
   for (const table of await tables(db))
-    [all[table]] = await db.atomic([
-      sql`select * from ${sql.raw('tandem.' + table)} t order by t::text`,
-    ])
+    [all[table]] = await db.atomic([sql`select * from ${sql.raw('tandem.' + table)} t order by t::text`])
   return all
 }
 const fakeAdmin = (results) => {
@@ -108,7 +103,9 @@ test('other users rows are untouched, apart from the deleted user in them', asyn
   await deleteAccount(db, 'ada', fakeAdmin([]))
   const after = await dump(db)
   for (const table of Object.keys(before)) {
-    const expected = before[table].filter((r) => r.owner !== 'ada' && r.member !== 'ada')
+    // Bea's public page quotes Ada, so it comes down with Ada's account (ADR-0026).
+    const quoted = (r) => table === 'public_pages' && r.owner === 'bea'
+    const expected = before[table].filter((r) => r.owner !== 'ada' && r.member !== 'ada' && !quoted(r))
     const strip = (rows) => rows.map((r) => (r.id === 'ada-in-bea' ? { ...r, body: '' } : r))
     assert.deepEqual(strip(after[table]), strip(expected), table)
   }
@@ -185,10 +182,7 @@ test('when the auth step fails the data is gone, and a retry finishes the job', 
 
 test('running it twice is safe: an auth user already gone counts as deleted', async () => {
   const db = await setup()
-  const admin = fakeAdmin([
-    { data: { success: true }, error: null },
-    failure(404, 'USER_NOT_FOUND'),
-  ])
+  const admin = fakeAdmin([{ data: { success: true }, error: null }, failure(404, 'USER_NOT_FOUND')])
   assert.equal(await deleteAccount(db, 'ada', admin), 'deleted')
   const once = await dump(db)
   assert.equal(await deleteAccount(db, 'ada', admin), 'deleted')
@@ -205,9 +199,7 @@ test('the real admin client sends signed get-user and remove-user requests to th
       auth: request.headers.get('authorization'),
       body: await request.text(),
     })
-    return Response.json(
-      request.url.includes('/get-user') ? { user: user('ada') } : { success: true },
-    )
+    return Response.json(request.url.includes('/get-user') ? { user: user('ada') } : { success: true })
   })
   const previous = process.env.AMPLIFY_BACKEND_URL
   process.env.AMPLIFY_BACKEND_URL = 'http://localhost:9999/'
@@ -218,10 +210,7 @@ test('the real admin client sends signed get-user and remove-user requests to th
   assert.equal(await deleteAccount(db, 'ada', authAdmin()), 'deleted')
   assert.deepEqual(
     requests.map((r) => r.url),
-    [
-      'http://localhost:9999/auth/admin/get-user?id=ada',
-      'http://localhost:9999/auth/admin/remove-user',
-    ],
+    ['http://localhost:9999/auth/admin/get-user?id=ada', 'http://localhost:9999/auth/admin/remove-user'],
   )
   for (const r of requests) assert.match(r.auth, /^AWS4-HMAC-SHA256 /)
   assert.deepEqual(JSON.parse(requests[1].body), { userId: 'ada' })
@@ -247,7 +236,7 @@ test('an empty owner is refused before anything is deleted', async () => {
   assert.deepEqual(await dump(db), before)
 })
 
-test('deletion keeps its own tombstone and leaves other users\' tombstones alone (ADR-0007)', async () => {
+test("deletion keeps its own tombstone and leaves other users' tombstones alone (ADR-0007)", async () => {
   const db = await setup()
   const now = Date.now()
   await markDeleted(db, 'ada', now)

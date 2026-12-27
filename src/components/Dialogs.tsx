@@ -1,20 +1,42 @@
+import { current } from '../../core/turns.ts'
 import { savedCover, coverSource } from '../../core/images.ts'
 import { useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronRight, Search } from 'lucide-react'
+import {
+  AtSign,
+  BookOpen,
+  Check,
+  ChevronRight,
+  Columns3,
+  FilePenLine,
+  MessagesSquare,
+  Paperclip,
+  Scale,
+  Search,
+  Slash,
+} from 'lucide-react'
 import { Dialog } from './ui/dialog'
 import { Button } from './ui/button'
 import { AIBadge, Markdown } from './Transcript'
 import type { Store } from '../store.ts'
 import { accessOf } from '../session.ts'
 import { modes } from '../workspace.js'
-import { helpRows } from '../panels.js'
-import { BUDGET } from '../../core/prompt.ts'
+import { guide, shortcutGroups } from '../panels.js'
 
+const guideIcons = {
+  AtSign,
+  BookOpen,
+  Columns3,
+  FilePenLine,
+  MessagesSquare,
+  Paperclip,
+  Scale,
+  Slash,
+}
 const titles = {
   mode: 'Collaboration mode',
   search: 'Search sessions',
   history: 'Version history',
-  confirm: 'Send to live models?',
+  confirm: 'Send to OpenRouter?',
   help: 'Help & shortcuts',
   importInfo: 'Import details',
 }
@@ -76,7 +98,7 @@ export function Dialogs({ store }: { store: Store }) {
         )
       case 'search': {
         const found = store.history.filter((a) =>
-          [a.title, a.context.brief, ...a.messages.map((m) => m.text)].some((t) =>
+          [a.title, a.context.brief, ...current(a.messages).map((m) => m.text)].some((t) =>
             t.toLowerCase().includes(query.trim().toLowerCase()),
           ),
         )
@@ -89,7 +111,9 @@ export function Dialogs({ store }: { store: Store }) {
             onKeyDown={(e) => {
               if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
               e.preventDefault()
-              const stops = [...e.currentTarget.querySelectorAll<HTMLElement>('input, .palette-list button')]
+              const stops = [
+                ...e.currentTarget.querySelectorAll<HTMLElement>('input, .palette-list button'),
+              ]
               const at = stops.indexOf(document.activeElement as HTMLElement)
               // The first result is already marked while typing, so Down moves to the second.
               const next = e.key === 'ArrowUp' ? at - 1 : at === 0 ? 2 : at + 1
@@ -121,7 +145,9 @@ export function Dialogs({ store }: { store: Store }) {
                   </small>
                 </button>
               ))}
-              {!found.length && <p role="status">{query ? 'No matching sessions' : 'No sessions yet'}</p>}
+              {!found.length && (
+                <p role="status">{query ? 'No matching sessions' : 'No sessions yet'}</p>
+              )}
             </div>
           </form>
         )
@@ -202,8 +228,8 @@ export function Dialogs({ store }: { store: Store }) {
                 </div>
               ))}
               <p>
-                OpenRouter receives the brief, relevant turns and draft. Later prompts may grow to{' '}
-                {BUDGET.toLocaleString()} characters as replies arrive.
+                OpenRouter and the model’s provider get your message, the recent chat, shared context and
+                files. Tandem asks this once for each account.
               </p>
             </>,
             c.kind === 'reply' ? 'Send message' : 'Write draft',
@@ -212,35 +238,44 @@ export function Dialogs({ store }: { store: Store }) {
         )
       case 'help': {
         const key = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
-        const rows = helpRows(key)
         return (
           <div className="modal-body">
-            <div className="panel-tabs">
+            <div className="panel-tabs" role="group" aria-label="Help">
               {['Shortcuts', 'Quick guide'].map((t) => (
-                <button key={t} aria-selected={help === t} onClick={() => setHelp(t)}>
+                <button key={t} aria-pressed={help === t} onClick={() => setHelp(t)}>
                   {t}
                 </button>
               ))}
             </div>
             {help === 'Shortcuts'
-              ? rows.keys.map(([label, ...keys]) => (
-                  <div className="panel-entry keybinding" key={label}>
-                    {label}
-                    <span>
-                      {keys.map((k) => (
-                        <kbd key={k}>{k}</kbd>
-                      ))}
-                    </span>
-                  </div>
+              ? shortcutGroups(key).map(([title, rows]) => (
+                  <section className="key-group" key={title}>
+                    <h3>{title}</h3>
+                    {rows.map(([label, ...keys]) => (
+                      <div className="keybinding" key={label}>
+                        {label}
+                        <span>
+                          {keys.map((k) => (
+                            <kbd key={k}>{k}</kbd>
+                          ))}
+                        </span>
+                      </div>
+                    ))}
+                  </section>
                 ))
-              : rows.guide.map(([, title, detail]) => (
-                  <div className="panel-entry" key={title}>
-                    <span className="panel-text">
-                      <strong>{title}</strong>
-                      <span>{detail}</span>
-                    </span>
-                  </div>
-                ))}
+              : guide.map(([icon, title, detail, example]) => {
+                  const Icon = guideIcons[icon as keyof typeof guideIcons]
+                  return (
+                    <div className="guide-entry" key={title}>
+                      <Icon />
+                      <span className="panel-text">
+                        <strong>{title}</strong>
+                        <span>{detail}</span>
+                        {example && <code>{example}</code>}
+                      </span>
+                    </div>
+                  )
+                })}
           </div>
         )
       }

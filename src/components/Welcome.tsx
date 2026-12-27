@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Pause, Play } from 'lucide-react'
-import type { HomeDraft } from '../home.ts'
+import { typed, typeMs, type HomeDraft } from '../home.ts'
 import { BrandMark } from './BrandMark'
 import { Composer } from './Composer'
 import { Workshop } from '../space/Workshop'
@@ -13,6 +13,26 @@ const prompts = [
 ]
 const motionKey = 'tandem.motion'
 
+// On its own so that each typed letter redraws only the message box.
+function HomeBox({ home, motion }: { home: HomeDraft; motion: boolean }) {
+  const [tick, setTick] = useState(0)
+  const [focused, setFocused] = useState(false)
+  const idle = !home.session.input && !focused
+  useEffect(() => {
+    if (!idle || !motion) return
+    const timer = setInterval(() => {
+      if (!document.hidden) setTick((i) => i + 1)
+    }, typeMs)
+    return () => clearInterval(timer)
+  }, [idle, motion])
+  const { line, text } = typed(prompts, tick)
+  return (
+    <div className="home-box" onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
+      <Composer store={home} prompt={focused ? undefined : motion ? text + '|' : line} />
+    </div>
+  )
+}
+
 type Props = { home: HomeDraft; enter: (signup?: boolean) => void }
 
 export function Welcome({ home, enter }: Props) {
@@ -20,9 +40,6 @@ export function Welcome({ home, enter }: Props) {
   const copy = useRef<HTMLDivElement>(null)
   useSyncExternalStore(home.subscribe, home.getSnapshot, home.getSnapshot)
   const { signedOut } = home
-  const idea = home.session.input
-  const [prompt, setPrompt] = useState(0)
-  const [focused, setFocused] = useState(false)
   const [paused, setPaused] = useState(() => {
     try {
       return localStorage.getItem(motionKey) === 'off'
@@ -40,13 +57,6 @@ export function Welcome({ home, enter }: Props) {
     preference.addEventListener('change', () => setReduced(preference.matches), { signal })
     return () => controller.abort()
   }, [])
-  useEffect(() => {
-    if (idea || focused || !motion) return
-    const timer = setInterval(() => {
-      if (!document.hidden) setPrompt((i) => (i + 1) % prompts.length)
-    }, 5200)
-    return () => clearInterval(timer)
-  }, [idea, focused, motion])
 
   function toggleMotion() {
     setPaused(!paused)
@@ -76,9 +86,7 @@ export function Welcome({ home, enter }: Props) {
         <h1 id="greeting">
           Think in <em>Tandem.</em>
         </h1>
-        <div className="home-box" onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
-          <Composer store={home} prompt={focused ? undefined : prompts[prompt]} />
-        </div>
+        <HomeBox home={home} motion={motion} />
       </div>
       <div id="toast" role="status" className={home.notice ? 'visible' : ''}>
         {home.notice}

@@ -3,11 +3,12 @@ import { readGitHub } from './github.ts'
 import { maxAttachments } from '../core/attachments.ts'
 import { sql } from 'drizzle-orm'
 import { imageKey, imageMime } from '../core/images.ts'
+import { deleteFile } from './files.ts'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { patchSchema, readWorkspace, wellFormedJson, writeRecord, type Database } from './database.ts'
-import { start, finish, loadKey, unlink } from './oauth.ts'
+import { start, finish, loadKey, unlink, SignInError, usableSecret } from './oauth.ts'
 import {
   appendTurns,
   invite,
@@ -21,12 +22,14 @@ import {
   setRole,
   stopSharing,
 } from './sharing.ts'
+import { publish, published, unpublish } from './public.ts'
 import { BUDGET } from '../core/prompt.ts'
+import { accountHistory, countTokens, recordAccount } from './account-usage.ts'
 import { model, modelList, record, relay, searchable, usage, usageHistory } from './bedrock.ts'
 import { webSearch } from './search.ts'
 import { isDeleted } from './tombstone.ts'
-import { builtin as included } from '../core/types.ts'
-// Replies on the included account run on this deployment's Bedrock access within a daily allowance.
+import { builtin as included, tokensSpent } from '../core/types.ts'
+// Replies on the included account run on this deployment's Bedrock access within a one-time allowance.
 const builtin = included.id
 export type Runtime = { db: Database; owner: string; secret: string; display: string; hosted?: boolean }
 const identifier = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/)
@@ -92,7 +95,11 @@ api.get('/workspace', async (c) =>
 )
 api.get('/usage', async (c) => {
   const { used, limit } = await usage(c.env.db, c.env.owner)
-  return c.json({ used, limit, scope: 'included', days: await usageHistory(c.env.db, c.env.owner) })
+  const [days, accounts] = await Promise.all([
+    usageHistory(c.env.db, c.env.owner),
+    accountHistory(c.env.db, c.env.owner),
+  ])
+  return c.json({ used, limit, scope: 'included', days, accounts })
 })
 // Files people attach by link. Only what the link points to is read, without any sign-in.
 for (const [path, site, read] of [
@@ -171,6 +178,20 @@ api.delete('/sessions/:id/invite', async (c) => {
   await stopSharing(c.env.db, c.env.owner, c.req.param('id'))
   return c.json({ shared: false })
 })
+api.get('/sessions/:id/public', async (c) => {
+  const id = identifier.safeParse(c.req.param('id'))
+  return c.json((id.success && (await published(c.env.db, c.env.owner, id.data))) || { token: null })
+})
+api.post('/sessions/:id/public', async (c) => {
+  const id = identifier.safeParse(c.req.param('id'))
+  const name = displayName(c.env.display).parse((await c.req.json()).name)
+  const page = id.success && (await publish(c.env.db, c.env.owner, id.data, name))
+  return page ? c.json(page) : c.json({ error: 'Send a message before making a public link.' }, 404)
+})
+api.delete('/sessions/:id/public', async (c) => {
+  await unpublish(c.env.db, c.env.owner, c.req.param('id'))
+  return c.json({ token: null })
+})
 api.post('/join', async (c) => {
   const input = await c.req.json()
   const token = z
@@ -232,7 +253,36 @@ const sharedAgent = z.object({
     })
     .optional(),
 })
+const comparison = z.object({
+  agree: z
+    .array(z.object({ point: z.string().max(300), names: z.array(z.string().max(80)).max(8) }))
+    .max(5),
+  differ: z
+    .array(
+      z.object({
+        point: z.string().max(300),
+        views: z.array(z.object({ name: z.string().max(80), view: z.string().max(300) })).max(8),
+      }),
+    )
+    .max(5),
+})
 const draftFields = z.object({
+  summary: z
+    .object({ text: z.string().max(5000), through: z.string().max(80) })
+    .nullable()
+    .optional()
+    .catch(undefined),
+  picks: z
+    .record(z.string().max(80), z.string().max(80))
+    .refine((all) => Object.keys(all).length <= 500)
+    .optional()
+    .catch(undefined),
+  comparisons: z
+    .record(z.string().max(80), comparison)
+    .refine((all) => Object.keys(all).length <= 40)
+    // A card that does not fit is dropped, so it never blocks the guest's other changes.
+    .optional()
+    .catch(undefined),
   context: z
     .object({
       brief: z.string().max(8000),
@@ -276,6 +326,15 @@ api.post('/shared/:owner/:id/draft', async (c) => {
   if (saved == null) return c.json({ error: 'You no longer have access to this session.' }, 404)
   return c.json({ saved: true })
 })
+api.delete('/shared/:owner/:id/files/:file', async (c) => {
+  const key = shared(c)
+  const file = c.req.param('file')
+  const result =
+    key && imageKey.test(file) && (await deleteFile(c.env.db, key.owner, key.id, c.env.owner, file))
+  if (result === 'forbidden')
+    return c.json({ error: 'Only the person who added it can delete it.' }, 403)
+  return result ? c.json(result) : c.json({ error: 'That file is already gone.' }, 404)
+})
 api.delete('/shared/:owner/:id/member', async (c) => {
   const key = shared(c)
   if (key) await leave(c.env.db, key.owner, key.id, c.env.owner)
@@ -283,17 +342,25 @@ api.delete('/shared/:owner/:id/member', async (c) => {
 })
 api.post('/oauth/start', async (c) => {
   const id = identifier.safeParse((await c.req.json()).id)
-  if (!id.success || id.data === builtin || !c.env.secret)
-    return c.json({ error: 'Sign-in unavailable.' }, 503)
-  return c.json({ url: await start(c.env.db, c.env.owner, id.data, new URL(c.req.url).origin) })
+  // Checked first: a key OpenRouter issues but we cannot seal is left behind on the person's account.
+  if (!id.success || id.data === builtin || !usableSecret(c.env.secret))
+    return c.json({ error: 'Connecting isn’t set up on this site yet.' }, 503)
+  // The public address people return to. c.req.url is Amplify's internal one (see rejectedOrigin).
+  const origin = c.req.header('origin') || new URL(c.req.url).origin
+  return c.json({ url: await start(c.env.db, c.env.owner, id.data, origin) })
 })
 api.get('/oauth/callback', async (c) => {
   const { code, state } = c.req.query()
   try {
-    if (!state || !code) throw Error()
+    if (!state || !code) throw new SignInError('Not approved')
     const id = await finish(c.env.db, c.env.owner, c.env.secret, code, state)
     return c.redirect('/connected.html#' + encodeURIComponent(id), 303)
-  } catch {
+  } catch (error) {
+    // Database errors can contain details, so only our own messages are logged.
+    console.error(
+      'OpenRouter sign-in failed:',
+      error instanceof SignInError ? error.message : error instanceof Error ? error.name : 'Error',
+    )
     return c.redirect('/connected.html#failed', 303)
   }
 })
@@ -361,9 +428,11 @@ for (const kind of ['reply', 'synthesis', 'models']) {
       if (models) return c.json({ data: modelList() })
       const languageModel = model(input.model)
       if (!languageModel) return c.json({ error: 'This model is no longer included.' }, 400)
-      if ((await usage(db, owner)).remaining <= 0)
+      const { used, limit, remaining } = await usage(db, owner)
+      if (used >= limit) return c.json({ error: tokensSpent }, 429)
+      if (remaining <= 0)
         return c.json(
-          { error: 'You’ve used today’s included model allowance. It resets at midnight UTC.' },
+          { error: 'Tandem’s included models have reached today’s limit. Try again after midnight UTC.' },
           429,
         )
       c.header('Cache-Control', 'no-cache, no-store, no-transform')
@@ -403,7 +472,8 @@ for (const kind of ['reply', 'synthesis', 'models']) {
             ? undefined
             : JSON.stringify({
                 model: input.model,
-                max_tokens: kind === 'reply' ? 1500 : 4000,
+                // Room for models that think before they answer. The person's own key limit caps the cost.
+                max_tokens: kind === 'reply' ? 8000 : 16000,
                 stream: true,
                 messages: [
                   {
@@ -442,7 +512,10 @@ for (const kind of ['reply', 'synthesis', 'models']) {
       c.header('Cache-Control', 'no-cache, no-store, no-transform')
       c.header('X-Accel-Buffering', 'no')
     }
-    return new Response(result.body, {
+    const body = models
+      ? result.body
+      : countTokens(result.body, (tokens) => recordAccount(db, owner, input.accountId, tokens))
+    return new Response(body, {
       headers: {
         'Content-Type': models ? 'application/json' : 'text/event-stream',
         'Cache-Control': models ? 'no-store' : 'no-cache, no-transform',
