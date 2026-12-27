@@ -1068,3 +1068,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 14:14 UTC | builder | issue #175 | done
+- Did: after the owner's review: the italic headline is back and the sentence under it is gone; the black header button and fewer characters stay. This replaces the entry above; there is no ADR-0035.
+- Verified (command and result): test files run in two halves: 544 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome on preview at seven sizes from 320 to 1920 px.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
