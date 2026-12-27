@@ -1,7 +1,7 @@
-# Handoff: issue #149
+# Handoff: issue #159
 
-Branch: `agent/149-generated-files`
-Last updated: 2026-12-27 08:28 UTC by builder (Claude Code)
+Branch: `agent/159-do-the-work`
+Last updated: 2026-12-27 08:55 UTC by builder (Claude Code)
 
 ## State
 
@@ -23,6 +23,7 @@ done
 - #147: `core/files.ts` lists and strips; `server/files.ts` deletes; `store.deleteFile` is ready for the Files page (#148).
 - #148: `src/components/Files.tsx`. Next is #149, syntheses in the same list.
 - #149: `savedSyntheses` in `core/files.ts`. Next is #150, a written canvas plan with no code.
+- #159: `core/prompt.ts`. Next is the owner's answer on the three comparison fixes, then #150.
 
 ## Next steps, in order
 

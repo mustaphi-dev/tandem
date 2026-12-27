@@ -970,3 +970,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-27 08:55 UTC | builder | issue #159 | done
+- Did: models do the work themselves in Parallel; a file sent earlier stays readable on later messages; models are told not to invent facts about the person.
+- Verified (command and result): test files run in two halves: 535 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. The reported chat was replayed on the real DeepSeek, GPT-OSS and Mistral with a made-up résumé: 14 of 14 final replies wrote a full version with every job.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

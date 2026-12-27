@@ -25,6 +25,10 @@ Option 1, in `BUDGET` (`core/prompt.ts`). Room kept for the chat beside a large 
 - Bad, and accepted: long chats use the 300,000-token daily allowance faster, about 6 full-size messages with three models instead of 16. The allowance and the site-wide limit still cap the cost.
 - Follow-up work: no Tandem limit for people's own accounts, with OpenRouter (#10). Summaries of older messages (#136).
 
+## Amendment, 2026-12-27 (#159)
+
+A file was whole only on the message it came with. Six replies later it was cut to 1,500 characters, and models dropped parts of it and made up others. A message with a file now keeps up to 20,000 characters of it on every later message, also after older messages are summarised. A chat about a long file costs up to about 5,000 tokens more per reply. Models are also told to state only what the files or the person say about that person, and in Parallel to do the work themselves.
+
 ## Security and UK compliance impact
 
 None. The same content goes to the same recipient.

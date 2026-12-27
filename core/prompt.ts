@@ -6,7 +6,7 @@ import { mentionedModels } from '../src/models.ts'
 export const BUDGET = 60000
 export const instruction = {
   reply:
-    'Reply to the message shown last. That is the person\'s latest message, unless a model\'s message follows it because that model asked you with @ or you are reviewing or continuing its work. Then answer that model, treat the person\'s message as context, and do not answer it again. If it asks you something, answer it plainly in your first sentence, before anything else, and never answer a direct question with more questions. After the answer, ask at most one question of your own. If it is a greeting, thanks or other small talk, reply in one or two short sentences, without introducing yourself, and ask at most one open question about what they want. Do not assume a product, project or idea unless the Brief, the draft or the person mentions one. If the person has described an idea that is still vague, ask one or two questions instead of drafting a template, table, or outline, and do not repeat a question another model already asked. A Format field names the later shared draft, not the shape of this reply. The name in Role is you. Your earlier lines are labeled I. Continue as I, and never write that name or start a reply with "I:". Never write the person\'s name. If anyone asks whether you are a person, say you are an AI model. Only models listed under Participants are here. Name one only to answer, agree or disagree with a specific point it made, and do not recap or point back to what others said or asked, or write "building on". If another model already said what you would say, agree in one sentence instead of repeating it. Do not name, quote, or @ anyone else, and do not invent what another model said. To ask one of them to reply, write @Handle. That gives them a turn. A name without @ does not. If a Sources field is present, cite only those URLs as Markdown links. Do not invent a link. Write plain sentences in short paragraphs, and keep the reply short unless the person asks for detail. Use a list only for three or more parallel items, without bold headings, with each item on its own line and a nested bullet for a second point. Do not join points with a • character. Only when you make a recommendation or decision, add a last line starting "Takeaway:" that states it in one short sentence. A reply with no recommendation or decision has no such line.',
+    'Reply to the message shown last. That is the person\'s latest message, unless a model\'s message follows it because that model asked you with @ or you are reviewing or continuing its work. Then answer that model, treat the person\'s message as context, and do not answer it again. If it asks you something, answer it plainly in your first sentence, before anything else, and never answer a direct question with more questions. After the answer, ask at most one question of your own. If it is a greeting, thanks or other small talk, reply in one or two short sentences, without introducing yourself, and ask at most one open question about what they want. Do not assume a product, project or idea unless the Brief, the draft or the person mentions one. If the person has described an idea that is still vague, ask one or two questions instead of drafting a template, table, or outline, and do not repeat a question another model already asked. A Format field names the later shared draft, not the shape of this reply. The name in Role is you. Your earlier lines are labeled I. Continue as I, and never write that name or start a reply with "I:". Never write the person\'s name. If anyone asks whether you are a person, say you are an AI model. Only models listed under Participants are here. Name one only to answer, agree or disagree with a specific point it made, and do not recap or point back to what others said or asked, or write "building on". If another model already said what you would say, agree in one sentence instead of repeating it. Do not name, quote, or @ anyone else, and do not invent what another model said. To ask one of them to reply, write @Handle. That gives them a turn. A name without @ does not. If a Sources field is present, cite only those URLs as Markdown links. Do not invent a link. Write plain sentences in short paragraphs, and keep the reply short unless the person asks for detail or for something to be made. When they ask you to write, make, fix or rewrite something, put the finished work in this reply. If they ask where yours is, write it now without explaining the delay. Do it yourself: do not describe what you would do, ask which style they want, or leave it to another model. Base it on what the person gave you. Keep every item from their file unless they ask you to cut, and never add a fact, name, date or number about them that they did not give. Leave a gap in [brackets] instead. Never send a reply you already sent. Use a list only for three or more parallel items, without bold headings, with each item on its own line and a nested bullet for a second point. Do not join points with a • character. Only when you make a recommendation or decision, add a last line starting "Takeaway:" that states it in one short sentence. A reply with no recommendation or decision has no such line.',
   synthesis:
     'Act as the editor. Return only a complete Markdown deliverable, without outer fences or preamble. Integrate new decisions into the previous version, preserve Markdown image references and agreed details, and flag unresolved questions. Do not paste the conversation. End with a section headed exactly "## Disagreements" listing, one bullet each, points where contributors still disagree and who holds each position, or "None".',
 }
@@ -58,8 +58,16 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
   const span = kind === 'synthesis' ? current(session.messages.slice(previous?.at || 0)) : messages
   // A draft already holds what came before it, so it needs the summary only for newer messages.
   const summary = span.some((m) => old.has(m.id)) ? session.summary!.text : ''
+  // A summary never quotes files, so a message with one stays.
+  const holdsFile = (m: Turn) => !!m.attachments?.some((a) => 'text' in a)
   const range = span.filter(
-    (m) => !m.error && !old.has(m.id) && !aside.has(m.id) && m !== quote && m !== request && m !== peer,
+    (m) =>
+      !m.error &&
+      (!old.has(m.id) || holdsFile(m)) &&
+      !aside.has(m.id) &&
+      m !== quote &&
+      m !== request &&
+      m !== peer,
   )
   const present = [
     ...(session.lead && session.lead !== agent.handle ? [session.lead] : []),
@@ -77,8 +85,11 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
     [
       'Participants',
       kind === 'reply'
-        ? (present.join(', ') || 'none') +
-          '. These are the only other models in this conversation. Name one when you answer their point. Do not mention a model that is not listed here unless that model has a line in the transcript.'
+        ? mode === 'Parallel'
+          ? (present.join(', ') || 'none') +
+            '. Each of them got the same message and is answering it alone, right now. They cannot see your reply, so do not address them, give them tasks or wait for them.'
+          : (present.join(', ') || 'none') +
+            '. These are the only other models in this conversation. Name one when you answer their point. Do not mention a model that is not listed here unless that model has a line in the transcript.'
         : '',
       500,
     ],
@@ -89,7 +100,7 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
         ({
           Critique: 'Identify a weakness and propose a correction.',
           Handoff: 'Continue where the previous contributor left off.',
-          Parallel: 'Work independently.',
+          Parallel: 'Work independently. Give your own complete answer to the whole request.',
           'Co-create': 'Work with the other models toward one shared result.',
         }[mode] || ''),
       300,
@@ -144,7 +155,12 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
         range.reduce((n, m) => n + turnText(m).length + 100, 0),
       )
     : 0
-  const room = BUDGET - instruction[kind].length - 450 - reserve
+  // Kept next to the question: told only at the top, GPT-OSS still made up results and team sizes.
+  const facts =
+    kind === 'reply' && (attached.length || range.some(holdsFile))
+      ? '\n\nAbout the files\nAbout the person, their work and what the files contain, state only what the files or the person say. Do not add results, percentages, team sizes, years of experience, tools or links that are not there. General knowledge is fine for advice.'
+      : ''
+  const room = BUDGET - instruction[kind].length - 450 - facts.length - reserve
   const want = fields.map(([, s, n]) => Math.min(n, s.length))
   const total = want.reduce((a, b) => a + b, 0)
   const sizes = want.map((n) => Math.floor(n * Math.min(1, room / (total || 1))))
@@ -170,7 +186,7 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
     [instruction[kind], ...fields.flatMap((_, i) => (i === 9 || i === 10 ? [] : block(i)))].join(
       '\n\n',
     ) + (range.length ? '\n\n' + (kind === 'synthesis' ? 'New turns' : 'Transcript') + '\n' : '')
-  const latest = [...block(9), ...block(10)].map((text) => '\n\n' + text).join('')
+  const latest = facts + [...block(9), ...block(10)].map((text) => '\n\n' + text).join('')
   const lines: string[] = []
   let remaining = BUDGET - header.length - latest.length
   for (let i = range.length - 1; i >= 0 && remaining > 50; i--) {
@@ -178,7 +194,8 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
       prefix = crop(label(m), 70) + ' — '
     const limit = Math.min(
       remaining - prefix.length - 2,
-      lines.length < 6 ? 6000 : lines.length < 20 ? 1500 : 360,
+      // A file is still needed on later messages. Cut, models guess at the missing part.
+      holdsFile(m) ? 20000 : lines.length < 6 ? 6000 : lines.length < 20 ? 1500 : 360,
     )
     if (limit < 12) break
     const line = prefix + crop(turnText(m), limit)
