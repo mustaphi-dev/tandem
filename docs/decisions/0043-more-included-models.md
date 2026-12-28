@@ -1,4 +1,4 @@
-# ADR-0043: Five more included models, Claude Haiku ready but off
+# ADR-0043: Six more included models
 
 - Status: proposed
 - Date: 2026-12-28
@@ -12,9 +12,9 @@ and GPT-6 tried, Claude 5, Grok, GLM 5.3 and 5.4). The owner chose six of the 15
 
 ## Decision
 
-- On by default: GLM 5, Qwen3 Coder Next, Amazon Ergo, Nemotron 3 Super, Gemma 3 27B.
-- Claude Haiku 4.5 is in the list but off. After its first call Bedrock refuses it until the account owner submits Anthropic's
-  use case form. Then move it above the line in `server/bedrock.ts`.
+- On by default: GLM 5, Qwen3 Coder Next, Amazon Ergo, Nemotron 3 Super, Gemma 3 27B, Claude Haiku 4.5.
+- Claude Haiku 4.5 needed Anthropic's use case form, which the owner submitted on 2026-12-28. This account may send it only
+  10 requests a minute, for everyone together, so it is not a default model.
 - Claude Sonnet 4.6 is left out for its price.
 
 ## Cost (AWS price list, us-east-1, 2026-12-28, per 1M tokens read / written)
@@ -31,6 +31,9 @@ Haiku 4.5 $1.10 / $5.50. The allowance counts tokens, not dollars, so its limits
 | Amazon Ergo | 6 of 6 | 3 of 3 | 0 of 3: twice the end date was a day off, once broken text |
 | Nemotron 3 Super | 6 of 6 | 3 of 3 | 0 of 3, never searched |
 | Gemma 3 27B | 6 of 6 | 0 of 3, never searched | 0 of 3, never searched |
+
+Claude Haiku 4.5, tried once each: right on both current questions with one search each, no search for two ordinary requests, and
+named the colour of a test photo.
 
 Gemma is not given the search tool. Pixtral and Gemma can therefore state an out-of-date or invented fact with confidence.
 Gemma named the colour of a test photo correctly.

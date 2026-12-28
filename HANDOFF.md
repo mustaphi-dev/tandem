@@ -1,7 +1,7 @@
 # Handoff: issue #200
 
 Branch: `agent/200-more-models`
-Last updated: 2026-12-28 11:16 UTC by builder (Claude Code)
+Last updated: 2026-12-28 11:49 UTC by builder (Claude Code)
 
 ## State
 
@@ -54,6 +54,7 @@ done
 - Update @aws-amplifygen3/* when Amplify ships better-auth 1.7.16 or later.
 - Stacked on agent/153-packages.
 - Owner must submit Anthropic's use case form in the Bedrock console before Claude Haiku can be switched on.
+- Claude Haiku is limited to 10 requests a minute on this account.
 
 ## Next steps, in order
 

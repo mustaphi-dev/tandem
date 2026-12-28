@@ -64,7 +64,7 @@ test('every user gets the included models without connecting an account', async 
     models.map((m) => m.family),
     [
       ...['GPT', 'DeepSeek', 'Mistral', 'Mistral', 'Nova', 'Nova', 'Qwen', 'Qwen', 'Kimi', 'MiniMax'],
-      ...['GLM', 'Qwen', 'Ergo', 'Nemotron', 'Gemma'],
+      ...['GLM', 'Qwen', 'Ergo', 'Nemotron', 'Gemma', 'Claude'],
     ],
   )
   assert.ok(models.find((m) => m.modelId === 'amazon/nova-pro').vision)

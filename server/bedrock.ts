@@ -47,14 +47,13 @@ export const catalogue: Entry[] = [
     vision: true,
     search: false,
   },
-  // Bedrock grants these per account. Move them above this line once they answer.
-  // Claude Haiku needs Anthropic's use case form in the Bedrock console first (ADR-0043).
   {
     id: 'anthropic/claude-haiku-4.5',
     bedrock: 'us.anthropic.claude-haiku-4-5-20251001-v1:0',
     name: 'Claude Haiku 4.5',
     vision: true,
   },
+  // Bedrock grants these per account. Move them above this line once they answer.
   {
     id: 'anthropic/claude-sonnet-5.5',
     bedrock: 'us.anthropic.claude-sonnet-5-5',
@@ -64,7 +63,7 @@ export const catalogue: Entry[] = [
   { id: 'openai/gpt-5.5', bedrock: 'us.openai.gpt-5.5', name: 'GPT-5.5', vision: true },
   { id: 'x-ai/grok-4.7', bedrock: 'us.xai.grok-4.7', name: 'Grok 4.7', vision: true },
 ]
-const verified = catalogue.slice(0, 15).map((m) => m.id)
+const verified = catalogue.slice(0, 16).map((m) => m.id)
 export function enabledModels(list = process.env.TANDEM_MODELS) {
   const ids = list ? list.split(',').map((id) => id.trim()) : verified
   return catalogue.filter((m) => ids.includes(m.id))

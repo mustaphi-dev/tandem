@@ -1187,3 +1187,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 11:49 UTC | builder | issue #200 | done
+- Did: Claude Haiku 4.5 is on: the owner submitted Anthropic's form. 16 included models.
+- Verified (command and result): test files run in two halves: 593 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Real model through Tandem's code: 5 of 5.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
