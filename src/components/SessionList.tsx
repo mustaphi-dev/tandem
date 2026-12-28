@@ -1,8 +1,8 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { Check, ChevronRight, Settings2 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import type { Session } from '../../core/types.ts'
-import { readView, sessionGroups, sorts, type Sort, type View } from '../session.ts'
+import { readView, sorts, type Sort, type View } from '../session.ts'
 import type { Store } from '../store.ts'
 import { SessionMenu } from './SessionMenu'
 
@@ -18,6 +18,7 @@ function savedView() {
 
 export function SessionList({ store }: { store: Store }) {
   const [view, setView] = useState(savedView)
+  const clicked = useRef(false)
   function change(next: Partial<View>) {
     const value = { ...view, ...next }
     setView(value)
@@ -60,15 +61,8 @@ export function SessionList({ store }: { store: Store }) {
       {pinned.length > 0 && section('Pinned', rows(pinned))}
       {section(
         'Recents',
-        view.sort === 'date'
-          ? sessionGroups(recent).map(([label, sessions]) => (
-              <div key={label} role="group" aria-label={label}>
-                <h3>{label}</h3>
-                {rows(sessions)}
-              </div>
-            ))
-          : rows(recent),
-        <Menu.Root modal={false}>
+        rows(recent),
+        <Menu.Root modal={false} onOpenChange={(open) => open && (clicked.current = false)}>
           <Menu.Trigger className="iconbtn muted" title="Sort recents" aria-label="Sort recents">
             <Settings2 />
           </Menu.Trigger>
@@ -80,6 +74,9 @@ export function SessionList({ store }: { store: Store }) {
               sideOffset={5}
               collisionPadding={10}
               loop
+              onPointerDown={() => (clicked.current = true)}
+              // Focus sent back after a click counts as keyboard focus, and would keep the button showing.
+              onCloseAutoFocus={(event) => clicked.current && event.preventDefault()}
             >
               <Menu.RadioGroup
                 value={view.sort}
