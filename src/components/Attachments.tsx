@@ -14,6 +14,7 @@ import {
   ChartNoAxesColumn,
   ChevronRight,
   FileText,
+  FolderGit2,
   FolderOpen,
   Link2,
   Paperclip,
@@ -38,6 +39,7 @@ import { fileTypes, portable } from '../images.ts'
 import type { ComposerStore } from '../home.ts'
 import type { ToolId } from '../tools.ts'
 import { LinkImport, linkTools, readLink, type LinkTool } from './LinkImport'
+import { linkTarget } from '../live-files.ts'
 import { ToolFiles, useTools } from './ToolFiles'
 import { NotionLogo } from './Tools'
 import { IconButton } from './ui/button'
@@ -160,9 +162,16 @@ export function FilePreview({ item, session }: { item: Attachment; session: Sess
   return <pre>{item.text}</pre>
 }
 export function FileInfo({ item, session }: { item: Attachment; session: Session }) {
+  const target = linkTarget(item)
   const icon =
     item.kind === 'chart' ? (
       <ChartNoAxesColumn />
+    ) : target ? (
+      target.tool === 'github' ? (
+        <FolderGit2 />
+      ) : (
+        <NotionLogo />
+      )
     ) : item.kind === 'link' ? (
       <Link2 />
     ) : item.kind === 'chat' ? (
@@ -174,7 +183,11 @@ export function FileInfo({ item, session }: { item: Attachment; session: Session
     item.kind === 'chart'
       ? 'Chart'
       : item.kind === 'link'
-        ? 'Link'
+        ? target
+          ? target.tool === 'github'
+            ? 'Repository'
+            : 'Notion page'
+          : 'Link'
         : item.kind === 'image'
           ? 'Photo'
           : item.kind === 'chat'
@@ -473,7 +486,6 @@ export function AttachmentMenu({
   const active = panel !== null
   const { tools } = useTools(active)
   // The GitHub repository whose files are listed.
-  const [repo, setRepo] = useState('')
   useAnchor(popup, trigger, active, true)
   const close = () => {
     setPanel(null)
@@ -485,7 +497,6 @@ export function AttachmentMenu({
   }
   function select(next: Panel) {
     setError('')
-    setRepo('')
     setPanel(next)
   }
   function pick() {
@@ -641,17 +652,14 @@ export function AttachmentMenu({
             <>
               <header>
                 {!uploads.chats && (
-                  <IconButton
-                    label={repo ? 'Back to repositories' : 'Back to attachments'}
-                    onClick={() => (repo ? setRepo('') : select('actions'))}
-                  >
+                  <IconButton label="Back to attachments" onClick={() => select('actions')}>
                     <ArrowLeft size={17} />
                   </IconButton>
                 )}
                 <b>
                   {uploads.chats
                     ? 'Choose a conversation'
-                    : repo || (tool?.name ?? (panel === 'notion' ? 'Notion' : 'Add from workspace'))}
+                    : (tool?.name ?? (panel === 'notion' ? 'Notion' : 'Add from workspace'))}
                 </b>
                 <IconButton label="Close attachments" onClick={done}>
                   <X size={16} />
@@ -684,14 +692,7 @@ export function AttachmentMenu({
                 />
               ) : (
                 <>
-                  <ToolFiles
-                    key={panel}
-                    tool={panel as ToolId}
-                    repo={repo}
-                    setRepo={setRepo}
-                    add={uploads.add}
-                    done={done}
-                  />
+                  <ToolFiles key={panel} tool={panel as ToolId} add={uploads.add} done={done} />
                   {/* Only where this site can't connect the tool. A pasted link works in the message box too. */}
                   {tool && tools && !tools[tool.id] && (
                     <LinkImport key={tool.id} tool={tool} add={uploads.add} done={done} />

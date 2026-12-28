@@ -120,6 +120,10 @@
   background: var(--hover);
   color: var(--muted);
 }
+.item-symbol.link svg {
+  width: 18px;
+  height: 18px;
+}
 .file-info {
   display: flex;
   flex-direction: column;

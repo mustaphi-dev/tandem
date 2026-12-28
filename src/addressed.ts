@@ -45,7 +45,7 @@ export function parseReading(text: string, names: string[]): Reading | undefined
 }
 
 // Of the included models tried on the same messages (ADR-0035), this one was the quickest that read them well.
-const reader = 'mistralai/mistral-large-3'
+export const reader = 'mistralai/mistral-large-3'
 /** Nothing comes back when the check fails or is slow. The caller then treats everyone named as asked. */
 export const readMessage = async (text: string, names: string[], agent: Agent) =>
   parseReading(await askQuietly(readPrompt(text, names), reader, agent, 5000), names)

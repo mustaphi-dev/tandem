@@ -51,6 +51,8 @@ export type Turn = {
   mentioned?: string[]
   // On a person's message: whether it asks for the synthesis, when that is known. On a reply: the model offers to write it.
   synthesis?: boolean
+  // Files and pages Tandem read from a linked repository or Notion page to answer this message.
+  read?: string[]
   // Sent in Parallel to several models, so the answers show side by side.
   parallel?: boolean
   section?: number

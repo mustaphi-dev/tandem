@@ -4,7 +4,6 @@ import type { Attachment } from '../../core/types.ts'
 import {
   connectTool,
   knownItems,
-  openItem,
   pickFromDrive,
   readTools,
   toolItems,
@@ -13,6 +12,7 @@ import {
   type ToolId,
   type Tools,
 } from '../tools.ts'
+import { toolLink } from '../live-files.ts'
 import { Button } from './ui/button'
 
 let known: Tools | undefined
@@ -87,18 +87,16 @@ export function ConnectButton({ tool, done }: { tool: ToolId; done: () => void }
   )
 }
 
-/** Search a linked account and choose one thing. `inside` looks through one repository. */
+/** Search a linked account and choose one thing. */
 export function ToolSearch({
   tool,
-  inside,
-  busy,
+  busy = '',
   label,
   choose,
   empty,
 }: {
   tool: ToolId
-  inside?: string
-  busy: string
+  busy?: string
   label: string
   choose: (item: Item) => void
   empty: ReactNode
@@ -108,13 +106,13 @@ export function ToolSearch({
   // GitHub's whole list arrives once and is filtered here. Notion searches its own pages.
   const local = tool === 'github'
   const sent = local ? '' : query.trim()
-  const [items, setItems] = useState(() => knownItems(tool, sent, inside))
+  const [items, setItems] = useState(() => knownItems(tool, sent))
   useEffect(() => {
     let controller = new AbortController()
     const read = () => {
       controller.abort()
       const { signal } = (controller = new AbortController())
-      toolItems(tool, sent, inside, signal).then(
+      toolItems(tool, sent, undefined, signal).then(
         (next) => {
           if (signal.aborted) return
           setItems(next)
@@ -131,14 +129,14 @@ export function ToolSearch({
       window.removeEventListener('focus', read)
       controller.abort()
     }
-  }, [tool, inside, sent])
+  }, [tool, sent])
   const words = query.trim().toLowerCase()
   const shown = local
     ? items?.filter(({ name, hint }) => ((hint ? hint + '/' : '') + name).toLowerCase().includes(words))
     : items
   if (!error && items && !items.length && (local || !sent))
     return <div className="tool-files">{empty}</div>
-  const Icon = local && !inside ? FolderGit2 : FileText
+  const Icon = local ? FolderGit2 : FileText
   return (
     <div className="tool-files">
       <label>
@@ -176,14 +174,10 @@ export function ToolSearch({
 /** Choosing from a linked tool, in the message box's + menu. */
 export function ToolFiles({
   tool,
-  repo,
-  setRepo,
   add,
   done,
 }: {
   tool: ToolId
-  repo: string
-  setRepo: (repo: string) => void
   add: (item: Attachment, data?: string) => void
   done: () => void
 }) {
@@ -221,7 +215,7 @@ export function ToolFiles({
         <ConnectButton tool={tool} done={reload} />
       </div>
     )
-  const manage = !repo && state.manage && (
+  const manage = state.manage && (
     <a className="tool-manage" href={state.manage} target="_blank" rel="noreferrer">
       <Settings2 size={16} />
       Choose repositories
@@ -230,29 +224,21 @@ export function ToolFiles({
   return (
     <>
       <ToolSearch
-        key={repo}
         tool={tool}
-        inside={repo || undefined}
-        busy={busy}
-        label={tool === 'notion' ? 'Search pages' : repo ? 'Search files' : 'Search repositories'}
+        label={tool === 'notion' ? 'Search pages' : 'Search repositories'}
         empty={
           <p>
             {tool === 'notion'
               ? 'No pages shared with Tandem.'
-              : repo
-                ? 'No files Tandem can read.'
-                : 'Tandem can’t read any repositories yet.'}
+              : 'Tandem can’t read any repositories yet.'}
           </p>
         }
-        choose={(item) => {
-          if (tool === 'github' && !repo) return setRepo(item.id)
-          void run(item.id, async (signal) => {
-            const { item: file, data } = await openItem(tool, item.id, signal)
-            if (signal.aborted) return
-            add(file, data)
+        choose={({ id, name }) =>
+          void run(id, async () => {
+            add(toolLink(tool, id, name))
             done()
           })
-        }}
+        }
       />
       {problem}
       {manage}

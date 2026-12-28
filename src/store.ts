@@ -20,6 +20,7 @@ import {
   type Preferences,
 } from '../core/types.ts'
 import { current, latestRound } from '../core/turns.ts'
+import { readLinks, withFiles } from './live-files.ts'
 import { runRound, synthesize, type Step } from '../core/runner.ts'
 import { buildPrompt, rate } from '../core/prompt.ts'
 import { savedCover, pruneImages } from '../core/images.ts'
@@ -167,6 +168,8 @@ export class Store {
     frame?: number
     // The reply being tried again.
     redo?: string
+    // The linked repository or page being read before the first reply.
+    reading?: string
   }
   // Turns already read from the server for each shared session.
   private remote = new Map<string, number>()
@@ -869,7 +872,9 @@ export class Store {
     this.refresh()
     let done: Turn | undefined
     try {
-      await runRound(view, [agent], {
+      const { items } = await this.readLinks(run, view, agent)
+      if (run.controller.signal.aborted) return
+      await runRound(withFiles(view, items), [agent], {
         signal: run.controller.signal,
         live: complete,
         solo: true,
@@ -894,6 +899,22 @@ export class Store {
     this.save(s)
     void this.compare(s, asked.request || asked.text, latestRound(s.messages).slice(1), s.team)
     if (done.synthesis) void this.writeAsked(s, asked, [done])
+  }
+  private readLinks = async (run: NonNullable<Store['run']>, view: Session, agent: Agent) => {
+    const found = await readLinks(view, {
+      me: this.db.user,
+      agent,
+      signal: run.controller.signal,
+      start: (names) => {
+        run.reading = names
+        this.refresh()
+      },
+    })
+    if (run.reading) {
+      run.reading = undefined
+      this.refresh()
+    }
+    return found
   }
   private paint = (run: NonNullable<Store['run']>, event: Step) => {
     const started = !run.steps.has(event.index)
@@ -954,6 +975,7 @@ export class Store {
     const { input = '', attachments, quoteId } = this.editing || {}
     this.editing = undefined
     Object.assign(s, { input, attachments, quoteId })
+    const linked = this.readLinks(run, view, agents[0])
     if (names.length > 1) {
       // A saved message never changes, so this one is shown now and saved once it is read.
       this.refresh()
@@ -972,11 +994,13 @@ export class Store {
         })
       }
     }
+    const { items, read } = await linked
+    if (read.length) user.read = read
     this.save(s)
     if (run.controller.signal.aborted) return
     let turns: (Turn | undefined)[] = []
     try {
-      turns = await runRound(view, agents, {
+      turns = await runRound(withFiles(view, items), agents, {
         signal: run.controller.signal,
         live: complete,
         person: (user.by || this.db.name).trim().split(/\s+/)[0],

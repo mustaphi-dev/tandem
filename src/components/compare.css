@@ -3,7 +3,12 @@
 .comparing {
   margin: 0 0 36px 40px;
 }
-.comparing {
+/* Which linked files were read for a message, under it. */
+.read-files {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+:is(.comparing, .read-files) {
   color: var(--muted);
   font-size: var(--text-sm);
 }

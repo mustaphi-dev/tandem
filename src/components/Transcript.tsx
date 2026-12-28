@@ -151,6 +151,7 @@ const Message = memo(function Message({
           </div>
         )}
         {!mine && <Sources sources={roundSources(store, m)} />}
+        {!!m.read?.length && <p className="read-files">Read {m.read.join(', ')}</p>}
         {m.error && (
           <p className="error-turn" role="status">
             Reply failed · {m.error}
@@ -477,6 +478,11 @@ export function Transcript({ store }: { store: Store }) {
                   </Fragment>
                 )
               })}
+              {store.active?.reading && (
+                <p className="comparing" role="status">
+                  Reading {store.active.reading}…
+                </p>
+              )}
             </div>
             {!lastAsked?.parallel && pending.map(writing)}
           </div>
