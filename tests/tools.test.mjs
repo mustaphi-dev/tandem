@@ -115,6 +115,10 @@ test('GitHub: list repositories and files Tandem can read, and open one', async 
     name: 'ada',
     manage: 'https://github.com/apps/tandem-test/installations/new',
   })
+  assert.equal(
+    await error(await send('tools/github/items', { query: '', inside: 'ada/site' })),
+    'This repository is empty.',
+  )
   const repos = (await (await send('tools/github/items', { query: 'plan' })).json()).items
   assert.deepEqual(repos, [{ id: 'ada/planner', name: 'planner', hint: 'ada' }])
   const files = (await (await send('tools/github/items', { query: '', inside: 'ada/planner' })).json())

@@ -130,6 +130,7 @@ export async function readLinks(
         }
         const all = (await list(tool, '', id, signal)).map((item) => item.id.slice(id.length + 1))
         const paths = listPaths(all, question)
+        if (!paths.length) throw Error('It has no text or code files Tandem can read.')
         const chosen = parseChoice(
           await ask(choosePrompt(id, paths, question, before), reader, agent, 8000),
           paths,
@@ -160,9 +161,9 @@ export async function readLinks(
         return [
           file(
             where,
-            'Tandem could not open this just now (' +
+            'Tandem could not read this just now. The reason: ' +
               (error as Error).message +
-              '). Tell the person, and do not guess what it contains.',
+              ' Tell the person that reason in plain words, and do not guess what it contains.',
           ),
         ]
       }

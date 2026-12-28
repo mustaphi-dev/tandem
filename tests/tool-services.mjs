@@ -81,6 +81,8 @@ export function toolServices() {
             { full_name: 'ada/site', name: 'site', owner: { login: 'ada' } },
           ],
         })
+      if (path === '/repos/ada/site/git/trees/HEAD')
+        return new Response('{"message":"Git Repository is empty."}', { status: 409 })
       if (path === '/repos/ada/planner/git/trees/HEAD')
         return reply({
           tree: [

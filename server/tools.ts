@@ -285,6 +285,8 @@ async function call(link: Link, tool: ToolId, url: string, init: RequestInit = {
   if (response.ok) return response
   await response.body?.cancel()
   if (response.status === 429) throw new LinkError(names[tool] + ' is busy. Try again later.')
+  // GitHub's answer for a repository without a single commit.
+  if (tool === 'github' && response.status === 409) throw new LinkError('This repository is empty.')
   if (response.status === 403 || response.status === 404)
     throw new LinkError('Tandem can’t open this in ' + names[tool] + '.')
   throw Error(names[tool] + ' ' + response.status)
