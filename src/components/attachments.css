@@ -292,3 +292,21 @@
   color: var(--muted);
   font-size: var(--text-sm);
 }
+/* Linked tools: GitHub, Google Drive and Notion. */
+.tool-connect {
+  padding: 0 14px 14px;
+}
+.tool-manage {
+  display: inline-block;
+  padding: 0 14px 14px;
+  font-size: var(--text-sm);
+}
+.notion-save .previous-files {
+  max-height: 320px;
+  padding: 0;
+  overflow: auto;
+}
+.previous-files button > :is(.more, .file-busy) {
+  flex: none;
+  margin-left: auto;
+}

@@ -36,7 +36,10 @@ import { imageSource, pruneImages } from '../../core/images.ts'
 import { documentTypes, readFile } from '../documents.ts'
 import { fileTypes, portable } from '../images.ts'
 import type { ComposerStore } from '../home.ts'
+import type { ToolId } from '../tools.ts'
 import { LinkImport, linkTools, readLink, type LinkTool } from './LinkImport'
+import { ToolFiles, useTools } from './ToolFiles'
+import { NotionLogo } from './Tools'
 import { IconButton } from './ui/button'
 import {
   chatAttachment,
@@ -52,7 +55,7 @@ import './files.css'
 const osKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'
 const inputFocus = () => document.getElementById('input')?.focus({ preventScroll: true })
 type Props = { store: ComposerStore }
-type Panel = 'actions' | 'workspace' | 'chats' | LinkTool['id']
+type Panel = 'actions' | 'workspace' | 'chats' | 'notion' | LinkTool['id']
 
 // A native, non-modal popover escapes the scroll containers of the panels.
 // Align with the entire composer, even when the text or attachments wrap.
@@ -468,6 +471,9 @@ export function AttachmentMenu({
   const panel: Panel | null = uploads.chats ? 'chats' : shown
   const id = useId()
   const active = panel !== null
+  const { tools } = useTools(active)
+  // The GitHub repository whose files are listed.
+  const [repo, setRepo] = useState('')
   useAnchor(popup, trigger, active, true)
   const close = () => {
     setPanel(null)
@@ -479,6 +485,7 @@ export function AttachmentMenu({
   }
   function select(next: Panel) {
     setError('')
+    setRepo('')
     setPanel(next)
   }
   function pick() {
@@ -624,25 +631,35 @@ export function AttachmentMenu({
                 select('workspace'),
               )}
               {linkTools.map((t) => (
-                <Fragment key={t.id}>{option(t.name, t.logo, () => select(t.id), t.hint)}</Fragment>
+                <Fragment key={t.id}>
+                  {option(t.name, t.logo, () => select(t.id), tools?.[t.id] ? undefined : t.hint)}
+                </Fragment>
               ))}
+              {tools?.notion && option('Notion', <NotionLogo />, () => select('notion'))}
             </div>
           ) : (
             <>
               <header>
                 {!uploads.chats && (
-                  <IconButton label="Back to attachments" onClick={() => select('actions')}>
+                  <IconButton
+                    label={repo ? 'Back to repositories' : 'Back to attachments'}
+                    onClick={() => (repo ? setRepo('') : select('actions'))}
+                  >
                     <ArrowLeft size={17} />
                   </IconButton>
                 )}
-                <b>{uploads.chats ? 'Choose a conversation' : (tool?.name ?? 'Add from workspace')}</b>
+                <b>
+                  {uploads.chats
+                    ? 'Choose a conversation'
+                    : repo || (tool?.name ?? (panel === 'notion' ? 'Notion' : 'Add from workspace'))}
+                </b>
                 <IconButton label="Close attachments" onClick={done}>
                   <X size={16} />
                 </IconButton>
               </header>
               {uploads.chats ? (
                 <ChatChoices chats={uploads.chats} choose={uploads.chooseChat} />
-              ) : !tool ? (
+              ) : panel === 'workspace' ? (
                 <PreviousFiles
                   store={store}
                   choose={async (s, item) => {
@@ -666,7 +683,19 @@ export function AttachmentMenu({
                   }}
                 />
               ) : (
-                <LinkImport key={tool.id} tool={tool} add={uploads.add} done={done} />
+                <>
+                  <ToolFiles
+                    key={panel}
+                    tool={panel as ToolId}
+                    repo={repo}
+                    setRepo={setRepo}
+                    add={uploads.add}
+                    done={done}
+                  />
+                  {tool && !repo && (
+                    <LinkImport key={tool.id} tool={tool} add={uploads.add} done={done} />
+                  )}
+                </>
               )}
               {error && (
                 <p className="attachment-error" role="alert">

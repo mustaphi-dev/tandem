@@ -1222,3 +1222,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 20:45 UTC | builder | issue #208 | done
+- Did: Notion and GitHub accounts can be linked, Google Drive files picked in Google's own window, and a synthesis saved to Notion. ADR-0045.
+- Verified (command and result): test files run in two halves: 613 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with stand-in services: link, search, attach from all three, save, 1280px dark and 375px light.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

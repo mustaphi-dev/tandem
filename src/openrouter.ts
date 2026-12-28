@@ -83,14 +83,38 @@ export async function disconnect(id: string) {
   await request('accounts/' + encodeURIComponent(id), undefined, undefined, 'DELETE')
   catalogues.delete(id)
 }
-export async function connect(id: string, signal: AbortSignal) {
+export const connect = (id: string, signal: AbortSignal) =>
+  signIn({
+    start: 'oauth/start',
+    body: { id },
+    result: id,
+    page: 'https://openrouter.ai',
+    name: 'OpenRouter',
+    signal,
+  })
+/** Opens another service's sign-in in a window, and waits until it comes back with `result`. */
+export async function signIn({
+  start,
+  body = {},
+  result,
+  page,
+  name,
+  signal,
+}: {
+  start: string
+  body?: object
+  result: string
+  page: string
+  name: string
+  signal: AbortSignal
+}) {
   const popup = window.open('about:blank', '_blank', 'popup,width=610,height=750')
   if (!popup) throw Error('Allow pop-ups to sign in.')
   popup.opener = null
   const channel = new BroadcastChannel('tandem-result')
   try {
-    const { url } = await (await request('oauth/start', { id }, signal)).json()
-    if (new URL(url).origin !== 'https://openrouter.ai') throw Error('Unexpected sign-in address.')
+    const { url } = await (await request(start, body, signal)).json()
+    if (new URL(url).origin !== page) throw Error('Unexpected sign-in address.')
     signal.throwIfAborted()
     await new Promise<void>((resolve, reject) => {
       const timeout = setTimeout(() => {
@@ -107,9 +131,9 @@ export async function connect(id: string, signal: AbortSignal) {
       }
       signal.addEventListener('abort', cancel, { once: true })
       channel.onmessage = ({ data }) => {
-        if (data !== id && data !== 'failed') return
+        if (data !== result && data !== 'failed') return
         cleanup()
-        data === id ? resolve() : reject(Error('Couldn’t connect to OpenRouter.'))
+        data === result ? resolve() : reject(Error('Couldn’t connect to ' + name + '.'))
       }
       popup.location.replace(url)
     })

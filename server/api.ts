@@ -22,6 +22,17 @@ import {
   setRole,
   stopSharing,
 } from './sharing.ts'
+import {
+  disconnectTool,
+  finishTool,
+  openTool,
+  ready,
+  saveToNotion,
+  startTool,
+  toolIds,
+  toolItems,
+  toolStatus,
+} from './tools.ts'
 import { publish, published, unpublish } from './public.ts'
 import {
   enterPin,
@@ -190,6 +201,93 @@ api.get('/usage', async (c) => {
   ])
   return c.json({ used, limit, scope: 'included', days, accounts })
 })
+type Call = Context<{ Bindings: Runtime }>
+function sendFile(c: Call, file: { data: Uint8Array; name: string; mime: string }) {
+  c.header('Content-Type', 'application/octet-stream')
+  c.header('Content-Disposition', 'attachment')
+  c.header('X-Content-Type-Options', 'nosniff')
+  c.header('X-File-Name', encodeURIComponent(file.name))
+  c.header('X-File-Type', file.mime)
+  return c.body(file.data as Uint8Array<ArrayBuffer>)
+}
+// Linked accounts that bring files in (ADR-0045). Their tokens never leave the server.
+const toolId = z.enum(toolIds)
+const linkOf = (c: Call) => ({ ...c.env, signal: c.req.raw.signal })
+async function withTool(c: Call, run: (tool: z.infer<typeof toolId>) => Promise<Response>) {
+  const tool = toolId.safeParse(c.req.param('tool'))
+  if (!tool.success) return c.notFound()
+  if (!ready(tool.data, c.env.secret))
+    return c.json({ error: 'Connecting isn’t set up on this site yet.' }, 503)
+  try {
+    return await run(tool.data)
+  } catch (error) {
+    if (error instanceof LinkError) return c.json({ error: error.message }, 400)
+    console.error('Tandem tool failed', tool.data, error instanceof Error ? error.name : 'Error')
+    return c.json({ error: 'That didn’t work. Try again.' }, 502)
+  }
+}
+api.get('/tools', async (c) => c.json(await toolStatus(linkOf(c))))
+api.get('/tools/callback', async (c) => {
+  try {
+    return c.redirect('/connected.html#tool-' + (await finishTool(linkOf(c), c.req.query())), 303)
+  } catch (error) {
+    console.error(
+      'Tool sign-in failed:',
+      error instanceof SignInError ? error.message : error instanceof Error ? error.name : 'Error',
+    )
+    return c.redirect('/connected.html#failed', 303)
+  }
+})
+api.post('/tools/:tool/start', (c) =>
+  withTool(c, async (tool) => {
+    const origin = c.req.header('origin') || new URL(c.req.url).origin
+    return c.json({ url: await startTool(c.env.db, c.env.owner, tool, origin) })
+  }),
+)
+api.post('/tools/:tool/items', (c) =>
+  withTool(c, async (tool) => {
+    const input = z
+      .object({ query: z.string().trim().max(200), inside: z.string().max(140).optional() })
+      .safeParse(await c.req.json().catch(() => null))
+    if (!input.success) return c.json({ error: 'Try a shorter search.' }, 400)
+    return c.json({ items: await toolItems(linkOf(c), tool, input.data.query, input.data.inside) })
+  }),
+)
+api.post('/tools/:tool/open', (c) =>
+  withTool(c, async (tool) => {
+    const input = z
+      .object({ id: z.string().min(1).max(2048) })
+      .safeParse(await c.req.json().catch(() => null))
+    if (!input.success) return c.json({ error: 'Choose a file from the list.' }, 400)
+    return sendFile(c, await openTool(linkOf(c), tool, input.data.id))
+  }),
+)
+api.post('/tools/notion/save', async (c) => {
+  const input = z
+    .object({
+      parent: z.string().max(40),
+      title: z.string().trim().min(1).max(200),
+      markdown: z.string().min(1).max(300000),
+    })
+    .safeParse(await c.req.json().catch(() => null))
+  if (!input.success) return c.json({ error: 'This synthesis can’t be saved to Notion.' }, 400)
+  const { parent, title, markdown } = input.data
+  if (!ready('notion', c.env.secret))
+    return c.json({ error: 'Connecting isn’t set up on this site yet.' }, 503)
+  try {
+    return c.json({ url: await saveToNotion(linkOf(c), parent, title, markdown) })
+  } catch (error) {
+    if (error instanceof LinkError) return c.json({ error: error.message }, 400)
+    // The page may exist even so, and a second try would make another.
+    return c.json({ error: 'Notion didn’t confirm it. Check Notion before you try again.' }, 502)
+  }
+})
+api.delete('/tools/:tool', async (c) => {
+  const tool = toolId.safeParse(c.req.param('tool'))
+  if (!tool.success) return c.notFound()
+  await disconnectTool(linkOf(c), tool.data)
+  return c.json({ disconnected: true })
+})
 // Files people attach by link. Only what the link points to is read, without any sign-in.
 for (const [path, site, read] of [
   ['/drive', 'Google Drive', readDrive],
@@ -201,13 +299,7 @@ for (const [path, site, read] of [
       .safeParse(await c.req.json().catch(() => null))
     if (!input.success) return c.json({ error: 'Enter a ' + site + ' file link.' }, 400)
     try {
-      const { data, name, mime } = await read(input.data.url, c.req.raw.signal)
-      c.header('Content-Type', 'application/octet-stream')
-      c.header('Content-Disposition', 'attachment')
-      c.header('X-Content-Type-Options', 'nosniff')
-      c.header('X-File-Name', encodeURIComponent(name))
-      c.header('X-File-Type', mime)
-      return c.body(data)
+      return sendFile(c, await read(input.data.url, c.req.raw.signal))
     } catch (error) {
       if (error instanceof LinkError) return c.json({ error: error.message }, 400)
       return c.json({ error: 'Couldn’t reach ' + site + '. Try again.' }, 502)
@@ -452,6 +544,8 @@ api.delete('/account', async (c) => {
   const { db, owner, admin = authAdmin() } = c.env
   // First, so a tab that is still open cannot write anything back (ADR-0007).
   await markDeleted(db, owner, Date.now())
+  // Cancels linked tools at their end too, while their tokens can still be read.
+  await Promise.allSettled(toolIds.map((tool) => disconnectTool(linkOf(c), tool)))
   if ((await deleteAccount(db, owner, admin)) !== 'deleted')
     return c.json({ error: 'Your data is deleted, but your sign-in isn’t yet. Try again.' }, 502)
   // Housekeeping, so its failure must not look like a failed deletion.

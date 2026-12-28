@@ -1,0 +1,462 @@
+import { maxImageBytes, maxText, textTypes } from '../core/attachments.ts'
+import type { Database } from './database.ts'
+import { LinkError, readCapped } from './drive.ts'
+import {
+  codeChallenge,
+  loadKey,
+  newVerifier,
+  recall,
+  remember,
+  saveKey,
+  SignInError,
+  unlink,
+  usableSecret,
+} from './oauth.ts'
+
+// Accounts people link to bring files in: Notion and GitHub. Google Drive is different: its picker
+// hands over the chosen files once, so its token is dropped as soon as they are read (ADR-0045).
+export const toolIds = ['notion', 'github', 'drive'] as const
+export type ToolId = (typeof toolIds)[number]
+type Token = { access: string; refresh?: string; expires?: number; name?: string; files?: string[] }
+export type Item = { id: string; name: string; hint?: string }
+type File = { name: string; mime: string; data: Uint8Array }
+type Link = { db: Database; owner: string; secret: string; signal: AbortSignal }
+
+const names = { notion: 'Notion', github: 'GitHub', drive: 'Google Drive' }
+const setting = (name: string) => process.env['TANDEM_' + name]?.trim() || ''
+const client = (tool: ToolId) => {
+  const prefix = { notion: 'NOTION', github: 'GITHUB', drive: 'GOOGLE' }[tool]
+  return { id: setting(prefix + '_ID'), secret: setting(prefix + '_SECRET') }
+}
+const row = (tool: ToolId) => 'tool:' + tool
+export const ready = (tool: ToolId, secret: string) =>
+  !!client(tool).id && !!client(tool).secret && usableSecret(secret)
+const basic = (tool: ToolId) => 'Basic ' + btoa(client(tool).id + ':' + client(tool).secret)
+const json = { 'Content-Type': 'application/json', Accept: 'application/json' }
+const notionHeaders = { ...json, 'Notion-Version': '2026-12-01' }
+
+// What Drive's picker offers. Everything here can be read below or by the person's own browser.
+const document = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+const exported: Record<string, [string, string]> = {
+  'application/vnd.google-apps.document': ['text/markdown', '.md'],
+  'application/vnd.google-apps.spreadsheet': ['text/csv', '.csv'],
+  'application/vnd.google-apps.presentation': ['text/plain', '.txt'],
+}
+const pictures = ['image/png', 'image/jpeg', 'image/webp']
+const picked = [
+  ...Object.keys(exported),
+  ...pictures,
+  'application/pdf',
+  document,
+  'text/plain',
+  'text/csv',
+  'text/markdown',
+  'application/json',
+]
+
+/** The page where the person approves. `origin` is the public address they return to. */
+export async function startTool(db: Database, owner: string, tool: ToolId, origin: string) {
+  const callback = origin + '/api/tools/callback'
+  const verifier = newVerifier()
+  const state = await remember(db, owner, row(tool), verifier + ' ' + callback)
+  const page = {
+    notion: 'https://api.notion.com/v1/oauth/authorize',
+    github: 'https://github.com/login/oauth/authorize',
+    drive: 'https://accounts.google.com/o/oauth2/v2/auth',
+  }[tool]
+  const proof = { code_challenge: await codeChallenge(verifier), code_challenge_method: 'S256' }
+  const extra: Record<string, string> = {
+    notion: { response_type: 'code', owner: 'user' },
+    github: proof,
+    drive: {
+      ...proof,
+      response_type: 'code',
+      scope: 'https://www.googleapis.com/auth/drive.file',
+      prompt: 'consent',
+      trigger_onepick: 'true',
+      allow_multiple: 'true',
+      mimetypes: picked.join(','),
+    },
+  }[tool]
+  return (
+    page +
+    '?' +
+    new URLSearchParams({ client_id: client(tool).id, redirect_uri: callback, state, ...extra })
+  )
+}
+
+async function exchange(tool: ToolId, grant: Record<string, string>): Promise<Token> {
+  const { id, secret } = client(tool)
+  const url = {
+    notion: 'https://api.notion.com/v1/oauth/token',
+    github: 'https://github.com/login/oauth/access_token',
+    drive: 'https://oauth2.googleapis.com/token',
+  }[tool]
+  const response = await fetch(url, {
+    method: 'POST',
+    redirect: 'error',
+    signal: AbortSignal.timeout(20000),
+    ...(tool === 'notion'
+      ? { headers: { ...notionHeaders, Authorization: basic(tool) }, body: JSON.stringify(grant) }
+      : {
+          headers: { Accept: 'application/json' },
+          body: new URLSearchParams({ ...grant, client_id: id, client_secret: secret }),
+        }),
+  })
+  // An outage is not a refusal, so the account stays linked.
+  if (response.status === 429 || response.status >= 500) throw Error(names[tool] + ' ' + response.status)
+  const data = await response.json().catch(() => null)
+  // GitHub answers 200 with an error inside.
+  if (!response.ok || typeof data?.access_token !== 'string')
+    throw new SignInError('Exchange failed ' + response.status)
+  return {
+    access: data.access_token,
+    ...(data.refresh_token && { refresh: String(data.refresh_token) }),
+    ...(data.expires_in > 0 && { expires: Date.now() + data.expires_in * 1000 }),
+    ...(data.workspace_name && { name: String(data.workspace_name).slice(0, 100) }),
+  }
+}
+
+const save = ({ db, owner, secret }: Omit<Link, 'signal'>, tool: ToolId, token: Token) =>
+  saveKey(db, owner, row(tool), secret, JSON.stringify(token))
+
+/** Finishes any tool's sign-in. The remembered state says which tool it was. */
+export async function finishTool(link: Omit<Link, 'signal'>, query: Record<string, string>) {
+  const { code, state, picked_file_ids: files } = query
+  if (!state) throw new SignInError('No state')
+  const known = await recall(link.db, link.owner, state, true)
+  const tool = known.account.slice(5) as ToolId
+  if (!code) throw new SignInError('Not approved')
+  const [verifier, callback] = known.verifier.split(' ')
+  const token = await exchange(tool, {
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: callback,
+    ...(tool !== 'notion' && { code_verifier: verifier }),
+  })
+  if (tool === 'github') {
+    const user = await fetch('https://api.github.com/user', {
+      headers: githubHeaders(token.access),
+      signal: AbortSignal.timeout(20000),
+    }).then((r) => (r.ok ? r.json() : null))
+    if (user?.login) token.name = String(user.login).slice(0, 100)
+  }
+  if (tool === 'drive') {
+    token.files = (files || '')
+      .split(',')
+      .filter((id) => /^[\w-]{10,200}$/.test(id))
+      .slice(0, 10)
+    if (!token.files.length) throw new SignInError('No files picked')
+  }
+  await save(link, tool, token)
+  return tool
+}
+
+const load = async ({ db, owner, secret }: Omit<Link, 'signal'>, tool: ToolId) => {
+  const key = await loadKey(db, owner, row(tool), secret)
+  return key && { token: JSON.parse(key.value) as Token, sealed: key.sealed }
+}
+
+export async function toolStatus(link: Omit<Link, 'signal'>) {
+  const entries = toolIds.map(async (tool) => {
+    if (!ready(tool, link.secret)) return
+    let linked = await load(link, tool).catch(() => undefined)
+    if (tool === 'drive') {
+      // Left behind only when a tab closed before the picked files were read.
+      if (linked && linked.token.expires! < Date.now())
+        await unlink(link.db, link.owner, row(tool), linked.sealed)
+      linked = undefined
+    }
+    // Where a person chooses which repositories the app may read.
+    const app = tool === 'github' && setting('GITHUB_APP')
+    return [
+      tool,
+      {
+        connected: !!linked,
+        name: linked?.token.name || '',
+        ...(app &&
+          /^[a-z\d-]+$/i.test(app) && {
+            manage: 'https://github.com/apps/' + app + '/installations/new',
+          }),
+      },
+    ] as const
+  })
+  return Object.fromEntries((await Promise.all(entries)).filter((e) => !!e))
+}
+
+/** Forgets the account here, and asks the other side to cancel the access too. */
+export async function disconnectTool(link: Omit<Link, 'signal'>, tool: ToolId) {
+  const access = (await load(link, tool).catch(() => undefined))?.token.access
+  await unlink(link.db, link.owner, row(tool))
+  if (!access || !ready(tool, link.secret)) return
+  const auth = { ...notionHeaders, Authorization: basic(tool) }
+  const signal = AbortSignal.timeout(8000)
+  const request = {
+    notion: () =>
+      fetch('https://api.notion.com/v1/oauth/revoke', {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({ token: access }),
+        signal,
+      }),
+    github: () =>
+      fetch('https://api.github.com/applications/' + encodeURIComponent(client(tool).id) + '/grant', {
+        method: 'DELETE',
+        headers: { ...githubHeaders(''), Authorization: basic(tool) },
+        body: JSON.stringify({ access_token: access }),
+        signal,
+      }),
+    drive: () =>
+      fetch('https://oauth2.googleapis.com/revoke', {
+        method: 'POST',
+        body: new URLSearchParams({ token: access }),
+        signal,
+      }),
+  }[tool]
+  const done = await request().catch(() => undefined)
+  if (!done?.ok)
+    console.error('Tandem could not cancel access at', names[tool], done?.status ?? 'unreachable')
+}
+
+const githubHeaders = (access: string) => ({
+  Accept: 'application/vnd.github+json',
+  Authorization: 'Bearer ' + access,
+  'X-GitHub-Api-Version': '2026-03-10',
+  'User-Agent': 'Tandem',
+})
+
+// One call to a linked account. An expired token is renewed once; a refused one is forgotten.
+async function call(link: Link, tool: ToolId, url: string, init: RequestInit = {}) {
+  const again = new LinkError('Connect ' + names[tool] + ' again.')
+  let saved = await load(link, tool)
+  if (!saved) throw again
+  const renew = async () => {
+    const old = saved!
+    try {
+      if (!old.token.refresh) throw again
+      const next = await exchange(tool, {
+        grant_type: 'refresh_token',
+        refresh_token: old.token.refresh,
+      })
+      const token = { ...old.token, ...next }
+      await save(link, tool, token)
+      saved = { token, sealed: '' }
+    } catch (error) {
+      // Refresh tokens work once, so another tab may have renewed it a moment ago.
+      const now = await load(link, tool)
+      if (now && now.sealed !== old.sealed) saved = now
+      else if (error === again || error instanceof SignInError) {
+        await unlink(link.db, link.owner, row(tool), old.sealed)
+        throw again
+      } else throw error
+    }
+  }
+  const send = () =>
+    fetch(url, {
+      ...init,
+      redirect: 'error',
+      signal: AbortSignal.any([link.signal, AbortSignal.timeout(20000)]),
+      headers: {
+        ...(tool === 'notion' ? notionHeaders : tool === 'github' ? githubHeaders('') : {}),
+        ...init.headers,
+        Authorization: 'Bearer ' + saved!.token.access,
+      },
+    })
+  const stale = (saved.token.expires ?? Infinity) < Date.now() + 60000
+  if (stale) await renew()
+  let response = await send()
+  if (response.status === 401) {
+    if (stale) throw again
+    await response.body?.cancel()
+    await renew()
+    response = await send()
+  }
+  if (response.ok) return response
+  await response.body?.cancel()
+  if (response.status === 429) throw new LinkError(names[tool] + ' is busy. Try again later.')
+  if (response.status === 403 || response.status === 404)
+    throw new LinkError('Tandem can’t open this in ' + names[tool] + '.')
+  throw Error(names[tool] + ' ' + response.status)
+}
+
+const uuid = /^[\da-f]{8}-?([\da-f]{4}-?){3}[\da-f]{12}$/i
+const notionTitle = (page: any) =>
+  (Object.values(page?.properties || {}) as any[])
+    .find((p) => p?.type === 'title')
+    ?.title?.map((t: any) => t?.plain_text || '')
+    .join('')
+    .trim()
+    .slice(0, 200) || 'Untitled'
+const clean = (name: string) => name.replace(/[\/\\\p{C}]/gu, ' ').trim()
+const isText = (name: string) => textTypes.split(',').some((ext) => name.toLowerCase().endsWith(ext))
+const imageType = (name: string) =>
+  ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' })[
+    /\.(\w+)$/.exec(name.toLowerCase())?.[1] || ''
+  ]
+
+// "owner/name", then a path. Built into a GitHub address part by part, never pasted in.
+function repoPath(value: string) {
+  const [owner, repo, ...path] = value.split('/')
+  if (
+    !/^[a-z\d_-]{1,39}$/i.test(owner || '') ||
+    !/^(?!\.{1,2}$)[\w.-]{1,100}$/.test(repo || '') ||
+    path.some((part) => !part || part === '.' || part === '..')
+  )
+    throw new LinkError('Choose a file from the list.')
+  return { base: 'https://api.github.com/repos/' + owner + '/' + repo, path }
+}
+
+/** What a person can choose from: Notion pages, GitHub repositories or one's files, or the files just picked in Drive. */
+export async function toolItems(link: Link, tool: ToolId, query: string, inside = ''): Promise<Item[]> {
+  const words = query.toLowerCase()
+  if (tool === 'notion') {
+    const response = await call(link, tool, 'https://api.notion.com/v1/search', {
+      method: 'POST',
+      body: JSON.stringify({
+        ...(query && { query }),
+        filter: { property: 'object', value: 'page' },
+        sort: { timestamp: 'last_edited_time', direction: 'descending' },
+        page_size: 50,
+      }),
+    })
+    const { results = [] } = (await response.json()) as { results?: any[] }
+    return results.map((page) => ({ id: String(page.id), name: notionTitle(page) }))
+  }
+  if (tool === 'drive') {
+    const files = (await load(link, tool))?.token.files || []
+    return Promise.all(
+      files.map(async (id) => {
+        const file = await driveInfo(link, id)
+        return { id, name: file.name }
+      }),
+    )
+  }
+  if (inside) {
+    const { base } = repoPath(inside)
+    const response = await call(link, tool, base + '/git/trees/HEAD?recursive=1')
+    const message = 'This repository is too large to list. Paste a link to the file instead.'
+    const { tree = [] } = JSON.parse(
+      new TextDecoder().decode(await readCapped(response, 8 * 1024 * 1024, message)),
+    ) as { tree?: { path: string; type: string }[] }
+    return tree
+      .filter(({ path, type }) => type === 'blob' && (isText(path) || imageType(path)))
+      .filter(({ path }) => path.toLowerCase().includes(words))
+      .slice(0, 100)
+      .map(({ path }) => ({
+        id: inside + '/' + path,
+        name: path.split('/').at(-1)!,
+        hint: path.split('/').slice(0, -1).join('/'),
+      }))
+  }
+  const { installations = [] } = (await (
+    await call(link, tool, 'https://api.github.com/user/installations?per_page=100')
+  ).json()) as { installations?: { id: number }[] }
+  // ponytail: the first 100 repositories of 10 accounts. Page through them if someone has more.
+  const lists = await Promise.all(
+    installations.slice(0, 10).map(async ({ id }) => {
+      const url =
+        'https://api.github.com/user/installations/' + Number(id) + '/repositories?per_page=100'
+      return (
+        ((await (await call(link, tool, url)).json()) as { repositories?: any[] }).repositories || []
+      )
+    }),
+  )
+  return lists
+    .flat()
+    .filter((repo) => String(repo.full_name).toLowerCase().includes(words))
+    .map((repo) => ({
+      id: String(repo.full_name),
+      name: String(repo.name),
+      hint: String(repo.owner?.login),
+    }))
+}
+
+const driveFile = 'https://www.googleapis.com/drive/v3/files/'
+async function driveInfo(link: Link, id: string) {
+  const url = driveFile + encodeURIComponent(id) + '?fields=name,mimeType&supportsAllDrives=true'
+  const { name, mimeType } = (await (await call(link, 'drive', url)).json()) as Record<string, string>
+  return { name: clean(name || '') || 'Drive file', mime: String(mimeType) }
+}
+
+/** One chosen file or page, in the form an uploaded file has. */
+export async function openTool(link: Link, tool: ToolId, id: string): Promise<File> {
+  if (tool === 'notion') {
+    if (!uuid.test(id)) throw new LinkError('Choose a page from the list.')
+    const url = 'https://api.notion.com/v1/pages/' + id
+    const page = notionTitle(await (await call(link, tool, url)).json())
+    const { markdown = '', truncated } = (await (
+      await call(link, tool, url + '/markdown?markdown_version=v2')
+    ).json()) as { markdown?: string; truncated?: boolean }
+    // File links in a page carry a temporary signature that opens them. Models must not get it.
+    const text = markdown.replace(/(https:\/\/[^\s)"'?]+)\?[^\s)"']*X-Amz-[^\s)"']*/g, '$1').trim()
+    if (!text) throw new LinkError('This page is empty.')
+    const cut = truncated || text.length > maxText
+    return {
+      name: (cut ? 'Start of ' : '') + clean(page) + '.md',
+      mime: 'text/plain',
+      data: new TextEncoder().encode(text.slice(0, maxText)),
+    }
+  }
+  if (tool === 'github') {
+    const { base, path } = repoPath(id)
+    const name = path.at(-1) || ''
+    const image = imageType(name)
+    if (!image && !isText(name)) throw new LinkError('Choose a text or code file, or an image.')
+    const response = await call(
+      link,
+      tool,
+      base + '/contents/' + path.map(encodeURIComponent).join('/'),
+      {
+        headers: { Accept: 'application/vnd.github.raw+json' },
+      },
+    )
+    return {
+      name: clean(name),
+      mime: image || 'text/plain',
+      data: await readCapped(
+        response,
+        image ? maxImageBytes : maxText * 4,
+        image ? 'Choose an image under 15 MB.' : 'Choose a shorter file.',
+      ),
+    }
+  }
+  if (!(await load(link, tool))?.token.files?.includes(id)) throw new LinkError('Choose the file again.')
+  const { name, mime } = await driveInfo(link, id)
+  const [type, extension] = exported[mime] || []
+  if (!type && !picked.includes(mime) && !isText(name))
+    throw new LinkError('Tandem can’t read ' + name + '.')
+  const url = driveFile + encodeURIComponent(id)
+  const response = await call(
+    link,
+    tool,
+    type
+      ? url + '/export?mimeType=' + encodeURIComponent(type)
+      : url + '?alt=media&supportsAllDrives=true',
+  )
+  const whole = pictures.includes(mime) || mime === 'application/pdf' || mime === document
+  return {
+    name: extension && !name.toLowerCase().endsWith(extension) ? name + extension : name,
+    mime: whole ? mime : 'text/plain',
+    data: await readCapped(
+      response,
+      whole ? maxImageBytes : maxText * 4,
+      whole ? 'Choose a file under 15 MB.' : 'Choose a shorter file or sheet.',
+    ),
+  }
+}
+
+/** Saves a synthesis as a new page inside `parent`, and returns its address. */
+export async function saveToNotion(link: Link, parent: string, title: string, markdown: string) {
+  if (!uuid.test(parent)) throw new LinkError('Choose a page from the list.')
+  const response = await call(link, 'notion', 'https://api.notion.com/v1/pages', {
+    method: 'POST',
+    body: JSON.stringify({
+      parent: { page_id: parent },
+      properties: { title: { title: [{ text: { content: title } }] } },
+      markdown_version: 'v2',
+      markdown,
+    }),
+  })
+  const { url } = (await response.json()) as { url?: string }
+  return typeof url === 'string' && /^https:\/\/([\w-]+\.)*notion\.(so|com)\//.test(url) ? url : ''
+}

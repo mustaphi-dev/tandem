@@ -34,6 +34,7 @@ test('the privacy notice names every recipient and browser storage key', () => {
     'Exa',
     'Google',
     'GitHub',
+    'Notion',
     'Mustapha Adams',
     'Anyone with a public link',
     'People you invite',
