@@ -1,7 +1,7 @@
-# Handoff: issue #189
+# Handoff: issue #191
 
-Branch: `agent/189-delete-version`
-Last updated: 2026-12-28 02:39 UTC by builder (Claude Code)
+Branch: `agent/191-voice`
+Last updated: 2026-12-28 03:29 UTC by builder (Claude Code)
 
 ## State
 
@@ -45,6 +45,8 @@ done
 - Sessions can be locked with a PIN (ADR-0038). Stacked on #183.
 - New sessions start with one model. Stacked on #186.
 - Synthesis versions can be deleted (ADR-0039). Stacked on #188.
+- Speech to text uses the browser's recognition (ADR-0040). Real speech still needs a person to try it.
+- Recording bar redesigned; a real iPhone microphone still needs the owner's check.
 
 ## Next steps, in order
 
