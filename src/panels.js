@@ -4,11 +4,16 @@ import { panelKeys } from './shortcuts.js'
  * The shortcuts, grouped by where they work.
  * @returns {[title: string, rows: string[][]][]}
  */
-export const shortcutGroups = (modifier) => [
+export const shortcutGroups = (modifier, installed = false) => [
   [
     'Anywhere',
     [
-      ['New session', modifier, 'Shift', 'O'],
+      ...(installed
+        ? [['New session', modifier, 'N']]
+        : [
+            ['New session', modifier, 'Shift', 'O'],
+            ['New session, in the installed app', modifier, 'N'],
+          ]),
       ['Search sessions', modifier, 'K'],
       ...panelKeys.map(({ digit, label }) => [label, modifier, 'Shift', digit]),
       ['Close a menu or window', 'Esc'],
@@ -32,7 +37,7 @@ export const guide = [
   [
     'MessagesSquare',
     'Ask several models at once',
-    'Pick them with the models button in the message box, then send. They reply in turn and can build on each other.',
+    'A session starts with one model. Add more with the models button in the message box. They reply in turn and can build on each other.',
   ],
   [
     'AtSign',
@@ -69,6 +74,6 @@ export const guide = [
   [
     'FilePenLine',
     'Turn the chat into a document',
-    'Open Synthesis, pick a type such as Summary, and create it. You can edit it and save versions.',
+    'Open Synthesis, pick a type such as Summary, and create it. You can edit it, publish it as a page, or download it as Word or PDF.',
   ],
 ]

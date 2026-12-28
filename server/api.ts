@@ -3,8 +3,8 @@ import { readGitHub } from './github.ts'
 import { maxAttachments } from '../core/attachments.ts'
 import { sql } from 'drizzle-orm'
 import { imageKey, imageMime } from '../core/images.ts'
-import { deleteFile } from './files.ts'
-import { Hono } from 'hono'
+import { deleteFile, deleteVersion } from './files.ts'
+import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { patchSchema, readWorkspace, wellFormedJson, writeRecord, type Database } from './database.ts'
@@ -23,6 +23,17 @@ import {
   stopSharing,
 } from './sharing.ts'
 import { publish, published, unpublish } from './public.ts'
+import {
+  enterPin,
+  holdsKey,
+  isLocked,
+  lockSession,
+  lockState,
+  ownsAccount,
+  pinFormat,
+  setPin,
+  unlockSession,
+} from './locks.ts'
 import { BUDGET } from '../core/prompt.ts'
 import { accountHistory, countTokens, recordAccount } from './account-usage.ts'
 import { model, modelList, record, relay, searchable, usage, usageHistory } from './bedrock.ts'
@@ -31,7 +42,15 @@ import { isDeleted } from './tombstone.ts'
 import { builtin as included, tokensSpent } from '../core/types.ts'
 // Replies on the included account run on this deployment's Bedrock access within a one-time allowance.
 const builtin = included.id
-export type Runtime = { db: Database; owner: string; secret: string; display: string; hosted?: boolean }
+export type Runtime = {
+  db: Database
+  owner: string
+  secret: string
+  display: string
+  hosted?: boolean
+  // Replaced in tests, which have no sign-in service.
+  ownsAccount?: typeof ownsAccount
+}
 const identifier = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/)
 // Collaborators' turns render in the owner's workspace, so they must have the shape the transcript expects.
 const sharedTurns = z
@@ -91,7 +110,73 @@ api.get('/workspace', async (c) =>
     hosted: !!c.env.hosted,
     records: await readWorkspace(c.env.db, c.env.owner),
     memberships: await memberships(c.env.db, c.env.owner),
+    locked: await lockState(c.env.db, c.env.owner),
   }),
+)
+// ADR-0038. A locked session leaves the server only with a key, which only the right PIN gives.
+const lockKey = (c: Context<{ Bindings: Runtime }>) => c.req.header('X-Tandem-Lock')
+const sealed = async (c: Context<{ Bindings: Runtime }>, owner: string, id: string) =>
+  owner === c.env.owner &&
+  (await isLocked(c.env.db, owner, id)) &&
+  !(await holdsKey(c.env.db, owner, lockKey(c)))
+const lockedError = { error: 'This session is locked. Enter your PIN to open it.' }
+const pinInput = z.object({
+  pin: z.string().regex(pinFormat),
+  email: z.string().max(320).optional(),
+  password: z.string().max(1000).optional(),
+})
+api.post('/lock/pin', async (c) => {
+  const input = pinInput.safeParse(await c.req.json().catch(() => null))
+  if (!input.success) return c.json({ error: 'Choose a PIN of 4 digits.' }, 400)
+  const { pin, email, password } = input.data
+  let proved = await holdsKey(c.env.db, c.env.owner, lockKey(c))
+  if (!proved && email && password) {
+    const owns = await (c.env.ownsAccount || ownsAccount)(c.env.owner, email, password)
+    if (owns === 'busy') return c.json({ error: 'Too many attempts. Wait a minute and try again.' }, 429)
+    if (!owns) return c.json({ error: 'That password isn’t right.' }, 403)
+    proved = true
+  }
+  const set = await setPin(c.env.db, c.env.owner, pin, proved)
+  return set ? c.json(set) : c.json({ error: 'You already have a PIN.' }, 409)
+})
+api.post('/lock/open', async (c) => {
+  const input = pinInput.safeParse(await c.req.json().catch(() => null))
+  if (!input.success) return c.json({ error: 'Enter your 4-digit PIN.' }, 400)
+  const result = await enterPin(c.env.db, c.env.owner, input.data.pin)
+  if (result.key)
+    return c.json({ key: result.key, records: await readWorkspace(c.env.db, c.env.owner, true) })
+  if (result.error === 'held') {
+    const minutes = Math.max(1, Math.ceil((result.until - Date.now()) / 60_000))
+    return c.json(
+      { error: `Too many tries. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.` },
+      429,
+    )
+  }
+  if (result.error === 'none') return c.json({ error: 'You don’t have a PIN yet.' }, 404)
+  return c.json({ error: `Wrong PIN. ${result.left} ${result.left === 1 ? 'try' : 'tries'} left.` }, 403)
+})
+api.put('/lock/sessions/:id', async (c) => {
+  const id = identifier.safeParse(c.req.param('id'))
+  if (id.success && (await lockSession(c.env.db, c.env.owner, id.data))) return c.json({ locked: true })
+  return c.json({ error: 'Turn off sharing and public links before you lock this session.' }, 409)
+})
+api.delete('/lock/sessions/:id', async (c) => {
+  if (!(await holdsKey(c.env.db, c.env.owner, lockKey(c)))) return c.json(lockedError, 423)
+  await unlockSession(c.env.db, c.env.owner, c.req.param('id'))
+  return c.json({ locked: false })
+})
+api.use('/records/:id', async (c, next) =>
+  (await sealed(c, c.env.owner, c.req.param('id'))) ? c.json(lockedError, 423) : next(),
+)
+for (const path of ['/shared/:owner/:id', '/shared/:owner/:id/*'])
+  api.use(path, async (c, next) =>
+    (await sealed(c, c.req.param('owner')!, c.req.param('id')!)) ? c.json(lockedError, 423) : next(),
+  )
+// Links to a locked session can't be made, even with the PIN.
+api.use('/sessions/:id/*', async (c, next) =>
+  c.req.method === 'POST' && (await isLocked(c.env.db, c.env.owner, c.req.param('id')!))
+    ? c.json({ error: 'Remove the lock before you share this session.' }, 409)
+    : next(),
 )
 api.get('/usage', async (c) => {
   const { used, limit } = await usage(c.env.db, c.env.owner)
@@ -178,20 +263,35 @@ api.delete('/sessions/:id/invite', async (c) => {
   await stopSharing(c.env.db, c.env.owner, c.req.param('id'))
   return c.json({ shared: false })
 })
-api.get('/sessions/:id/public', async (c) => {
+api.delete('/sessions/:id/versions/:number', async (c) => {
   const id = identifier.safeParse(c.req.param('id'))
-  return c.json((id.success && (await published(c.env.db, c.env.owner, id.data))) || { token: null })
+  const number = z.coerce.number().int().min(1).max(1_000_000).safeParse(c.req.param('number'))
+  if (!id.success || !number.success) return c.json({ error: 'Unsupported version.' }, 400)
+  if (await sealed(c, c.env.owner, id.data)) return c.json(lockedError, 423)
+  const result = await deleteVersion(c.env.db, c.env.owner, id.data, number.data)
+  return result ? c.json(result) : c.json({ error: 'That version is already gone.' }, 404)
 })
-api.post('/sessions/:id/public', async (c) => {
-  const id = identifier.safeParse(c.req.param('id'))
-  const name = displayName(c.env.display).parse((await c.req.json()).name)
-  const page = id.success && (await publish(c.env.db, c.env.owner, id.data, name))
-  return page ? c.json(page) : c.json({ error: 'Send a message before making a public link.' }, 404)
-})
-api.delete('/sessions/:id/public', async (c) => {
-  await unpublish(c.env.db, c.env.owner, c.req.param('id'))
-  return c.json({ token: null })
-})
+// The whole session, or only its synthesis (ADR-0026, ADR-0037). Each has its own link.
+for (const [path, kind, missing] of [
+  ['/sessions/:id/public', 'session', 'Send a message before making a public link.'],
+  ['/sessions/:id/document', 'document', 'Save a synthesis before publishing it.'],
+] as const) {
+  api.get(path, async (c) => {
+    const id = identifier.safeParse(c.req.param('id'))
+    const page = id.success && (await published(c.env.db, c.env.owner, id.data, kind))
+    return c.json(page || { token: null })
+  })
+  api.post(path, async (c) => {
+    const id = identifier.safeParse(c.req.param('id'))
+    const name = displayName(c.env.display).parse((await c.req.json()).name)
+    const page = id.success && (await publish(c.env.db, c.env.owner, id.data, name, kind))
+    return page ? c.json(page) : c.json({ error: missing }, 404)
+  })
+  api.delete(path, async (c) => {
+    await unpublish(c.env.db, c.env.owner, c.req.param('id'), kind)
+    return c.json({ token: null })
+  })
+}
 api.post('/join', async (c) => {
   const input = await c.req.json()
   const token = z
@@ -432,7 +532,9 @@ for (const kind of ['reply', 'synthesis', 'models']) {
       if (used >= limit) return c.json({ error: tokensSpent }, 429)
       if (remaining <= 0)
         return c.json(
-          { error: 'Tandem’s included models have reached today’s limit. Try again after midnight UTC.' },
+          {
+            error: 'Tandem’s included models have reached today’s limit. Try again after midnight UTC.',
+          },
           429,
         )
       c.header('Cache-Control', 'no-cache, no-store, no-transform')

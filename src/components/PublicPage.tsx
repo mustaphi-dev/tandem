@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Flag } from 'lucide-react'
 import type { PublicPage as Page } from '../../core/types.ts'
 import { request } from '../openrouter.ts'
+import { tidyMarkdown } from '../draft-markdown.ts'
 import { shapeReply } from '../prose.ts'
 import { AIBadge } from './AIBadge'
 import { Avatar } from './Avatar'
@@ -113,72 +114,101 @@ export function PublicPage({ token }: { token: string }) {
           </div>
         ) : (
           <>
-            <h1>{page.title}</h1>
-            <p className="public-by">
-              Shared by {page.by} ·{' '}
-              {new Date(page.created).toLocaleDateString(undefined, { dateStyle: 'long' })}
-            </p>
-            {page.synthesis && (
-              <div className="view-switch" role="group" aria-label="View">
-                {['Conversation', 'Synthesis'].map((name) => (
-                  <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>
-                    {name}
-                  </button>
-                ))}
-              </div>
+            {page.document?.cover && (
+              <img
+                className="cover"
+                src={
+                  page.document.cover === true
+                    ? '/assets/roam.webp'
+                    : '/api/public/' + token + '/images/' + page.document.cover
+                }
+                alt=""
+              />
             )}
-            {tab === 'Synthesis' && page.synthesis ? (
-              <article className="prose public-doc">
-                <Markdown text={page.synthesis} />
+            {/* A document with its own heading doesn't need the session's name above it. */}
+            {!(page.document && /^\s*# /.test(page.synthesis || '')) && <h1>{page.title}</h1>}
+            <p className="public-by">
+              {page.document ? 'Published' : 'Shared'} by {page.by} ·{' '}
+              {new Date(page.created).toLocaleDateString(undefined, { dateStyle: 'long' })}
+              {page.document?.ai && (
+                <>
+                  {' '}
+                  <AIBadge />
+                </>
+              )}
+            </p>
+            {page.document ? (
+              <article className="prose document public-doc">
+                <Markdown
+                  text={tidyMarkdown(page.synthesis || '')}
+                  images={'/api/public/' + token + '/images/'}
+                />
               </article>
             ) : (
-              page.messages.map((m, i) => (
-                <div key={i} id={'said-' + i}>
-                  <article className={'message ' + (m.person ? 'person' : 'reply')}>
-                    <Avatar family={m.person ? 'You' : m.family || m.author} name={m.author} />
-                    <div className="message-content">
-                      <div className="by">
-                        <b>{m.author}</b>
-                        {!m.person && <AIBadge />}
-                        {m.imported && <span className="public-tag">Imported</span>}
-                        {m.simulated && <span className="public-tag">Simulated</span>}
-                      </div>
-                      {m.text && (
-                        <div className="prose">
-                          <Markdown text={shapeReply(m.text)} />
+              <>
+                {page.synthesis && (
+                  <div className="view-switch" role="group" aria-label="View">
+                    {['Conversation', 'Synthesis'].map((name) => (
+                      <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {tab === 'Synthesis' && page.synthesis ? (
+                  <article className="prose public-doc">
+                    <Markdown text={page.synthesis} />
+                  </article>
+                ) : (
+                  page.messages.map((m, i) => (
+                    <div key={i} id={'said-' + i}>
+                      <article className={'message ' + (m.person ? 'person' : 'reply')}>
+                        <Avatar family={m.person ? 'You' : m.family || m.author} name={m.author} />
+                        <div className="message-content">
+                          <div className="by">
+                            <b>{m.author}</b>
+                            {!m.person && <AIBadge />}
+                            {m.imported && <span className="public-tag">Imported</span>}
+                            {m.simulated && <span className="public-tag">Simulated</span>}
+                          </div>
+                          {m.text && (
+                            <div className="prose">
+                              <Markdown text={shapeReply(m.text)} />
+                            </div>
+                          )}
+                          {!!m.files && (
+                            <p className="public-files">
+                              {m.files === 1 ? '1 file, not shared' : m.files + ' files, not shared'}
+                            </p>
+                          )}
+                          {!!m.sources?.length && (
+                            <ul className="sources">
+                              {m.sources.map((item) => (
+                                <li key={item.url}>
+                                  <a href={item.url} target="_blank" rel="noreferrer noopener">
+                                    {item.title}
+                                  </a>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
                         </div>
-                      )}
-                      {!!m.files && (
-                        <p className="public-files">
-                          {m.files === 1 ? '1 file, not shared' : m.files + ' files, not shared'}
-                        </p>
-                      )}
-                      {!!m.sources?.length && (
-                        <ul className="sources">
-                          {m.sources.map((item) => (
-                            <li key={item.url}>
-                              <a href={item.url} target="_blank" rel="noreferrer noopener">
-                                {item.title}
-                              </a>
-                            </li>
-                          ))}
-                        </ul>
+                      </article>
+                      {page.comparisons[i] && (
+                        <Compare
+                          messages={turns}
+                          turn={turns[i]}
+                          value={page.comparisons[i]}
+                          onJump={jump}
+                        />
                       )}
                     </div>
-                  </article>
-                  {page.comparisons[i] && (
-                    <Compare
-                      messages={turns}
-                      turn={turns[i]}
-                      value={page.comparisons[i]}
-                      onJump={jump}
-                    />
-                  )}
-                </div>
-              ))
+                  ))
+                )}
+              </>
             )}
             <footer>
-              <span>AI replies can be wrong.</span>
+              <span>{page.document && !page.document.ai ? '' : 'AI can be wrong.'}</span>
               <button type="button" onClick={() => setReporting(true)}>
                 <Flag size={14} /> Report
               </button>

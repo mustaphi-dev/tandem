@@ -63,6 +63,18 @@ test('a new session opens with Command or Control, Shift and O only', () => {
   }
   assert.equal(newSessionShortcut({ key: 'O', shiftKey: true, metaKey: false, ctrlKey: false }), false)
 })
+test('Command or Control and N opens a new session where the browser passes it on', () => {
+  assert.equal(newSessionShortcut({ key: 'n', metaKey: true }, true), true)
+  assert.equal(newSessionShortcut({ key: 'n', ctrlKey: true }, false), true)
+  // Control + N moves down a line on a Mac.
+  assert.equal(newSessionShortcut({ key: 'n', ctrlKey: true }, true), false)
+  for (const flag of ['shiftKey', 'altKey', 'defaultPrevented', 'isComposing'])
+    assert.equal(newSessionShortcut({ key: 'n', metaKey: true, [flag]: true }, true), false)
+  const row = (installed) =>
+    shortcutGroups('⌘', installed)[0][1].filter(([label]) => label.startsWith('New session'))
+  assert.deepEqual(row(true), [['New session', '⌘', 'N']])
+  assert.equal(row(false).length, 2)
+})
 test('every command in the guide is one the message box knows', () => {
   const commands = JSON.stringify(guide).match(/\/[a-z][a-z-]+/g)
   assert.ok(commands.length > 3)

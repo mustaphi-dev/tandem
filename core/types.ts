@@ -84,6 +84,8 @@ export type PublicPage = {
   // By the position of the round's last reply.
   comparisons: Record<string, Comparison>
   synthesis?: string
+  // Set when only the synthesis is public (ADR-0037).
+  document?: { ai: boolean; cover?: Cover; images: string[] }
 }
 // true identifies the original bundled cover. Uploaded covers use an image ID.
 export type Cover = boolean | string
@@ -121,6 +123,8 @@ export type Session = Team & {
   summary?: { text: string; through: string }
   // Files deleted lately, so a tab that is already open drops them too.
   gone?: string[]
+  // Numbers of deleted synthesis versions. They are not used again, and open tabs drop them too.
+  dropped?: number[]
   quoteId?: string
   cover?: boolean
   draftCover?: Cover

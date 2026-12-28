@@ -4,6 +4,9 @@ import { safeSources } from '../core/search.ts'
 import { builtin, type SearchEvent, type Stream } from '../core/types.ts'
 import { accessToken } from './account.ts'
 let sessionEnded = () => {}
+// What the right PIN gave. Kept only in this tab's memory, and needed for locked sessions (ADR-0038).
+let lockKey = ''
+export const holdLockKey = (key: string) => void (lockKey = key)
 export const onSessionEnded = (handler: () => void) => (sessionEnded = handler)
 export type Variant = ReturnType<typeof liveModels>[number]
 const catalogues = new Map<string, Variant[]>()
@@ -36,6 +39,7 @@ export async function request(
       'X-Tandem': '1',
       'Content-Type': 'application/json',
       ...(token && { Authorization: 'Bearer ' + token }),
+      ...(lockKey && { 'X-Tandem-Lock': lockKey }),
     },
     body: body ? JSON.stringify(body) : undefined,
     signal,

@@ -29,6 +29,7 @@ import { SessionMenu } from './components/SessionMenu'
 import { ShareMenu } from './components/ShareMenu'
 import { Usage } from './components/Usage'
 import { Dialogs } from './components/Dialogs'
+import { LockDialog } from './components/LockDialog'
 import { Avatar } from './components/Avatar'
 import { Button, IconButton } from './components/ui/button'
 export { Store, refreshSignIn } from './store.ts'
@@ -146,13 +147,17 @@ export function App({ store }: { store: Store }) {
     })
     const pending = takeIdea(sessionStorage)
     if (pending) store.create(pending.text, pending.mode, pending)
-    const narrow = matchMedia('(max-width:1080px)'),
-      small = matchMedia('(max-width:820px)')
+    // Paper is narrow too, so printing must not count as a smaller screen and close the panels.
+    const narrow = matchMedia('screen and (max-width:1080px)'),
+      small = matchMedia('screen and (max-width:820px)')
+    const printing = () => !!document.getElementById('print')
     narrow.onchange = () => {
+      if (printing()) return
       store.left = !narrow.matches
       store.refresh()
     }
     small.onchange = () => {
+      if (printing()) return
       store.right = false
       store.expanded = false
       store.refresh()
@@ -251,7 +256,7 @@ export function App({ store }: { store: Store }) {
                 <span>Shared context</span>
               </button>
             )}
-            <ShareMenu store={store} />
+            {!store.unlocked.has(s.id) && <ShareMenu store={store} />}
             <IconButton
               className="paneltoggle"
               label={store.right && !store.contextOpen ? 'Hide synthesis' : 'Show synthesis'}
@@ -303,7 +308,11 @@ export function App({ store }: { store: Store }) {
           </section>
         </div>
       </main>
-      {store.modal && <Dialogs key={store.modal} store={store} />}
+      {store.modal === 'lock' ? (
+        <LockDialog store={store} />
+      ) : (
+        store.modal && <Dialogs key={store.modal} store={store} />
+      )}
       {store.error && (
         <div role="alert" className="sync-error">
           {store.error}

@@ -5,6 +5,8 @@ import {
   ChevronDown,
   Download,
   Ellipsis,
+  Lock,
+  LockOpen,
   LogOut,
   Pencil,
   Pin,
@@ -13,7 +15,7 @@ import {
 } from 'lucide-react'
 import type { Session } from '../../core/types.ts'
 import { exportTranscript } from '../imports/session.js'
-import { sessionMarkdown } from '../session.ts'
+import { isStarting, sessionMarkdown } from '../session.ts'
 import { download, type Store } from '../store.ts'
 import { Button } from './ui/button'
 import { Dialog } from './ui/dialog'
@@ -238,6 +240,17 @@ function SessionActions({
           <Pencil /> Rename
         </Menu.Item>
       )}
+      {!session.guest &&
+        !isStarting(session) &&
+        (store.unlocked.has(session.id) ? (
+          <Menu.Item onSelect={() => void store.removeLock(session)}>
+            <LockOpen /> Remove lock
+          </Menu.Item>
+        ) : (
+          <Menu.Item disabled={busy} onSelect={() => void store.lockSession(session)}>
+            <Lock /> Lock session
+          </Menu.Item>
+        ))}
       <Menu.Item onSelect={() => download(exportTranscript(session), session.title + '.json')}>
         <Download /> Download conversation
       </Menu.Item>
@@ -245,11 +258,7 @@ function SessionActions({
         <BookOpen /> Export Markdown
       </Menu.Item>
       <Menu.Separator />
-      <Menu.Item
-        className="delete-session"
-        disabled={busy}
-        onSelect={onDelete}
-      >
+      <Menu.Item className="delete-session" disabled={busy} onSelect={onDelete}>
         {session.guest ? (
           <>
             <LogOut /> Leave session

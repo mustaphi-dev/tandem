@@ -1,7 +1,7 @@
-# Handoff: issue #181
+# Handoff: issue #189
 
-Branch: `agent/181-recents`
-Last updated: 2026-12-28 01:23 UTC by builder (Claude Code)
+Branch: `agent/189-delete-version`
+Last updated: 2026-12-28 02:39 UTC by builder (Claude Code)
 
 ## State
 
@@ -41,6 +41,10 @@ done
 - #177 on `agent/177-fast-landing`. The canvas plan is saved on #150, paused.
 - #179: who is asked is read by a small model, limited by code (ADR-0035).
 - Recents is one list; its sort button shows on hover (ADR-0036).
+- A synthesis has its own public link, Word and PDF downloads (ADR-0037).
+- Sessions can be locked with a PIN (ADR-0038). Stacked on #183.
+- New sessions start with one model. Stacked on #186.
+- Synthesis versions can be deleted (ADR-0039). Stacked on #188.
 
 ## Next steps, in order
 

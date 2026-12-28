@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, lazy, Suspense } from 'react'
-import { ChevronDown, Copy, Download, Maximize2, Minimize2, Pencil, X } from 'lucide-react'
+import { ChevronDown, Copy, Maximize2, Minimize2, Pencil, X } from 'lucide-react'
 import { coverSource, savedCover } from '../../core/images.ts'
 import { tidyMarkdown } from '../draft-markdown.ts'
 import { commitDraft, beginEdit, discardDraft, synthesisState } from '../editor.ts'
 import { FormatPicker, SynthesisAction } from './SynthesisAction'
 import { Disagreements, Review, useReview } from './Review'
 import type { Store } from '../store.ts'
+import { SynthesisExport } from './Publish'
 import { AIBadge, Markdown } from './Transcript'
 import { Button, IconButton } from './ui/button'
 const CodeEditor = lazy(() => import('./CodeEditor'))
@@ -22,6 +23,7 @@ export function DraftPanel({ store }: { store: Store }) {
   const [busy, setBusy] = useState(false)
   const body = useRef<HTMLDivElement>(null)
   const documentText = useRef<HTMLDivElement>(null)
+  const paper = useRef<HTMLDivElement>(null)
   const appendedAt = useRef<number | null>(null)
   function combine() {
     // The existing Markdown blocks stay in place when we append takeaways.
@@ -157,9 +159,7 @@ export function DraftPanel({ store }: { store: Store }) {
               >
                 <Copy />
               </IconButton>
-              <IconButton label="Download Markdown" onClick={() => void store.markdown(s)}>
-                <Download />
-              </IconButton>
+              <SynthesisExport store={store} paper={paper} />
               <span className="divider" />
             </>
           )}
@@ -198,7 +198,7 @@ export function DraftPanel({ store }: { store: Store }) {
             <Markdown text={generating} />
           </div>
         ) : v ? (
-          <div className="paper">
+          <div className="paper" ref={paper}>
             {cover}
             <div className="doc-title">
               <small>{v.tag}</small>

@@ -23,7 +23,7 @@ import {
   definition,
 } from '../models.ts'
 import type { ConnectedModel, Setup } from '../store.ts'
-import { connectedModels } from '../library.js'
+import { connectedModels, sessionNames } from '../library.js'
 import type { ComposerStore } from '../home.ts'
 import { accessOf } from '../session.ts'
 import { supportsImages } from '../openrouter.ts'
@@ -34,7 +34,7 @@ import { IconButton } from './ui/button'
 function Picker({ store, close }: { store: ComposerStore; close: () => void }) {
   const s = store.session,
     pool = store.pool,
-    names = memberNames(s)
+    names: string[] = sessionNames(s, pool)
   const [query, setQuery] = useState(store.picker || '')
   const q = query.trim().toLowerCase().replace(/^@/, '')
   const ref = useRef<HTMLDivElement>(null)
@@ -59,7 +59,7 @@ function Picker({ store, close }: { store: ComposerStore; close: () => void }) {
     ].some((name) => name?.toLowerCase().includes(q))
   function row(agent: Agent, setup?: Setup) {
     const { family, handle, accountId } = agent,
-      checked = !!member(s, handle)
+      checked = names.includes(handle)
     const action = setup?.status === 'signin' ? 'Sign in' : 'Configure'
     // A model that is ready shows only which version it is. One that needs setup also says why.
     const info = !setup
@@ -218,7 +218,7 @@ function Picker({ store, close }: { store: ComposerStore; close: () => void }) {
               Integrations
             </button>
           )}
-          <button data-pick="clear" disabled={!names.length} onClick={() => store.choose([])}>
+          <button data-pick="clear" disabled={!s.team.length} onClick={() => store.choose([])}>
             Clear
           </button>
           <button data-pick="done" onClick={close}>
@@ -307,13 +307,15 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
     [index, setIndex] = useState(0)
   const slashItems = slash ? commandChoices(slash.query) : []
   // A bare @ offers this session's models. Typing a name also finds saved ones that can join it.
-  const joins = (handle: string) => !!s.team.length && handle !== 'all' && !member(s, handle)
+  const starting: string[] = sessionNames(s, pool)
+  const joins = (handle: string) => handle !== 'all' && !starting.includes(handle)
   const items = range
     ? candidates(pool, range.query)
         .filter((a) => (a.handle === 'all' ? s.team.length : range.query || !joins(a.handle)))
         .sort((a, b) => Number(joins(a.handle)) - Number(joins(b.handle)))
     : []
-  const { keys, unknown } = route({ ...s, setup: pool.setup }, s.input)
+  const team = s.team.length ? s.team : pool.team.filter((a) => starting.includes(a.handle))
+  const { keys, unknown } = route({ ...s, team, setup: pool.setup }, s.input)
   const label =
     unknown.length && !range
       ? 'Check mention'
@@ -580,7 +582,7 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
             {keys.length ? (
               <span className="duo">
                 {keys.slice(0, 3).map((k) => (
-                  <Avatar key={k} family={member(s, k)?.family || k} />
+                  <Avatar key={k} family={member({ ...s, team }, k)?.family || k} />
                 ))}
                 {keys.length > 3 && <small>+{keys.length - 3}</small>}
               </span>

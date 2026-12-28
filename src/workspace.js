@@ -1,3 +1,4 @@
+import { nextVersion } from '../core/files.ts'
 import { current, setAside } from '../core/turns.ts'
 import { takeaway } from '../core/prompt.ts'
 import { memberNames, all } from './models.ts'
@@ -126,7 +127,7 @@ export function snapshot(
     cover: base.cover ?? !!s.cover,
     at: base.at,
     context: base.context,
-    number: s.versions.length + 1,
+    number: nextVersion(s),
     time: Date.now(),
   }
   s.versions.push(v)

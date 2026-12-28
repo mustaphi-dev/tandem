@@ -1,8 +1,9 @@
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { current, setAside } from '../core/turns.ts'
+import { imageKey, imageMime } from '../core/images.ts'
 import { safeSources } from '../core/search.ts'
-import type { Comparison, PublicPage, Turn } from '../core/types.ts'
+import type { Comparison, PublicPage, Turn, Version } from '../core/types.ts'
 import { wellFormedJson, type Database } from './database.ts'
 
 const firstName = (name: unknown) =>
@@ -70,34 +71,78 @@ export function publicPage(
   }
 }
 
-export async function publish(db: Database, owner: string, session: string, name: string) {
-  const [[record], turns, [version]] = await db.atomic([
+/** The latest saved synthesis on its own, with the images it uses. */
+export function publicDocument(
+  title: unknown,
+  versions: Pick<Version, 'text' | 'tag' | 'cover'>[],
+  by: string,
+): Omit<PublicPage, 'created'> | null {
+  const latest = versions.at(-1)
+  if (!latest?.text.trim()) return null
+  const images = Array.from(latest.text.matchAll(/\(images\/([a-f0-9]{16})\)/g), (m) => m[1])
+  if (typeof latest.cover === 'string' && imageKey.test(latest.cover)) images.push(latest.cover)
+  return {
+    title: String(title || 'Synthesis').slice(0, 200),
+    by,
+    messages: [],
+    comparisons: {},
+    synthesis: latest.text,
+    document: {
+      // Text a model wrote keeps its label after someone edits it.
+      ai: versions.some((v) => v.tag?.startsWith('Synthesis')),
+      ...(latest.cover ? { cover: latest.cover } : {}),
+      images: [...new Set(images)],
+    },
+  }
+}
+
+export type Kind = 'session' | 'document'
+const table = (kind: Kind) =>
+  sql.raw(kind === 'document' ? 'tandem.public_documents' : 'tandem.public_pages')
+
+export async function publish(
+  db: Database,
+  owner: string,
+  session: string,
+  name: string,
+  kind: Kind = 'session',
+) {
+  const [[record], turns, versions] = await db.atomic([
     sql`select metadata from tandem.sessions where owner=${owner} and id=${session} and metadata is not null`,
     sql`select body from tandem.turns where owner=${owner} and session=${session} order by seq`,
-    sql`select body from tandem.versions where owner=${owner} and session=${session} order by number desc limit 1`,
+    sql`select body from tandem.versions where owner=${owner} and session=${session} order by number`,
   ])
-  if (!record || !turns.length) return null
-  const page = publicPage(
-    JSON.parse(String(record.metadata)),
-    turns.map((t) => JSON.parse(String(t.body))),
-    version && JSON.parse(String(version.body)).text,
-    { id: owner, name: firstName(name) },
-  )
+  if (!record) return null
+  const metadata = JSON.parse(String(record.metadata))
+  const saved: Version[] = versions.map((v) => JSON.parse(String(v.body)))
+  const by = firstName(name)
+  const page =
+    kind === 'document'
+      ? publicDocument(metadata.title, saved, by)
+      : turns.length
+        ? publicPage(
+            metadata,
+            turns.map((t) => JSON.parse(String(t.body))),
+            saved.at(-1)?.text,
+            { id: owner, name: by },
+          )
+        : null
+  if (!page) return null
   const token = Buffer.from(crypto.getRandomValues(new Uint8Array(18))).toString('base64url')
   // Updating keeps the link. The session check repeats, so a deletion in between wins.
   const [[row]] = await db.atomic([
-    sql`insert into tandem.public_pages(token,owner,session,created,body) select ${token}::text,${owner}::text,${session}::text,${Date.now()}::bigint,${wellFormedJson(page)}::text where exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata is not null) on conflict (owner,session) do update set created=excluded.created, body=excluded.body returning token,created`,
+    sql`insert into ${table(kind)}(token,owner,session,created,body) select ${token}::text,${owner}::text,${session}::text,${Date.now()}::bigint,${wellFormedJson(page)}::text where exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata is not null) on conflict (owner,session) do update set created=excluded.created, body=excluded.body returning token,created`,
   ])
   return row ? { token: String(row.token), created: Number(row.created) } : null
 }
-export async function published(db: Database, owner: string, session: string) {
+export async function published(db: Database, owner: string, session: string, kind: Kind = 'session') {
   const [[row]] = await db.atomic([
-    sql`select token,created from tandem.public_pages where owner=${owner} and session=${session}`,
+    sql`select token,created from ${table(kind)} where owner=${owner} and session=${session}`,
   ])
   return row ? { token: String(row.token), created: Number(row.created) } : null
 }
-export async function unpublish(db: Database, owner: string, session: string) {
-  await db.atomic([sql`delete from tandem.public_pages where owner=${owner} and session=${session}`])
+export async function unpublish(db: Database, owner: string, session: string, kind: Kind = 'session') {
+  await db.atomic([sql`delete from ${table(kind)} where owner=${owner} and session=${session}`])
 }
 
 const headers = {
@@ -107,7 +152,7 @@ const headers = {
   'X-Robots-Tag': 'noindex, nofollow',
 }
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers })
-export const publicRoute = /^\/api\/public\/([\w-]{24})(\/report)?$/
+export const publicRoute = /^\/api\/public\/([\w-]{24})(?:\/(report|images\/[a-f0-9]{16}))?$/
 const reportFields = z.object({
   reason: z.enum(['illegal', 'personal', 'other']),
   detail: z.string().trim().max(1000).default(''),
@@ -115,11 +160,29 @@ const reportFields = z.object({
 // ponytail: 50 reports a page are kept, then dropped. Add a rate limit if someone floods it.
 const maxReports = 50
 
-/** The only requests answered without signing in: read one public page, or report it. */
-export async function servePublic(db: Database, request: Request, token: string, report: boolean) {
+async function publicImage(db: Database, token: string, id: string) {
+  // Only an image the published text uses, and only while the page is public.
+  const [[row]] = await db.atomic([
+    sql`select i.data from tandem.public_documents d join tandem.draft_images i on i.owner=d.owner and i.session=d.session and i.id=${id} where d.token=${token} and d.body::jsonb->'document'->'images' ? ${id}::text`,
+  ])
+  const data = String(row?.data || '')
+  const mime = imageMime(data)
+  if (!mime) return reply({ error: 'Not found.' }, 404)
+  return new Response(Buffer.from(data.slice(data.indexOf(',') + 1), 'base64'), {
+    headers: { ...headers, 'Content-Type': mime },
+  })
+}
+
+/** The only requests answered without signing in: read one public page or its images, or report it. */
+export async function servePublic(db: Database, request: Request, token: string, part = '') {
+  const report = part === 'report'
+  if (part && !report)
+    return request.method === 'GET'
+      ? publicImage(db, token, part.slice('images/'.length))
+      : reply({ error: 'Not found.' }, 404)
   if (!report && request.method === 'GET') {
     const [[row]] = await db.atomic([
-      sql`select body,created from tandem.public_pages where token=${token}`,
+      sql`select body,created from tandem.public_pages where token=${token} union all select body,created from tandem.public_documents where token=${token}`,
     ])
     return row
       ? reply({ ...JSON.parse(String(row.body)), created: Number(row.created) })
@@ -131,9 +194,13 @@ export async function servePublic(db: Database, request: Request, token: string,
   const input = reportFields.safeParse(await request.json().catch(() => null))
   if (!input.success) return reply({ error: 'Unsupported report.' }, 400)
   const entry = wellFormedJson([{ ...input.data, time: Date.now() }])
-  const [[found]] = await db.atomic([
-    sql`update tandem.public_pages set reports=case when jsonb_array_length(reports::jsonb) < ${maxReports}::int then (reports::jsonb || ${entry}::jsonb)::text else reports end where token=${token} returning session`,
-  ])
+  const [[page], [document]] = await db.atomic(
+    (['session', 'document'] as const).map(
+      (kind) =>
+        sql`update ${table(kind)} set reports=case when jsonb_array_length(reports::jsonb) < ${maxReports}::int then (reports::jsonb || ${entry}::jsonb)::text else reports end where token=${token} returning session`,
+    ),
+  )
+  const found = page || document
   if (!found) return reply({ error: 'This page is no longer public.' }, 404)
   // The operator finds the report in the database. The log carries no content.
   console.warn('Tandem public page reported', input.data.reason, 'in session', found.session)

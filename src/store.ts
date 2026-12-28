@@ -1,5 +1,5 @@
 import { readFile } from './documents.ts'
-import { exportImages, portableMarkdown } from './images.ts'
+import { exportImages, pngPictures, portableMarkdown } from './images.ts'
 import { accessToken } from './account.ts'
 import {
   accessOf,
@@ -22,8 +22,15 @@ import {
 import { current, latestRound } from '../core/turns.ts'
 import { runRound, synthesize, type Step } from '../core/runner.ts'
 import { buildPrompt, rate } from '../core/prompt.ts'
-import { savedCover } from '../core/images.ts'
-import { canDelete, forgetFile, withoutFile, withoutPicture, type Saved } from '../core/files.ts'
+import { savedCover, pruneImages } from '../core/images.ts'
+import {
+  canDelete,
+  forgetFile,
+  withoutFile,
+  withoutPicture,
+  withoutVersions,
+  type Saved,
+} from '../core/files.ts'
 import { readCommand, snapshot, titleFrom } from './workspace.js'
 import { suggestTitle } from './title.ts'
 import { comparable, compareReplies } from './compare.ts'
@@ -39,16 +46,32 @@ import {
   attachNamed,
   isReady,
   selectModels,
+  sessionNames,
 } from './library.js'
 import { member, route, type Range, memberNames } from './models.ts'
-import { accountModels, complete, request, RequestError, supportsImages } from './openrouter.ts'
-import { applyShared, createWriter, openWorkspace, sharedPath, type SharedData } from './storage.ts'
+import {
+  accountModels,
+  complete,
+  holdLockKey,
+  request,
+  RequestError,
+  supportsImages,
+} from './openrouter.ts'
+import {
+  applyShared,
+  createWriter,
+  openLocked,
+  openWorkspace,
+  sharedPath,
+  type LockState,
+  type SharedData,
+} from './storage.ts'
 import { panelState } from './shortcuts.js'
 import type { Idea } from './idea.ts'
 import { chatTurns } from './imports/chat.ts'
 export type ConnectedModel = ReturnType<typeof accountModels>[number] & { accountId: string }
 export type Setup = { agent: Agent; status: string; mention?: Range & { draft: string } }
-export type Modal = 'search' | 'history' | 'help' | 'confirm' | 'mode' | 'importInfo'
+export type Modal = 'search' | 'history' | 'help' | 'confirm' | 'mode' | 'importInfo' | 'lock'
 export type Confirmation = {
   action: () => void
   kind: 'reply' | 'synthesis'
@@ -61,9 +84,11 @@ type Bootstrap = Awaited<ReturnType<typeof openWorkspace>>
 export function download(data: unknown, name: string) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(
-    new Blob([typeof data === 'string' ? data : JSON.stringify(data, null, 2)], {
-      type: typeof data === 'string' ? 'text/markdown' : 'application/json',
-    }),
+    data instanceof Blob
+      ? data
+      : new Blob([typeof data === 'string' ? data : JSON.stringify(data, null, 2)], {
+          type: typeof data === 'string' ? 'text/markdown' : 'application/json',
+        }),
   )
   a.download = name
   a.click()
@@ -146,11 +171,19 @@ export class Store {
   // Turns already read from the server for each shared session.
   private remote = new Map<string, number>()
   private polling = false
+  // Locked sessions are here only while they are open. `count` includes the ones still held back.
+  lock: LockState
+  unlocked = new Set<string>()
+  lockOpen = false
+  // The session waiting for the first PIN.
+  locking?: Session
+  private away?: ReturnType<typeof setTimeout>
   constructor(boot: Bootstrap) {
     this.db = boot.db
     // Editing a different row can change the database's sort order on reload.
     sessionStorage.setItem('tandem.active', this.db.active)
     this.hosted = boot.hosted
+    this.lock = boot.locked
     this.writer = createWriter(boot.records, (msg) => {
       if (msg !== this.error) {
         this.error = msg
@@ -162,8 +195,11 @@ export class Store {
     const flush = () => void this.writer.flush()
     addEventListener('pagehide', flush)
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) flush()
-      else void this.poll()
+      clearTimeout(this.away)
+      if (document.hidden) {
+        flush()
+        this.lockLater()
+      } else void this.poll()
     })
     addEventListener('beforeunload', (e) => {
       if (this.writer.pending() || this.run) {
@@ -177,7 +213,79 @@ export class Store {
     return this.db.sessions.find((s) => s.id === this.db.active)!
   }
   get history() {
-    return orderedSessions(this.db.sessions)
+    return orderedSessions(this.openSessions)
+  }
+  /** Every session except the locked ones, for lists and searches that must not show them. */
+  get openSessions() {
+    return this.db.sessions.filter((s) => !this.unlocked.has(s.id))
+  }
+  get lockedSessions() {
+    return orderedSessions(this.db.sessions.filter((s) => this.unlocked.has(s.id)))
+  }
+  setPin = async (pin: string, email?: string, password?: string) => {
+    await request('lock/pin', { pin, email, password })
+    this.lock.pin = true
+  }
+  lockSession = async (s: Session) => {
+    if (this.run?.id === s.id) return this.toast('Wait for the reply to finish, then lock this session.')
+    if (!this.lock.pin) {
+      this.locking = s
+      return this.show('lock')
+    }
+    try {
+      await this.writer.flush()
+      if (this.writer.pending()) return
+      await request('lock/sessions/' + encodeURIComponent(s.id), undefined, undefined, 'PUT')
+    } catch (e) {
+      return this.toast((e as Error).message)
+    }
+    this.lock.count++
+    if (this.lockOpen) this.unlocked.add(s.id)
+    else {
+      this.forget(s)
+      if (this.db.active === s.id) this.reopen()
+    }
+    this.toast('Session locked')
+  }
+  removeLock = async (s: Session) => {
+    try {
+      await request('lock/sessions/' + encodeURIComponent(s.id), undefined, undefined, 'DELETE')
+    } catch (e) {
+      return this.toast((e as Error).message)
+    }
+    this.unlocked.delete(s.id)
+    this.lock.count--
+    if (!this.lock.count) await this.closeLocked()
+    this.toast('Lock removed')
+  }
+  openLocked = async (pin: string) => {
+    const { key, records, sessions } = await openLocked(pin, this.db.library)
+    holdLockKey(key)
+    this.writer.opened(records)
+    for (const s of sessions) this.unlocked.add(s.id)
+    this.db.sessions = [...this.db.sessions.filter((s) => !this.unlocked.has(s.id)), ...sessions]
+    this.lock.count = sessions.length
+    this.lockOpen = true
+    this.refresh()
+  }
+  /** Takes locked sessions out of this tab again. Waits for a reply or a save that is still going. */
+  closeLocked = async () => {
+    if (!this.lockOpen) return
+    if (this.run && this.unlocked.has(this.run.id)) return this.toast('Wait for the reply to finish.')
+    await this.writer.flush()
+    if (this.writer.pending()) return
+    const active = this.unlocked.has(this.db.active)
+    this.db.sessions = this.openSessions
+    this.unlocked.clear()
+    this.lockOpen = false
+    holdLockKey('')
+    if (active) this.reopen()
+    else this.refresh()
+  }
+  // A minute after someone leaves this tab. Tries again while a reply or a save is going.
+  private lockLater(wait = 60_000) {
+    if (!this.lockOpen || !document.hidden) return
+    this.away = setTimeout(() => void this.closeLocked().then(() => this.lockLater(5000)), wait)
   }
   pin = (s: Session) => {
     s.pinned = !s.pinned
@@ -426,6 +534,7 @@ export class Store {
       )
     this.forget(s)
     if (!s.guest) this.writer.remove(s.id)
+    if (this.unlocked.delete(s.id)) this.lock.count--
     if (this.db.active !== s.id) return this.refresh()
     this.reopen()
   }
@@ -460,6 +569,21 @@ export class Store {
       this.toast((e as Error).message)
     }
   }
+  word = async (s: Session) => {
+    const v = s.versions.at(-1)
+    if (!v) return
+    try {
+      // Loaded only when someone downloads a Word document.
+      const [{ wordFile }, { cover, pictures }] = await Promise.all([
+        import('./word.ts'),
+        pngPictures(s, v),
+      ])
+      const ai = s.versions.some((version) => version.tag.startsWith('Synthesis'))
+      download(await wordFile(v.text, { title: s.title, cover, pictures, ai }), s.title + '.docx')
+    } catch (e) {
+      this.toast((e as Error).message)
+    }
+  }
   viewOnly() {
     if (accessOf(this.session) !== 'view') return false
     this.toast('You can view this session. Ask the owner for edit access.')
@@ -487,9 +611,10 @@ export class Store {
   /** Chosen in the model picker: saved to My models and added to this session in one step. */
   addModel = (model: ConnectedModel) => {
     if (this.viewOnly()) return
+    const names = sessionNames(this.session, this.pool)
     const handle = keepModel(this.db.library, this.session, model)
     this.settings()
-    this.choose([...memberNames(this.session), handle])
+    this.choose([...names, handle])
   }
   configured = (handle: string, setup?: Setup) => {
     if (setup) {
@@ -545,10 +670,8 @@ export class Store {
     if ((!s.input.trim() && !s.attachments?.length) || this.run) return
     if (reconcileSession(s, this.db.library)) this.save()
     this.input(s.input)
-    // A message without a chosen team goes to the ready models in My models.
     if (!s.team.length && this.pool.team.length) {
-      const names = this.pool.team.map((a) => a.handle)
-      selectModels(s, this.pool, names.slice(0, 3), { keepDraft: true })
+      selectModels(s, this.pool, sessionNames(s, this.pool), { keepDraft: true })
       this.writer.modelsChanged(s)
     }
     const asked = readCommand(s.input.trim(), s.mode)
@@ -949,6 +1072,26 @@ export class Store {
     })
     this.save(s)
     this.show(null)
+  }
+  deleteVersion = async (version: Version) => {
+    const s = this.session
+    if (this.run || s.workingDraft !== undefined || s.proposal)
+      return this.toast('Finish the open draft before deleting a version.')
+    try {
+      await this.writer.flush()
+      if (this.writer.pending()) return
+      const path = 'sessions/' + encodeURIComponent(s.id) + '/versions/' + version.number
+      const response = await request(path, undefined, undefined, 'DELETE')
+      this.writer.revised(s.id, (await response.json()).revision)
+    } catch (e) {
+      return this.toast('Couldn’t delete the version. ' + (e as Error).message)
+    }
+    Object.assign(s, withoutVersions(s, [version.number]))
+    // Its pictures go too, unless another version or a message uses them.
+    pruneImages(s)
+    this.save(s)
+    if (!s.versions.length && this.modal === 'history') this.show(null)
+    this.toast('v' + version.number + ' deleted')
   }
   publish = (s: Session, version: Version) => {
     if (accessOf(s) === 'view')

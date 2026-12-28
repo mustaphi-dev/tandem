@@ -163,3 +163,69 @@ test('anyone can report a page, within limits, and nothing else is open without 
   // Any other address still goes through sign-in, which fails here.
   assert.equal((await open(token + '/other')).status, 503)
 })
+
+const pixel =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+test('a published synthesis shows only itself and its own images, until it is turned off', async () => {
+  const { db, ada, open, revision } = await setup()
+  const used = 'a'.repeat(16)
+  const other = 'b'.repeat(16)
+  const path = 'sessions/s1/document'
+  const saved = await call(ada, 'PUT', 'records/s1', {
+    revision,
+    metadata: { title: 'Porto trip', images: { [used]: '', [other]: '' } },
+    uploads: { [used]: pixel, [other]: pixel },
+    messages: [],
+    versions: [
+      { number: 3, tag: 'Synthesis · @GPT', time: 3, text: 'AI-DRAFT' },
+      { number: 4, tag: 'Manual edit', time: 4, text: `# Plan\n\n![Map](images/${used})` },
+    ],
+  })
+  assert.equal(saved.status, 200)
+  const chat = await (await call(ada, 'POST', 'sessions/s1/public', { name: 'Ada Okafor' })).json()
+  const { token } = await (await call(ada, 'POST', path, { name: 'Ada Okafor' })).json()
+  assert.notEqual(token, chat.token)
+  const text = await (await open(token)).text()
+  assert.doesNotMatch(text, /SECRET|When\?|May|Ribeira|OLD-VERSION|AI-DRAFT|Okafor|"ada"/)
+  const page = JSON.parse(text)
+  assert.deepEqual(page.messages, [])
+  // A model wrote an earlier version, so the page keeps the label.
+  assert.deepEqual(page.document, { ai: true, images: [used] })
+  const image = await open(token + '/images/' + used)
+  assert.equal(image.status, 200)
+  assert.equal(image.headers.get('content-type'), 'image/png')
+  // Not in the published text, or asked for through the other link.
+  assert.equal((await open(token + '/images/' + other)).status, 404)
+  assert.equal((await open(chat.token + '/images/' + used)).status, 404)
+  assert.equal((await open(token + '/images/' + used, 'POST', {})).status, 404)
+  assert.equal((await open(token + '/report', 'POST', { reason: 'other' })).status, 200)
+  const [[row]] = await db.atomic([sql`select reports from tandem.public_documents`])
+  assert.equal(JSON.parse(row.reports).length, 1)
+  // The two links are turned off separately.
+  await call(ada, 'DELETE', path)
+  assert.equal((await open(token)).status, 404)
+  assert.equal((await open(token + '/images/' + used)).status, 404)
+  assert.equal((await open(chat.token)).status, 200)
+})
+test('only the owner can publish a synthesis, and deleting the session ends its link', async () => {
+  const { db, ada, open, revision } = await setup()
+  const bea = { ...ada, owner: 'bea' }
+  assert.equal((await call(bea, 'POST', 'sessions/s1/document', { name: 'Bea' })).status, 404)
+  const { token } = await (await call(ada, 'POST', 'sessions/s1/document', { name: 'Ada' })).json()
+  assert.deepEqual(await (await call(bea, 'GET', 'sessions/s1/document')).json(), { token: null })
+  await call(bea, 'DELETE', 'sessions/s1/document')
+  assert.equal((await open(token)).status, 200)
+  await call(ada, 'PUT', 'records/s1', { revision, metadata: null, messages: [], versions: [] })
+  assert.equal((await open(token)).status, 404)
+  assert.equal((await db.atomic([sql`select 1 from tandem.public_documents`]))[0].length, 0)
+})
+test('a session with nothing saved in its synthesis cannot be published', async () => {
+  const { ada } = await setup()
+  await call(ada, 'PUT', 'records/s2', {
+    revision: '',
+    metadata: { title: 'Empty' },
+    messages: [{ id: 'q', author: 'You', text: 'Hi', time: 1 }],
+    versions: [],
+  })
+  assert.equal((await call(ada, 'POST', 'sessions/s2/document', { name: 'Ada' })).status, 404)
+})

@@ -37,10 +37,13 @@ const text = (tag: string, known?: string[]) =>
 export const Markdown = memo(function Markdown({
   text: body,
   session,
+  images,
   names,
 }: {
   text: string
   session?: Session
+  // On a published page: where its images are served from.
+  images?: string
   // Models a reply can name, joined with spaces so that an unchanged list does not redraw it.
   names?: string
 }) {
@@ -67,7 +70,7 @@ export const Markdown = memo(function Markdown({
     // generated remote image must never trigger a third-party request.
     img: ({ src, alt }) => {
       const id = typeof src === 'string' ? imageId(src) : undefined
-      const url = session && id ? imageSource(session, id) : undefined
+      const url = id && (images ? images + id : session && imageSource(session, id))
       return url
         ? createElement('img', { src: url, className: 'draft-image', alt, loading: 'lazy' })
         : createElement('span', null, alt)

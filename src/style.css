@@ -133,6 +133,10 @@ button:disabled {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+/* Set in main.tsx after a click, until Tab or an arrow key moves the focus. */
+[data-pointer] :not(input, textarea, select, [contenteditable]):focus-visible {
+  outline: none;
+}
 ::selection {
   background: #dcd3fb;
 }
@@ -142,7 +146,9 @@ hr {
   margin: 4px 0;
 }
 kbd {
-  font: 500 var(--text-xs) Inter, sans-serif;
+  font:
+    500 var(--text-xs) Inter,
+    sans-serif;
   color: var(--muted);
   letter-spacing: 0;
 }
@@ -425,6 +431,10 @@ main,
   font-size: var(--text-sm);
   letter-spacing: 0;
 }
+/* The list clips what is outside it, so the ring goes inside. */
+#history h2 button:focus-visible {
+  outline-offset: -2px;
+}
 #history h2 button {
   height: 32px;
   gap: 4px;
@@ -451,9 +461,10 @@ main,
 .side-head .iconbtn[data-state='open'] {
   background: var(--active);
 }
-/* A closed section keeps its arrow, so it still looks like it opens. Focus left by a click doesn't count. */
+/* A closed section keeps its arrow, so it still looks like it opens. */
 @media (hover: hover) {
-  .side-head:not(:hover, :has(:focus-visible)) :is(.iconbtn:not([data-state='open']), h2 [aria-expanded='true'] svg) {
+  :is(.side-head:not(:hover, :has(:focus-visible)), [data-pointer] .side-head:not(:hover))
+    :is(.iconbtn:not([data-state='open']), h2 [aria-expanded='true'] svg) {
     opacity: 0;
   }
 }
@@ -1715,7 +1726,9 @@ dialog form {
   border-radius: var(--radius-lg);
   background: var(--bg);
 }
-.versions details button {
+.version-actions {
+  display: flex;
+  gap: 8px;
   margin: 12px 0 16px;
 }
 

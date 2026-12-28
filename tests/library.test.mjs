@@ -13,6 +13,7 @@ import {
   isReady,
   reconcileSession,
   selectConfigured,
+  sessionNames,
 } from '../src/library.js'
 import { refreshAccount, disconnect } from '../src/openrouter.ts'
 import { panelShortcut, panelKeys, panelState } from '../src/shortcuts.js'
@@ -307,4 +308,15 @@ test('setup from a partial mention completes that token and respects intervening
   fresh.input = 'Do not overwrite me'
   selectConfigured(fresh, library, { handle: 'GPT', mention })
   assert.equal(fresh.input, 'Do not overwrite me')
+})
+test('a new session starts with one model, and with several only when the message asks for them', () => {
+  const team = ['GPT', 'DeepSeek', 'Mistral', 'Claude'].map((handle) => ({ handle, family: handle }))
+  const pool = { team, roles: {}, setup: [] }
+  const names = (input, extra) => sessionNames({ ...freshSession(), input, ...extra }, pool)
+  assert.deepEqual(names('Plan a trip'), ['GPT'])
+  for (const text of ['@all plan a trip', '/parallel plan a trip', '/critique this'])
+    assert.deepEqual(names(text), ['GPT', 'DeepSeek', 'Mistral'], text)
+  assert.deepEqual(names('Plan a trip', { mode: 'Handoff' }).length, 3)
+  assert.deepEqual(names('@all plan', { team: [team[3]] }), ['Claude'], 'chosen models stay')
+  assert.deepEqual(sessionNames(freshSession(), { team: [], roles: {}, setup: [] }), [])
 })

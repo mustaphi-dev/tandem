@@ -25,7 +25,7 @@ export function createApiHandler({ hosted, secret, connect = postgres, identify 
       const page = publicRoute.exec(new URL(request.url).pathname)
       if (page) {
         stage = 'public'
-        return await servePublic(await open(), request, page[1], !!page[2])
+        return await servePublic(await open(), request, page[1], page[2])
       }
       if (!identify) {
         if (!process.env.AMPLIFY_BACKEND_URL) throw new Error('Missing backend URL')

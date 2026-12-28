@@ -94,7 +94,15 @@ export async function writeRecord(db: Database, user: string, id: string, patch:
   const guard = sql`exists (select 1 from ${sessions} where ${match})`
   const queries: SQL[] = [first.getSQL()]
   if (!metadata) {
-    for (const table of ['turns', 'versions', 'draft_images', 'invites', 'members', 'public_pages'])
+    for (const table of [
+      'turns',
+      'versions',
+      'draft_images',
+      'invites',
+      'members',
+      'public_pages',
+      'public_documents',
+    ])
       queries.push(
         sql`delete from ${sql.raw('tandem.' + table)} where owner=${user} and session=${id} and ${guard}`,
       )
@@ -135,9 +143,7 @@ export async function writeRecord(db: Database, user: string, id: string, patch:
 type WellFormed = { toWellFormed(): string }
 export const wellFormedJson = (value: unknown) =>
   JSON.stringify(value, (_, v) =>
-    typeof v === 'string'
-      ? (v as unknown as WellFormed).toWellFormed().replaceAll('\0', '\ufffd')
-      : v,
+    typeof v === 'string' ? (v as unknown as WellFormed).toWellFormed().replaceAll('\0', '\ufffd') : v,
   )
 function* chunks(rows: unknown[]) {
   let size = 0,
@@ -154,11 +160,13 @@ function* chunks(rows: unknown[]) {
   }
   if (items.length) yield '[' + items.join(',') + ']'
 }
-export async function readWorkspace(db: Database, user: string) {
+/** Everything a person saved, except their locked sessions. `locked` reads only those (ADR-0038). */
+export async function readWorkspace(db: Database, user: string, locked = false) {
+  const open = sql`session in (select id from tandem.sessions where owner=${user} and locked=${locked})`
   const [records, turns, versions] = await db.atomic([
-    sql`select id,metadata,revision from tandem.sessions where owner=${user} and metadata is not null order by updated desc`,
-    sql`select session,body from tandem.turns where owner=${user} order by seq`,
-    sql`select session,body from tandem.versions where owner=${user} order by session,number`,
+    sql`select id,metadata,revision from tandem.sessions where owner=${user} and locked=${locked} and metadata is not null order by updated desc`,
+    sql`select session,body from tandem.turns where owner=${user} and ${open} order by seq`,
+    sql`select session,body from tandem.versions where owner=${user} and ${open} order by session,number`,
   ])
   const entries = new Map(
     records.map((r) => [

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { forgetFile, withoutFile, withoutPicture } from '../core/files.ts'
+import { forgetFile, withoutFile, withoutPicture, withoutVersions } from '../core/files.ts'
 import type { Session, Turn } from '../core/types.ts'
 import { wellFormedJson, type Database } from './database.ts'
 import { roleOf } from './sharing.ts'
@@ -66,4 +66,34 @@ export async function deleteFile(
     if (updated.length) return { revision }
   }
   throw new Error('File delete lost to concurrent writes')
+}
+
+/**
+ * Removes one synthesis version for good (ADR-0039). The public page of a synthesis goes with its
+ * last version, because nothing would be left to turn it off from. Returns the new revision.
+ */
+export async function deleteVersion(db: Database, owner: string, session: string, number: number) {
+  // Written only if the session still holds what was read, as deleteFile does.
+  for (let tries = 0; tries < 3; tries++) {
+    const [[record], [version]] = await db.atomic([
+      sql`select metadata,revision from tandem.sessions where owner=${owner} and id=${session} and metadata is not null`,
+      sql`select number from tandem.versions where owner=${owner} and session=${session} and number=${number}::int`,
+    ])
+    if (!record || !version) return null
+    const read = String(record.metadata)
+    const metadata = JSON.parse(read) as Partial<Session>
+    const written = JSON.stringify({
+      ...metadata,
+      dropped: withoutVersions({ versions: [], dropped: metadata.dropped }, [number]).dropped,
+    })
+    const revision = crypto.randomUUID()
+    const guard = sql`exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and revision=${revision})`
+    const [updated] = await db.atomic([
+      sql`update tandem.sessions set metadata=${written}, revision=${revision}, updated=${Date.now()}::bigint where owner=${owner} and id=${session} and revision=${String(record.revision)} and metadata=${read} returning id`,
+      sql`delete from tandem.versions where owner=${owner} and session=${session} and number=${number}::int and ${guard}`,
+      sql`delete from tandem.public_documents where owner=${owner} and session=${session} and ${guard} and not exists (select 1 from tandem.versions where owner=${owner} and session=${session})`,
+    ])
+    if (updated.length) return { revision }
+  }
+  throw new Error('Version delete lost to concurrent writes')
 }

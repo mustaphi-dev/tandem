@@ -1,7 +1,7 @@
 import { builtin, type Agent, type Session, type Workspace } from '../core/types.ts'
 import type { Setup, Store } from './store.ts'
 import { newSession, preferences } from './session.ts'
-import { availableModels, keepModel, starterTeam } from './library.js'
+import { availableModels, keepModel, sessionNames, starterTeam } from './library.js'
 import { member, memberNames, namedModels } from './models.ts'
 import { readCommand } from './workspace.js'
 import type { Idea } from './idea.ts'
@@ -27,7 +27,7 @@ export type ComposerStore = Pick<
   | 'stop'
   | 'navigate'
 > &
-  Partial<Pick<Store, 'editing' | 'cancelEdit' | 'deleteFile'>> & {
+  Partial<Pick<Store, 'editing' | 'cancelEdit' | 'deleteFile' | 'openSessions'>> & {
     db: Pick<Workspace, 'accounts' | 'sessions' | 'files'> & { user?: string }
     signedOut?: boolean
   }
@@ -74,7 +74,7 @@ export class HomeDraft implements ComposerStore {
     const db = this.options.store?.db
     return {
       accounts: db?.accounts ?? [builtin],
-      sessions: [this.session, ...(db?.sessions ?? [])],
+      sessions: [this.session, ...(this.options.store?.openSessions ?? [])],
       files: db?.files ?? [],
     }
   }
@@ -118,9 +118,10 @@ export class HomeDraft implements ComposerStore {
   addModel: Store['addModel'] = (model) => {
     const { store } = this.options
     if (!store) return
+    const names = sessionNames(this.session, this.pool)
     const handle = keepModel(store.db.library, this.session, model)
     store.settings()
-    this.choose([...memberNames(this.session), handle])
+    this.choose([...names, handle])
   }
   input = (text: string, caret?: number) => {
     this.session.input = text

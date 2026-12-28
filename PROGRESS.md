@@ -1096,3 +1096,31 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 02:06 UTC | builder | issue #183 | done
+- Did: a synthesis can be published on its own link and downloaded as Word or PDF; Command/Control+N opens a new session in the installed app.
+- Verified (command and result): test files run in two halves: 559 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with sample data: publish, copy link, open signed out at 1280 and 375, unpublish, Word download opened in Quick Look, printed PDF viewed, Command+N as a simulated key press.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-28 02:14 UTC | builder | issue #184 | done
+- Did: a session can be locked behind a 4-digit PIN; the server holds it back until the PIN is right.
+- Verified (command and result): test files run in two halves: 564 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with sample data: create a PIN, wrong PIN, open, write, lock again after a minute away, during a reply, and on reload.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-28 02:26 UTC | builder | issue #187 | done
+- Did: a new session starts with one model, and the focus ring shows only while moving with the keyboard.
+- Verified (command and result): test files run in two halves: 565 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with sample data: one model before and after sending, three with /parallel, adding in the picker, ring after typing a PIN and with Tab.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-28 02:39 UTC | builder | issue #189 | done
+- Did: the owner can delete any synthesis version, and @ in a new session lists only the model that will answer.
+- Verified (command and result): test files run in two halves: 569 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with sample data: cancel, delete an older version, delete the only one, reload, and the @ list.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
