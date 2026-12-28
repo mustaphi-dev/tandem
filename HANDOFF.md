@@ -1,7 +1,7 @@
-# Handoff: issue #195
+# Handoff: issue #153
 
-Branch: `agent/195-privacy`
-Last updated: 2026-12-28 10:12 UTC by builder (Claude Code)
+Branch: `agent/153-packages`
+Last updated: 2026-12-28 10:41 UTC by builder (Claude Code)
 
 ## State
 
@@ -51,6 +51,7 @@ done
 - A lawyer should check the notice; inactive accounts are not deleted automatically (#28 to #30).
 - The privacy notice reads the theme from tandem.theme in browser storage.
 - The notice's back link closes its tab or goes back when it was opened from Tandem.
+- Update @aws-amplifygen3/* when Amplify ships better-auth 1.7.16 or later.
 
 ## Next steps, in order
 

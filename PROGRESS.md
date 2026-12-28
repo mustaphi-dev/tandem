@@ -1166,3 +1166,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 10:41 UTC | builder | issue #153 | done
+- Did: Updated @hono/node-server to 2.2 and esbuild to 0.28.2. better-auth stays: Amplify pins it and Tandem has no phone sign-in.
+- Verified (command and result): test files run in two halves: 592 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. The built server: pages, fonts, API and odd paths. npm audit now lists only the better-auth chain.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
