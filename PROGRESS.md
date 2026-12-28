@@ -1124,3 +1124,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 03:15 UTC | builder | issue #191 | done
+- Did: the message box records speech and turns it into text; Send appears once there is something to send.
+- Verified (command and result): test files run in two halves: 574 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with a scripted recogniser at desktop and phone widths: words appear live, send, discard, typing takes over, silence, no support.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

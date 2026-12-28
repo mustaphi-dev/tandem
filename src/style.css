@@ -1376,6 +1376,49 @@ button.note {
   height: 12px;
   fill: currentColor;
 }
+.recording {
+  order: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.writebox[data-tall] .recording {
+  grid-column: 3;
+}
+.levels {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 16px;
+}
+.levels i {
+  width: 3px;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transform: scaleY(0.3);
+  animation: level 0.9s ease-in-out infinite alternate;
+}
+.levels i:nth-child(2) {
+  animation-delay: -0.6s;
+}
+.levels i:nth-child(3) {
+  animation-delay: -0.25s;
+}
+.levels i:nth-child(4) {
+  animation-delay: -0.75s;
+}
+@keyframes level {
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .levels i {
+    animation: none;
+    transform: scaleY(0.6);
+  }
+}
 .quoting {
   display: flex;
   align-items: center;

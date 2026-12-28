@@ -3,6 +3,7 @@ import {
   ArrowUp,
   Check,
   ChevronDown,
+  Mic,
   Pencil,
   Plug,
   Reply,
@@ -27,6 +28,7 @@ import { connectedModels, sessionNames } from '../library.js'
 import type { ComposerStore } from '../home.ts'
 import { accessOf } from '../session.ts'
 import { supportsImages } from '../openrouter.ts'
+import { engine, useSpeech } from '../speech.ts'
 import { commandChoices, commandRange } from '../workspace.js'
 import { AttachmentList, AttachmentMenu, useAttachments } from './Attachments'
 import { Avatar } from './Avatar'
@@ -301,6 +303,19 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
     pool = store.pool,
     input = useRef<HTMLTextAreaElement>(null)
   const uploads = useAttachments(store)
+  const speech = useSpeech(s.id, (text) => store.input(text.slice(0, 25000)), store.toast)
+  const empty = !s.input.trim() && !s.attachments?.length
+  const talk = empty && !speech.listening && !!engine
+  const send = () => {
+    if (uploads.busy) return
+    if (speech.listening) speech.stop(() => store.send())
+    else store.send()
+  }
+  const discard = () => {
+    speech.drop()
+    store.input('')
+    input.current?.focus()
+  }
   const [dragging, setDragging] = useState(false)
   const [range, setRange] = useState<Range | null>(null),
     [slash, setSlash] = useState<Range | null>(null),
@@ -511,12 +526,14 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
           placeholder={
             view
               ? 'You can view this session'
-              : (!phone && prompt) ||
-                (phone
-                  ? 'Message'
-                  : 'Message ' +
-                    (s.team.length === 1 ? s.team[0].handle : 'Tandem') +
-                    ', or / to choose how…')
+              : speech.listening
+                ? 'Listening…'
+                : (!phone && prompt) ||
+                  (phone
+                    ? 'Message'
+                    : 'Message ' +
+                      (s.team.length === 1 ? s.team[0].handle : 'Tandem') +
+                      ', or / to choose how…')
           }
           maxLength={25000}
           value={s.input}
@@ -526,11 +543,18 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
           }}
           onClick={(e) => display(e.currentTarget)}
           onChange={(e) => {
+            // Typing takes over: the words so far stay.
+            if (speech.listening) speech.drop()
             store.input(e.target.value, e.target.selectionStart)
             display(e.target)
           }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return
+            if (e.key === 'Escape' && speech.listening) {
+              e.preventDefault()
+              e.stopPropagation()
+              return discard()
+            }
             if (range || (slash && slashItems.length)) {
               if (e.key === 'Escape') {
                 e.preventDefault()
@@ -554,44 +578,61 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault()
               setRange(null)
-              if (!uploads.busy) store.send()
+              send()
             }
           }}
         />
         <div className="writebar">
           <AttachmentMenu store={store} uploads={uploads} />
-          <button
-            className="target"
-            aria-label={
-              'Select models for this session' +
-              (s.team.length ? ', ' + s.team.length + ' selected' : '')
-            }
-            title={view ? 'You can view this session' : keys.join(', ')}
-            aria-haspopup="dialog"
-            aria-expanded={store.picker !== null}
-            disabled={view}
-            onClick={() => {
-              if (view) return
-              if (store.picker !== null) close()
-              else {
-                store.picker = unknown[0] || ''
-                store.refresh()
-              }
-            }}
-          >
-            {keys.length ? (
-              <span className="duo">
-                {keys.slice(0, 3).map((k) => (
-                  <Avatar key={k} family={member({ ...s, team }, k)?.family || k} />
-                ))}
-                {keys.length > 3 && <small>+{keys.length - 3}</small>}
+          {speech.listening ? (
+            <span className="recording">
+              <span className="levels" aria-hidden>
+                <i />
+                <i />
+                <i />
+                <i />
               </span>
-            ) : (
-              <UsersRound size={16} />
-            )}
-            {label && <span className="truncate">{label}</span>}
-            <ChevronDown size={14} />
-          </button>
+              <span role="status" className="sr-only">
+                Recording
+              </span>
+              <IconButton label="Discard recording" onClick={discard}>
+                <X size={16} />
+              </IconButton>
+            </span>
+          ) : (
+            <button
+              className="target"
+              aria-label={
+                'Select models for this session' +
+                (s.team.length ? ', ' + s.team.length + ' selected' : '')
+              }
+              title={view ? 'You can view this session' : keys.join(', ')}
+              aria-haspopup="dialog"
+              aria-expanded={store.picker !== null}
+              disabled={view}
+              onClick={() => {
+                if (view) return
+                if (store.picker !== null) close()
+                else {
+                  store.picker = unknown[0] || ''
+                  store.refresh()
+                }
+              }}
+            >
+              {keys.length ? (
+                <span className="duo">
+                  {keys.slice(0, 3).map((k) => (
+                    <Avatar key={k} family={member({ ...s, team }, k)?.family || k} />
+                  ))}
+                  {keys.length > 3 && <small>+{keys.length - 3}</small>}
+                </span>
+              ) : (
+                <UsersRound size={16} />
+              )}
+              {label && <span className="truncate">{label}</span>}
+              <ChevronDown size={14} />
+            </button>
+          )}
           {store.run ? (
             <IconButton label="Stop responses" className="send stop" onClick={store.stop}>
               <Square size={15} />
@@ -599,11 +640,11 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
           ) : (
             <IconButton
               className="send"
-              label="Send message"
-              disabled={uploads.busy || (!s.input.trim() && !s.attachments?.length)}
-              onClick={store.send}
+              label={talk ? 'Record a message' : 'Send message'}
+              disabled={view || uploads.busy || (empty && !engine)}
+              onClick={talk ? speech.start : send}
             >
-              <ArrowUp size={21} />
+              {talk ? <Mic size={21} /> : <ArrowUp size={21} />}
             </IconButton>
           )}
         </div>

@@ -27,6 +27,7 @@ export const shortcutGroups = (modifier, installed = false) => [
       ['Mention a model', '@'],
       ['Choose how models work', '/'],
       ['Add photos and files', modifier, 'U'],
+      ['Discard a recording', 'Esc'],
     ],
   ],
   ['In the synthesis', [['Save synthesis', modifier, 'S']]],
@@ -65,6 +66,11 @@ export const guide = [
     'Paperclip',
     'Bring in your own material',
     'Use + for photos, PDFs, Word and text files. You can also paste a whole conversation from another AI app.',
+  ],
+  [
+    'Mic',
+    'Speak instead of typing',
+    'Press the microphone and talk. Send when you are done, or start typing to fix the words first.',
   ],
   [
     'BookOpen',

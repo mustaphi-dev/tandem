@@ -1,0 +1,31 @@
+# ADR-0040: Speech to text uses the browser's own recognition
+
+- Status: proposed
+- Date: 2026-12-28
+- Deciders: owner (to accept), builder agent (proposed)
+- Issue: #191
+
+## Context
+
+People want to record a message and send it. Speech has to become text exactly as spoken.
+
+## Options
+
+| Option | Result |
+|---|---|
+| Voxtral on Bedrock (access we already have) | Tested with synthetic clips. It answered requests, translated Italian to English, invented words for silence and turned "Yes." into another sentence. Rejected. |
+| Amazon Transcribe | Not tested: access is denied. The app role would need a new permission, and we would pay per minute. |
+| Browser `SpeechRecognition` | No server, key, cost or dependency. Words appear while speaking. Not in Firefox. **Chosen.** |
+
+## Decision
+
+The microphone replaces Send while the message box is empty. Tandem receives only text. It never receives or stores audio.
+Browsers without recognition keep Send.
+
+## Consequences
+
+- The browser maker may process the audio: unless recognition runs on the device, it can be sent to their servers. The privacy
+  notice (#19) must say so. The browser asks for the microphone first.
+- Accuracy and languages depend on the browser. The language is the browser's own.
+- On Android a recording ends at the first pause, because Chrome there repeats words in continuous mode.
+- If quality or Firefox matters later, move to Amazon Transcribe behind the same `record` function.
