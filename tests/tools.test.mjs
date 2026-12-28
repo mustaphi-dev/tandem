@@ -73,7 +73,9 @@ test('Notion: link, find a page, read it without its file signatures, save and d
   assert.equal(services.seen[0].body.redirect_uri, 'https://tandem.example/api/tools/callback')
   assert.deepEqual((await status()).notion, { connected: true, name: 'Ada’s notes' })
   const { sealed } = await row('notion')
-  assert.ok(!sealed.includes('n1') && !Buffer.from(sealed.split('.')[1], 'base64').includes('access'))
+  // Long enough that scrambled bytes can't contain it by chance.
+  for (const text of [sealed, Buffer.from(sealed.split('.')[1], 'base64').toString('latin1')])
+    assert.ok(!text.includes('access'))
 
   const { items } = await (await send('tools/notion/items', { query: 'trip' })).json()
   assert.deepEqual(items, [{ id: pageId, name: 'Trip notes' }])
