@@ -451,18 +451,11 @@ main,
 .side-head .iconbtn[data-state='open'] {
   background: var(--active);
 }
-/* A closed section keeps its arrow, so it still looks like it opens. */
+/* A closed section keeps its arrow, so it still looks like it opens. Focus left by a click doesn't count. */
 @media (hover: hover) {
-  .side-head:not(:hover, :focus-within) :is(.iconbtn:not([data-state='open']), [aria-expanded='true'] svg) {
+  .side-head:not(:hover, :has(:focus-visible)) :is(.iconbtn:not([data-state='open']), h2 [aria-expanded='true'] svg) {
     opacity: 0;
   }
-}
-#history h3 {
-  color: var(--muted);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  letter-spacing: 0;
-  padding: 10px 8px 4px;
 }
 .session {
   display: flex;

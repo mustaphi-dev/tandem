@@ -1,7 +1,7 @@
-# Handoff: issue #179
+# Handoff: issue #181
 
-Branch: `agent/179-who-is-asked`
-Last updated: 2026-12-27 15:55 UTC by builder (Claude Code)
+Branch: `agent/181-recents`
+Last updated: 2026-12-28 01:23 UTC by builder (Claude Code)
 
 ## State
 
@@ -40,6 +40,7 @@ done
 - #175 on `agent/175-landing`. The canvas plan is saved on #150, paused.
 - #177 on `agent/177-fast-landing`. The canvas plan is saved on #150, paused.
 - #179: who is asked is read by a small model, limited by code (ADR-0035).
+- Recents is one list; its sort button shows on hover (ADR-0036).
 
 ## Next steps, in order
 

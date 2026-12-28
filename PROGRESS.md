@@ -1089,3 +1089,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 01:23 UTC | builder | issue #181 | done
+- Did: removed the date groups from Recents and their menu option; the sort button shows only on hover, keyboard focus or while its menu is open.
+- Verified (command and result): test files run in two halves: 551 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with sample data at 1280 dark and 375 touch: no headings with the old setting saved, button hidden at rest and after mouse use, shown on hover and for the keyboard.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
