@@ -872,7 +872,7 @@ export class Store {
     this.refresh()
     let done: Turn | undefined
     try {
-      const { items } = await this.readLinks(run, view, agent)
+      const items = await this.readLinks(run, view, agent)
       if (run.controller.signal.aborted) return
       await runRound(withFiles(view, items), [agent], {
         signal: run.controller.signal,
@@ -994,8 +994,7 @@ export class Store {
         })
       }
     }
-    const { items, read } = await linked
-    if (read.length) user.read = read
+    const items = await linked
     this.save(s)
     if (run.controller.signal.aborted) return
     let turns: (Turn | undefined)[] = []

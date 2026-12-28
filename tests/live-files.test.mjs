@@ -71,7 +71,7 @@ test('only listed paths are opened, and an unclear answer opens the README', () 
 test('models get the files as they are now, and the session keeps none of the text', async () => {
   const opened = []
   const view = session([you('What does it do?', { attachments: [repo, notion] })])
-  const { items, read } = await readLinks(view, options, {
+  const items = await readLinks(view, options, {
     list: async () =>
       ['README.md', 'src/a.ts'].map((path) => ({ id: 'ada/planner/' + path, name: path })),
     ask: async (prompt) => (
@@ -87,7 +87,6 @@ test('models get the files as they are now, and the session keeps none of the te
     },
   })
   assert.deepEqual(opened.sort(), [page, 'ada/planner/README.md', 'ada/planner/src/a.ts'])
-  assert.deepEqual(read.sort(), ['Trip notes', 'src/a.ts'])
   const prompt = buildPrompt(withFiles(view, items), agent)
   assert.match(prompt, /CODE NOW/)
   assert.match(prompt, /PAGE NOW/)
@@ -100,14 +99,10 @@ test('a repository that will not open is said to be unread, and small talk opens
   const fail = async () => {
     throw Error('Connect GitHub again.')
   }
-  const { items, read } = await readLinks(view, options, { list: fail, open: fail, ask: fail })
+  const items = await readLinks(view, options, { list: fail, open: fail, ask: fail })
   assert.match(items[0].text, /The reason: Connect GitHub again\. Tell/)
-  assert.deepEqual(read, [])
   const bare = await readLinks(view, options, { list: async () => [], open: fail, ask: fail })
-  assert.match(bare.items[0].text, /no text or code files/)
+  assert.match(bare[0].text, /no text or code files/)
   const list = async () => [{ id: 'ada/planner/README.md', name: 'README.md' }]
-  assert.deepEqual(
-    (await readLinks(view, options, { list, open: fail, ask: async () => 'NONE' })).items,
-    [],
-  )
+  assert.deepEqual(await readLinks(view, options, { list, open: fail, ask: async () => 'NONE' }), [])
 })

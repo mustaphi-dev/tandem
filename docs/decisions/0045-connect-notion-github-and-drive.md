@@ -20,7 +20,7 @@ read only public Drive and GitHub links.
   are read. Google requires consent for every pick anyway, so keeping it would gain nothing.
 - **A repository or Notion page is attached as a link, not a copy.** For each message, Tandem reads what it needs at that moment
   and gives it to every model in the round. In a repository, Mistral Large 3 first chooses up to 6 files from the list of paths.
-  Code opens only listed paths. The text is not saved with the session, only the names of what was read.
+  Code opens only listed paths. The text is not saved with the session.
 - **The person chooses the repository or page.** Only links in that person's own messages are read, with their own account, so
   nobody else in a shared session can choose what it opens.
 

@@ -105,11 +105,11 @@ export async function readLinks(
   view: Session,
   { me, agent, signal, start }: Options,
   { list, open, ask } = services,
-): Promise<{ items: Attachment[]; read: string[] }> {
+): Promise<Attachment[]> {
   const messages = current(view.messages)
   const at = messages.findLastIndex((m) => m.author === 'You')
   const links = liveLinks(view, me)
-  if (!links.length) return { items: [], read: [] }
+  if (!links.length) return []
   start?.(links.map((link) => link.name).join(' and '))
   const question = messages[at].request || messages[at].text
   const before = messages
@@ -117,7 +117,6 @@ export async function readLinks(
     .map((m) => crop(m.text, 600))
     .join('\n\n')
   const file = (name: string, text: string): Attachment => ({ kind: 'file', id: key(), name, text })
-  const read: string[] = []
   const parts = await Promise.all(
     links.map(async ({ tool, id, name }) => {
       const where = tool === 'github' ? 'GitHub repository ' + id : 'Notion page “' + name + '”'
@@ -125,7 +124,6 @@ export async function readLinks(
         if (tool === 'notion') {
           const { item } = await open(tool, id, signal)
           if (!('text' in item)) return []
-          read.push(name)
           return [file('Notion page: ' + name + ' (read just now)', item.text)]
         }
         const all = (await list(tool, '', id, signal)).map((item) => item.id.slice(id.length + 1))
@@ -143,7 +141,6 @@ export async function readLinks(
           }),
         )
         const files = opened.flat()
-        read.push(...files.map((item) => item.name))
         return [
           file(
             where,
@@ -169,7 +166,7 @@ export async function readLinks(
       }
     }),
   )
-  return { items: parts.flat(), read }
+  return parts.flat()
 }
 /** The same session for one round, with what was read on the person's latest message. */
 export function withFiles(view: Session, items: Attachment[]): Session {

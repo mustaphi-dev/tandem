@@ -151,7 +151,6 @@ const Message = memo(function Message({
           </div>
         )}
         {!mine && <Sources sources={roundSources(store, m)} />}
-        {!!m.read?.length && <p className="read-files">Read {m.read.join(', ')}</p>}
         {m.error && (
           <p className="error-turn" role="status">
             Reply failed · {m.error}
