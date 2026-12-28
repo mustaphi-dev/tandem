@@ -23,6 +23,12 @@ read only public Drive and GitHub links.
   Code opens only listed paths. The text is not saved with the session.
 - **The person chooses the repository or page.** Only links in that person's own messages are read, with their own account, so
   nobody else in a shared session can choose what it opens.
+- **Models prepare text for Notion; a person saves it.** When Notion is in play, a small included model first reads the person's
+  message, never the page, and decides: add to a page, new page, change something there, or nothing. For the first two, each
+  model's whole reply is the text, shown on a card. Only the person who asked can click to save it, with their own account.
+  Models never get a Notion tool, so text hidden in a page cannot make them write.
+- **Only adding.** Notion's permission for adding text also allows rewriting a page. Tandem's code sends only "insert at the end"
+  and "create page", and has no route for anything else.
 
 ## Alternatives
 
@@ -30,6 +36,8 @@ read only public Drive and GitHub links.
 - Google's JavaScript picker: needs its script in the page, a public API key and an access token in the browser.
 - Giving each model tools to browse a repository: it could follow code further, but OpenRouter models would need a second tool
   loop on our server, every model in a round would repeat the reading, and small models use tools unreliably.
+- One instruction for recognising the request, marking the text and staying honest: tried on 6 models, 52 of 66 right, and Mistral
+  and DeepSeek said they had deleted a line. The separate check got 66 of 66.
 - MCP servers: useful if models should act by themselves later. More to build, and every action would need its own approval.
 
 ## Consequences
@@ -41,7 +49,7 @@ read only public Drive and GitHub links.
 - Choosing files costs about 3,500 included tokens a message for a repository of 370 files, and about a second. One pass can miss a
   file, so models are told what they did not read.
 - Limits: 6 files a message, 2 linked repositories or pages, 100 repositories per account from 10 accounts, 100 files shown per search, 50 Notion pages per search, 15 MB per file.
-- Saving to Notion always makes a new page, without images.
+- Text goes to the end of a page or into a new one, without images. The owner must allow "Update content" in Notion's settings.
 
 ## How we will know it was right
 

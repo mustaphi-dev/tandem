@@ -59,9 +59,15 @@ export async function pickFromDrive(signal: AbortSignal) {
   }
 }
 
+// Pictures live in Tandem, so Notion could not open them.
+const forNotion = (text: string) => text.replace(/!\[([^\]\n]*)\]\(images\/[a-f0-9]{16}\)/g, '$1').trim()
 export async function saveToNotion(parent: string, title: string, text: string) {
-  // Pictures live in Tandem, so Notion could not open them.
-  const markdown = text.replace(/!\[([^\]\n]*)\]\(images\/[a-f0-9]{16}\)/g, '$1').trim()
+  const markdown = forNotion(text)
   const response = await request('tools/notion/save', { parent, title: title.slice(0, 200), markdown })
+  return (await response.json()).url as string
+}
+/** Adds to the end of a page. What is already there never changes. */
+export async function addToNotion(page: string, text: string) {
+  const response = await request('tools/notion/add', { page, markdown: forNotion(text) })
   return (await response.json()).url as string
 }

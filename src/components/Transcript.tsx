@@ -25,6 +25,7 @@ import { Avatar } from './Avatar'
 import { BrandMark } from './BrandMark'
 import { AttachmentList } from './Attachments'
 import { Compare } from './Compare'
+import { NotionCard } from './NotionCard'
 import { MessageMenu } from './MessageMenu'
 import './answers.css'
 import { TurnRail } from './TurnRail'
@@ -76,6 +77,7 @@ const Message = memo(function Message({
   last,
   again,
   unasked,
+  filed,
   onJump,
 }: {
   turn: Turn
@@ -89,9 +91,12 @@ const Message = memo(function Message({
   again: boolean
   // Models this message names that were not asked and have not replied, joined with spaces.
   unasked: string
+  filed?: string
   onJump: (id: string) => void
 }) {
   const mine = m.author === 'You'
+  // The reply is text for a Notion page.
+  const card = !mine && !!m.filing && !m.error
   const target = m.replyTo
     ? current(store.session.messages).find((item) => item.id === m.replyTo)
     : undefined
@@ -145,11 +150,12 @@ const Message = memo(function Message({
             </div>
           ))}
         <AttachmentList items={m.attachments} session={store.session} />
-        {m.text && (
+        {m.text && !card && (
           <div className="prose">
             <Markdown text={shapeReply(m.text)} names={mine ? undefined : modelNames(store.session)} />
           </div>
         )}
+        {card && <NotionCard store={store} turn={m} filed={filed} />}
         {!mine && <Sources sources={roundSources(store, m)} />}
         {m.error && (
           <p className="error-turn" role="status">
@@ -352,6 +358,7 @@ export function Transcript({ store }: { store: Store }) {
             ? (m.mentioned || []).filter((name) => !latest.some((r) => r.author === name)).join(' ')
             : ''
         }
+        filed={s.filed?.[m.id]}
         onJump={jump}
       />
     )

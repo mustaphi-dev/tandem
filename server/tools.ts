@@ -463,6 +463,24 @@ export async function openTool(link: Link, tool: ToolId, id: string): Promise<Fi
 }
 
 /** Saves a synthesis as a new page inside `parent`, and returns its address. */
+/** Notion's permission for this would also allow rewriting a page. Only "insert at the end" is ever sent. */
+export async function addToNotion(link: Link, page: string, markdown: string) {
+  if (!uuid.test(page)) throw new LinkError('Choose a page from the list.')
+  const response = await call(link, 'notion', 'https://api.notion.com/v1/pages/' + page + '/markdown', {
+    method: 'PATCH',
+    body: JSON.stringify({
+      type: 'insert_content',
+      insert_content: { content: markdown, position: { type: 'end' } },
+      markdown_version: 'v2',
+    }),
+  }).catch((error) => {
+    if (error instanceof LinkError && /can’t open/.test(error.message))
+      throw new LinkError('Notion didn’t let Tandem add to this page.')
+    throw error
+  })
+  await response.body?.cancel()
+  return 'https://www.notion.so/' + page.replaceAll('-', '')
+}
 export async function saveToNotion(link: Link, parent: string, title: string, markdown: string) {
   if (!uuid.test(parent)) throw new LinkError('Choose a page from the list.')
   const response = await call(link, 'notion', 'https://api.notion.com/v1/pages', {

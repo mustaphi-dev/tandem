@@ -126,6 +126,11 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
       }
       if (signal.aborted) return
       text = tidy(text)
+      const filing = view.messages.findLast((m) => m.author === 'You')?.filing
+      if (filing && filing.kind !== 'change') {
+        turn.filing = filing
+        text = text.trim().replace(/^```(?:markdown|md)?[ \t]*\n([\s\S]*)\n```$/i, '$1')
+      }
       if (offer.test(text)) {
         turn.synthesis = true
         text = text.replace(offer, '').trim() || 'I’ll write the synthesis now.'

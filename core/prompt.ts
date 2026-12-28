@@ -1,5 +1,6 @@
 import { referenceText } from './attachments.ts'
 import { current, setAside } from './turns.ts'
+import { notionInPlay, notionTask } from './notion.ts'
 import { safeSources, sourcesText } from './search.ts'
 import type { Session, Turn, Agent, Generation } from './types.ts'
 import { mentionedModels } from '../src/models.ts'
@@ -44,7 +45,14 @@ export function buildPrompt(
         : ' (simulated)'
     return who + mark
   }
-  const turnText = (turn: Turn) => [turn.text, ...(turn.attachments || []).map(referenceText)].join('\n')
+  const turnText = (turn: Turn) =>
+    [
+      turn.text,
+      ...(turn.filing && turn.author !== 'You'
+        ? ['[For Notion, ' + (session.filed?.[turn.id] ? 'saved there' : 'not saved') + ']']
+        : []),
+      ...(turn.attachments || []).map(referenceText),
+    ].join('\n')
   const attached = [...(context.files || []), ...(request?.attachments || [])].map(referenceText)
   const named = (request?.mentioned || []).filter((name) => name !== agent.handle)
   const cited = sourcesText(safeSources(request?.sources))
@@ -154,6 +162,10 @@ export function buildPrompt(
       Math.floor(9000 / attached.length),
     ]),
   ]
+  const notion =
+    kind === 'reply' && (request?.filing || notionInPlay(session))
+      ? '\n\nAbout Notion\n' + notionTask(request?.filing)
+      : ''
   if (cited) fields.push(['Sources', cited, 1800])
   if (kind === 'reply')
     fields.push([
@@ -172,7 +184,12 @@ export function buildPrompt(
   if (kind === 'reply')
     fields.push([
       'Today',
-      new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) +
+      new Date().toLocaleDateString('en-GB', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      }) +
         '. What you learned in training may be out of date. If you have a web search tool, use it for anything recent or likely to change, such as news, prices, versions, schedules or who holds a post, and link the pages you used. Do not search for things you know well or for writing tasks. If you have no such tool, say when your answer may be out of date.',
       500,
     ])
@@ -210,7 +227,14 @@ export function buildPrompt(
     ? '\n\nCheck who wrote it\nPeople mix up names. Before you answer, find what the person refers to. If it is in the messages above, use it. If it is not, look through the whole transcript. When someone else wrote it, do the task with it in this same reply and open with one sentence that names the real author, such as “X wrote these, not Y.” Do not ask whether to use it. When nobody in this chat wrote it, say so and ask for it: do not do the task with examples of your own. If more than one model gave something that fits, use the one the person named and mention the other in one sentence.'
     : ''
   const room =
-    BUDGET - instruction[kind].length - 450 - facts.length - about.length - check.length - reserve
+    BUDGET -
+    instruction[kind].length -
+    450 -
+    facts.length -
+    notion.length -
+    about.length -
+    check.length -
+    reserve
   const want = fields.map(([, s, n]) => Math.min(n, s.length))
   const total = want.reduce((a, b) => a + b, 0)
   const sizes = want.map((n) => Math.floor(n * Math.min(1, room / (total || 1))))
@@ -237,7 +261,7 @@ export function buildPrompt(
       '\n\n',
     ) + (range.length ? '\n\n' + (kind === 'synthesis' ? 'New turns' : 'Transcript') + '\n' : '')
   const latest =
-    facts + about + check + [...block(9), ...block(10)].map((text) => '\n\n' + text).join('')
+    facts + about + check + [...block(9), ...block(10)].map((text) => '\n\n' + text).join('') + notion
   const lines: string[] = []
   let remaining = BUDGET - header.length - latest.length
   for (let i = range.length - 1; i >= 0 && remaining > 50; i--) {

@@ -166,7 +166,7 @@
       <p>
         If you connect Notion or GitHub, we store the access they give Tandem, encrypted, and the name
         of your Notion workspace or GitHub account. Tandem can see only the pages and repositories you
-        choose. When you attach a repository or page, Tandem reads what it needs from it for your messages in that session, and adds a page to Notion when you ask.
+        choose. When you attach a repository or page, Tandem reads what it needs from it for your messages in that session, and saves text to Notion only when you click to approve it.
         When you pick files from Google Drive, Tandem can read only those files. It deletes that access
         after reading them. For a repository or Notion page, your session keeps the link, not the contents, though replies can quote them. Files you pick from Google Drive become part of your session.
       </p>
@@ -197,7 +197,7 @@
         AWS hosts Tandem with AWS Amplify, stores our Postgres database, runs the sign-in service, and
         runs the included free models through Amazon Bedrock. When you use an included model, Bedrock
         receives your prompt: your message, the conversation so far, the shared context, the draft and
-        any photos you attach. Included models also write session titles, summaries and comparisons, and choose which files to read in a repository, even
+        any photos you attach. Included models also write session titles, summaries and comparisons, choose which files to read in a repository, and check whether a message asks for something in Notion, even
         in some chats that use your own connected models.
       </p>
       <p>

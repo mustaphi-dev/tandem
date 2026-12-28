@@ -55,6 +55,8 @@ export function toolServices() {
       if (path === '/v1/search')
         return reply({ results: 'trip notes'.includes((body.query || '').toLowerCase()) ? [page] : [] })
       if (path === '/v1/pages/' + pageId) return reply(page)
+      if (path === '/v1/pages/' + pageId + '/markdown' && init.method === 'PATCH')
+        return reply({ object: 'page_markdown' })
       if (path === '/v1/pages/' + pageId + '/markdown')
         return reply({
           markdown:

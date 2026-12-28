@@ -177,7 +177,13 @@ export function SynthesisExport({
           </Menu.Content>
         </Menu.Portal>
       </Menu.Root>
-      {saving && <NotionSave store={store} close={() => setSaving(false)} />}
+      {saving && (
+        <NotionSave
+          title={s.title}
+          text={s.versions.at(-1)?.text || ''}
+          close={() => setSaving(false)}
+        />
+      )}
       {accessOf(s) === 'owner' && !store.unlocked.has(s.id) && (
         <PublishButton key={s.id} store={store} />
       )}

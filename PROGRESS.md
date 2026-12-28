@@ -1229,3 +1229,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 22:35 UTC | builder | issue #208 | done
+- Did: A whole repository or Notion page is attached as a link and read live for each message. Models prepare text for Notion on a card, saved only when the person clicks. ADR-0045.
+- Verified (command and result): test files run in two halves: 621 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with stand-in services: attach, prepare, add, new page, cancel, reload, 1200px dark and 375px light. Real models: 66 of 66 replies right, the check 60 of 68. Real Notion writing not tried.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

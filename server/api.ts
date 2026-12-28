@@ -27,6 +27,7 @@ import {
   finishTool,
   openTool,
   ready,
+  addToNotion,
   saveToNotion,
   startTool,
   toolIds,
@@ -262,26 +263,33 @@ api.post('/tools/:tool/open', (c) =>
     return sendFile(c, await openTool(linkOf(c), tool, input.data.id))
   }),
 )
-api.post('/tools/notion/save', async (c) => {
-  const input = z
-    .object({
-      parent: z.string().max(40),
-      title: z.string().trim().min(1).max(200),
-      markdown: z.string().min(1).max(300000),
-    })
-    .safeParse(await c.req.json().catch(() => null))
-  if (!input.success) return c.json({ error: 'This synthesis can’t be saved to Notion.' }, 400)
-  const { parent, title, markdown } = input.data
-  if (!ready('notion', c.env.secret))
-    return c.json({ error: 'Connecting isn’t set up on this site yet.' }, 503)
-  try {
-    return c.json({ url: await saveToNotion(linkOf(c), parent, title, markdown) })
-  } catch (error) {
-    if (error instanceof LinkError) return c.json({ error: error.message }, 400)
-    // The page may exist even so, and a second try would make another.
-    return c.json({ error: 'Notion didn’t confirm it. Check Notion before you try again.' }, 502)
-  }
-})
+const notionText = z.string().min(1).max(300000)
+const notionWrites = {
+  save: z.object({
+    parent: z.string().max(40),
+    title: z.string().trim().min(1).max(200),
+    markdown: notionText,
+  }),
+  add: z.object({ page: z.string().max(40), markdown: notionText }),
+}
+for (const kind of ['save', 'add'] as const)
+  api.post('/tools/notion/' + kind, async (c) => {
+    const input = notionWrites[kind].safeParse(await c.req.json().catch(() => null))
+    if (!input.success) return c.json({ error: 'This can’t be saved to Notion.' }, 400)
+    if (!ready('notion', c.env.secret))
+      return c.json({ error: 'Connecting isn’t set up on this site yet.' }, 503)
+    const data = input.data
+    try {
+      const url = await ('page' in data
+        ? addToNotion(linkOf(c), data.page, data.markdown)
+        : saveToNotion(linkOf(c), data.parent, data.title, data.markdown))
+      return c.json({ url })
+    } catch (error) {
+      if (error instanceof LinkError) return c.json({ error: error.message }, 400)
+      // The text may be there even so, and a second try would add it again.
+      return c.json({ error: 'Notion didn’t confirm it. Check Notion before you try again.' }, 502)
+    }
+  })
 api.delete('/tools/:tool', async (c) => {
   const tool = toolId.safeParse(c.req.param('tool'))
   if (!tool.success) return c.notFound()

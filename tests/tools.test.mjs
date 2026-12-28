@@ -99,6 +99,16 @@ test('Notion: link, find a page, read it without its file signatures, save and d
     400,
   )
 
+  const added = await send('tools/notion/add', { page: pageId, markdown: '- Book hotel' })
+  assert.equal((await added.json()).url, 'https://www.notion.so/' + pageId.replaceAll('-', ''))
+  assert.deepEqual(services.seen.at(-1).body, {
+    type: 'insert_content',
+    insert_content: { content: '- Book hotel', position: { type: 'end' } },
+    markdown_version: 'v2',
+  })
+  assert.equal((await send('tools/notion/add', { page: '../x', markdown: 'x' })).status, 400)
+  assert.equal((await send('tools/notion/add', { page: pageId, markdown: '' })).status, 400)
+
   await send('tools/notion', undefined, 'DELETE')
   assert.ok(services.seen.at(-1).url.endsWith('/oauth/revoke'))
   assert.equal(await row('notion'), undefined)

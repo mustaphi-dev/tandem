@@ -35,7 +35,7 @@ import {
 import { readCommand, snapshot, titleFrom } from './workspace.js'
 import { suggestTitle } from './title.ts'
 import { comparable, compareReplies } from './compare.ts'
-import { readMessage } from './addressed.ts'
+import { readFiling, readMessage } from './addressed.ts'
 import { summarise, unsummarised } from './summary.ts'
 import { combineTakeaways } from './editor.ts'
 import { apply, changes, compare } from '../core/review.ts'
@@ -317,6 +317,13 @@ export class Store {
   }
   get active() {
     return this.run?.id === this.db.active ? this.run : undefined
+  }
+  /** Records where a reply's text for Notion went, or that it was cancelled. */
+  file(id: string, url: string) {
+    const s = this.session
+    // ponytail: kept with the owner's session. A guest's choice lasts until they reload.
+    s.filed = { ...s.filed, [id]: url }
+    this.save(s)
   }
   save = (s = this.session) => {
     this.writer.session(s)
@@ -976,9 +983,10 @@ export class Store {
     this.editing = undefined
     Object.assign(s, { input, attachments, quoteId })
     const linked = this.readLinks(run, view, agents[0])
+    const filing = readFiling(view, agents[0])
+    this.refresh()
     if (names.length > 1) {
       // A saved message never changes, so this one is shown now and saved once it is read.
-      this.refresh()
       const reading = await readMessage(user.text, names, agents[0])
       const chosen = (reading?.asked || []).flatMap(
         (name) => agents.find((a) => a.handle === name) ?? [],
@@ -995,6 +1003,8 @@ export class Store {
       }
     }
     const items = await linked
+    const wanted = await filing
+    if (wanted) user.filing = wanted
     this.save(s)
     if (run.controller.signal.aborted) return
     let turns: (Turn | undefined)[] = []

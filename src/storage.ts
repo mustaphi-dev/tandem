@@ -41,7 +41,16 @@ export const sharedPath = (owner: string, id: string) =>
   'shared/' + encodeURIComponent(owner) + '/' + encodeURIComponent(id)
 // The owner's composer, pending edits and sharing state stay private to the owner.
 export function guestFields({ metadata, members, role }: SharedData) {
-  const hidden = ['input', 'attachments', 'quoteId', 'images', 'inactive', 'initialDefaults', 'shared']
+  const hidden = [
+    'input',
+    'attachments',
+    'quoteId',
+    'images',
+    'inactive',
+    'initialDefaults',
+    'shared',
+    'filed',
+  ]
   if (role !== 'edit') hidden.push('workingDraft', 'draftBase', 'draftCover', 'proposal', 'decisions')
   const source = metadata as Session & Record<string, unknown>
   const rest = Object.fromEntries(Object.entries(source).filter(([key]) => !hidden.includes(key)))

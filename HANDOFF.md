@@ -1,7 +1,7 @@
 # Handoff: issue #208
 
 Branch: `agent/208-connect-tools`
-Last updated: 2026-12-28 20:45 UTC by builder (Claude Code)
+Last updated: 2026-12-28 22:35 UTC by builder (Claude Code)
 
 ## State
 
@@ -60,6 +60,7 @@ done
 - Search width checked without a connected account's source menu beside it.
 - None of the listed tools can be connected; logos are copied from Simple Icons (CC0), no new package.
 - Tools: `server/tools.ts` works against stand-ins only. The owner must register an app with Notion, GitHub and Google and save the settings in README before it can be tried for real.
+- #208 live reading: `src/live-files.ts`. Notion writing: `core/notion.ts`, `readFiling` in `src/addressed.ts`, `src/components/NotionCard.tsx`. Next: the owner allows Update content in Notion and tries it on preview, then Google Drive settings.
 
 ## Next steps, in order
 
