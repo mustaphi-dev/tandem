@@ -21,15 +21,15 @@ export type Part = {
   page: 'settings' | 'accounts'
 }
 
+type Today = { used: number; limit: number; days: UsageDay[]; accounts?: AccountDay[] }
+// The last numbers, so Settings shows them at once and refreshes them in place. Signing out reloads the page.
+let lastToday: Today | undefined
+let lastLimits: Record<string, Limit> = {}
+
 /** What each account has used of its own limit. Read again after each run and when the tab is shown again. */
 export function useUsage(store: Store) {
-  const [today, setToday] = useState<{
-    used: number
-    limit: number
-    days: UsageDay[]
-    accounts?: AccountDay[]
-  }>()
-  const [limits, setLimits] = useState<Record<string, Limit>>({})
+  const [today, setToday] = useState(lastToday)
+  const [limits, setLimits] = useState(lastLimits)
   const running = !!store.run
   const own = store.db.accounts.filter((a) => a.id !== builtin.id && connected(a.id))
   const ids = own.map((a) => a.id).join(' ')
@@ -41,12 +41,12 @@ export function useUsage(store: Store) {
       void request('usage')
         .then((response) => response.json())
         .then(
-          (data) => live && setToday(data),
+          (data) => live && setToday((lastToday = data)),
           () => {},
         )
       for (const id of ids.split(' ').filter(Boolean))
         keyLimit(id).then(
-          (key) => live && setLimits((old) => ({ ...old, [id]: key })),
+          (key) => live && setLimits((lastLimits = { ...lastLimits, [id]: key })),
           () => {},
         )
     }

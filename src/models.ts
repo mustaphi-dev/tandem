@@ -28,6 +28,8 @@ export const catalogue = [
   ['Copilot', 'Microsoft', 'Project manager', 'microsoft', ''],
   ['Codex', 'OpenAI', 'Engineer', 'openai', ''],
 ].map(([family, provider, role, slug, alias]) => ({ family, provider, role, slug, alias }))
+// No service sells Copilot as a model. The entry stays for the names in old sessions.
+export const offered = catalogue.filter((x) => x.family !== 'Copilot')
 const definitions = new Map(catalogue.map((x) => [x.family, x]))
 export const definition = (family: string) => definitions.get(family)
 export const all = 'all'

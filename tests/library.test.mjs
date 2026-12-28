@@ -217,6 +217,13 @@ test('an unconfigured example retains its history without auto-enabling models',
   assert.throws(() => recipients(s, s.input), /Choose a model/)
 })
 
+test('Copilot is not offered for setup: no account can supply it', () => {
+  const { fresh, library } = fixture()
+  const families = availableModels(fresh, library).setup.map((x) => x.agent.family)
+  assert.ok(families.includes('Grok'))
+  assert.ok(!families.includes('Copilot'))
+})
+
 test('catalogue entries are setup actions only, including partial queries and pasted tags', () => {
   const { fresh, library, pool } = fixture()
   assert.deepEqual(candidates(pool, 'gro'), [])

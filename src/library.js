@@ -1,7 +1,7 @@
 import {
   addMember,
   all,
-  catalogue,
+  offered,
   removeMember,
   member,
   memberNames,
@@ -121,7 +121,7 @@ export function availableModels(session, library) {
     pool.roles[agent.handle] = library.roles[agent.handle]
   }
   const configured = new Set(library.team.filter((a) => a.accountId).map((a) => a.family))
-  for (const { family } of catalogue) {
+  for (const { family } of offered) {
     if (!configured.has(family))
       pool.setup.push({ agent: { family, handle: family }, status: 'configure' })
   }

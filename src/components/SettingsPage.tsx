@@ -113,14 +113,15 @@ function Profile({ store, email }: { store: Store; email: string }) {
 const UsageChart = lazy<typeof import('./UsageChart').default>(() =>
   import('./UsageChart').catch(() => ({ default: () => null })),
 )
+let lastEmail = ''
 export function SettingsPage({ store }: { store: Store }) {
   const { db, preferences } = store
   const count = db.accounts.filter((a) => connected(a.id) && a.id !== builtin.id).length
   const usage = useUsage(store)
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(lastEmail)
   useEffect(() => {
     void currentUser().then(
-      (user) => setEmail(user?.email || ''),
+      (user) => setEmail((lastEmail = user?.email || '')),
       () => {},
     )
   }, [])

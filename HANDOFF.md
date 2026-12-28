@@ -1,7 +1,7 @@
-# Handoff: issue #153
+# Handoff: issue #198
 
-Branch: `agent/153-packages`
-Last updated: 2026-12-28 10:41 UTC by builder (Claude Code)
+Branch: `agent/198-settings-copilot`
+Last updated: 2026-12-28 11:04 UTC by builder (Claude Code)
 
 ## State
 
@@ -52,6 +52,7 @@ done
 - The privacy notice reads the theme from tandem.theme in browser storage.
 - The notice's back link closes its tab or goes back when it was opened from Tandem.
 - Update @aws-amplifygen3/* when Amplify ships better-auth 1.7.16 or later.
+- Stacked on agent/153-packages.
 
 ## Next steps, in order
 

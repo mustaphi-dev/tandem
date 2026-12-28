@@ -1173,3 +1173,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 11:04 UTC | builder | issue #198 | done
+- Did: Settings keeps the last usage numbers and email, so it shows at once. Copilot is no longer offered, and nothing asks for an account that is already connected.
+- Verified (command and result): test files run in two halves: 593 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with a stand-in for OpenRouter and slowed requests: the second visit shows usage in 27 ms.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

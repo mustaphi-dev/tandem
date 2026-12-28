@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { ChevronDown, ChevronLeft, Check, Search, Plug, Copy, X, Layers, Menu } from 'lucide-react'
-import { catalogue, memberNames, nextHandle, addMember, removeMember } from '../models.ts'
+import { catalogue, offered, memberNames, nextHandle, addMember, removeMember } from '../models.ts'
 import {
   accountModels,
   accountName,
@@ -76,7 +76,10 @@ export function Integrations({ store }: { store: Store }) {
   // Which connected account has a model family. The rest need an account of the person's own.
   const holder = (family: string) =>
     online.find((a) => accountModels(a.id).some((m) => m.family === family))
-  const others = catalogue.filter((m) => !holder(m.family) && found(m))
+  // Connecting again would not add a family that a connected account does not have.
+  const others = own.some((a) => connected(a.id))
+    ? []
+    : offered.filter((m) => !holder(m.family) && found(m))
   const matches = (m: Model) =>
     library.team.filter(
       (a) =>
