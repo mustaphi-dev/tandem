@@ -1138,3 +1138,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 03:59 UTC | builder | issue #193 | done
+- Did: models can search the web: OpenRouter's tool for connected models, Nova's web grounding for included ones (off until the role allows it).
+- Verified (command and result): test files run in two halves: 582 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Nine real Bedrock models through the relay; OpenRouter with a stand-in only.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

@@ -1,7 +1,7 @@
-# Handoff: issue #191
+# Handoff: issue #193
 
-Branch: `agent/191-voice`
-Last updated: 2026-12-28 03:29 UTC by builder (Claude Code)
+Branch: `agent/193-web-search`
+Last updated: 2026-12-28 03:59 UTC by builder (Claude Code)
 
 ## State
 
@@ -47,6 +47,7 @@ done
 - Synthesis versions can be deleted (ADR-0039). Stacked on #188.
 - Speech to text uses the browser's recognition (ADR-0040). Real speech still needs a person to try it.
 - Recording bar redesigned; a real iPhone microphone still needs the owner's check.
+- Included search needs the owner's go-ahead for a role with bedrock:InvokeTool (ADR-0041).
 
 ## Next steps, in order
 

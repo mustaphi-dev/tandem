@@ -47,6 +47,12 @@ export const guide = [
     '@GPT What did we miss?',
   ],
   [
+    'Globe',
+    'Get current answers',
+    'Models search the web when a question needs it. The pages they used are linked under the reply.',
+    'What changed in the latest Node.js release?',
+  ],
+  [
     'Columns3',
     'Compare answers side by side',
     'Start with /parallel. Choose “Use this one” to carry on from the answer you like.',

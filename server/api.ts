@@ -515,7 +515,15 @@ const completion = z.object({
     .array(z.string().refine((value) => !!imageMime(value)))
     .max(maxAttachments)
     .optional(),
+  // Set for chat replies only. Titles, comparisons and summaries use the same route and must not search.
+  search: z.boolean().optional(),
 })
+// OpenRouter runs the search and bills the person's own account. Exa is the one engine that obeys max_uses
+// for every model (ADR-0041).
+const openRouterSearch = {
+  type: 'openrouter:web_search',
+  parameters: { engine: 'exa', max_results: 5, max_uses: 2, max_characters: 2000 },
+}
 for (const kind of ['reply', 'synthesis', 'models']) {
   api.post('/' + kind, async (c) => {
     const models = kind === 'models'
@@ -547,7 +555,7 @@ for (const kind of ['reply', 'synthesis', 'models']) {
           kind === 'reply' ? 3000 : 8000,
           AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(120000)]),
           (tokens) => record(db, owner, tokens),
-          kind === 'reply' && searchable(input.model) ? { db, owner, find: webSearch } : undefined,
+          kind === 'reply' && request.data!.search && searchable(input.model) ? { db, owner, find: webSearch } : undefined,
         ),
         {
           headers: {
@@ -561,9 +569,8 @@ for (const kind of ['reply', 'synthesis', 'models']) {
     }
     const key = await loadKey(db, owner, input.accountId, secret)
     if (!key) return c.json({ error: 'Sign in to OpenRouter.' }, 401)
-    let result
-    try {
-      result = await fetch(
+    const ask = (search: boolean) =>
+      fetch(
         'https://openrouter.ai/api/v1/' + (models ? 'models/user' : 'chat/completions'),
         {
           method: models ? 'GET' : 'POST',
@@ -577,6 +584,7 @@ for (const kind of ['reply', 'synthesis', 'models']) {
                 // Room for models that think before they answer. The person's own key limit caps the cost.
                 max_tokens: kind === 'reply' ? 8000 : 16000,
                 stream: true,
+                ...(search && { tools: [openRouterSearch] }),
                 messages: [
                   {
                     role: 'user',
@@ -594,6 +602,12 @@ for (const kind of ['reply', 'synthesis', 'models']) {
               }),
         },
       )
+    let result
+    try {
+      const search = kind === 'reply' && !!request.data?.search
+      result = await ask(search)
+      // Some models take no tools, and OpenRouter then refuses the whole request.
+      if (search && (result.status === 400 || result.status === 404)) result = await ask(false)
     } catch {
       return c.json({ error: 'OpenRouter is unreachable or timed out.' }, 502)
     }

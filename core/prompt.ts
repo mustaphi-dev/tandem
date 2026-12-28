@@ -169,6 +169,13 @@ export function buildPrompt(
             ' Say in one or two sentences what you will put in it, do not write the document here, and put this exact text alone on the last line: "Synthesis: write". Tandem then asks you for the document. If another model already said it is writing it, leave that line out.'),
       1400,
     ])
+  if (kind === 'reply')
+    fields.push([
+      'Today',
+      new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) +
+        '. What you learned in training may be out of date. If you have a web search tool, use it for anything recent or likely to change, such as news, prices, versions, schedules or who holds a post, and link the pages you used. Do not search for things you know well or for writing tasks. If you have no such tool, say when your answer may be out of date.',
+      500,
+    ])
   if (summary) fields.push(['Summary of the earlier conversation', summary, 5000])
   // Reserve a minimum for recent turns. Donate unused space to oversized source fields.
   const reserve = range.length
