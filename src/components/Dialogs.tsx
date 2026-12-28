@@ -248,7 +248,7 @@ export function Dialogs({ store }: { store: Store }) {
               ))}
             </div>
             {help === 'Shortcuts'
-              ? shortcutGroups(key).map(([title, rows]) => (
+              ? shortcutGroups(key, matchMedia('(display-mode: standalone)').matches).map(([title, rows]) => (
                   <section className="key-group" key={title}>
                     <h3>{title}</h3>
                     {rows.map(([label, ...keys]) => (

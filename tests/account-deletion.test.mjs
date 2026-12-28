@@ -30,6 +30,7 @@ async function setup() {
       sql`insert into tandem.usage(owner,day,tokens) values (${user},'2026-12-19',10)`,
       sql`insert into tandem.account_usage(owner,account,day,tokens) values (${user},'openrouter','2026-12-19',10)`,
       sql`insert into tandem.public_pages(token,owner,session,created,body) values (${user + '-page'},${user},${user + '-s'},1,'{}')`,
+      sql`insert into tandem.public_documents(token,owner,session,created,body) values (${user + '-doc'},${user},${user + '-s'},1,'{}')`,
     ])
   }
   const adaLink = await invite(db, 'ada', 'ada-s', 'Ada plan')
@@ -104,7 +105,7 @@ test('other users rows are untouched, apart from the deleted user in them', asyn
   const after = await dump(db)
   for (const table of Object.keys(before)) {
     // Bea's public page quotes Ada, so it comes down with Ada's account (ADR-0026).
-    const quoted = (r) => table === 'public_pages' && r.owner === 'bea'
+    const quoted = (r) => table.startsWith('public_') && r.owner === 'bea'
     const expected = before[table].filter((r) => r.owner !== 'ada' && r.member !== 'ada' && !quoted(r))
     const strip = (rows) => rows.map((r) => (r.id === 'ada-in-bea' ? { ...r, body: '' } : r))
     assert.deepEqual(strip(after[table]), strip(expected), table)

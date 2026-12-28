@@ -178,20 +178,27 @@ api.delete('/sessions/:id/invite', async (c) => {
   await stopSharing(c.env.db, c.env.owner, c.req.param('id'))
   return c.json({ shared: false })
 })
-api.get('/sessions/:id/public', async (c) => {
-  const id = identifier.safeParse(c.req.param('id'))
-  return c.json((id.success && (await published(c.env.db, c.env.owner, id.data))) || { token: null })
-})
-api.post('/sessions/:id/public', async (c) => {
-  const id = identifier.safeParse(c.req.param('id'))
-  const name = displayName(c.env.display).parse((await c.req.json()).name)
-  const page = id.success && (await publish(c.env.db, c.env.owner, id.data, name))
-  return page ? c.json(page) : c.json({ error: 'Send a message before making a public link.' }, 404)
-})
-api.delete('/sessions/:id/public', async (c) => {
-  await unpublish(c.env.db, c.env.owner, c.req.param('id'))
-  return c.json({ token: null })
-})
+// The whole session, or only its synthesis (ADR-0026, ADR-0037). Each has its own link.
+for (const [path, kind, missing] of [
+  ['/sessions/:id/public', 'session', 'Send a message before making a public link.'],
+  ['/sessions/:id/document', 'document', 'Save a synthesis before publishing it.'],
+] as const) {
+  api.get(path, async (c) => {
+    const id = identifier.safeParse(c.req.param('id'))
+    const page = id.success && (await published(c.env.db, c.env.owner, id.data, kind))
+    return c.json(page || { token: null })
+  })
+  api.post(path, async (c) => {
+    const id = identifier.safeParse(c.req.param('id'))
+    const name = displayName(c.env.display).parse((await c.req.json()).name)
+    const page = id.success && (await publish(c.env.db, c.env.owner, id.data, name, kind))
+    return page ? c.json(page) : c.json({ error: missing }, 404)
+  })
+  api.delete(path, async (c) => {
+    await unpublish(c.env.db, c.env.owner, c.req.param('id'), kind)
+    return c.json({ token: null })
+  })
+}
 api.post('/join', async (c) => {
   const input = await c.req.json()
   const token = z
@@ -432,7 +439,9 @@ for (const kind of ['reply', 'synthesis', 'models']) {
       if (used >= limit) return c.json({ error: tokensSpent }, 429)
       if (remaining <= 0)
         return c.json(
-          { error: 'Tandem’s included models have reached today’s limit. Try again after midnight UTC.' },
+          {
+            error: 'Tandem’s included models have reached today’s limit. Try again after midnight UTC.',
+          },
           429,
         )
       c.header('Cache-Control', 'no-cache, no-store, no-transform')

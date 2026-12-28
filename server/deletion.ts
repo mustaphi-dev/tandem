@@ -19,13 +19,13 @@ const owned = [
   'invites',
   'members',
   'public_pages',
+  'public_documents',
 ]
 // Not a user id: the client shows a turn whose byId is not the reader's under its `by` name.
 const anonymous = JSON.stringify({ by: 'Former member', byId: 'former-member' })
 
 // Signed with the server's AWS credentials (the same default chain db-js uses). See ADR-0004.
-export const authAdmin = () =>
-  createServerAdmin({ baseUrl: process.env.AMPLIFY_BACKEND_URL + '/auth' })
+export const authAdmin = () => createServerAdmin({ baseUrl: process.env.AMPLIFY_BACKEND_URL + '/auth' })
 
 // HMAC-SHA256 of the email, in Unicode NFC, trimmed, lower-cased and without a +tag, so a
 // returning address matches without being stored (ADR-0009).
@@ -55,9 +55,7 @@ export async function deleteAccount(
   if (!owner) throw new Error('deleteAccount needs a signed-in owner')
   const record = await deletionRecord(owner, admin)
   if (skipHeld && record) {
-    const [held] = await db.atomic([
-      sql`select 1 from tandem.holds where email_hash=${record.hash}`,
-    ])
+    const [held] = await db.atomic([sql`select 1 from tandem.holds where email_hash=${record.hash}`])
     if (held.length) return 'held'
   }
   await db.atomic([
@@ -67,7 +65,10 @@ export async function deleteAccount(
     ...owned.map((table) => sql`delete from ${sql.raw('tandem.' + table)} where owner=${owner}`),
     sql`delete from tandem.members where member=${owner}`,
     // A public page holds their first name and words, so it comes down. Its owner can publish again.
-    sql`delete from tandem.public_pages p where exists (select 1 from tandem.turns t where t.owner=p.owner and t.session=p.session and t.body::jsonb->>'byId'=${owner})`,
+    ...['public_pages', 'public_documents'].map(
+      (table) =>
+        sql`delete from ${sql.raw('tandem.' + table)} p where exists (select 1 from tandem.turns t where t.owner=p.owner and t.session=p.session and t.body::jsonb->>'byId'=${owner})`,
+    ),
     // Their turns in other people's sessions stay, without their name or id (#23 B1).
     // ponytail: parses every turn in the table; add an author column with an index if this gets slow.
     sql`update tandem.turns set body=(body::jsonb || ${anonymous}::jsonb)::text where body::jsonb->>'byId'=${owner}`,
@@ -93,9 +94,7 @@ async function deletionRecord(owner: string, admin: Pick<ServerAdmin, 'getUser'>
   // Gone already (a retry after the auth step): no email to record, and the deletion goes ahead.
   if (error?.status === 404 && error.code === 'USER_NOT_FOUND') return null
   if (error)
-    throw new Error(
-      `Tandem account deletion: sign-in user not read (${error.status} ${error.code})`,
-    )
+    throw new Error(`Tandem account deletion: sign-in user not read (${error.status} ${error.code})`)
   const user = data.user
   // Sent to Postgres as ISO 8601: a date string JS reads but Postgres rejects would roll back
   // the whole deletion.

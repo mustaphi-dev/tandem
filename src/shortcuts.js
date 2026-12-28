@@ -13,16 +13,14 @@ export function searchShortcut(event) {
     event.key.toLowerCase() === 'k'
   )
 }
-// Browsers keep Command/Control + N for a new window and never send it to the page.
-export function newSessionShortcut(event) {
-  return (
-    !event.defaultPrevented &&
-    !event.isComposing &&
-    !event.altKey &&
-    event.shiftKey &&
-    (event.metaKey || event.ctrlKey) &&
-    event.key.toLowerCase() === 'o'
-  )
+// A browser tab keeps Command/Control + N for a new window and never sends it to the page. Tandem
+// installed as an app does get it, so both this and Command/Control + Shift + O open a session.
+// Control + N moves down a line in a Mac text box, so a Mac needs Command.
+export function newSessionShortcut(event, mac = /Mac/.test(globalThis.navigator?.platform || '')) {
+  if (event.defaultPrevented || event.isComposing || event.altKey) return false
+  const key = event.key.toLowerCase()
+  if (key === 'n') return !event.shiftKey && !!(mac ? event.metaKey : event.ctrlKey)
+  return key === 'o' && !!event.shiftKey && !!(event.metaKey || event.ctrlKey)
 }
 export function panelShortcut(event) {
   if (

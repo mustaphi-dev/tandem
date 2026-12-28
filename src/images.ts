@@ -65,3 +65,30 @@ export async function portableMarkdown(s: Session, v?: Version, intro = '') {
   }
   return text
 }
+
+async function png(source: string) {
+  const image = new Image()
+  image.src = await portable(source)
+  await image.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = image.naturalWidth
+  canvas.height = image.naturalHeight
+  canvas.getContext('2d')!.drawImage(image, 0, 0)
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+  if (!blob) throw Error('Could not export an image.')
+  return {
+    data: new Uint8Array(await blob.arrayBuffer()),
+    width: canvas.width,
+    height: canvas.height,
+  }
+}
+/** The pictures one version uses, as PNG, by the address its text gives them. */
+export async function pngPictures(s: Session, v: Version) {
+  const cover = coverSource(s, savedCover(s, v))
+  const pictures = new Map<string, Awaited<ReturnType<typeof png>>>()
+  for (const [address, id] of v.text.matchAll(/images\/([a-f0-9]{16})/g)) {
+    const source = imageSource(s, id)
+    if (source && !pictures.has(address)) pictures.set(address, await png(source))
+  }
+  return { cover: cover ? await png(cover) : undefined, pictures }
+}

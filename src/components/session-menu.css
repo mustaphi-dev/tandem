@@ -152,3 +152,20 @@ input.title-rename {
 .public-link .stop-sharing {
   margin: 0 0 0 auto;
 }
+.publish {
+  position: relative;
+}
+.publish .share-on {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+}
+.publish-link {
+  display: block;
+  overflow: hidden;
+  margin-top: 12px;
+  color: var(--link);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

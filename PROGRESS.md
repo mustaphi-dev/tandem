@@ -1096,3 +1096,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 02:06 UTC | builder | issue #183 | done
+- Did: a synthesis can be published on its own link and downloaded as Word or PDF; Command/Control+N opens a new session in the installed app.
+- Verified (command and result): test files run in two halves: 559 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with sample data: publish, copy link, open signed out at 1280 and 375, unpublish, Word download opened in Quick Look, printed PDF viewed, Command+N as a simulated key press.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

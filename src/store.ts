@@ -1,5 +1,5 @@
 import { readFile } from './documents.ts'
-import { exportImages, portableMarkdown } from './images.ts'
+import { exportImages, pngPictures, portableMarkdown } from './images.ts'
 import { accessToken } from './account.ts'
 import {
   accessOf,
@@ -61,9 +61,11 @@ type Bootstrap = Awaited<ReturnType<typeof openWorkspace>>
 export function download(data: unknown, name: string) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(
-    new Blob([typeof data === 'string' ? data : JSON.stringify(data, null, 2)], {
-      type: typeof data === 'string' ? 'text/markdown' : 'application/json',
-    }),
+    data instanceof Blob
+      ? data
+      : new Blob([typeof data === 'string' ? data : JSON.stringify(data, null, 2)], {
+          type: typeof data === 'string' ? 'text/markdown' : 'application/json',
+        }),
   )
   a.download = name
   a.click()
@@ -456,6 +458,21 @@ export class Store {
     const v = s.versions.at(-1)
     try {
       download(await portableMarkdown(s, v, intro), s.title + '.md')
+    } catch (e) {
+      this.toast((e as Error).message)
+    }
+  }
+  word = async (s: Session) => {
+    const v = s.versions.at(-1)
+    if (!v) return
+    try {
+      // Loaded only when someone downloads a Word document.
+      const [{ wordFile }, { cover, pictures }] = await Promise.all([
+        import('./word.ts'),
+        pngPictures(s, v),
+      ])
+      const ai = s.versions.some((version) => version.tag.startsWith('Synthesis'))
+      download(await wordFile(v.text, { title: s.title, cover, pictures, ai }), s.title + '.docx')
     } catch (e) {
       this.toast((e as Error).message)
     }
