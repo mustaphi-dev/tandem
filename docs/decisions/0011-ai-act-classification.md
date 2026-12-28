@@ -173,6 +173,8 @@ are Nova 2 Sonic and Nova 2.5 Sonic, for speech.
 | Tandem model (`server/bedrock.ts`) | In G4? | Marks text? |
 |---|---|---|
 | GPT-OSS 120B, DeepSeek V3.2, Mistral Large 3, Pixtral Large, Nova 2 Lite, Nova Pro, Qwen3 Next 80B, Qwen3 VL 235B, Kimi K3.1, MiniMax M2.5 (the 10 on by default) | No | No |
+| GLM 5, Qwen3 Coder Next, Amazon Ergo, Nemotron 3 Super, Gemma 3 27B (on by default from 2026-12-28, ADR-0043) | No, by the rows above; not fetched again | No |
+| Claude Haiku 4.5 (on by default from 2026-12-28, ADR-0043) | Yes, default On | Yes, always |
 | Claude Sonnet 5.5 (off unless in `TANDEM_MODELS`) | Yes, default On | Yes, always |
 | GPT-5.5 (off unless in `TANDEM_MODELS`) | Yes, default Off | Only with header `x-openai-watermark: true` on each request. G4 says the header works on Converse and InvokeModel |
 | Grok 4.7 (off unless in `TANDEM_MODELS`) | Yes, default Off | Only with a top-level `watermark: true` body field, and never at temperature 0. G4 says the field works with "the Responses API and the Chat Completions API" |

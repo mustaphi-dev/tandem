@@ -70,7 +70,7 @@
 .hub-bar {
   max-width: 1040px;
   margin-inline: auto;
-  padding: 12px var(--pad) 16px;
+  padding: 16px var(--pad) 20px;
 }
 .hub-scroll .hub-view {
   padding-top: 20px;
@@ -103,15 +103,16 @@
   color: var(--ink);
 }
 .hub-top .hub-tools {
-  margin: 12px 0 0;
+  margin: 24px 0 0;
 }
+/* The same width on Tools and Models, whatever sits beside it. */
 .hub-top .model-search {
-  max-width: none;
+  max-width: 534px;
 }
 .hub-top .hub-filter {
   flex: none;
   flex-wrap: nowrap;
-  margin: 0;
+  margin: 0 0 0 auto;
 }
 /* Too short for a fixed header, such as a phone on its side. */
 @media (max-height: 480px) {
@@ -412,6 +413,9 @@
   }
   .hub-top .hub-filter {
     flex-basis: 100%;
+  }
+  .hub-top .model-search {
+    max-width: none;
   }
   .hub-top .catalog-source select {
     max-width: 150px;

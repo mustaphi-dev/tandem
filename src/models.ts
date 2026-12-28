@@ -23,11 +23,15 @@ export const catalogue = [
   ['GLM', 'Z.ai', 'Critic', 'z-ai', ''],
   ['MiniMax', 'MiniMax', 'Growth lead', 'minimax', ''],
   ['Nova', 'Amazon', 'Product strategist', 'amazon', ''],
+  ['Ergo', 'Amazon', 'Engineer', 'amazon', ''],
+  ['Nemotron', 'NVIDIA', 'Researcher', 'nvidia', ''],
   ['Gemma', 'Google', 'Editor', 'google', ''],
   ['Phi', 'Microsoft', 'Engineer', 'microsoft', ''],
   ['Copilot', 'Microsoft', 'Project manager', 'microsoft', ''],
   ['Codex', 'OpenAI', 'Engineer', 'openai', ''],
 ].map(([family, provider, role, slug, alias]) => ({ family, provider, role, slug, alias }))
+// No service sells Copilot as a model. The entry stays for the names in old sessions.
+export const offered = catalogue.filter((x) => x.family !== 'Copilot')
 const definitions = new Map(catalogue.map((x) => [x.family, x]))
 export const definition = (family: string) => definitions.get(family)
 export const all = 'all'

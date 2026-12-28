@@ -12,6 +12,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
+import { CodeBlock } from './CodeBlock.ts'
 import { Markdown } from './Markdown.ts'
 export { Markdown } from './Markdown.ts'
 import { ArrowDown, CornerDownRight, Maximize2, Minimize2, Plug, RotateCcw } from 'lucide-react'
@@ -199,12 +200,9 @@ const Message = memo(function Message({
 function StreamTail({ text, code }: { text: string; code: boolean }) {
   if (!text) return null
   if (code) {
-    const body = text.replace(/^```[^\n]*\n?/, '')
-    return (
-      <pre className="stream-code">
-        <code>{body}</code>
-      </pre>
-    )
+    // The language is known once its line is complete.
+    const [, lang, body] = text.match(/^```([^\s`]*)[^\n]*\n([\s\S]*)/) || []
+    return <CodeBlock code={body || ''} lang={lang} />
   }
   const item = /^\s*(?:\d+\.|[-*])\s/.test(text)
   return (

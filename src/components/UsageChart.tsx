@@ -80,6 +80,7 @@ export default function UsageChart({
                 stroke="var(--paper)"
                 strokeWidth={series.length > 1 ? 1 : 0}
                 maxBarSize={14}
+                isAnimationActive={false}
               />
             ))}
           </BarChart>

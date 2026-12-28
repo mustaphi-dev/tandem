@@ -1166,3 +1166,52 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 10:41 UTC | builder | issue #153 | done
+- Did: Updated @hono/node-server to 2.2 and esbuild to 0.28.2. better-auth stays: Amplify pins it and Tandem has no phone sign-in.
+- Verified (command and result): test files run in two halves: 592 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. The built server: pages, fonts, API and odd paths. npm audit now lists only the better-auth chain.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-28 11:04 UTC | builder | issue #198 | done
+- Did: Settings keeps the last usage numbers and email, so it shows at once. Copilot is no longer offered, and nothing asks for an account that is already connected.
+- Verified (command and result): test files run in two halves: 593 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with a stand-in for OpenRouter and slowed requests: the second visit shows usage in 27 ms.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-28 11:16 UTC | builder | issue #200 | done
+- Did: Five more included models: GLM 5, Qwen3 Coder Next, Amazon Ergo, Nemotron 3 Super, Gemma 3 27B. Claude Haiku 4.5 is listed but off.
+- Verified (command and result): test files run in two halves: 593 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Real models through Tandem's reply code, 4 requests, 3 tries each; Chrome in light and dark.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-28 11:49 UTC | builder | issue #200 | done
+- Did: Claude Haiku 4.5 is on: the owner submitted Anthropic's form. 16 included models.
+- Verified (command and result): test files run in two halves: 593 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Real model through Tandem's code: 5 of 5.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-28 12:35 UTC | builder | issue #202 | done
+- Did: Code in replies: colours, language name, copy button, sideways scroll; readable when printed from dark mode (ADR-0044).
+- Verified (command and result): test files run in two halves: 603 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome, light, dark and 375px: colours, copying, streaming, synthesis and print styles.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-28 12:43 UTC | builder | issue #204 | done
+- Did: New session shows its shortcut inside the row on hover, with the keys that work where Tandem is open. More space under the Integrations title.
+- Verified (command and result): test files run in two halves: 604 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome: browser tab, simulated installed app, 375px.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-28 12:48 UTC | builder | issue #204 | done
+- Did: The search box is the same width on Tools and Models.
+- Verified (command and result): test files run in two halves: 604 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome: 534px on both pages, full width at 375px.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

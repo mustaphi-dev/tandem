@@ -22,6 +22,10 @@ export function newSessionShortcut(event, mac = /Mac/.test(globalThis.navigator?
   if (key === 'n') return !event.shiftKey && !!(mac ? event.metaKey : event.ctrlKey)
   return key === 'o' && !!event.shiftKey && !!(event.metaKey || event.ctrlKey)
 }
+export const installedApp = () => matchMedia('(display-mode: standalone)').matches
+/** The keys that open a session here, as shown in the sidebar. */
+export const newSessionKeys = (mac, installed) =>
+  (mac ? '⌘' : 'Ctrl ') + (installed ? 'N' : mac ? '⇧O' : 'Shift O')
 export function panelShortcut(event) {
   if (
     event.defaultPrevented ||

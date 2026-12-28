@@ -1,7 +1,7 @@
-# Handoff: issue #195
+# Handoff: issue #204
 
-Branch: `agent/195-privacy`
-Last updated: 2026-12-28 10:12 UTC by builder (Claude Code)
+Branch: `agent/204-hint-spacing`
+Last updated: 2026-12-28 12:48 UTC by builder (Claude Code)
 
 ## State
 
@@ -51,6 +51,13 @@ done
 - A lawyer should check the notice; inactive accounts are not deleted automatically (#28 to #30).
 - The privacy notice reads the theme from tandem.theme in browser storage.
 - The notice's back link closes its tab or goes back when it was opened from Tandem.
+- Update @aws-amplifygen3/* when Amplify ships better-auth 1.7.16 or later.
+- Stacked on agent/153-packages.
+- Owner must submit Anthropic's use case form in the Bedrock console before Claude Haiku can be switched on.
+- Claude Haiku is limited to 10 requests a minute on this account.
+- Maths written as LaTeX still shows as plain text.
+- The installed app was simulated, not installed.
+- Search width checked without a connected account's source menu beside it.
 
 ## Next steps, in order
 

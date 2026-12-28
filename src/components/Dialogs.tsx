@@ -26,6 +26,7 @@ import type { Store } from '../store.ts'
 import { accessOf } from '../session.ts'
 import { modes } from '../workspace.js'
 import { guide, shortcutGroups } from '../panels.js'
+import { installedApp } from '../shortcuts.js'
 
 const guideIcons = {
   AtSign,
@@ -290,23 +291,21 @@ export function Dialogs({ store }: { store: Store }) {
               ))}
             </div>
             {help === 'Shortcuts'
-              ? shortcutGroups(key, matchMedia('(display-mode: standalone)').matches).map(
-                  ([title, rows]) => (
-                    <section className="key-group" key={title}>
-                      <h3>{title}</h3>
-                      {rows.map(([label, ...keys]) => (
-                        <div className="keybinding" key={label}>
-                          {label}
-                          <span>
-                            {keys.map((k) => (
-                              <kbd key={k}>{k}</kbd>
-                            ))}
-                          </span>
-                        </div>
-                      ))}
-                    </section>
-                  ),
-                )
+              ? shortcutGroups(key, installedApp()).map(([title, rows]) => (
+                  <section className="key-group" key={title}>
+                    <h3>{title}</h3>
+                    {rows.map(([label, ...keys]) => (
+                      <div className="keybinding" key={label}>
+                        {label}
+                        <span>
+                          {keys.map((k) => (
+                            <kbd key={k}>{k}</kbd>
+                          ))}
+                        </span>
+                      </div>
+                    ))}
+                  </section>
+                ))
               : guide.map(([icon, title, detail, example]) => {
                   const Icon = guideIcons[icon as keyof typeof guideIcons]
                   return (

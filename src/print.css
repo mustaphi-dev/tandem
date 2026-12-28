@@ -20,7 +20,14 @@
     /* The light values, whatever theme the workspace uses. */
     --ink: black;
     --text: black;
+    --code-keyword: black;
+    --code-string: black;
+    --code-number: black;
+    --code-title: black;
     --paper: white;
+    --bg: whitesmoke;
+    --added-bg: honeydew;
+    --removed-bg: mistyrose;
     --stroke: silver;
     --stroke-strong: silver;
     --hover: whitesmoke;
@@ -46,5 +53,13 @@
   }
   #print :is(img, tr, pre, blockquote) {
     break-inside: avoid;
+  }
+  /* Paper cannot scroll or copy. */
+  #print .code-block .iconbtn {
+    display: none;
+  }
+  #print .code-block pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 }

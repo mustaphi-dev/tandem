@@ -62,7 +62,10 @@ test('every user gets the included models without connecting an account', async 
   const models = liveModels((await response.json()).data)
   assert.deepEqual(
     models.map((m) => m.family),
-    ['GPT', 'DeepSeek', 'Mistral', 'Mistral', 'Nova', 'Nova', 'Qwen', 'Qwen', 'Kimi', 'MiniMax'],
+    [
+      ...['GPT', 'DeepSeek', 'Mistral', 'Mistral', 'Nova', 'Nova', 'Qwen', 'Qwen', 'Kimi', 'MiniMax'],
+      ...['GLM', 'Qwen', 'Ergo', 'Nemotron', 'Gemma', 'Claude'],
+    ],
   )
   assert.ok(models.find((m) => m.modelId === 'amazon/nova-pro').vision)
   assert.ok(!models.find((m) => m.modelId === 'openai/gpt-oss-120b').vision)
