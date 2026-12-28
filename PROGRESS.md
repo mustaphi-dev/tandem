@@ -1201,3 +1201,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 12:43 UTC | builder | issue #204 | done
+- Did: New session shows its shortcut inside the row on hover, with the keys that work where Tandem is open. More space under the Integrations title.
+- Verified (command and result): test files run in two halves: 604 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome: browser tab, simulated installed app, 375px.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

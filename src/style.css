@@ -415,6 +415,13 @@ main,
 .navitem.current {
   background: var(--active);
 }
+.navitem kbd {
+  margin-left: auto;
+  opacity: 0;
+}
+.navitem:is(:hover, :focus-visible) kbd {
+  opacity: 1;
+}
 #history {
   flex: 1;
   min-height: 0;

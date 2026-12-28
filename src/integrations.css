@@ -70,7 +70,7 @@
 .hub-bar {
   max-width: 1040px;
   margin-inline: auto;
-  padding: 12px var(--pad) 16px;
+  padding: 16px var(--pad) 20px;
 }
 .hub-scroll .hub-view {
   padding-top: 20px;
@@ -103,7 +103,7 @@
   color: var(--ink);
 }
 .hub-top .hub-tools {
-  margin: 12px 0 0;
+  margin: 24px 0 0;
 }
 .hub-top .model-search {
   max-width: none;

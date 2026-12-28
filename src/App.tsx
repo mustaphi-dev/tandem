@@ -16,7 +16,13 @@ import { BrandMark } from './components/BrandMark'
 import { Files } from './components/Files'
 import { takeIdea } from './idea.ts'
 import { mountWelcome } from './welcome.js'
-import { newSessionShortcut, panelShortcut, searchShortcut } from './shortcuts.js'
+import {
+  installedApp,
+  newSessionKeys,
+  newSessionShortcut,
+  panelShortcut,
+  searchShortcut,
+} from './shortcuts.js'
 import { splitController } from './split.js'
 import { ContextPanel } from './components/Context'
 import { Transcript } from './components/Transcript'
@@ -65,11 +71,11 @@ function Sidebar({ store }: { store: Store }) {
         <button
           className={'navitem new' + (store.starting ? ' current' : '')}
           aria-current={store.starting ? 'page' : undefined}
-          title={'New session (' + (/Mac/.test(navigator.platform) ? '⌘⇧' : 'Ctrl Shift ') + 'O)'}
           onClick={() => store.create()}
         >
           <SquarePen />
           New session
+          <kbd aria-hidden="true">{newSessionKeys(/Mac/.test(navigator.platform), installedApp())}</kbd>
         </button>
         <button
           className={'navitem' + (integrations ? ' current' : '')}

@@ -1,7 +1,7 @@
 import { pairedSession } from './example-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { newSessionShortcut, searchShortcut } from '../src/shortcuts.js'
+import { newSessionKeys, newSessionShortcut, searchShortcut } from '../src/shortcuts.js'
 import { guide, shortcutGroups } from '../src/panels.js'
 import { commandMode, manualPrompt } from '../src/workspace.js'
 import { catalogue, addMember } from '../src/models.ts'
@@ -79,4 +79,11 @@ test('every command in the guide is one the message box knows', () => {
   const commands = JSON.stringify(guide).match(/\/[a-z][a-z-]+/g)
   assert.ok(commands.length > 3)
   for (const command of commands) assert.ok(commandMode(command.slice(1)), command)
+})
+
+test('the sidebar names the keys that open a session where Tandem is running', () => {
+  assert.equal(newSessionKeys(true, true), '⌘N')
+  assert.equal(newSessionKeys(true, false), '⌘⇧O')
+  assert.equal(newSessionKeys(false, true), 'Ctrl N')
+  assert.equal(newSessionKeys(false, false), 'Ctrl Shift O')
 })

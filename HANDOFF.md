@@ -1,7 +1,7 @@
-# Handoff: issue #202
+# Handoff: issue #204
 
-Branch: `agent/202-code-blocks`
-Last updated: 2026-12-28 12:35 UTC by builder (Claude Code)
+Branch: `agent/204-hint-spacing`
+Last updated: 2026-12-28 12:43 UTC by builder (Claude Code)
 
 ## State
 
@@ -56,6 +56,7 @@ done
 - Owner must submit Anthropic's use case form in the Bedrock console before Claude Haiku can be switched on.
 - Claude Haiku is limited to 10 requests a minute on this account.
 - Maths written as LaTeX still shows as plain text.
+- The installed app was simulated, not installed.
 
 ## Next steps, in order
 
