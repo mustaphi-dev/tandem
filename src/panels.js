@@ -70,7 +70,7 @@ export const guide = [
   [
     'Mic',
     'Speak instead of typing',
-    'Press the microphone and talk. Send when you are done, or start typing to fix the words first.',
+    'Press the microphone and talk. Send when you are done, or stop to fix the words first.',
   ],
   [
     'BookOpen',

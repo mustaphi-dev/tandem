@@ -1131,3 +1131,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 03:29 UTC | builder | issue #191 | done
+- Did: the recording bar shows a live waveform with discard, stop and send, and skips an iPhone microphone in desktop Chrome and Edge.
+- Verified (command and result): test files run in two halves: 576 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome's real speech service with a synthetic clip, plus scripted runs at desktop and phone widths.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

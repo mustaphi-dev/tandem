@@ -9,7 +9,7 @@ type Recognition = {
   onresult: ((event: { results: Results }) => void) | null
   onerror: ((event: { error: string }) => void) | null
   onend: (() => void) | null
-  start(): void
+  start(track?: MediaStreamTrack): void
   stop(): void
   abort(): void
 }
@@ -31,7 +31,7 @@ export const words = (results: Results) =>
 
 type Handlers = { write: (text: string) => void; end: (problem?: string) => void }
 /** Records until stopped or the browser hears silence. `end` runs once, after the last words. */
-export function record(Engine: Engine, { write, end }: Handlers, wait = 2000) {
+export function record(Engine: Engine, { write, end }: Handlers, track?: MediaStreamTrack, wait = 2000) {
   const mic = new Engine()
   let heard = '',
     problem = '',
@@ -54,7 +54,8 @@ export function record(Engine: Engine, { write, end }: Handlers, wait = 2000) {
       problem = problems[error] || 'Recording stopped. Try again.'
   }
   mic.onend = finish
-  mic.start()
+  if (track) mic.start(track)
+  else mic.start()
   return {
     /** Waits for the last words, but never longer than `wait`: some browsers skip the end event. */
     stop() {
@@ -72,41 +73,134 @@ export function record(Engine: Engine, { write, end }: Handlers, wait = 2000) {
   }
 }
 
+type Input = Pick<MediaDeviceInfo, 'kind' | 'deviceId' | 'label'>
+const phone = /iphone|ipad/i
+/**
+ * macOS can make a nearby iPhone the default microphone. Picks the computer's own instead, if it has one.
+ * ponytail: also skips an iPhone chosen on purpose; add a microphone setting if someone asks.
+ */
+export function ownMicrophone(devices: Input[]) {
+  const inputs = devices.filter((d) => d.kind === 'audioinput' && d.label)
+  const usual = inputs.find((d) => d.deviceId === 'default') ?? inputs[0]
+  if (!usual || !phone.test(usual.label)) return
+  const own = inputs.filter((d) => d.deviceId !== 'default' && !phone.test(d.label))
+  return (own.find((d) => /built-in|macbook|imac/i.test(d.label)) ?? own[0])?.deviceId
+}
+
+/** Browsers that can recognise a chosen microphone. The rest always use the system's default. */
+export function takesTrack(agent = globalThis.navigator?.userAgent || '') {
+  if (/Android|Mobile/.test(agent)) return false
+  const version = (name: string) => Number(new RegExp(name + '/(\\d+)').exec(agent)?.[1])
+  return version('Chrome') >= 135 || version('Firefox') >= 160
+}
+
+async function openMicrophone() {
+  const media = navigator.mediaDevices
+  const open = (id?: string) => media.getUserMedia({ audio: id ? { deviceId: { exact: id } } : true })
+  const known = ownMicrophone(await media.enumerateDevices())
+  const stream = await open(known)
+  if (known) return stream
+  // Names are hidden until the first permission, so that one time the iPhone can only be spotted now.
+  const own = ownMicrophone(await media.enumerateDevices())
+  if (!own) return stream
+  stream.getTracks().forEach((track) => track.stop())
+  return open(own)
+}
+
+/** Loudness from 0 to 1. */
+function meter(stream: MediaStream) {
+  const audio = new AudioContext(),
+    analyser = audio.createAnalyser()
+  analyser.fftSize = 512
+  audio.createMediaStreamSource(stream).connect(analyser)
+  const samples = new Float32Array(analyser.fftSize)
+  return {
+    read() {
+      analyser.getFloatTimeDomainData(samples)
+      return Math.min(1, Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length) * 6)
+    },
+    close() {
+      void audio.close()
+      stream.getTracks().forEach((track) => track.stop())
+    },
+  }
+}
+
+type Take = {
+  mic?: ReturnType<typeof record>
+  sound?: ReturnType<typeof meter>
+  heardAt: number
+  next?: () => void
+}
 /** `key` is the session: moving to another one ends the recording. */
 export function useSpeech(key: string, write: (text: string) => void, fail: (problem: string) => void) {
-  const mic = useRef<ReturnType<typeof record> | null>(null)
-  const after = useRef<(() => void) | null>(null)
-  const [listening, setListening] = useState(false)
+  const current = useRef<Take | null>(null)
+  const [state, setState] = useState<'idle' | 'listening' | 'stopping'>('idle')
+  const close = () => {
+    current.current?.sound?.close()
+    current.current = null
+    setState('idle')
+  }
   const drop = () => {
-    mic.current?.drop()
-    mic.current = after.current = null
-    setListening(false)
+    current.current?.mic?.drop()
+    close()
   }
   useEffect(() => drop, [key])
   return {
-    listening,
+    listening: state !== 'idle',
+    stopping: state === 'stopping',
     drop,
-    start() {
-      if (!engine || mic.current) return
+    /** Without access to the sound itself, the waveform moves when words arrive. */
+    level() {
+      const take = current.current
+      if (!take) return 0
+      return take.sound?.read() ?? (Date.now() - take.heardAt < 300 ? 0.25 + Math.random() * 0.4 : 0)
+    },
+    async start() {
+      if (!engine || current.current) return
+      const take: Take = (current.current = { heardAt: 0 })
+      setState('listening')
       try {
-        mic.current = record(engine, {
-          write,
-          end(problem) {
-            const next = after.current
-            mic.current = after.current = null
-            setListening(false)
-            if (problem) fail(problem)
-            else next?.()
+        let track
+        if (takesTrack()) {
+          const stream = await openMicrophone()
+          take.sound = meter(stream)
+          // Discarded, or moved to another session, while the browser was asking.
+          if (current.current !== take) return take.sound.close()
+          track = stream.getAudioTracks()[0]
+        }
+        take.mic = record(
+          engine,
+          {
+            write(text) {
+              take.heardAt = Date.now()
+              write(text)
+            },
+            end(problem) {
+              const { next } = take
+              close()
+              if (problem) fail(problem)
+              else next?.()
+            },
           },
-        })
-        setListening(true)
-      } catch {
-        fail('Recording couldn’t start. Try again.')
+          track,
+        )
+        if (take.next) take.mic.stop()
+      } catch (error) {
+        if (current.current !== take) return
+        close()
+        const code = { NotAllowedError: 'not-allowed', NotFoundError: 'audio-capture' }[
+          (error as Error).name
+        ]
+        fail(problems[code!] || 'Recording couldn’t start. Try again.')
       }
     },
     stop(next: () => void) {
-      after.current = next
-      mic.current?.stop()
+      const take = current.current
+      if (!take) return
+      take.next = next
+      setState('stopping')
+      take.mic?.stop()
     },
   }
 }

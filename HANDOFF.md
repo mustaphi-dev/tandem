@@ -1,7 +1,7 @@
 # Handoff: issue #191
 
 Branch: `agent/191-voice`
-Last updated: 2026-12-28 03:15 UTC by builder (Claude Code)
+Last updated: 2026-12-28 03:29 UTC by builder (Claude Code)
 
 ## State
 
@@ -46,6 +46,7 @@ done
 - New sessions start with one model. Stacked on #186.
 - Synthesis versions can be deleted (ADR-0039). Stacked on #188.
 - Speech to text uses the browser's recognition (ADR-0040). Real speech still needs a person to try it.
+- Recording bar redesigned; a real iPhone microphone still needs the owner's check.
 
 ## Next steps, in order
 

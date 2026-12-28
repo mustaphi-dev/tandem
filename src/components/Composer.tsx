@@ -32,6 +32,7 @@ import { engine, useSpeech } from '../speech.ts'
 import { commandChoices, commandRange } from '../workspace.js'
 import { AttachmentList, AttachmentMenu, useAttachments } from './Attachments'
 import { Avatar } from './Avatar'
+import { Recorder } from './Recorder'
 import { IconButton } from './ui/button'
 function Picker({ store, close }: { store: ComposerStore; close: () => void }) {
   const s = store.session,
@@ -311,10 +312,12 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
     if (speech.listening) speech.stop(() => store.send())
     else store.send()
   }
+  // The box is hidden while recording, so it takes focus after the next paint.
+  const edit = () => requestAnimationFrame(() => input.current?.focus())
   const discard = () => {
     speech.drop()
     store.input('')
-    input.current?.focus()
+    edit()
   }
   const [dragging, setDragging] = useState(false)
   const [range, setRange] = useState<Range | null>(null),
@@ -417,7 +420,7 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
       input.current?.setSelectionRange(caret, caret)
     })
   }
-  useCapsule(input, s.input + label + keys.length, !!quote || !!s.attachments?.length)
+  useCapsule(input, s.input + label + keys.length + speech.listening, !!quote || !!s.attachments?.length)
   useLayoutEffect(() => {
     document.getElementById('suggest-' + index)?.scrollIntoView({ block: 'nearest' })
   }, [index, range, slash])
@@ -522,18 +525,17 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
           aria-autocomplete="list"
           aria-expanded={!!range || !!slash}
           aria-activedescendant={range || slash ? 'suggest-' + index : undefined}
+          hidden={speech.listening}
           disabled={view}
           placeholder={
             view
               ? 'You can view this session'
-              : speech.listening
-                ? 'Listening…'
-                : (!phone && prompt) ||
-                  (phone
-                    ? 'Message'
-                    : 'Message ' +
-                      (s.team.length === 1 ? s.team[0].handle : 'Tandem') +
-                      ', or / to choose how…')
+              : (!phone && prompt) ||
+                (phone
+                  ? 'Message'
+                  : 'Message ' +
+                    (s.team.length === 1 ? s.team[0].handle : 'Tandem') +
+                    ', or / to choose how…')
           }
           maxLength={25000}
           value={s.input}
@@ -543,18 +545,11 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
           }}
           onClick={(e) => display(e.currentTarget)}
           onChange={(e) => {
-            // Typing takes over: the words so far stay.
-            if (speech.listening) speech.drop()
             store.input(e.target.value, e.target.selectionStart)
             display(e.target)
           }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return
-            if (e.key === 'Escape' && speech.listening) {
-              e.preventDefault()
-              e.stopPropagation()
-              return discard()
-            }
             if (range || (slash && slashItems.length)) {
               if (e.key === 'Escape') {
                 e.preventDefault()
@@ -582,24 +577,17 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
             }
           }}
         />
-        <div className="writebar">
-          <AttachmentMenu store={store} uploads={uploads} />
-          {speech.listening ? (
-            <span className="recording">
-              <span className="levels" aria-hidden>
-                <i />
-                <i />
-                <i />
-                <i />
-              </span>
-              <span role="status" className="sr-only">
-                Recording
-              </span>
-              <IconButton label="Discard recording" onClick={discard}>
-                <X size={16} />
-              </IconButton>
-            </span>
-          ) : (
+        {speech.listening ? (
+          <Recorder
+            level={speech.level}
+            stopping={speech.stopping}
+            discard={discard}
+            stop={() => speech.stop(edit)}
+            send={send}
+          />
+        ) : (
+          <div className="writebar">
+            <AttachmentMenu store={store} uploads={uploads} />
             <button
               className="target"
               aria-label={
@@ -632,22 +620,22 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
               {label && <span className="truncate">{label}</span>}
               <ChevronDown size={14} />
             </button>
-          )}
-          {store.run ? (
-            <IconButton label="Stop responses" className="send stop" onClick={store.stop}>
-              <Square size={15} />
-            </IconButton>
-          ) : (
-            <IconButton
-              className="send"
-              label={talk ? 'Record a message' : 'Send message'}
-              disabled={view || uploads.busy || (empty && !engine)}
-              onClick={talk ? speech.start : send}
-            >
-              {talk ? <Mic size={21} /> : <ArrowUp size={21} />}
-            </IconButton>
-          )}
-        </div>
+            {store.run ? (
+              <IconButton label="Stop responses" className="send stop" onClick={store.stop}>
+                <Square size={15} />
+              </IconButton>
+            ) : (
+              <IconButton
+                className="send"
+                label={talk ? 'Record a message' : 'Send message'}
+                disabled={view || uploads.busy || (empty && !engine)}
+                onClick={talk ? speech.start : send}
+              >
+                {talk ? <Mic size={21} /> : <ArrowUp size={21} />}
+              </IconButton>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )
