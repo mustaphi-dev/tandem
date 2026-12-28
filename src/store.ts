@@ -22,8 +22,15 @@ import {
 import { current, latestRound } from '../core/turns.ts'
 import { runRound, synthesize, type Step } from '../core/runner.ts'
 import { buildPrompt, rate } from '../core/prompt.ts'
-import { savedCover } from '../core/images.ts'
-import { canDelete, forgetFile, withoutFile, withoutPicture, type Saved } from '../core/files.ts'
+import { savedCover, pruneImages } from '../core/images.ts'
+import {
+  canDelete,
+  forgetFile,
+  withoutFile,
+  withoutPicture,
+  withoutVersions,
+  type Saved,
+} from '../core/files.ts'
 import { readCommand, snapshot, titleFrom } from './workspace.js'
 import { suggestTitle } from './title.ts'
 import { comparable, compareReplies } from './compare.ts'
@@ -1065,6 +1072,26 @@ export class Store {
     })
     this.save(s)
     this.show(null)
+  }
+  deleteVersion = async (version: Version) => {
+    const s = this.session
+    if (this.run || s.workingDraft !== undefined || s.proposal)
+      return this.toast('Finish the open draft before deleting a version.')
+    try {
+      await this.writer.flush()
+      if (this.writer.pending()) return
+      const path = 'sessions/' + encodeURIComponent(s.id) + '/versions/' + version.number
+      const response = await request(path, undefined, undefined, 'DELETE')
+      this.writer.revised(s.id, (await response.json()).revision)
+    } catch (e) {
+      return this.toast('Couldn’t delete the version. ' + (e as Error).message)
+    }
+    Object.assign(s, withoutVersions(s, [version.number]))
+    // Its pictures go too, unless another version or a message uses them.
+    pruneImages(s)
+    this.save(s)
+    if (!s.versions.length && this.modal === 'history') this.show(null)
+    this.toast('v' + version.number + ' deleted')
   }
   publish = (s: Session, version: Version) => {
     if (accessOf(s) === 'view')

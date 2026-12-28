@@ -86,3 +86,12 @@ export function forgetFile<T extends Partial<Details>>(session: T, id: string): 
   next.gone = [...(next.gone || []).filter((old) => old !== id), id].slice(-200)
   return next
 }
+
+type Numbered = Pick<Session, 'versions' | 'dropped'>
+/** The number for a new version. A deleted version's number is never used again (ADR-0039). */
+export const nextVersion = (s: Numbered) =>
+  Math.max(0, s.versions.at(-1)?.number || 0, ...(s.dropped || [])) + 1
+export const withoutVersions = (s: Numbered, numbers: number[]) => ({
+  versions: s.versions.filter((v) => !numbers.includes(v.number)),
+  dropped: [...new Set([...(s.dropped || []), ...numbers])],
+})

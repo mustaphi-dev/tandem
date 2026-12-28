@@ -3,7 +3,7 @@ import { readGitHub } from './github.ts'
 import { maxAttachments } from '../core/attachments.ts'
 import { sql } from 'drizzle-orm'
 import { imageKey, imageMime } from '../core/images.ts'
-import { deleteFile } from './files.ts'
+import { deleteFile, deleteVersion } from './files.ts'
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
@@ -262,6 +262,14 @@ api.delete('/sessions/:id/members/:member', async (c) => {
 api.delete('/sessions/:id/invite', async (c) => {
   await stopSharing(c.env.db, c.env.owner, c.req.param('id'))
   return c.json({ shared: false })
+})
+api.delete('/sessions/:id/versions/:number', async (c) => {
+  const id = identifier.safeParse(c.req.param('id'))
+  const number = z.coerce.number().int().min(1).max(1_000_000).safeParse(c.req.param('number'))
+  if (!id.success || !number.success) return c.json({ error: 'Unsupported version.' }, 400)
+  if (await sealed(c, c.env.owner, id.data)) return c.json(lockedError, 423)
+  const result = await deleteVersion(c.env.db, c.env.owner, id.data, number.data)
+  return result ? c.json(result) : c.json({ error: 'That version is already gone.' }, 404)
 })
 // The whole session, or only its synthesis (ADR-0026, ADR-0037). Each has its own link.
 for (const [path, kind, missing] of [

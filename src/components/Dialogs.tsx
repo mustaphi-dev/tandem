@@ -13,10 +13,13 @@ import {
   Scale,
   Search,
   Slash,
+  Trash2,
 } from 'lucide-react'
 import { Dialog } from './ui/dialog'
 import { Button } from './ui/button'
 import { AIBadge, Markdown } from './Transcript'
+import { DeleteActions } from './SessionMenu'
+import type { Version } from '../../core/types.ts'
 import type { Store } from '../store.ts'
 import { accessOf } from '../session.ts'
 import { modes } from '../workspace.js'
@@ -46,6 +49,9 @@ export function Dialogs({ store }: { store: Store }) {
     latest = s.versions.at(-1)
   const [query, setQuery] = useState('')
   const searchInput = useRef<HTMLInputElement>(null)
+  const cancel = useRef<HTMLButtonElement>(null)
+  const [removing, setRemoving] = useState<Version>()
+  const busy = !!store.run || s.workingDraft !== undefined || !!s.proposal
   const [help, setHelp] = useState('Shortcuts')
   if (!modal) return null
   const close = () => store.show(null)
@@ -183,17 +189,48 @@ export function Dialogs({ store }: { store: Store }) {
                   )}
                   <Markdown text={v.text} session={s} />
                 </div>
-                {v !== latest && accessOf(s) === 'owner' && (
-                  <Button
-                    variant="outline"
-                    disabled={!!store.active || s.workingDraft !== undefined || !!s.proposal}
-                    onClick={() => store.restore(v)}
-                  >
-                    Restore v{v.number}
-                  </Button>
+                {accessOf(s) === 'owner' && (
+                  <div className="version-actions">
+                    {v !== latest && (
+                      <Button variant="outline" disabled={busy} onClick={() => store.restore(v)}>
+                        Restore v{v.number}
+                      </Button>
+                    )}
+                    <Button variant="ghost" disabled={busy} onClick={() => setRemoving(v)}>
+                      <Trash2 size={16} /> Delete v{v.number}
+                    </Button>
+                  </div>
                 )}
               </details>
             ))}
+            {removing && (
+              <Dialog
+                title={'Delete v' + removing.number + '?'}
+                description={
+                  s.versions.length === 1
+                    ? 'This is the only version, so the synthesis goes, and its public page if it has one. This can’t be undone.'
+                    : removing === latest
+                      ? 'v' +
+                        s.versions.at(-2)!.number +
+                        ' becomes the current version. This can’t be undone.'
+                      : 'This can’t be undone.'
+                }
+                role="alertdialog"
+                initialFocus={cancel}
+                close={() => setRemoving(undefined)}
+              >
+                <DeleteActions
+                  action="Delete"
+                  busy={busy}
+                  cancelRef={cancel}
+                  cancel={() => setRemoving(undefined)}
+                  confirm={() => {
+                    setRemoving(undefined)
+                    void store.deleteVersion(removing)
+                  }}
+                />
+              </Dialog>
+            )}
           </div>
         )
       case 'confirm':
@@ -249,21 +286,23 @@ export function Dialogs({ store }: { store: Store }) {
               ))}
             </div>
             {help === 'Shortcuts'
-              ? shortcutGroups(key, matchMedia('(display-mode: standalone)').matches).map(([title, rows]) => (
-                  <section className="key-group" key={title}>
-                    <h3>{title}</h3>
-                    {rows.map(([label, ...keys]) => (
-                      <div className="keybinding" key={label}>
-                        {label}
-                        <span>
-                          {keys.map((k) => (
-                            <kbd key={k}>{k}</kbd>
-                          ))}
-                        </span>
-                      </div>
-                    ))}
-                  </section>
-                ))
+              ? shortcutGroups(key, matchMedia('(display-mode: standalone)').matches).map(
+                  ([title, rows]) => (
+                    <section className="key-group" key={title}>
+                      <h3>{title}</h3>
+                      {rows.map(([label, ...keys]) => (
+                        <div className="keybinding" key={label}>
+                          {label}
+                          <span>
+                            {keys.map((k) => (
+                              <kbd key={k}>{k}</kbd>
+                            ))}
+                          </span>
+                        </div>
+                      ))}
+                    </section>
+                  ),
+                )
               : guide.map(([icon, title, detail, example]) => {
                   const Icon = guideIcons[icon as keyof typeof guideIcons]
                   return (

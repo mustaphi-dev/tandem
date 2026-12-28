@@ -1117,3 +1117,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 02:39 UTC | builder | issue #189 | done
+- Did: the owner can delete any synthesis version, and @ in a new session lists only the model that will answer.
+- Verified (command and result): test files run in two halves: 569 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with sample data: cancel, delete an older version, delete the only one, reload, and the @ list.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

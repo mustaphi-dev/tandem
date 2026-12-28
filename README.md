@@ -48,6 +48,8 @@ Open **Settings** from the sidebar to edit your name, chat text size and timesta
 
 **Settings → Download workspace** exports a JSON snapshot of the current workspace including draft text, conversation history, versions, account labels and model profiles. It excludes keys and sign-in challenges. Treat the download as private.
 
+**Version history** in the synthesis lists every saved version. The session's owner can restore or delete one.
+
 **Publish** in the synthesis header makes a public page of the latest saved synthesis, without the chat. **Download** saves it as Word, PDF or Markdown.
 
 **Lock session** in a session's menu moves it to **Locked** in the sidebar, behind a 4-digit PIN. It leaves search, Files and backups until you enter the PIN, and locks again when you reload or leave the tab for a minute. If you forget the PIN, reset it with your Tandem password. Shared and public sessions can't be locked.

@@ -1,7 +1,7 @@
-# Handoff: issue #187
+# Handoff: issue #189
 
-Branch: `agent/187-one-model`
-Last updated: 2026-12-28 02:26 UTC by builder (Claude Code)
+Branch: `agent/189-delete-version`
+Last updated: 2026-12-28 02:39 UTC by builder (Claude Code)
 
 ## State
 
@@ -44,6 +44,7 @@ done
 - A synthesis has its own public link, Word and PDF downloads (ADR-0037).
 - Sessions can be locked with a PIN (ADR-0038). Stacked on #183.
 - New sessions start with one model. Stacked on #186.
+- Synthesis versions can be deleted (ADR-0039). Stacked on #188.
 
 ## Next steps, in order
 

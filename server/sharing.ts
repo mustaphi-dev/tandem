@@ -223,7 +223,10 @@ export async function saveDraft(
       sql`update tandem.sessions set metadata=${written}, updated=${Date.now()}::bigint where owner=${owner} and id=${session} and metadata=${read} returning id`,
     ]
     // Versions land only with the draft they belong to. A retry repeats them harmlessly.
+    const dropped = Array.isArray(metadata.dropped) ? metadata.dropped : []
     for (const version of patch.versions || []) {
+      // Deleted by the owner while this copy was on its way.
+      if (dropped.includes(version.number)) continue
       const body = wellFormedJson(version)
       // The tag comes from the cleaned body, as in writeRecord: a raw NUL fails the insert (#120).
       queries.push(

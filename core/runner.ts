@@ -1,4 +1,5 @@
 import { imageInputs } from './attachments.ts'
+import { nextVersion } from './files.ts'
 import { splitDisagreements } from './review.ts'
 import { buildPrompt, takeaway } from './prompt.ts'
 import type { Agent, Session, Source, Stream, Turn, Version } from './types.ts'
@@ -172,7 +173,7 @@ export async function synthesize(
   const base = {
     at: session.messages.length,
     context: JSON.stringify(session.context),
-    number: (previous?.number || 0) + 1,
+    number: nextVersion(session),
     cover: previous?.cover ?? !!session.cover,
   }
   let text = ''

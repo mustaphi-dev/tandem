@@ -1,4 +1,4 @@
-import { forgetFile, withoutFile } from '../core/files.ts'
+import { forgetFile, withoutFile, withoutVersions } from '../core/files.ts'
 import { request, refreshAccount, RequestError } from './openrouter.ts'
 import {
   builtin,
@@ -22,6 +22,7 @@ export type RecordData = {
 type Cursor = {
   revision: string
   messages: number
+  // The highest version number saved. Counting them would go wrong once one is deleted.
   versions: number
   // Whether the last saved copy had an open draft or a synthesis review.
   // Clearing one of those is sent as null. Leaving the field out must not wipe it.
@@ -70,6 +71,7 @@ export function applyShared(
   for (const id of data.metadata.gone || [])
     if (!s.gone?.includes(id))
       Object.assign(s, forgetFile(s, id), { messages: s.messages.map((m) => withoutFile(m, id)) })
+  if (data.metadata.dropped?.length) Object.assign(s, withoutVersions(s, data.metadata.dropped))
   if (data.metadata.comparisons) s.comparisons = { ...data.metadata.comparisons, ...s.comparisons }
   if (!options.pending) {
     s.picks = data.metadata.picks
@@ -235,7 +237,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
     {
       revision: r.revision,
       messages: r.messages.length,
-      versions: r.versions.length,
+      versions: r.versions.at(-1)?.number || 0,
       draft: {
         working: typeof r.metadata.workingDraft === 'string',
         proposal: !!r.metadata.proposal,
@@ -273,9 +275,9 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
           comparisons: metadata.comparisons,
           picks: metadata.picks,
           summary: metadata.summary || null,
-          versions: versions
-            .slice(cursor.versions)
-            .filter((version) => !/^Restored\b/i.test(version.tag || '')),
+          versions: versions.filter(
+            (version) => version.number > cursor.versions && !/^Restored\b/i.test(version.tag || ''),
+          ),
         }
         if (typeof metadata.workingDraft === 'string') draft.workingDraft = metadata.workingDraft
         else if (had.working) draft.workingDraft = null
@@ -306,7 +308,11 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
             working: 'workingDraft' in draft ? typeof draft.workingDraft === 'string' : had.working,
             proposal: 'proposal' in draft ? !!draft.proposal : had.proposal,
           }
-          cursors.set(id, { ...cursor, messages: messages.length, versions: versions.length })
+          cursors.set(id, {
+            ...cursor,
+            messages: messages.length,
+            versions: versions.at(-1)?.number || cursor.versions,
+          })
         } catch (e) {
           if (!queue.has(id)) queue.set(id, value)
           report((e as Error).message)
@@ -330,7 +336,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
       const next = {
         revision: '',
         messages: messages.length,
-        versions: versions.length,
+        versions: versions.at(-1)?.number || 0,
         draft: cursor.draft,
       }
       const body = {
@@ -338,7 +344,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
         metadata: value ? metadata : null,
         uploads,
         messages: messages.slice(cursor.messages),
-        versions: versions.slice(cursor.versions),
+        versions: versions.filter((version) => version.number > cursor.versions),
       }
       try {
         const result = await request('records/' + id, body, undefined, 'PUT')

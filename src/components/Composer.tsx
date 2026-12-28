@@ -307,13 +307,13 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
     [index, setIndex] = useState(0)
   const slashItems = slash ? commandChoices(slash.query) : []
   // A bare @ offers this session's models. Typing a name also finds saved ones that can join it.
-  const joins = (handle: string) => !!s.team.length && handle !== 'all' && !member(s, handle)
+  const starting: string[] = sessionNames(s, pool)
+  const joins = (handle: string) => handle !== 'all' && !starting.includes(handle)
   const items = range
     ? candidates(pool, range.query)
         .filter((a) => (a.handle === 'all' ? s.team.length : range.query || !joins(a.handle)))
         .sort((a, b) => Number(joins(a.handle)) - Number(joins(b.handle)))
     : []
-  const starting: string[] = sessionNames(s, pool)
   const team = s.team.length ? s.team : pool.team.filter((a) => starting.includes(a.handle))
   const { keys, unknown } = route({ ...s, team, setup: pool.setup }, s.input)
   const label =

@@ -1726,7 +1726,9 @@ dialog form {
   border-radius: var(--radius-lg);
   background: var(--bg);
 }
-.versions details button {
+.version-actions {
+  display: flex;
+  gap: 8px;
   margin: 12px 0 16px;
 }
 
