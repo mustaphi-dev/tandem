@@ -263,7 +263,7 @@ export function SettingsPage({ store }: { store: Store }) {
             </Button>
           </Row>
           <Row label="Privacy">
-            <a className="pref-link" href="/privacy.html" target="_blank" rel="noreferrer">
+            <a className="pref-link" href="/privacy.html" target="_blank" rel="noopener">
               Privacy notice
             </a>
           </Row>

@@ -1159,3 +1159,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 10:12 UTC | builder | issue #195 | done
+- Did: Back to Tandem on the privacy notice returns to the open Tandem instead of starting it again.
+- Verified (command and result): test files run in two halves: 592 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome: from Settings the tab closes, from the landing page it goes back, opened directly it opens Tandem.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

@@ -101,7 +101,17 @@
   </head>
   <body>
     <main>
-      <a href="/">Back to Tandem</a>
+      <a id="back" href="/">Back to Tandem</a>
+      <script>
+        // Return to the Tandem that is already open. Following the link would start the app again.
+        document.getElementById('back').onclick = (e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || !document.referrer.startsWith(location.origin + '/')) return
+          e.preventDefault()
+          if (history.length > 1) return history.back()
+          window.close() // Settings opens this page in its own tab.
+          setTimeout(() => location.assign('/'), 300) // The browser kept the tab open.
+        }
+      </script>
       <h1>Privacy notice</h1>
       <p class="updated">Last updated: 28 December 2026</p>
 
