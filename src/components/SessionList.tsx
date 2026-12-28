@@ -1,6 +1,6 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { Check, ChevronRight, Settings2 } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Session } from '../../core/types.ts'
 import { readView, sorts, type Sort, type View } from '../session.ts'
 import type { Store } from '../store.ts'
@@ -18,7 +18,6 @@ function savedView() {
 
 export function SessionList({ store }: { store: Store }) {
   const [view, setView] = useState(savedView)
-  const clicked = useRef(false)
   function change(next: Partial<View>) {
     const value = { ...view, ...next }
     setView(value)
@@ -75,7 +74,7 @@ export function SessionList({ store }: { store: Store }) {
       {section(
         'Recents',
         rows(recent),
-        <Menu.Root modal={false} onOpenChange={(open) => open && (clicked.current = false)}>
+        <Menu.Root modal={false}>
           <Menu.Trigger className="iconbtn muted" title="Sort recents" aria-label="Sort recents">
             <Settings2 />
           </Menu.Trigger>
@@ -87,9 +86,6 @@ export function SessionList({ store }: { store: Store }) {
               sideOffset={5}
               collisionPadding={10}
               loop
-              onPointerDown={() => (clicked.current = true)}
-              // Focus sent back after a click counts as keyboard focus, and would keep the button showing.
-              onCloseAutoFocus={(event) => clicked.current && event.preventDefault()}
             >
               <Menu.RadioGroup
                 value={view.sort}

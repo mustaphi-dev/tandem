@@ -39,6 +39,7 @@ import {
   attachNamed,
   isReady,
   selectModels,
+  sessionNames,
 } from './library.js'
 import { member, route, type Range, memberNames } from './models.ts'
 import {
@@ -603,9 +604,10 @@ export class Store {
   /** Chosen in the model picker: saved to My models and added to this session in one step. */
   addModel = (model: ConnectedModel) => {
     if (this.viewOnly()) return
+    const names = sessionNames(this.session, this.pool)
     const handle = keepModel(this.db.library, this.session, model)
     this.settings()
-    this.choose([...memberNames(this.session), handle])
+    this.choose([...names, handle])
   }
   configured = (handle: string, setup?: Setup) => {
     if (setup) {
@@ -661,10 +663,8 @@ export class Store {
     if ((!s.input.trim() && !s.attachments?.length) || this.run) return
     if (reconcileSession(s, this.db.library)) this.save()
     this.input(s.input)
-    // A message without a chosen team goes to the ready models in My models.
     if (!s.team.length && this.pool.team.length) {
-      const names = this.pool.team.map((a) => a.handle)
-      selectModels(s, this.pool, names.slice(0, 3), { keepDraft: true })
+      selectModels(s, this.pool, sessionNames(s, this.pool), { keepDraft: true })
       this.writer.modelsChanged(s)
     }
     const asked = readCommand(s.input.trim(), s.mode)

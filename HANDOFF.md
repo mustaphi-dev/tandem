@@ -1,7 +1,7 @@
-# Handoff: issue #184
+# Handoff: issue #187
 
-Branch: `agent/184-lock-session`
-Last updated: 2026-12-28 02:14 UTC by builder (Claude Code)
+Branch: `agent/187-one-model`
+Last updated: 2026-12-28 02:26 UTC by builder (Claude Code)
 
 ## State
 
@@ -43,6 +43,7 @@ done
 - Recents is one list; its sort button shows on hover (ADR-0036).
 - A synthesis has its own public link, Word and PDF downloads (ADR-0037).
 - Sessions can be locked with a PIN (ADR-0038). Stacked on #183.
+- New sessions start with one model. Stacked on #186.
 
 ## Next steps, in order
 

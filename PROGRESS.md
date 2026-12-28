@@ -1110,3 +1110,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 02:26 UTC | builder | issue #187 | done
+- Did: a new session starts with one model, and the focus ring shows only while moving with the keyboard.
+- Verified (command and result): test files run in two halves: 565 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with sample data: one model before and after sending, three with /parallel, adding in the picker, ring after typing a PIN and with Tab.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

@@ -25,7 +25,7 @@ The tests run the migrations against an in-process Postgres (PGlite) and mock pr
 
 Create an account with your email and a password of at least 10 characters, or sign in from the landing page. **Forgot password?** emails a one-hour reset link. An idea typed on the landing page before signing in opens as your first session.
 
-1. A new account starts with three included models in **My models**: @GPT (GPT-OSS 120B, product strategist), @DeepSeek (DeepSeek V3.2, critic) and @Mistral (Mistral Large 3, editor). Send a message and all three take part. There is nothing to connect or pay for.
+1. A new account starts with three included models in **My models**: @GPT (GPT-OSS 120B, product strategist), @DeepSeek (DeepSeek V3.2, critic) and @Mistral (Mistral Large 3, editor). A new session starts with the first one; add others with the models button, `@name` or `@all`. There is nothing to connect or pay for.
 2. **Integrations → Explore** lists every included model: GPT-OSS, DeepSeek, Mistral Large and Pixtral, Amazon Nova, Qwen3, Kimi and MiniMax. Nova, Pixtral and Qwen3 VL read photos. Choose a model, then save its mention name and default role.
 3. Pick saved models below the composer or type `@`. Named mentions attach configured models to the session and address only those models for that turn. `@all` reaches everyone in the session.
 4. Each person gets 1,000,000 tokens for the included models, once, shown under **Settings → Usage**. After that they connect their own account.

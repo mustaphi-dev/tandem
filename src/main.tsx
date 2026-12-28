@@ -51,6 +51,18 @@ function SignedOut({ token }: { token: string | null }) {
     </div>
   )
 }
+// Browsers draw the focus ring on a button that gets focus back after someone types. It is only
+// useful to people moving around with the keyboard, so style.css hides it until they do.
+const typing = (e: Event) => (e.target as Element).matches?.('input, textarea, [contenteditable=true]')
+addEventListener('pointerdown', () => (document.documentElement.dataset.pointer = ''), true)
+addEventListener(
+  'keydown',
+  (e) => {
+    if (e.key === 'Tab' || (e.key.startsWith('Arrow') && !typing(e)))
+      delete document.documentElement.dataset.pointer
+  },
+  true,
+)
 const root = createRoot(document.getElementById('root')!)
 // An invite link survives signing in and opens the shared session afterwards.
 function rememberInvite() {

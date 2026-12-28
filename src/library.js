@@ -10,10 +10,11 @@ import {
   replaceMention,
   withoutMentions,
   nextHandle,
+  route,
 } from './models.ts'
-import { accountModels, connected } from './openrouter.ts'
+import { accountModels, connected, supportsImages } from './openrouter.ts'
 import { builtin } from '../core/types.ts'
-import { role, roles } from './workspace.js'
+import { readCommand, role, roles } from './workspace.js'
 
 // A new workspace starts with a small team and no jobs. A role is chosen later.
 const starters = [
@@ -180,6 +181,20 @@ export function selectConfigured(s, library, { handle, mention }) {
   if (mention && s.input === mention.draft) s.input = replaceMention(s.input, mention, handle).value
 }
 
+/**
+ * The session's models or, before any is chosen, the ones its first message goes to. That is one
+ * model, or up to three when the message asks everyone or picks a way of working that needs several.
+ */
+export function sessionNames(s, pool) {
+  if (s.team.length) return memberNames(s)
+  const { mode, command, body } = readCommand(s.input, s.mode)
+  const several =
+    command || mode !== 'Co-create' || route({ ...s, team: pool.team, setup: pool.setup }, body).everyone
+  if (several) return memberNames(pool).slice(0, 3)
+  const photo = s.attachments?.some((item) => item.kind === 'image')
+  const first = (photo && pool.team.find(supportsImages)) || pool.team[0]
+  return first ? [first.handle] : []
+}
 export function attachNamed(s, pool, caret) {
   const additions = namedModels(pool, s.input, caret).filter((name) => !member(s, name))
   if (!additions.length) return false

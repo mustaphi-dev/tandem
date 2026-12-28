@@ -37,7 +37,7 @@ export const guide = [
   [
     'MessagesSquare',
     'Ask several models at once',
-    'Pick them with the models button in the message box, then send. They reply in turn and can build on each other.',
+    'A session starts with one model. Add more with the models button in the message box. They reply in turn and can build on each other.',
   ],
   [
     'AtSign',
