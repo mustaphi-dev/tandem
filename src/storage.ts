@@ -50,6 +50,7 @@ export function guestFields({ metadata, members, role }: SharedData) {
     'initialDefaults',
     'shared',
     'filed',
+    'unlinked',
   ]
   if (role !== 'edit') hidden.push('workingDraft', 'draftBase', 'draftCover', 'proposal', 'decisions')
   const source = metadata as Session & Record<string, unknown>

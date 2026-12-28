@@ -109,6 +109,8 @@ export type Session = Team & {
   pinned?: boolean
   // Holds one file added on the Files page. It is not a chat and is never listed as one (ADR-0030).
   library?: boolean
+  // By link: when the person stopped using a repository or page. Attaching it again later turns it back on.
+  unlinked?: Record<string, number>
   // By reply: where its text for Notion was saved, or '' when the person cancelled.
   filed?: Record<string, string>
   initialDefaults?: SessionDefaults

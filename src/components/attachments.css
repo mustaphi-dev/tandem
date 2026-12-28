@@ -12,7 +12,7 @@
   overscroll-behavior: contain;
   font-size: var(--text-ui);
 }
-.first-turn #conversation:has(.attachment-flyout:popover-open) .intro {
+.first-turn #conversation:has(.attachment-flyout[data-side='above']:popover-open) .intro {
   visibility: hidden;
 }
 .attachment-flyout:popover-open {
@@ -38,9 +38,43 @@
 .attachment-flyout header button:last-child {
   margin-left: auto;
 }
-.attachment-flyout.panel-actions {
-  max-width: 320px;
-  padding: 6px;
+/* As wide as the message box. The list scrolls, and fades where there is more. */
+.attachment-flyout.panel-actions:popover-open {
+  display: flex;
+  overflow: hidden;
+  border-radius: 20px;
+}
+.attach-options {
+  flex: 1;
+  min-width: 0;
+  max-height: 324px;
+  padding: 6px 6px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 6px 28px;
+  mask-image: linear-gradient(to top, transparent, var(--ink) var(--fade, 28px));
+}
+/* Nothing below to hint at once the end is in view. */
+@supports (animation-timeline: scroll()) {
+  .attach-options {
+    --fade: 0px;
+    animation: list-end linear both;
+    animation-timeline: scroll(self);
+  }
+}
+@property --fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 28px;
+}
+@keyframes list-end {
+  0%,
+  90% {
+    --fade: 28px;
+  }
+  100% {
+    --fade: 0px;
+  }
 }
 .attach-options button {
   width: 100%;
@@ -64,7 +98,13 @@
   font-size: var(--text-sm);
   font-weight: 400;
 }
-.attach-options :is(.more, kbd) {
+.attach-options span {
+  flex: none;
+}
+.attach-options button {
+  border-radius: 14px;
+}
+.attach-options kbd {
   margin-left: auto;
   color: var(--muted);
 }
@@ -300,9 +340,6 @@
 .tool-connect {
   padding: 0 14px 14px;
 }
-.attachment-flyout:is(.panel-github, .panel-notion, .panel-drive):not(:has(.link-import)) {
-  max-width: 360px;
-}
 /* Only the rows scroll, so the search and the last link stay in view. */
 .attachment-flyout:popover-open:has(.tool-files) {
   display: flex;
@@ -400,5 +437,46 @@ div.tool-files > label > input:focus {
 @media (pointer: coarse) {
   :is(.tool-rows button, .tool-manage) {
     min-height: 44px;
+  }
+}
+/* What this chat can read, on the message box. */
+.linked-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.linked-tools li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 240px;
+  height: 28px;
+  padding: 0 2px 0 10px;
+  border-radius: 14px;
+  background: var(--hover);
+  font-size: var(--text-sm);
+}
+.linked-tools li > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.linked-tools button {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+@media (pointer: coarse) {
+  .linked-tools li {
+    height: 36px;
+  }
+  .linked-tools button {
+    width: 36px;
+    height: 36px;
   }
 }

@@ -7,7 +7,7 @@ import { openItem, toolItems } from './tools.ts'
 
 // A repository or Notion page in a message is a link, not a copy. What the question needs is read
 // when the message is sent, given to the models for that round, and never saved with the session.
-const maxLinks = 2
+const maxLinks = 4
 const maxFiles = 6
 const key = () => crypto.randomUUID().replaceAll('-', '').slice(0, 16)
 
@@ -31,16 +31,27 @@ export function linkTarget(item: Attachment) {
 /** The latest linked repositories and pages. Only the person's own: reading uses their account, so
  * someone else in a shared session must not be able to choose what it opens. */
 export function liveLinks(view: Session, me?: string) {
-  const found = new Map<string, NonNullable<ReturnType<typeof linkTarget>>>()
+  const found = new Map<string, NonNullable<ReturnType<typeof linkTarget>> & { url: string }>()
   for (const m of current(view.messages).toReversed()) {
     if (m.author !== 'You' || m.manual || (m.byId ? m.byId !== me : view.guest)) continue
-    for (const item of m.attachments || []) {
+    for (const item of (m.attachments || []).toReversed()) {
       const target = linkTarget(item)
-      if (target && found.size < maxLinks) found.set(target.tool + target.id, target)
+      if (item.kind !== 'link' || !target || found.size >= maxLinks) continue
+      if (m.time > (view.unlinked?.[item.url] ?? 0) && !found.has(item.url))
+        found.set(item.url, { ...target, url: item.url })
     }
   }
   return [...found.values()]
 }
+
+/** What the next message will read: links already in use, and the ones just chosen. */
+export function linkedNow(s: Session, me?: string) {
+  const attachments = s.attachments?.filter(linkTarget)
+  const next = { id: '', author: 'You', text: '', time: Infinity, byId: me, attachments }
+  return liveLinks({ ...s, messages: [...s.messages, next] }, me).toReversed()
+}
+/** Linked repositories and pages are context, not files, so alone they are not a message. */
+export const files = (items?: Attachment[]) => items?.filter((item) => !linkTarget(item)) || []
 
 /** The paths most likely to matter first, cut to what the choosing model can read. */
 export function listPaths(paths: string[], question: string, room = 24000) {

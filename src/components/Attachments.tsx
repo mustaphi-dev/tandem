@@ -12,10 +12,9 @@ import {
 import {
   ArrowLeft,
   ChartNoAxesColumn,
-  ChevronRight,
   FileText,
-  FolderGit2,
   FolderOpen,
+  Github,
   Link2,
   Paperclip,
   Plus,
@@ -39,7 +38,7 @@ import { fileTypes, portable } from '../images.ts'
 import type { ComposerStore } from '../home.ts'
 import type { ToolId } from '../tools.ts'
 import { LinkImport, linkTools, readLink, type LinkTool } from './LinkImport'
-import { linkTarget } from '../live-files.ts'
+import { files, linkedNow } from '../live-files.ts'
 import { ToolFiles, useTools } from './ToolFiles'
 import { NotionLogo } from './Tools'
 import { IconButton } from './ui/button'
@@ -96,6 +95,7 @@ export function useAnchor(
       }
       style.top = flip ? box.bottom + 8 + 'px' : 'auto'
       style.bottom = flip ? 'auto' : window.innerHeight - box.top + 8 + 'px'
+      popup!.dataset.side = flip ? 'below' : 'above'
       style.maxHeight = Math.max(88, available) + 'px'
     }
     if (!popup.matches(':popover-open')) popup.showPopover()
@@ -111,7 +111,7 @@ export function useAnchor(
       screen?.removeEventListener('resize', position)
       screen?.removeEventListener('scroll', position)
     }
-  }, [ref, anchor, open, matchComposer])
+  }, [ref, anchor, open, matchComposer, preferBelow])
 }
 
 function Chart({ text }: { text: string }) {
@@ -162,16 +162,9 @@ export function FilePreview({ item, session }: { item: Attachment; session: Sess
   return <pre>{item.text}</pre>
 }
 export function FileInfo({ item, session }: { item: Attachment; session: Session }) {
-  const target = linkTarget(item)
   const icon =
     item.kind === 'chart' ? (
       <ChartNoAxesColumn />
-    ) : target ? (
-      target.tool === 'github' ? (
-        <FolderGit2 />
-      ) : (
-        <NotionLogo />
-      )
     ) : item.kind === 'link' ? (
       <Link2 />
     ) : item.kind === 'chat' ? (
@@ -183,11 +176,7 @@ export function FileInfo({ item, session }: { item: Attachment; session: Session
     item.kind === 'chart'
       ? 'Chart'
       : item.kind === 'link'
-        ? target
-          ? target.tool === 'github'
-            ? 'Repository'
-            : 'Notion page'
-          : 'Link'
+        ? 'Link'
         : item.kind === 'image'
           ? 'Photo'
           : item.kind === 'chat'
@@ -258,7 +247,7 @@ function Chip({ item, session, remove }: { item: Attachment; session: Session; r
 }
 
 export function AttachmentList({
-  items,
+  items: all,
   session,
   remove,
 }: {
@@ -266,15 +255,16 @@ export function AttachmentList({
   session: Session
   remove?: (id: string) => void
 }) {
+  const items = files(all)
   const list = useRef<HTMLDivElement>(null)
-  const count = items?.length || 0
+  const count = items.length
   const previous = useRef(count)
   useLayoutEffect(() => {
     if (remove && count > previous.current && list.current)
       list.current.scrollLeft = list.current.scrollWidth
     previous.current = count
   }, [count, remove])
-  if (!items?.length) return null
+  if (!count) return null
   return (
     <div ref={list} className="attachment-list">
       {items.map((item) =>
@@ -292,6 +282,37 @@ export function AttachmentList({
         ),
       )}
     </div>
+  )
+}
+
+/** Repositories and pages the next message can use. They stay for later messages until removed. */
+export function LinkedTools({ store }: Props) {
+  const s = store.session
+  const links = linkedNow(s, store.db.user)
+  if (!links.length) return null
+  return (
+    <ul className="linked-tools" aria-label="Connected to this chat">
+      {links.map(({ tool, name, url }) => (
+        <li key={url}>
+          {tool === 'github' ? <Github aria-hidden="true" /> : <NotionLogo />}
+          <span className="sr-only">{tool === 'github' ? 'GitHub' : 'Notion'}</span>
+          <span className="truncate" title={name}>
+            {name}
+          </span>
+          <IconButton
+            label={'Stop using ' + name}
+            onClick={() => {
+              s.attachments = s.attachments?.filter((item) => item.kind !== 'link' || item.url !== url)
+              s.unlinked = { ...s.unlinked, [url]: Date.now() }
+              store.save()
+              inputFocus()
+            }}
+          >
+            <X size={13} />
+          </IconButton>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -485,8 +506,8 @@ export function AttachmentMenu({
   const id = useId()
   const active = panel !== null
   const { tools } = useTools(active)
-  // The GitHub repository whose files are listed.
-  useAnchor(popup, trigger, active, true)
+  // On an empty chat the box is mid-screen, so the menu opens under it and leaves the greeting.
+  useAnchor(popup, trigger, active, true, !store.session.messages.length)
   const close = () => {
     setPanel(null)
     uploads.setChats(null)
@@ -544,13 +565,13 @@ export function AttachmentMenu({
     return () => window.removeEventListener('hashchange', hide)
   }, [store.directory, store.modal])
   const tool = linkTools.find((t) => t.id === panel)
-  function option(label: string, icon: ReactNode, action: () => void, hint?: string, upload = false) {
+  function option(label: string, icon: ReactNode, action: () => void, hint: string, upload = false) {
     return (
       <button role="menuitem" onClick={action} tabIndex={-1} aria-label={label}>
         {icon}
         <span>{label}</span>
-        {hint && <small>{hint}</small>}
-        {upload ? <kbd>{osKey}U</kbd> : <ChevronRight className="more" />}
+        <small className="truncate">{hint}</small>
+        {upload && <kbd>{osKey}U</kbd>}
       </button>
     )
   }
@@ -637,16 +658,20 @@ export function AttachmentMenu({
                 buttons[next].focus()
               }}
             >
-              {option('Add photos & files', <Paperclip />, pick, undefined, true)}
-              {option('Add from workspace', <FolderOpen className="workspace-icon" />, () =>
-                select('workspace'),
+              {option('Add photos & files', <Paperclip />, pick, 'Upload from this device', true)}
+              {option(
+                'Add from workspace',
+                <FolderOpen className="workspace-icon" />,
+                () => select('workspace'),
+                'Files from your sessions',
               )}
               {linkTools.map((t) => (
                 <Fragment key={t.id}>
-                  {option(t.name, t.logo, () => select(t.id), tools?.[t.id] ? undefined : t.hint)}
+                  {option(t.name, t.logo, () => select(t.id), tools?.[t.id] ? t.use : t.hint)}
                 </Fragment>
               ))}
-              {tools?.notion && option('Notion', <NotionLogo />, () => select('notion'))}
+              {tools?.notion &&
+                option('Notion', <NotionLogo />, () => select('notion'), 'Read and save pages')}
             </div>
           ) : (
             <>

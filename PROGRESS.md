@@ -1236,3 +1236,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 22:50 UTC | builder | issue #208 | done
+- Did: The + menu is a scrolling list as wide as the message box; connected repositories and Notion pages show on the message box until removed; Integrations opens on Tools.
+- Verified (command and result): test files run in two halves: 622 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with stand-in services at 1200px dark and 375px light: both links read, one removed and no longer read, kept after a reload, no overflow or page errors.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

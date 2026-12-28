@@ -18,6 +18,7 @@ read only public Drive and GitHub links.
 - **Google Drive does not stay linked.** Google's picker opens from its sign-in page and returns only the chosen files. The scope
   is `drive.file`, which Google lists as non-sensitive. No refresh token is requested, and the access is dropped once the files
   are read. Google requires consent for every pick anyway, so keeping it would gain nothing.
+- **A connected repository or page shows on the message box, not as a file.** It stays in use for later messages until the person removes it there; the session keeps when they did. At most the four newest are read per message.
 - **A repository or Notion page is attached as a link, not a copy.** For each message, Tandem reads what it needs at that moment
   and gives it to every model in the round. In a repository, Mistral Large 3 first chooses up to 6 files from the list of paths.
   Code opens only listed paths. The text is not saved with the session.

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildPrompt } from '../core/prompt.ts'
 import {
+  files,
+  linkedNow,
   linkTarget,
   listPaths,
   liveLinks,
@@ -105,4 +107,16 @@ test('a repository that will not open is said to be unread, and small talk opens
   assert.match(bare[0].text, /no text or code files/)
   const list = async () => [{ id: 'ada/planner/README.md', name: 'README.md' }]
   assert.deepEqual(await readLinks(view, options, { list, open: fail, ask: async () => 'NONE' }), [])
+})
+
+test('the box shows what the next message reads, until the person removes it', () => {
+  const view = session([you('look', { attachments: [repo] })], { attachments: [notion] })
+  const names = (s) => linkedNow(s, 'ada').map((link) => link.name)
+  assert.deepEqual(names(view), ['ada/planner', 'Trip notes'])
+  view.unlinked = { [repo.url]: 5 }
+  assert.deepEqual(names(view), ['Trip notes'])
+  assert.equal(liveLinks(view, 'ada').length, 0)
+  // Choosing it again turns it back on.
+  assert.deepEqual(names({ ...view, attachments: [notion, repo] }), ['Trip notes', 'ada/planner'])
+  assert.deepEqual(files([repo, { kind: 'file', id: '1', name: 'a.txt', text: 'x' }]).length, 1)
 })

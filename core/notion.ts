@@ -7,8 +7,15 @@ export const notionPages = (session: Session) => [
   ...new Set(
     current(session.messages)
       .filter((m) => m.author === 'You')
-      .flatMap((m) => m.attachments || [])
-      .flatMap((a) => (a.kind === 'link' && a.url.startsWith('https://www.notion.so/') ? [a.name] : [])),
+      .flatMap((m) =>
+        (m.attachments || []).flatMap((a) =>
+          a.kind === 'link' &&
+          a.url.startsWith('https://www.notion.so/') &&
+          m.time > (session.unlinked?.[a.url] ?? 0)
+            ? [a.name]
+            : [],
+        ),
+      ),
   ),
 ]
 /** Notion matters to a message once a page is attached or the person names it. */

@@ -30,7 +30,8 @@ import { accessOf } from '../session.ts'
 import { supportsImages } from '../openrouter.ts'
 import { engine, useSpeech } from '../speech.ts'
 import { commandChoices, commandRange } from '../workspace.js'
-import { AttachmentList, AttachmentMenu, useAttachments } from './Attachments'
+import { files, linkedNow } from '../live-files.ts'
+import { AttachmentList, AttachmentMenu, LinkedTools, useAttachments } from './Attachments'
 import { Avatar } from './Avatar'
 import { Recorder } from './Recorder'
 import { IconButton } from './ui/button'
@@ -305,7 +306,7 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
     input = useRef<HTMLTextAreaElement>(null)
   const uploads = useAttachments(store)
   const speech = useSpeech(s.id, (text) => store.input(text.slice(0, 25000)), store.toast)
-  const empty = !s.input.trim() && !s.attachments?.length
+  const empty = !s.input.trim() && !files(s.attachments).length
   const talk = empty && !speech.listening && !!engine
   const send = () => {
     if (uploads.busy) return
@@ -420,7 +421,11 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
       input.current?.setSelectionRange(caret, caret)
     })
   }
-  useCapsule(input, s.input + label + keys.length + speech.listening, !!quote || !!s.attachments?.length)
+  useCapsule(
+    input,
+    s.input + label + keys.length + speech.listening,
+    !!quote || !!s.attachments?.length || !!linkedNow(s, store.db.user).length,
+  )
   useLayoutEffect(() => {
     document.getElementById('suggest-' + index)?.scrollIntoView({ block: 'nearest' })
   }, [index, range, slash])
@@ -490,6 +495,7 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
           void uploads.upload(Array.from(e.dataTransfer.files))
         }}
       >
+        <LinkedTools store={store} />
         <AttachmentList items={s.attachments} session={s} remove={uploads.remove} />
         {store.editing && (
           <div className="quoting">

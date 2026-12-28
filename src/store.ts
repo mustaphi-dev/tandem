@@ -20,7 +20,7 @@ import {
   type Preferences,
 } from '../core/types.ts'
 import { current, latestRound } from '../core/turns.ts'
-import { readLinks, withFiles } from './live-files.ts'
+import { files as filesIn, readLinks, withFiles } from './live-files.ts'
 import { runRound, synthesize, type Step } from '../core/runner.ts'
 import { buildPrompt, rate } from '../core/prompt.ts'
 import { savedCover, pruneImages } from '../core/images.ts'
@@ -150,7 +150,7 @@ export class Store {
   contextOpen = false
   setup?: Setup
   // The half of Integrations on screen. Models first, until accounts can be linked in Tools.
-  hub: 'Tools' | 'Models' = 'Models'
+  hub: 'Tools' | 'Models' = 'Tools'
   message?: Turn
   confirmation?: Confirmation
   notice = ''
@@ -397,7 +397,8 @@ export class Store {
     this.pendingMention = undefined
     this.setup = setup
     this.page = page
-    if (hub || setup || page === 'accounts') this.hub = hub || 'Models'
+    // Tools come first, unless something asks for the models.
+    this.hub = hub || (setup || page === 'accounts' ? 'Models' : 'Tools')
     this.modal = null
     this.picker = null
     if (compact()) this.left = false
@@ -677,7 +678,7 @@ export class Store {
   send = () => {
     const s = this.session
     if (this.viewOnly()) return
-    if ((!s.input.trim() && !s.attachments?.length) || this.run) return
+    if ((!s.input.trim() && !filesIn(s.attachments).length) || this.run) return
     if (reconcileSession(s, this.db.library)) this.save()
     this.input(s.input)
     if (!s.team.length && this.pool.team.length) {
@@ -685,7 +686,7 @@ export class Store {
       this.writer.modelsChanged(s)
     }
     const asked = readCommand(s.input.trim(), s.mode)
-    if (asked.command && !asked.body && !s.attachments?.length)
+    if (asked.command && !asked.body && !filesIn(s.attachments).length)
       return this.toast('Add a message after /' + asked.mode + '.')
     const result = route({ ...s, setup: this.pool.setup }, asked.command ? asked.body : s.input)
     if (result.unknown.length || !result.keys.length) {
@@ -693,7 +694,8 @@ export class Store {
       this.refresh()
       return
     }
-    if (!result.prompt && !s.attachments?.length) return this.toast('Add a message after the mention.')
+    if (!result.prompt && !filesIn(s.attachments).length)
+      return this.toast('Add a message after the mention.')
     let agents = result.keys.map((name) => {
       const agent = member(s, name)
       if (!agent) throw new Error('Model unavailable.')
