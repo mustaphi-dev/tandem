@@ -1,7 +1,7 @@
-# Handoff: issue #204
+# Handoff: issue #206
 
-Branch: `agent/204-hint-spacing`
-Last updated: 2026-12-28 12:48 UTC by builder (Claude Code)
+Branch: `agent/206-tool-list`
+Last updated: 2026-12-28 13:04 UTC by builder (Claude Code)
 
 ## State
 
@@ -58,6 +58,7 @@ done
 - Maths written as LaTeX still shows as plain text.
 - The installed app was simulated, not installed.
 - Search width checked without a connected account's source menu beside it.
+- None of the listed tools can be connected; logos are copied from Simple Icons (CC0), no new package.
 
 ## Next steps, in order
 

@@ -31,7 +31,6 @@ export const linkTools = [
     name: 'Google Drive',
     logo: <DriveLogo />,
     hint: 'Shared files',
-    account: 'Link your account to use your own Docs, Sheets and files.',
     help: 'Docs, Sheets, text and images accessible by link.',
     placeholder: 'Shared file link',
     home: {
@@ -44,7 +43,6 @@ export const linkTools = [
     name: 'GitHub',
     logo: <Github aria-hidden="true" />,
     hint: 'Public files',
-    account: 'Link your account to use your own repositories.',
     help: 'One file, or a repository for its README. Public repositories only.',
     placeholder: 'File or repository link',
     home: { label: 'Open GitHub', url: 'https://github.com' },

@@ -1215,3 +1215,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 13:04 UTC | builder | issue #206 | done
+- Did: Tools lists 32 planned integrations in 8 groups, with one line saying none can be connected yet.
+- Verified (command and result): test files run in two halves: 605 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome, light, dark and 375px: every logo centred, search by name and group.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

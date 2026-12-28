@@ -126,7 +126,7 @@
 }
 .tool-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: 12px;
 }
 .tool-card {
@@ -141,17 +141,26 @@
   flex: 1;
   min-width: 0;
 }
-.tool-card h2 {
+.tool-card h3 {
   font-size: var(--text-ui);
   font-weight: 500;
 }
-.tool-card :is(p, small) {
+.tool-note {
+  margin-bottom: 20px;
+}
+.tool-group + .tool-group {
+  margin-top: 28px;
+}
+.tool-group h2 {
+  margin-bottom: 10px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--muted);
+}
+:is(.tool-card p, .tool-note) {
   color: var(--muted);
   font-size: var(--text-sm);
   line-height: 1.5;
-}
-.tool-card small {
-  flex: none;
 }
 .tool-logo {
   display: grid;
@@ -162,9 +171,16 @@
   border: 1px solid var(--stroke);
   border-radius: 10px;
 }
-#workspace .tool-logo svg {
+#workspace .tool-logo :is(svg, img) {
   width: 20px;
   height: 20px;
+}
+#workspace .tool-logo .tinted {
+  color: var(--brand);
+}
+/* Dark brand colours, such as Jira's blue, are too dim on a dark page. */
+[data-theme='dark'] #workspace .tool-logo .tinted {
+  color: color-mix(in oklab, var(--brand) 78%, white);
 }
 /* The pages inside Models. Quieter than the Tools and Models tabs above them. */
 .hub-filter {
