@@ -145,21 +145,30 @@
   font-size: var(--text-ui);
   font-weight: 500;
 }
-.tool-note {
-  margin-bottom: 20px;
+/* Beside a button, a long account name is cut instead of wrapping. */
+.tool-card:has(button) > div p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.tool-ready {
-  margin-bottom: 28px;
+.tool-card button {
+  flex: none;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+@media (pointer: coarse) {
+  .tool-card button {
+    height: 44px;
+  }
 }
 .tool-card:has(.tool-error) {
   flex-wrap: wrap;
 }
 .tool-card .tool-error {
   flex-basis: 100%;
-}
-.tool-where {
-  color: var(--muted);
-  font-size: var(--text-sm);
 }
 .tool-group + .tool-group {
   margin-top: 28px;
@@ -170,7 +179,7 @@
   font-weight: 500;
   color: var(--muted);
 }
-:is(.tool-card p, .tool-note) {
+.tool-card p {
   color: var(--muted);
   font-size: var(--text-sm);
   line-height: 1.5;

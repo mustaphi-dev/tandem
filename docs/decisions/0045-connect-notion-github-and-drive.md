@@ -28,7 +28,7 @@ read only public Drive and GitHub links.
 
 ## Consequences
 
-- The owner registers an app with each service. Without its settings a tool is shown as not available.
+- The owner registers an app with each service. Without its settings a tool is listed without a Connect button.
 - Attached content goes to the models in the session, as any file does. Someone with a model account that allows training would
   send it there too. Google's user data policy limits such use, so check it before opening Drive to the public.
 - If `TANDEM_KEY` leaks with the database, stored Notion and GitHub access can be read until it is cancelled.

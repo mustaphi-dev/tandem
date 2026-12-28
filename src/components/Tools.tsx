@@ -69,7 +69,8 @@ function Connected({ id, name, done }: { id: ToolId; name: string; done: () => v
   )
 }
 
-// Tools this site can connect come first. The rest aren't built, so they have no button.
+// A tool has a button only when this site can connect it. Drive has none: its picker opens from
+// the message box, so there is nothing to connect.
 export function Tools({ search }: { search: string }) {
   const { tools: status, reload } = useTools()
   const words = search.toLowerCase().trim()
@@ -80,47 +81,24 @@ export function Tools({ search }: { search: string }) {
     }))
     .filter(({ tools }) => tools.length)
   if (!found.length) return <p className="catalog-empty">No matching tools</p>
-  if (!status) return <p role="status">Loading…</p>
-  const ready = found.flatMap(({ tools }) => tools.filter((t) => t.id && status[t.id]))
-  const later = found
-    .map(({ title, tools }) => ({ title, tools: tools.filter((t) => !ready.includes(t)) }))
-    .filter(({ tools }) => tools.length)
-  return (
-    <>
-      {!!ready.length && (
-        <div className="tool-grid tool-ready">
-          {ready.map((tool) => {
-            const state = status[tool.id!]!
-            return (
-              <Card tool={state.name ? { ...tool, use: state.name } : tool} key={tool.name}>
-                {tool.id === 'drive' ? (
-                  // Drive has nothing to connect: its picker opens from the message box.
-                  <span className="tool-where">In the + menu</span>
-                ) : state.connected ? (
+  return found.map(({ title, tools }) => (
+    <section className="tool-group" key={title}>
+      <h2>{title}</h2>
+      <div className="tool-grid">
+        {tools.map((tool) => {
+          const state = tool.id && tool.id !== 'drive' && status?.[tool.id]
+          return (
+            <Card tool={state && state.name ? { ...tool, use: state.name } : tool} key={tool.name}>
+              {state &&
+                (state.connected ? (
                   <Connected id={tool.id!} name={state.name} done={reload} />
                 ) : (
                   <ConnectButton tool={tool.id!} done={reload} />
-                )}
-              </Card>
-            )
-          })}
-        </div>
-      )}
-      {!!later.length && (
-        <p className="tool-note">
-          {ready.length ? 'You can’t connect the rest yet.' : 'You can’t connect these yet.'}
-        </p>
-      )}
-      {later.map(({ title, tools }) => (
-        <section className="tool-group" key={title}>
-          <h2>{title}</h2>
-          <div className="tool-grid">
-            {tools.map((tool) => (
-              <Card tool={tool} key={tool.name} />
-            ))}
-          </div>
-        </section>
-      ))}
-    </>
-  )
+                ))}
+            </Card>
+          )
+        })}
+      </div>
+    </section>
+  ))
 }
