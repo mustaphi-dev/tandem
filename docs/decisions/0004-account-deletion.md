@@ -98,3 +98,10 @@ I could not verify this. I don't know whether that grant is scoped in a way that
 - `tests/account-deletion.test.mjs` seeds every `tandem` table that has an `owner` column, read from `information_schema`, except the `deleted_users` tombstone. It fails if a table is added and not deleted, and fails if `deleteAccount` deletes the tombstone.
 - In production, count `auth_failed` log lines. Any at all means the permission or the backend needs a look.
 - Revisit this ADR if a table gets foreign keys, if JWT verification moves to the auth service, or if the owner wants a grace period.
+
+## Amendment, 2026-12-28 (#195): the route and the button
+
+- `DELETE /api/account` needs the typed words `delete my account`. It marks the account deleted (ADR-0007), then calls `deleteAccount`. It is the one route a deleted account's open sign-in may still call, so a failed deletion can be tried again. It only deletes.
+- Calls to the sign-in service stop after 10 seconds and count as `auth_failed`.
+- There is no scheduled job yet (#30). So each deletion also erases day-old deletion marks and deletion records past 12 months.
+- The 3-month inactivity rule (#28 to #30) is not built, so the privacy notice does not promise it.

@@ -26,7 +26,10 @@ const owned = [
 const anonymous = JSON.stringify({ by: 'Former member', byId: 'former-member' })
 
 // Signed with the server's AWS credentials (the same default chain db-js uses). See ADR-0004.
-export const authAdmin = () => createServerAdmin({ baseUrl: process.env.AMPLIFY_BACKEND_URL + '/auth' })
+export const authAdmin = () => createServerAdmin({
+    baseUrl: process.env.AMPLIFY_BACKEND_URL + '/auth',
+    fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(10000) }),
+  })
 
 // HMAC-SHA256 of the email, in Unicode NFC, trimmed, lower-cased and without a +tag, so a
 // returning address matches without being stored (ADR-0009).
@@ -118,7 +121,7 @@ function skipped(reason: string) {
 }
 
 // Deletion records older than 12 months go, unless their email is held. The daily sweep (#29)
-// calls this.
+// and each account deletion call this.
 export async function purgeDeletionRecords(db: Database) {
   await db.atomic([
     sql`delete from tandem.deletion_records

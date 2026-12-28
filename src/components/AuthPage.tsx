@@ -259,6 +259,11 @@ export function AuthPage({ token, onSignedIn }: { token?: string | null; onSigne
               )}
             </button>
           </div>
+          <p className="auth-switch">
+            <a className="auth-link" href="/privacy.html">
+              Privacy notice
+            </a>
+          </p>
         </form>
       </div>
     </section>

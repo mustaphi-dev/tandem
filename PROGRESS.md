@@ -1145,3 +1145,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 04:47 UTC | builder | issue #195 | done
+- Did: privacy notice that matches the product, and Delete account in Settings.
+- Verified (command and result): test files run in two halves: 592 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with a simulated delete request; a real hosted account was not deleted.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

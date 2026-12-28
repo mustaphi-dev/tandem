@@ -38,7 +38,8 @@ import { BUDGET } from '../core/prompt.ts'
 import { accountHistory, countTokens, recordAccount } from './account-usage.ts'
 import { model, modelList, record, relay, searchable, usage, usageHistory } from './bedrock.ts'
 import { webSearch } from './search.ts'
-import { isDeleted } from './tombstone.ts'
+import { isDeleted, markDeleted } from './tombstone.ts'
+import { authAdmin, deleteAccount, purgeDeletionRecords } from './deletion.ts'
 import { builtin as included, tokensSpent } from '../core/types.ts'
 // Replies on the included account run on this deployment's Bedrock access within a one-time allowance.
 const builtin = included.id
@@ -50,6 +51,7 @@ export type Runtime = {
   hosted?: boolean
   // Replaced in tests, which have no sign-in service.
   ownsAccount?: typeof ownsAccount
+  admin?: Parameters<typeof deleteAccount>[2]
 }
 const identifier = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/)
 // Collaborators' turns render in the owner's workspace, so they must have the shape the transcript expects.
@@ -92,8 +94,10 @@ api.use('*', async (c, next) => {
   c.header('Cache-Control', 'no-store')
   c.header('Referrer-Policy', 'no-referrer')
   if (!c.env.owner) return sessionEnded()
-  // A deleted account's token stays valid until it expires; refuse it on every route.
-  if (await isDeleted(c.env.db, c.env.owner, Date.now())) return sessionEnded()
+  // A deleted account's token stays valid until it expires; refuse it on every route but the deletion
+  // itself, which must be able to run again after a failure and only ever deletes.
+  const deleting = c.req.method === 'DELETE' && c.req.path === '/api/account'
+  if (!deleting && await isDeleted(c.env.db, c.env.owner, Date.now())) return sessionEnded()
   if (rejectedOrigin(c.req.raw.headers, c.req.method, c.req.url))
     return c.json({ error: 'Invalid origin.' }, 403)
   await next()
@@ -439,6 +443,20 @@ api.delete('/shared/:owner/:id/member', async (c) => {
   const key = shared(c)
   if (key) await leave(c.env.db, key.owner, key.id, c.env.owner)
   return c.json({ left: true })
+})
+api.delete('/account', async (c) => {
+  const input = z
+    .object({ confirm: z.literal('delete my account') })
+    .safeParse(await c.req.json().catch(() => null))
+  if (!input.success) return c.json({ error: 'Type “delete my account” to confirm.' }, 400)
+  const { db, owner, admin = authAdmin() } = c.env
+  // First, so a tab that is still open cannot write anything back (ADR-0007).
+  await markDeleted(db, owner, Date.now())
+  if ((await deleteAccount(db, owner, admin)) !== 'deleted')
+    return c.json({ error: 'Your data is deleted, but your sign-in isn’t yet. Try again.' }, 502)
+  // Housekeeping, so its failure must not look like a failed deletion.
+  await purgeDeletionRecords(db).catch(() => console.error('Tandem deletion records not purged'))
+  return c.json({ deleted: true })
 })
 api.post('/oauth/start', async (c) => {
   const id = identifier.safeParse((await c.req.json()).id)

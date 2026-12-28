@@ -9,6 +9,7 @@ import { builtin } from '../../core/types.ts'
 import { Avatar } from './Avatar'
 import { UsageBar, useUsage } from './Usage'
 import { Button, IconButton } from './ui/button'
+import { DeleteAccount } from './DeleteAccount'
 import './settings.css'
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -260,6 +261,14 @@ export function SettingsPage({ store }: { store: Store }) {
             >
               Sign out
             </Button>
+          </Row>
+          <Row label="Privacy">
+            <a className="pref-link" href="/privacy.html" target="_blank" rel="noreferrer">
+              Privacy notice
+            </a>
+          </Row>
+          <Row label="Delete account">
+            <DeleteAccount store={store} />
           </Row>
         </section>
       </div>
