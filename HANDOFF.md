@@ -1,7 +1,7 @@
 # Handoff: issue #195
 
 Branch: `agent/195-privacy`
-Last updated: 2026-12-28 04:47 UTC by builder (Claude Code)
+Last updated: 2026-12-28 09:21 UTC by builder (Claude Code)
 
 ## State
 
@@ -49,6 +49,7 @@ done
 - Recording bar redesigned; a real iPhone microphone still needs the owner's check.
 - Included search needs the owner's go-ahead for a role with bedrock:InvokeTool (ADR-0041).
 - A lawyer should check the notice; inactive accounts are not deleted automatically (#28 to #30).
+- The privacy notice reads the theme from tandem.theme in browser storage.
 
 ## Next steps, in order
 

@@ -51,6 +51,7 @@ test('the privacy notice names every recipient and browser storage key', () => {
     'tandem.sends',
     'tandem.split.v1',
     'tandem.motion',
+    'tandem.theme',
   ])
     assert.ok(notice.includes('<code>' + key + '</code>'), key)
 })

@@ -13,7 +13,7 @@
         font-display: swap;
       }
       :root {
-        color-scheme: light dark;
+        color-scheme: light;
         --bg: #fff;
         --ink: #202028;
         --muted: #5f5f6b;
@@ -21,15 +21,14 @@
         --accent: #6846e9;
         --focus: #947cf6;
       }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #151515;
-          --ink: #f2f2f2;
-          --muted: #a3a3a3;
-          --stroke: #373737;
-          --accent: #a895f5;
-          --focus: #a895f5;
-        }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+        --bg: #151515;
+        --ink: #f2f2f2;
+        --muted: #a3a3a3;
+        --stroke: #373737;
+        --accent: #a895f5;
+        --focus: #a895f5;
       }
       body {
         margin: 0;
@@ -91,6 +90,14 @@
         margin-top: 0;
       }
     </style>
+    <script>
+      // Light like the home page, unless the person chose otherwise in Settings.
+      try {
+        const theme = localStorage.getItem('tandem.theme')
+        if (theme === 'Dark' || (theme === 'System' && matchMedia('(prefers-color-scheme: dark)').matches))
+          document.documentElement.dataset.theme = 'dark'
+      } catch {}
+    </script>
   </head>
   <body>
     <main>
@@ -337,6 +344,7 @@
         <li>
           <code>tandem.sends</code>: which of your connected accounts you’ve agreed to send messages to
         </li>
+        <li><code>tandem.theme</code>: whether you chose light, dark or your device’s setting</li>
         <li><code>tandem.motion</code>: whether you paused the home page animation</li>
       </ul>
 

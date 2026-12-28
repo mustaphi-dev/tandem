@@ -119,6 +119,10 @@ function useTheme(theme: 'Light' | 'Dark' | 'System') {
       root.dataset.theme = dark ? 'dark' : 'light'
     }
     apply()
+    // The privacy notice is a plain page outside the app, so it reads the choice from here.
+    try {
+      localStorage.setItem('tandem.theme', theme)
+    } catch {}
     if (theme !== 'System') return
     const query = matchMedia('(prefers-color-scheme: dark)')
     query.addEventListener('change', apply)
