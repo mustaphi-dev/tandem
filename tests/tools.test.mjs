@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { sql } from 'drizzle-orm'
 import { api } from '../server/api.ts'
 import { memoryDatabase } from '../server/memory.ts'
+import { missingSettings } from '../server/tools.ts'
 import { pageId, settings, toolServices } from './tool-services.mjs'
 
 const real = globalThis.fetch
@@ -59,6 +60,11 @@ const error = async (res) => (await res.json()).error
 
 test('only tools with their settings are offered, and none without a usable key', async () => {
   assert.deepEqual(Object.keys(await status()), ['notion', 'github', 'drive'])
+  assert.deepEqual(missingSettings(), [])
+  process.env.TANDEM_GITHUB_SECRET = ' '
+  assert.deepEqual(missingSettings(), ['TANDEM_GITHUB_SECRET'])
+  assert.deepEqual(Object.keys(await status()), ['notion', 'drive'])
+  process.env.TANDEM_GITHUB_SECRET = settings.TANDEM_GITHUB_SECRET
   delete process.env.TANDEM_NOTION_SECRET
   assert.deepEqual(Object.keys(await status()), ['github', 'drive'])
   assert.equal((await send('tools/notion/start', {})).status, 503)

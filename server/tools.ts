@@ -24,8 +24,16 @@ type Link = { db: Database; owner: string; secret: string; signal: AbortSignal }
 
 const names = { notion: 'Notion', github: 'GitHub', drive: 'Google Drive' }
 const setting = (name: string) => process.env['TANDEM_' + name]?.trim() || ''
+const prefixes = { notion: 'NOTION', github: 'GITHUB', drive: 'GOOGLE' }
+/** Settings that are missing or empty while another of the same tool is saved. Names only, for the log. */
+export const missingSettings = () =>
+  Object.values(prefixes).flatMap((prefix) => {
+    const all = [prefix + '_ID', prefix + '_SECRET', ...(prefix === 'GITHUB' ? ['GITHUB_APP'] : [])]
+    const missing = all.filter((name) => !setting(name))
+    return missing.length < all.length ? missing.map((name) => 'TANDEM_' + name) : []
+  })
 const client = (tool: ToolId) => {
-  const prefix = { notion: 'NOTION', github: 'GITHUB', drive: 'GOOGLE' }[tool]
+  const prefix = prefixes[tool]
   return { id: setting(prefix + '_ID'), secret: setting(prefix + '_SECRET') }
 }
 const row = (tool: ToolId) => 'tool:' + tool
