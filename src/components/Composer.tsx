@@ -30,7 +30,7 @@ import { accessOf } from '../session.ts'
 import { supportsImages } from '../openrouter.ts'
 import { engine, useSpeech } from '../speech.ts'
 import { commandChoices, commandRange } from '../workspace.js'
-import { files, linkedNow } from '../live-files.ts'
+import { files } from '../live-files.ts'
 import { AttachmentList, AttachmentMenu, LinkedTools, useAttachments } from './Attachments'
 import { Avatar } from './Avatar'
 import { Recorder } from './Recorder'
@@ -424,7 +424,7 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
   useCapsule(
     input,
     s.input + label + keys.length + speech.listening,
-    !!quote || !!s.attachments?.length || !!linkedNow(s, store.db.user).length,
+    !!quote || !!files(s.attachments).length,
   )
   useLayoutEffect(() => {
     document.getElementById('suggest-' + index)?.scrollIntoView({ block: 'nearest' })
@@ -470,6 +470,7 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
           )}
         </div>
       )}
+      <LinkedTools store={store} />
       <div
         className={'writebox' + (dragging ? ' drop-files' : '')}
         onPaste={(e) => {
@@ -495,7 +496,6 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
           void uploads.upload(Array.from(e.dataTransfer.files))
         }}
       >
-        <LinkedTools store={store} />
         <AttachmentList items={s.attachments} session={s} remove={uploads.remove} />
         {store.editing && (
           <div className="quoting">

@@ -1390,7 +1390,7 @@ button.note {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.writebox > :is(.attachment-list, .quoting, .linked-tools) {
+.writebox > :is(.attachment-list, .quoting) {
   grid-column: 1 / -1;
   margin: 6px 6px 0;
 }
