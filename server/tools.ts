@@ -116,7 +116,10 @@ async function exchange(tool: ToolId, grant: Record<string, string>): Promise<To
   const data = await response.json().catch(() => null)
   // GitHub answers 200 with an error inside.
   if (!response.ok || typeof data?.access_token !== 'string')
-    throw new SignInError('Exchange failed ' + response.status)
+    // Only a short code like incorrect_client_credentials, never the service's own words.
+    throw new SignInError(
+      `${names[tool]} exchange failed ${response.status} ${/^[a-z_]{1,60}$/.exec(data?.error)?.[0] || 'no reason'}`,
+    )
   return {
     access: data.access_token,
     ...(data.refresh_token && { refresh: String(data.refresh_token) }),
