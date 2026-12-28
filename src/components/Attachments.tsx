@@ -692,7 +692,8 @@ export function AttachmentMenu({
                     add={uploads.add}
                     done={done}
                   />
-                  {tool && !repo && (
+                  {/* Only where this site can't connect the tool. A pasted link works in the message box too. */}
+                  {tool && tools && !tools[tool.id] && (
                     <LinkImport key={tool.id} tool={tool} add={uploads.add} done={done} />
                   )}
                 </>

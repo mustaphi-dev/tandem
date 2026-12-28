@@ -345,19 +345,23 @@ export async function toolItems(link: Link, tool: ToolId, query: string, inside 
   if (inside) {
     const { base } = repoPath(inside)
     const response = await call(link, tool, base + '/git/trees/HEAD?recursive=1')
-    const message = 'This repository is too large to list. Paste a link to the file instead.'
+    const message =
+      'This repository is too large to list. If it’s public, paste the file’s link in your message.'
     const { tree = [] } = JSON.parse(
       new TextDecoder().decode(await readCapped(response, 8 * 1024 * 1024, message)),
     ) as { tree?: { path: string; type: string }[] }
-    return tree
-      .filter(({ path, type }) => type === 'blob' && (isText(path) || imageType(path)))
-      .filter(({ path }) => path.toLowerCase().includes(words))
-      .slice(0, 100)
-      .map(({ path }) => ({
-        id: inside + '/' + path,
-        name: path.split('/').at(-1)!,
-        hint: path.split('/').slice(0, -1).join('/'),
-      }))
+    return (
+      tree
+        .filter(({ path, type }) => type === 'blob' && (isText(path) || imageType(path)))
+        .filter(({ path }) => path.toLowerCase().includes(words))
+        // ponytail: the page filters this list itself. Search here instead if larger repositories matter.
+        .slice(0, 10000)
+        .map(({ path }) => ({
+          id: inside + '/' + path,
+          name: path.split('/').at(-1)!,
+          hint: path.split('/').slice(0, -1).join('/'),
+        }))
+    )
   }
   const { installations = [] } = (await (
     await call(link, tool, 'https://api.github.com/user/installations?per_page=100')

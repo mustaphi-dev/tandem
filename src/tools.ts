@@ -22,11 +22,21 @@ export const connectTool = (tool: ToolId, signal: AbortSignal) =>
     name: toolNames[tool],
     signal,
   })
-export const disconnectTool = (tool: ToolId) => request('tools/' + tool, undefined, undefined, 'DELETE')
+export const disconnectTool = (tool: ToolId) => {
+  lists.clear()
+  return request('tools/' + tool, undefined, undefined, 'DELETE')
+}
 
+// Kept until the page reloads, so a list opened again shows at once while a fresh one loads.
+const lists = new Map<string, Item[]>()
+const listKey = (tool: ToolId, query: string, inside = '') => [tool, inside, query].join('\n')
+export const knownItems = (tool: ToolId, query: string, inside?: string) =>
+  lists.get(listKey(tool, query, inside))
 export async function toolItems(tool: ToolId, query: string, inside?: string, signal?: AbortSignal) {
   const response = await request('tools/' + tool + '/items', { query, inside }, signal)
-  return (await response.json()).items as Item[]
+  const { items } = (await response.json()) as { items: Item[] }
+  if (!signal?.aborted) lists.set(listKey(tool, query, inside), items)
+  return items
 }
 export const openItem = async (tool: ToolId, id: string, signal?: AbortSignal) =>
   readResponse(await request('tools/' + tool + '/open', { id }, signal))

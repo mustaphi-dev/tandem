@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronRight, LoaderCircle } from 'lucide-react'
+import { FileText, FolderGit2, LoaderCircle, Search, Settings2 } from 'lucide-react'
 import type { Attachment } from '../../core/types.ts'
 import {
   connectTool,
+  knownItems,
   openItem,
   pickFromDrive,
   readTools,
@@ -103,57 +104,71 @@ export function ToolSearch({
   empty: ReactNode
 }) {
   const [query, setQuery] = useState('')
-  const [items, setItems] = useState<Item[]>()
   const [error, setError] = useState('')
+  // GitHub's whole list arrives once and is filtered here. Notion searches its own pages.
+  const local = tool === 'github'
+  const sent = local ? '' : query.trim()
+  const [items, setItems] = useState(() => knownItems(tool, sent, inside))
   useEffect(() => {
-    const controller = new AbortController()
-    const wait = setTimeout(
-      () => {
-        toolItems(tool, query.trim(), inside, controller.signal).then(
-          (next) => {
-            setItems(next)
-            setError('')
-          },
-          (e) => controller.signal.aborted || setError(e.message),
-        )
-      },
-      query ? 300 : 0,
-    )
+    let controller = new AbortController()
+    const read = () => {
+      controller.abort()
+      const { signal } = (controller = new AbortController())
+      toolItems(tool, sent, inside, signal).then(
+        (next) => {
+          if (signal.aborted) return
+          setItems(next)
+          setError('')
+        },
+        (e) => signal.aborted || setError(e.message),
+      )
+    }
+    const wait = setTimeout(read, sent ? 300 : 0)
+    // Coming back from choosing repositories on GitHub shows the new ones.
+    window.addEventListener('focus', read)
     return () => {
       clearTimeout(wait)
+      window.removeEventListener('focus', read)
       controller.abort()
     }
-  }, [tool, inside, query])
+  }, [tool, inside, sent])
+  const words = query.trim().toLowerCase()
+  const shown = local
+    ? items?.filter(({ name, hint }) => ((hint ? hint + '/' : '') + name).toLowerCase().includes(words))
+    : items
+  if (!error && items && !items.length && (local || !sent))
+    return <div className="tool-files">{empty}</div>
+  const Icon = local && !inside ? FolderGit2 : FileText
   return (
-    <div className="previous-files">
-      <input
-        type="search"
-        placeholder={label}
-        aria-label={label}
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
+    <div className="tool-files">
+      <label>
+        <Search size={16} aria-hidden="true" />
+        <input
+          type="search"
+          placeholder={label}
+          aria-label={label}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </label>
       {error ? (
         <p role="alert">{error}</p>
-      ) : !items ? (
+      ) : !shown ? (
         <p role="status">Loading…</p>
       ) : (
-        !items.length && (query ? <p>No matches</p> : empty)
+        !shown.length && <p>No matches</p>
       )}
-      {!error &&
-        items?.map((item) => (
-          <button key={item.id} disabled={!!busy} onClick={() => choose(item)}>
-            <span className="file-info">
+      {!error && !!shown?.length && (
+        <div className="tool-rows">
+          {shown.slice(0, 100).map((item) => (
+            <button key={item.id} title={item.id} disabled={!!busy} onClick={() => choose(item)}>
+              {busy === item.id ? <LoaderCircle size={16} className="file-busy" /> : <Icon size={16} />}
               <span className="truncate">{item.name}</span>
               {item.hint && <small className="truncate">{item.hint}</small>}
-            </span>
-            {busy === item.id ? (
-              <LoaderCircle size={16} className="file-busy" />
-            ) : (
-              tool === 'github' && !inside && <ChevronRight className="more" size={16} />
-            )}
-          </button>
-        ))}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -206,9 +221,10 @@ export function ToolFiles({
         <ConnectButton tool={tool} done={reload} />
       </div>
     )
-  const manage = state.manage && (
+  const manage = !repo && state.manage && (
     <a className="tool-manage" href={state.manage} target="_blank" rel="noreferrer">
-      Choose repositories ↗
+      <Settings2 size={16} />
+      Choose repositories
     </a>
   )
   return (
@@ -225,7 +241,7 @@ export function ToolFiles({
               ? 'No pages shared with Tandem.'
               : repo
                 ? 'No files Tandem can read.'
-                : 'Tandem can’t see any repositories yet.'}
+                : 'Tandem can’t read any repositories yet.'}
           </p>
         }
         choose={(item) => {
@@ -239,7 +255,7 @@ export function ToolFiles({
         }}
       />
       {problem}
-      {!repo && manage}
+      {manage}
     </>
   )
 }

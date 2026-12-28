@@ -296,17 +296,105 @@
 .tool-connect {
   padding: 0 14px 14px;
 }
-.tool-manage {
-  display: inline-block;
-  padding: 0 14px 14px;
-  font-size: var(--text-sm);
+.attachment-flyout:is(.panel-github, .panel-notion, .panel-drive):not(:has(.link-import)) {
+  max-width: 360px;
 }
-.notion-save .previous-files {
-  max-height: 320px;
-  padding: 0;
-  overflow: auto;
+/* Only the rows scroll, so the search and the last link stay in view. */
+.attachment-flyout:popover-open:has(.tool-files) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
-.previous-files button > :is(.more, .file-busy) {
+.tool-files {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.attachment-flyout > .tool-manage,
+.tool-files label {
   flex: none;
+}
+div.tool-files > label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--stroke);
+  color: var(--muted);
+}
+.tool-files svg {
+  flex: none;
+  color: var(--muted);
+}
+div.tool-files > label > input,
+div.tool-files > label > input:focus {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  outline: none;
+}
+.tool-files p {
+  padding: 14px 16px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.tool-rows {
+  max-height: 264px;
+  padding: 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+:is(.tool-rows button, .tool-manage) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  font-size: var(--text-ui);
+  font-weight: 450;
+  text-align: left;
+  text-decoration: none;
+}
+:is(.tool-rows button, .tool-manage):is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.tool-rows small {
+  flex: 1 1000 auto;
   margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  text-align: right;
+}
+.attachment-flyout > .tool-manage {
+  width: auto;
+  margin: 6px;
+}
+.tool-manage svg {
+  color: var(--muted);
+}
+.tool-files:has(label) ~ .tool-manage {
+  position: relative;
+  margin-top: 12px;
+}
+.tool-files:has(label) ~ .tool-manage::before {
+  content: '';
+  position: absolute;
+  inset: -6px -6px auto;
+  border-top: 1px solid var(--stroke);
+}
+@media (pointer: coarse) {
+  :is(.tool-rows button, .tool-manage) {
+    min-height: 44px;
+  }
 }
