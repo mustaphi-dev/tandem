@@ -1,7 +1,7 @@
-# Handoff: issue #193
+# Handoff: issue #195
 
-Branch: `agent/193-web-search`
-Last updated: 2026-12-28 03:59 UTC by builder (Claude Code)
+Branch: `agent/195-privacy`
+Last updated: 2026-12-28 10:12 UTC by builder (Claude Code)
 
 ## State
 
@@ -48,6 +48,9 @@ done
 - Speech to text uses the browser's recognition (ADR-0040). Real speech still needs a person to try it.
 - Recording bar redesigned; a real iPhone microphone still needs the owner's check.
 - Included search needs the owner's go-ahead for a role with bedrock:InvokeTool (ADR-0041).
+- A lawyer should check the notice; inactive accounts are not deleted automatically (#28 to #30).
+- The privacy notice reads the theme from tandem.theme in browser storage.
+- The notice's back link closes its tab or goes back when it was opened from Tandem.
 
 ## Next steps, in order
 

@@ -1145,3 +1145,24 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 04:47 UTC | builder | issue #195 | done
+- Did: privacy notice that matches the product, and Delete account in Settings.
+- Verified (command and result): test files run in two halves: 592 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with a simulated delete request; a real hosted account was not deleted.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-28 09:21 UTC | builder | issue #195 | done
+- Did: The privacy notice now follows the theme chosen in Settings, and is light by default like the home page.
+- Verified (command and result): test files run in two halves: 592 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome: every theme choice with a light and a dark system, and from Settings through the app.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-28 10:12 UTC | builder | issue #195 | done
+- Did: Back to Tandem on the privacy notice returns to the open Tandem instead of starting it again.
+- Verified (command and result): test files run in two halves: 592 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome: from Settings the tab closes, from the landing page it goes back, opened directly it opens Tandem.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

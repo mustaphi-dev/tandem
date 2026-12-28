@@ -7,6 +7,7 @@ const keep = 24 * 60 * 60 * 1000
 export async function markDeleted(db: Database, owner: string, now: number) {
   if (!owner) throw new Error('owner required')
   await db.atomic([
+    sql`delete from tandem.deleted_users where deleted < ${now - keep}`,
     sql`insert into tandem.deleted_users (owner, deleted) values (${owner}, ${now})
         on conflict (owner) do update set deleted = greatest(tandem.deleted_users.deleted, excluded.deleted)`,
   ])

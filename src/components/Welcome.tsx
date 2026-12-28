@@ -103,6 +103,9 @@ export function Welcome({ home, enter }: Props) {
           {paused ? <Play size={15} fill="currentColor" /> : <Pause size={15} fill="currentColor" />}
         </button>
       )}
+      <a className="welcome-privacy" href="/privacy.html">
+        Privacy notice
+      </a>
     </div>
   )
 }
