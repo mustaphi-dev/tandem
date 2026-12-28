@@ -33,19 +33,24 @@ export function SessionList({ store }: { store: Store }) {
   const rows = (sessions: Session[]) =>
     sessions.map((s) => <SessionMenu key={s.id} store={store} session={s} sidebar />)
 
-  function section(name: string, children: ReactNode, actions?: ReactNode) {
-    const open = !view.closed.includes(name)
+  const toggle = (name: string) =>
+    change({
+      closed: view.closed.includes(name)
+        ? view.closed.filter((n) => n !== name)
+        : [...view.closed, name],
+    })
+  function section(
+    name: string,
+    children: ReactNode,
+    actions?: ReactNode,
+    open = !view.closed.includes(name),
+    press = () => toggle(name),
+  ) {
     return (
       <section aria-label={name}>
         <div className="side-head">
           <h2>
-            <button
-              type="button"
-              aria-expanded={open}
-              onClick={() =>
-                change({ closed: open ? [...view.closed, name] : view.closed.filter((n) => n !== name) })
-              }
-            >
+            <button type="button" aria-expanded={open} onClick={press}>
               {name}
               <ChevronRight />
             </button>
@@ -59,6 +64,14 @@ export function SessionList({ store }: { store: Store }) {
   return (
     <div id="history">
       {pinned.length > 0 && section('Pinned', rows(pinned))}
+      {store.lock.count > 0 &&
+        section(
+          'Locked',
+          rows(store.lockedSessions),
+          undefined,
+          store.lockOpen,
+          () => void (store.lockOpen ? store.closeLocked() : store.show('lock')),
+        )}
       {section(
         'Recents',
         rows(recent),

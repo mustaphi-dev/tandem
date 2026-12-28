@@ -1103,3 +1103,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 02:14 UTC | builder | issue #184 | done
+- Did: a session can be locked behind a 4-digit PIN; the server holds it back until the PIN is right.
+- Verified (command and result): test files run in two halves: 564 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with sample data: create a PIN, wrong PIN, open, write, lock again after a minute away, during a reply, and on reload.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

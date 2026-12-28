@@ -39,6 +39,7 @@ const titles = {
   confirm: 'Send to OpenRouter?',
   help: 'Help & shortcuts',
   importInfo: 'Import details',
+  lock: 'Locked sessions',
 }
 export function Dialogs({ store }: { store: Store }) {
   const { modal, session: s, message: m, confirmation: c } = store,

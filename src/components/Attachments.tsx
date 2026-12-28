@@ -375,7 +375,7 @@ function PreviousFiles({ store, choose }: Props & { choose: (s: Session, item: A
   const [query, setQuery] = useState('')
   // The file about to be deleted, until that is confirmed.
   const [asking, setAsking] = useState('')
-  const rows = savedFiles([...store.db.sessions, ...store.db.files])
+  const rows = savedFiles([...(store.openSessions ?? store.db.sessions), ...store.db.files])
     .map((copies) => ({ s: copies[0].session, item: copies[0].item, copies }))
     .filter(({ s, item }) => (item.name + ' ' + s.title).toLowerCase().includes(query.toLowerCase()))
   return (

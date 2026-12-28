@@ -102,6 +102,7 @@ async function load(t, path) {
 const version = (number, tag, extra = {}) => ({ number, tag, text: 'Draft ' + number, time: 1, at: 0, ...extra })
 function draftStore(session, active) {
   return {
+    unlocked: new Set(),
     session: { ...freshSession(), ...session },
     db: { user: 'owner', library: [] },
     active,

@@ -1,7 +1,7 @@
-# Handoff: issue #183
+# Handoff: issue #184
 
-Branch: `agent/183-publish-synthesis`
-Last updated: 2026-12-28 02:06 UTC by builder (Claude Code)
+Branch: `agent/184-lock-session`
+Last updated: 2026-12-28 02:14 UTC by builder (Claude Code)
 
 ## State
 
@@ -42,6 +42,7 @@ done
 - #179: who is asked is read by a small model, limited by code (ADR-0035).
 - Recents is one list; its sort button shows on hover (ADR-0036).
 - A synthesis has its own public link, Word and PDF downloads (ADR-0037).
+- Sessions can be locked with a PIN (ADR-0038). Stacked on #183.
 
 ## Next steps, in order
 

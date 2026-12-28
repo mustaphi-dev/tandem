@@ -45,8 +45,8 @@ export function Files({ store }: { store: Store }) {
     await store.addFiles(files)
     setAdding(false)
   }
-  const all = savedFiles([...store.db.sessions, ...store.db.files])
-  const written = savedSyntheses(store.db.sessions)
+  const all = savedFiles([...store.openSessions, ...store.db.files])
+  const written = savedSyntheses(store.openSessions)
   const word = search.toLowerCase().trim()
   const found = all.filter(
     (copies) =>

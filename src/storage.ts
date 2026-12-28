@@ -11,7 +11,8 @@ import {
 import { preferences, openingSession, isUntouched, applyDefaults } from './session.ts'
 import { prepareWorkspace, seedLibrary } from './library.js'
 
-type RecordData = {
+export type LockState = { pin: boolean; count: number }
+export type RecordData = {
   id: string
   revision: string
   metadata: Partial<Session & Settings>
@@ -148,6 +149,20 @@ async function workspaceSnapshot() {
   }
 }
 
+const sessionsFrom = (records: RecordData[]) =>
+  records.map(
+    ({ metadata, id, messages, versions }) => ({ ...metadata, id, messages, versions }) as Session,
+  )
+
+/** Reads the locked sessions with the right PIN. The key goes with every later request about them. */
+export async function openLocked(pin: string, library: Workspace['library']) {
+  const { key, records }: { key: string; records: RecordData[] } = await (
+    await request('lock/open', { pin })
+  ).json()
+  const sessions = sessionsFrom(records)
+  prepareWorkspace({ sessions, library, accounts: [] })
+  return { key, records, sessions }
+}
 export async function openWorkspace() {
   const {
     display,
@@ -155,17 +170,17 @@ export async function openWorkspace() {
     records,
     memberships = [],
     hosted = false,
+    locked = { pin: false, count: 0 },
   }: {
     display: string
     user: string
     records: RecordData[]
     memberships?: Membership[]
     hosted?: boolean
+    locked?: LockState
   } = await (await workspaceSnapshot()).json()
   const settings = records.find((row) => row.id === 'settings')?.metadata
-  const owned = records
-    .filter((row) => row.id !== 'settings')
-    .map(({ metadata, id, messages, versions }) => ({ ...metadata, id, messages, versions }) as Session)
+  const owned = sessionsFrom(records.filter((row) => row.id !== 'settings'))
   const sessions = owned.filter((s) => !s.library)
   const files = owned.filter((s) => s.library)
   const prefs = preferences(settings)
@@ -210,25 +225,24 @@ export async function openWorkspace() {
   prepareWorkspace(db)
   db.active = openingSession(sessions, sessionStorage.getItem('tandem.active'), prefs.defaults).id
   for (const s of sessions) if (isUntouched(s)) applyDefaults(s, prefs.defaults)
-  return { db, records, hosted }
+  return { db, records, hosted, locked }
 }
 
 const blankDraft = { working: false, proposal: false }
 export function createWriter(records: RecordData[], report: (msg: string) => void) {
-  const cursors = new Map<string, Cursor>(
-    records.map((r) => [
-      r.id,
-      {
-        revision: r.revision,
-        messages: r.messages.length,
-        versions: r.versions.length,
-        draft: {
-          working: typeof r.metadata.workingDraft === 'string',
-          proposal: !!r.metadata.proposal,
-        },
+  const cursorOf = (r: RecordData): [string, Cursor] => [
+    r.id,
+    {
+      revision: r.revision,
+      messages: r.messages.length,
+      versions: r.versions.length,
+      draft: {
+        working: typeof r.metadata.workingDraft === 'string',
+        proposal: !!r.metadata.proposal,
       },
-    ]),
-  )
+    },
+  ]
+  const cursors = new Map<string, Cursor>(records.map(cursorOf))
   const queue = new Map<string, Session | Settings | null>()
   // Set when someone chooses the session's models. Dropping an unavailable model
   // on load must not publish that smaller list back to the shared session.
@@ -375,6 +389,10 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
     revised: (id: string, revision: string) => {
       const cursor = cursors.get(id)
       if (cursor) cursor.revision = revision
+    },
+    // Sessions read after the page opened, such as locked ones.
+    opened: (records: RecordData[]) => {
+      for (const record of records) cursors.set(...cursorOf(record))
     },
     pending: () => !!active || !!queue.size,
     modelsChanged: (s: Session) => modelEdits.add(s),

@@ -20,6 +20,7 @@ const owned = [
   'members',
   'public_pages',
   'public_documents',
+  'locks',
 ]
 // Not a user id: the client shows a turn whose byId is not the reader's under its `by` name.
 const anonymous = JSON.stringify({ by: 'Former member', byId: 'former-member' })

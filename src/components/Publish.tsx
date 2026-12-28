@@ -167,7 +167,7 @@ export function SynthesisExport({
           </Menu.Content>
         </Menu.Portal>
       </Menu.Root>
-      {accessOf(s) === 'owner' && <PublishButton key={s.id} store={store} />}
+      {accessOf(s) === 'owner' && !store.unlocked.has(s.id) && <PublishButton key={s.id} store={store} />}
     </>
   )
 }
