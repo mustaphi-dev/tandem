@@ -25,7 +25,15 @@ export type Runner = {
 // A model's last line when it is asked for the synthesis. It is a signal to Tandem, not part of the reply.
 const offer = /(?:^|\s)[*_]*Synthesis[*_]*\s*:[*_\s]*write[*_.]*\s*(?=\n|$)/i
 const offering = /(?:^|\s)[*_]*Synthesis[*_]*\s*:[*_\s]*(?:w(?:r(?:it?)?)?)?$/i
-const visible = (text: string) => text.replace(offer, '').replace(offering, '')
+// What some models write around a tool call: their thinking, a cut-off call, or a link in 【】.
+const site = (url: string) => url.split('/')[2].replace(/^www\./, '')
+export const tidy = (text: string) =>
+  text
+    .replace(/^\s*<think(?:ing)?>[\s\S]*?(?:<\/think(?:ing)?>|(?![\s\S]))/gim, '')
+    .replace(/<[｜|]DSML[｜|][^\n]*/g, '')
+    .replace(/【(https?:\/\/[^\s】]+)[^】]*】/g, (_, url: string) => ` ([${site(url)}](${url}))`)
+    .replace(/【[^】\n]*(?:】|(?![\s\S]))/g, '')
+const visible = (text: string) => tidy(text).replace(offer, '').replace(offering, '')
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : 'The model did not reply.'
 export function recipients(session: Session, text: string) {
@@ -117,6 +125,7 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
         onStep?.({ agent, index, text: visible(text), sources })
       }
       if (signal.aborted) return
+      text = tidy(text)
       if (offer.test(text)) {
         turn.synthesis = true
         text = text.replace(offer, '').trim() || 'I’ll write the synthesis now.'

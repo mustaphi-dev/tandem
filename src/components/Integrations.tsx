@@ -530,7 +530,8 @@ export function Integrations({ store }: { store: Store }) {
                 </p>
                 <p className="account-hint">
                   Titles, comparisons and summaries of these chats use your included tokens while you
-                  have some left, so those parts also go to Tandem’s included models.
+                  have some left, so those parts also go to Tandem’s included models. A web search costs
+                  about $0.007, and OpenRouter sends its search text to Exa.
                 </p>
               </>
             )}

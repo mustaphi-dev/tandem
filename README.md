@@ -58,6 +58,8 @@ Open **Settings** from the sidebar to edit your name, chat text size and timesta
 
 **Files** in the sidebar lists every file, photo and link in your workspace. **Add files** there keeps a file without starting a chat. It lists files from your sessions, once each, and the latest saved synthesis of each session. A synthesis with AI-written text is marked AI, and opening it goes to its session. Deleting one removes it from every message, draft and saved version, and cannot be undone. In a session someone shared with you, you can delete only what you sent.
 
+Models search the web when a question needs it, at most twice a reply, and list the pages they used. Included models search through Amazon Nova and each search counts 10,000 included tokens; set `TANDEM_WEB_SEARCH=on` to turn this on. Connected models use OpenRouter's search, billed to that account.
+
 Tandem limits each prompt to 60,000 UTF-16 code units. When a chat passes about 30,000 characters, the older messages are folded into a short running summary after each round, and models get that summary with the recent messages. All messages stay in the session. Prompts and photos for included models go to Amazon Bedrock in the deployment's AWS account. Bedrock does not store them or use them for training. When an included model decides to search the web, the search text it writes goes to AWS AgentCore Web Search in the same account. Sessions are saved to the server.
 
 ## Implementation and hosting

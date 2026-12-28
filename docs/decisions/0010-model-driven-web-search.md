@@ -1,5 +1,6 @@
 # ADR-0010: Included models search the web themselves, on AWS AgentCore Web Search
 
+- Superseded in part by ADR-0041 (search provider, price per search, OpenRouter models)
 - Status: proposed
 - Date: 2026-12-19
 - Deciders: owner (chose option A on #45; to accept), builder agent (proposed)

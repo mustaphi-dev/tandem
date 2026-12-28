@@ -122,6 +122,8 @@ export async function connect(id: string, signal: AbortSignal) {
 export async function* readStream(
   body: ReadableStream<Uint8Array<ArrayBuffer>>,
   onEvent?: (event: SearchEvent) => void,
+  // Only Tandem's own relay may send tandem events.
+  own = true,
 ) {
   const reader = body.pipeThrough(new TextDecoderStream()).getReader()
   let buffer = ''
@@ -137,11 +139,24 @@ export async function* readStream(
         if (data === '[DONE]') return
         if (!data) continue
         const event = JSON.parse(data)
+        if (!own) delete event.tandem
         const search = event.tandem?.search
         if (typeof search === 'string') onEvent?.({ search })
         if (Array.isArray(event.tandem?.sources))
           onEvent?.({ sources: safeSources(event.tandem.sources) })
         const choice = event.choices?.[0]
+        // OpenRouter lists the pages it used as annotations.
+        const pages = (choice?.delta?.annotations || choice?.message?.annotations || []) as {
+          url_citation?: { url?: string; title?: string; content?: string }
+        }[]
+        const sources = safeSources(
+          pages.map(({ url_citation: page }) => ({
+            title: page?.title || page?.url,
+            url: page?.url,
+            snippet: page?.content,
+          })),
+        )
+        if (sources.length) onEvent?.({ sources })
         if (event.error || choice?.error || choice?.finish_reason === 'error')
           throw Error('Model stream interrupted.')
         if (typeof choice?.delta?.content === 'string') yield choice.delta.content
@@ -190,10 +205,9 @@ export const complete: Stream = async function* ({ agent, kind, prompt, signal, 
   const data = images?.length ? await Promise.all(images.map((src) => portable(src))) : undefined
   const response = await request(
     kind,
-    { accountId: agent.accountId, model: agent.modelId, prompt, images: data },
+    { accountId: agent.accountId, model: agent.modelId, prompt, images: data, search: kind === 'reply' },
     signal,
   )
   if (!response.body) throw Error('No stream received.')
-  // Only Tandem's own relay sends search events. Other accounts' streams pass through untouched (#80).
-  yield* readStream(response.body, agent.accountId === builtin.id ? onEvent : undefined)
+  yield* readStream(response.body, onEvent, agent.accountId === builtin.id)
 }
