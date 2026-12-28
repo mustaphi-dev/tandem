@@ -1194,3 +1194,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 12:35 UTC | builder | issue #202 | done
+- Did: Code in replies: colours, language name, copy button, sideways scroll; readable when printed from dark mode (ADR-0044).
+- Verified (command and result): test files run in two halves: 603 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome, light, dark and 375px: colours, copying, streaming, synthesis and print styles.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

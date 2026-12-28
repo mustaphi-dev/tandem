@@ -43,6 +43,10 @@
   --removed-bg: #fdf1f1;
   --removed-line: #dc9a9a;
   --chart-line: #e7e7ea;
+  --code-keyword: #86309c;
+  --code-string: #1d6b3c;
+  --code-number: #96480a;
+  --code-title: #2355b5;
   --focus: #7d5ff0;
   --shadow-raised: 0 1px 2px rgb(20 20 30 / 0.05), 0 4px 16px rgb(20 20 30 / 0.05);
   --shadow-menu: 0 0 0 1px rgb(20 20 30 / 0.06), 0 8px 28px rgb(20 20 30 / 0.12);
@@ -1173,8 +1177,7 @@ button.note {
   border-radius: 5px;
   padding: 0.15em 0.35em;
 }
-.prose pre,
-.stream-code {
+.prose pre {
   margin: 0.9em 0;
   padding: 14px 16px;
   border-radius: var(--radius-lg);
@@ -1188,6 +1191,91 @@ button.note {
 .prose pre code {
   background: transparent;
   padding: 0;
+}
+.code-block {
+  position: relative;
+  margin: 0.9em 0;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  overflow: hidden;
+}
+.prose .code-block pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.prose .code-block:not(.plain) pre {
+  padding-top: 4px;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.code-block pre:focus-visible {
+  outline-offset: -2px;
+}
+.code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px 0 16px;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.code-head svg {
+  width: 15px;
+  height: 15px;
+}
+/* Output and other text without a language: no bar, only a copy button. */
+.code-block.plain .code-head {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 0;
+}
+.code-block.plain pre {
+  padding-right: 48px;
+}
+@media (hover: hover) {
+  .code-block.plain:not(:hover, :focus-within) .iconbtn {
+    opacity: 0;
+  }
+}
+.hljs-comment,
+.hljs-quote,
+.hljs-meta {
+  color: var(--muted);
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-type,
+.hljs-built_in,
+.hljs-tag .hljs-name {
+  color: var(--code-keyword);
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-link {
+  color: var(--code-string);
+}
+.hljs-number,
+.hljs-symbol,
+.hljs-attr,
+.hljs-attribute {
+  color: var(--code-number);
+}
+.hljs-title,
+.hljs-section,
+.hljs-selector-class,
+.hljs-selector-id {
+  color: var(--code-title);
+}
+.hljs-addition {
+  background: var(--added-bg);
+}
+.hljs-deletion {
+  background: var(--removed-bg);
 }
 .prose blockquote {
   border-left: 2px solid var(--stroke-strong);

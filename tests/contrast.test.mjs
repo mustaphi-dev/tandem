@@ -80,6 +80,8 @@ const pairs = [
   ['on-primary', 'primary-hover'],
   ['on-accent', 'accent'],
   ['on-accent', 'accent-hover'],
+  // Code in replies.
+  ...['keyword', 'string', 'number', 'title'].map((c) => ['code-' + c, 'bg']),
   // Accepted and rejected changes.
   ['ink', 'added-bg'],
   ['ink', 'removed-bg'],

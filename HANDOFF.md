@@ -1,7 +1,7 @@
-# Handoff: issue #200
+# Handoff: issue #202
 
-Branch: `agent/200-more-models`
-Last updated: 2026-12-28 11:49 UTC by builder (Claude Code)
+Branch: `agent/202-code-blocks`
+Last updated: 2026-12-28 12:35 UTC by builder (Claude Code)
 
 ## State
 
@@ -55,6 +55,7 @@ done
 - Stacked on agent/153-packages.
 - Owner must submit Anthropic's use case form in the Bedrock console before Claude Haiku can be switched on.
 - Claude Haiku is limited to 10 requests a minute on this account.
+- Maths written as LaTeX still shows as plain text.
 
 ## Next steps, in order
 
