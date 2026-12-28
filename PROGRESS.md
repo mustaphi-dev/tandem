@@ -1180,3 +1180,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 11:16 UTC | builder | issue #200 | done
+- Did: Five more included models: GLM 5, Qwen3 Coder Next, Amazon Ergo, Nemotron 3 Super, Gemma 3 27B. Claude Haiku 4.5 is listed but off.
+- Verified (command and result): test files run in two halves: 593 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Real models through Tandem's reply code, 4 requests, 3 tries each; Chrome in light and dark.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

@@ -7,7 +7,7 @@ import type { Database } from './database.ts'
 import { imageMime } from '../core/images.ts'
 import { safeSources } from '../core/search.ts'
 import type { Found } from './search.ts'
-// search: false for models that reject tools on ConverseStream (ADR 0010).
+// search: false for models that reject tools on ConverseStream (ADR 0010) or never use them.
 type Entry = { id: string; bedrock: string; name: string; vision?: boolean; search?: false }
 // IDs follow OpenRouter's provider/model form so the client groups them by family.
 export const catalogue: Entry[] = [
@@ -31,7 +31,30 @@ export const catalogue: Entry[] = [
   { id: 'qwen/qwen3-vl-235b', bedrock: 'qwen.qwen3-vl-235b-a22b', name: 'Qwen3 VL 235B', vision: true },
   { id: 'moonshotai/kimi-k3.1', bedrock: 'us.moonshotai.kimi-k3.1', name: 'Kimi K3.1' },
   { id: 'minimax/minimax-m2.5', bedrock: 'minimax.minimax-m2.5', name: 'MiniMax M2.5' },
-  // Bedrock grants these per account. Add them to TANDEM_MODELS once they are enabled.
+  { id: 'z-ai/glm-5', bedrock: 'zai.glm-5', name: 'GLM 5' },
+  { id: 'qwen/qwen3-coder-next', bedrock: 'qwen.qwen3-coder-next', name: 'Qwen3 Coder Next' },
+  { id: 'amazon/ergo-1.0', bedrock: 'us.amazon.ergo-1.0', name: 'Amazon Ergo' },
+  {
+    id: 'nvidia/nemotron-3-super',
+    bedrock: 'nvidia.nemotron-super-3-120b',
+    name: 'Nemotron 3 Super',
+  },
+  // It takes the search tool but never used it (ADR-0043).
+  {
+    id: 'google/gemma-3-27b-it',
+    bedrock: 'google.gemma-3-27b-it',
+    name: 'Gemma 3 27B',
+    vision: true,
+    search: false,
+  },
+  // Bedrock grants these per account. Move them above this line once they answer.
+  // Claude Haiku needs Anthropic's use case form in the Bedrock console first (ADR-0043).
+  {
+    id: 'anthropic/claude-haiku-4.5',
+    bedrock: 'us.anthropic.claude-haiku-4-5-20251001-v1:0',
+    name: 'Claude Haiku 4.5',
+    vision: true,
+  },
   {
     id: 'anthropic/claude-sonnet-5.5',
     bedrock: 'us.anthropic.claude-sonnet-5-5',
@@ -41,7 +64,7 @@ export const catalogue: Entry[] = [
   { id: 'openai/gpt-5.5', bedrock: 'us.openai.gpt-5.5', name: 'GPT-5.5', vision: true },
   { id: 'x-ai/grok-4.7', bedrock: 'us.xai.grok-4.7', name: 'Grok 4.7', vision: true },
 ]
-const verified = catalogue.slice(0, 10).map((m) => m.id)
+const verified = catalogue.slice(0, 15).map((m) => m.id)
 export function enabledModels(list = process.env.TANDEM_MODELS) {
   const ids = list ? list.split(',').map((id) => id.trim()) : verified
   return catalogue.filter((m) => ids.includes(m.id))

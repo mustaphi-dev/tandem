@@ -1,7 +1,7 @@
-# Handoff: issue #198
+# Handoff: issue #200
 
-Branch: `agent/198-settings-copilot`
-Last updated: 2026-12-28 11:04 UTC by builder (Claude Code)
+Branch: `agent/200-more-models`
+Last updated: 2026-12-28 11:16 UTC by builder (Claude Code)
 
 ## State
 
@@ -53,6 +53,7 @@ done
 - The notice's back link closes its tab or goes back when it was opened from Tandem.
 - Update @aws-amplifygen3/* when Amplify ships better-auth 1.7.16 or later.
 - Stacked on agent/153-packages.
+- Owner must submit Anthropic's use case form in the Bedrock console before Claude Haiku can be switched on.
 
 ## Next steps, in order
 

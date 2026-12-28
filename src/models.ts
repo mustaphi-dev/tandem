@@ -23,6 +23,8 @@ export const catalogue = [
   ['GLM', 'Z.ai', 'Critic', 'z-ai', ''],
   ['MiniMax', 'MiniMax', 'Growth lead', 'minimax', ''],
   ['Nova', 'Amazon', 'Product strategist', 'amazon', ''],
+  ['Ergo', 'Amazon', 'Engineer', 'amazon', ''],
+  ['Nemotron', 'NVIDIA', 'Researcher', 'nvidia', ''],
   ['Gemma', 'Google', 'Editor', 'google', ''],
   ['Phi', 'Microsoft', 'Engineer', 'microsoft', ''],
   ['Copilot', 'Microsoft', 'Project manager', 'microsoft', ''],
