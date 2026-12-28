@@ -12,9 +12,9 @@ import {
 import {
   ArrowLeft,
   ChartNoAxesColumn,
-  ChevronRight,
   FileText,
   FolderOpen,
+  Github,
   Link2,
   Paperclip,
   Plus,
@@ -36,7 +36,11 @@ import { imageSource, pruneImages } from '../../core/images.ts'
 import { documentTypes, readFile } from '../documents.ts'
 import { fileTypes, portable } from '../images.ts'
 import type { ComposerStore } from '../home.ts'
+import type { ToolId } from '../tools.ts'
 import { LinkImport, linkTools, readLink, type LinkTool } from './LinkImport'
+import { files, linkedNow } from '../live-files.ts'
+import { ToolFiles, useTools } from './ToolFiles'
+import { NotionLogo } from './Tools'
 import { IconButton } from './ui/button'
 import {
   chatAttachment,
@@ -52,7 +56,7 @@ import './files.css'
 const osKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'
 const inputFocus = () => document.getElementById('input')?.focus({ preventScroll: true })
 type Props = { store: ComposerStore }
-type Panel = 'actions' | 'workspace' | 'chats' | LinkTool['id']
+type Panel = 'actions' | 'workspace' | 'chats' | 'notion' | LinkTool['id']
 
 // A native, non-modal popover escapes the scroll containers of the panels.
 // Align with the entire composer, even when the text or attachments wrap.
@@ -91,6 +95,7 @@ export function useAnchor(
       }
       style.top = flip ? box.bottom + 8 + 'px' : 'auto'
       style.bottom = flip ? 'auto' : window.innerHeight - box.top + 8 + 'px'
+      popup!.dataset.side = flip ? 'below' : 'above'
       style.maxHeight = Math.max(88, available) + 'px'
     }
     if (!popup.matches(':popover-open')) popup.showPopover()
@@ -106,7 +111,7 @@ export function useAnchor(
       screen?.removeEventListener('resize', position)
       screen?.removeEventListener('scroll', position)
     }
-  }, [ref, anchor, open, matchComposer])
+  }, [ref, anchor, open, matchComposer, preferBelow])
 }
 
 function Chart({ text }: { text: string }) {
@@ -242,7 +247,7 @@ function Chip({ item, session, remove }: { item: Attachment; session: Session; r
 }
 
 export function AttachmentList({
-  items,
+  items: all,
   session,
   remove,
 }: {
@@ -250,15 +255,16 @@ export function AttachmentList({
   session: Session
   remove?: (id: string) => void
 }) {
+  const items = files(all)
   const list = useRef<HTMLDivElement>(null)
-  const count = items?.length || 0
+  const count = items.length
   const previous = useRef(count)
   useLayoutEffect(() => {
     if (remove && count > previous.current && list.current)
       list.current.scrollLeft = list.current.scrollWidth
     previous.current = count
   }, [count, remove])
-  if (!items?.length) return null
+  if (!count) return null
   return (
     <div ref={list} className="attachment-list">
       {items.map((item) =>
@@ -276,6 +282,37 @@ export function AttachmentList({
         ),
       )}
     </div>
+  )
+}
+
+/** Repositories and pages the next message can use. They stay for later messages until removed. */
+export function LinkedTools({ store }: Props) {
+  const s = store.session
+  const links = linkedNow(s, store.db.user)
+  if (!links.length) return null
+  return (
+    <ul className="linked-tools" aria-label="Connected to this chat">
+      {links.map(({ tool, name, url }) => (
+        <li key={url}>
+          {tool === 'github' ? <Github aria-hidden="true" /> : <NotionLogo />}
+          <span className="sr-only">{tool === 'github' ? 'GitHub' : 'Notion'}</span>
+          <span className="truncate" title={name}>
+            {name}
+          </span>
+          <IconButton
+            label={'Stop using ' + name}
+            onClick={() => {
+              s.attachments = s.attachments?.filter((item) => item.kind !== 'link' || item.url !== url)
+              s.unlinked = { ...s.unlinked, [url]: Date.now() }
+              store.save()
+              inputFocus()
+            }}
+          >
+            <X size={13} />
+          </IconButton>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -468,7 +505,9 @@ export function AttachmentMenu({
   const panel: Panel | null = uploads.chats ? 'chats' : shown
   const id = useId()
   const active = panel !== null
-  useAnchor(popup, trigger, active, true)
+  const { tools } = useTools(active)
+  // On an empty chat the box is mid-screen, so the menu opens under it and leaves the greeting.
+  useAnchor(popup, trigger, active, true, !store.session.messages.length)
   const close = () => {
     setPanel(null)
     uploads.setChats(null)
@@ -526,13 +565,13 @@ export function AttachmentMenu({
     return () => window.removeEventListener('hashchange', hide)
   }, [store.directory, store.modal])
   const tool = linkTools.find((t) => t.id === panel)
-  function option(label: string, icon: ReactNode, action: () => void, hint?: string, upload = false) {
+  function option(label: string, icon: ReactNode, action: () => void, hint: string, upload = false) {
     return (
       <button role="menuitem" onClick={action} tabIndex={-1} aria-label={label}>
         {icon}
         <span>{label}</span>
-        {hint && <small>{hint}</small>}
-        {upload ? <kbd>{osKey}U</kbd> : <ChevronRight className="more" />}
+        <small className="truncate">{hint}</small>
+        {upload && <kbd>{osKey}U</kbd>}
       </button>
     )
   }
@@ -619,13 +658,20 @@ export function AttachmentMenu({
                 buttons[next].focus()
               }}
             >
-              {option('Add photos & files', <Paperclip />, pick, undefined, true)}
-              {option('Add from workspace', <FolderOpen className="workspace-icon" />, () =>
-                select('workspace'),
+              {option('Add photos & files', <Paperclip />, pick, 'Upload from this device', true)}
+              {option(
+                'Add from workspace',
+                <FolderOpen className="workspace-icon" />,
+                () => select('workspace'),
+                'Files from your sessions',
               )}
               {linkTools.map((t) => (
-                <Fragment key={t.id}>{option(t.name, t.logo, () => select(t.id), t.hint)}</Fragment>
+                <Fragment key={t.id}>
+                  {option(t.name, t.logo, () => select(t.id), tools?.[t.id] ? t.use : t.hint)}
+                </Fragment>
               ))}
+              {tools?.notion &&
+                option('Notion', <NotionLogo />, () => select('notion'), 'Read and save pages')}
             </div>
           ) : (
             <>
@@ -635,14 +681,18 @@ export function AttachmentMenu({
                     <ArrowLeft size={17} />
                   </IconButton>
                 )}
-                <b>{uploads.chats ? 'Choose a conversation' : (tool?.name ?? 'Add from workspace')}</b>
+                <b>
+                  {uploads.chats
+                    ? 'Choose a conversation'
+                    : (tool?.name ?? (panel === 'notion' ? 'Notion' : 'Add from workspace'))}
+                </b>
                 <IconButton label="Close attachments" onClick={done}>
                   <X size={16} />
                 </IconButton>
               </header>
               {uploads.chats ? (
                 <ChatChoices chats={uploads.chats} choose={uploads.chooseChat} />
-              ) : !tool ? (
+              ) : panel === 'workspace' ? (
                 <PreviousFiles
                   store={store}
                   choose={async (s, item) => {
@@ -666,7 +716,13 @@ export function AttachmentMenu({
                   }}
                 />
               ) : (
-                <LinkImport key={tool.id} tool={tool} add={uploads.add} done={done} />
+                <>
+                  <ToolFiles key={panel} tool={panel as ToolId} add={uploads.add} done={done} />
+                  {/* Only where this site can't connect the tool. A pasted link works in the message box too. */}
+                  {tool && tools && !tools[tool.id] && (
+                    <LinkImport key={tool.id} tool={tool} add={uploads.add} done={done} />
+                  )}
+                </>
               )}
               {error && (
                 <p className="attachment-error" role="alert">

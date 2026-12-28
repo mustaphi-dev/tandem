@@ -1215,3 +1215,31 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-28 13:04 UTC | builder | issue #206 | done
+- Did: Tools lists 32 planned integrations in 8 groups, with one line saying none can be connected yet.
+- Verified (command and result): test files run in two halves: 605 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome, light, dark and 375px: every logo centred, search by name and group.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-28 20:45 UTC | builder | issue #208 | done
+- Did: Notion and GitHub accounts can be linked, Google Drive files picked in Google's own window, and a synthesis saved to Notion. ADR-0045.
+- Verified (command and result): test files run in two halves: 613 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with stand-in services: link, search, attach from all three, save, 1280px dark and 375px light.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-28 22:35 UTC | builder | issue #208 | done
+- Did: A whole repository or Notion page is attached as a link and read live for each message. Models prepare text for Notion on a card, saved only when the person clicks. ADR-0045.
+- Verified (command and result): test files run in two halves: 621 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with stand-in services: attach, prepare, add, new page, cancel, reload, 1200px dark and 375px light. Real models: 66 of 66 replies right, the check 60 of 68. Real Notion writing not tried.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-28 22:50 UTC | builder | issue #208 | done
+- Did: The + menu is a scrolling list as wide as the message box; connected repositories and Notion pages show on the message box until removed; Integrations opens on Tools.
+- Verified (command and result): test files run in two halves: 622 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with stand-in services at 1200px dark and 375px light: both links read, one removed and no longer read, kept after a reload, no overflow or page errors.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Github, LoaderCircle } from 'lucide-react'
-import { readAttachment } from '../../core/attachments.ts'
 import type { Attachment } from '../../core/types.ts'
-import { encodeImage } from '../images.ts'
 import { request } from '../openrouter.ts'
+import { readResponse } from '../tools.ts'
 
 export function DriveLogo() {
   return (
@@ -30,8 +29,8 @@ export const linkTools = [
     id: 'drive',
     name: 'Google Drive',
     logo: <DriveLogo />,
-    hint: 'Shared files',
-    account: 'Link your account to use your own Docs, Sheets and files.',
+    hint: 'Add a shared link',
+    use: 'Docs, Sheets and other files',
     help: 'Docs, Sheets, text and images accessible by link.',
     placeholder: 'Shared file link',
     home: {
@@ -43,8 +42,8 @@ export const linkTools = [
     id: 'github',
     name: 'GitHub',
     logo: <Github aria-hidden="true" />,
-    hint: 'Public files',
-    account: 'Link your account to use your own repositories.',
+    hint: 'Add a public link',
+    use: 'Read your repositories',
     help: 'One file, or a repository for its README. Public repositories only.',
     placeholder: 'File or repository link',
     home: { label: 'Open GitHub', url: 'https://github.com' },
@@ -53,12 +52,7 @@ export const linkTools = [
 export type LinkTool = (typeof linkTools)[number]
 
 export async function readLink(id: LinkTool['id'], url: string, signal?: AbortSignal) {
-  const response = await request(id, { url }, signal)
-  const name = decodeURIComponent(response.headers.get('X-File-Name') || '')
-  const file = new File([await response.blob()], name, {
-    type: response.headers.get('X-File-Type') || '',
-  })
-  return readAttachment(file, encodeImage)
+  return readResponse(await request(id, { url }, signal))
 }
 
 type Props = {

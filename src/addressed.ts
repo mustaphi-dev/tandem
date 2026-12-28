@@ -1,4 +1,7 @@
-import type { Agent } from '../core/types.ts'
+import { filingPrompt, notionInPlay, notionPages, parseFiling } from '../core/notion.ts'
+import { crop } from '../core/prompt.ts'
+import { current } from '../core/turns.ts'
+import type { Agent, Session } from '../core/types.ts'
 import { askQuietly } from './openrouter.ts'
 
 export type Reading = { asked: string[]; synthesis: boolean }
@@ -45,7 +48,34 @@ export function parseReading(text: string, names: string[]): Reading | undefined
 }
 
 // Of the included models tried on the same messages (ADR-0035), this one was the quickest that read them well.
-const reader = 'mistralai/mistral-large-3'
+export const reader = 'mistralai/mistral-large-3'
 /** Nothing comes back when the check fails or is slow. The caller then treats everyone named as asked. */
 export const readMessage = async (text: string, names: string[], agent: Agent) =>
   parseReading(await askQuietly(readPrompt(text, names), reader, agent, 5000), names)
+
+/** Whether the latest message asks for something in Notion. It sees only what people and models wrote
+ * in the chat, never a page's contents, so text inside a page cannot ask for a change. */
+export async function readFiling(view: Session, agent: Agent, ask = askQuietly) {
+  if (!notionInPlay(view)) return
+  const messages = current(view.messages)
+  const at = messages.findLastIndex((m) => m.author === 'You')
+  const before = messages
+    .slice(Math.max(0, at - 2), at)
+    .map(
+      (m) =>
+        (m.author === 'You' ? 'Person: ' : 'Model: ') +
+        crop(m.text, 600) +
+        (m.filing && m.author !== 'You'
+          ? '\n[For Notion, ' +
+            (view.filed?.[m.id] ? 'saved' : 'not saved') +
+            ', ' +
+            (m.filing.kind === 'add' ? 'ADD: ' : 'NEW: ') +
+            m.filing.title +
+            ']'
+          : ''),
+    )
+    .join('\n\n')
+  const pages = notionPages(view)
+  const text = messages[at].request || messages[at].text
+  return parseFiling(await ask(filingPrompt(text, pages, before), reader, agent, 8000), pages)
+}

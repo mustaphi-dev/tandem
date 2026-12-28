@@ -5,6 +5,9 @@ import { request } from '../openrouter.ts'
 import { printPart } from '../print.ts'
 import { accessOf } from '../session.ts'
 import type { Store } from '../store.ts'
+import { NotionSave } from './NotionSave'
+import { useTools } from './ToolFiles'
+import { NotionLogo } from './Tools'
 import { Button, IconButton } from './ui/button'
 import { Dialog } from './ui/dialog'
 import './message-menu.css'
@@ -134,6 +137,8 @@ export function SynthesisExport({
 }) {
   const s = store.session
   const print = useRef(false)
+  const { tools } = useTools()
+  const [saving, setSaving] = useState(false)
   return (
     <>
       <Menu.Root modal={false}>
@@ -164,10 +169,24 @@ export function SynthesisExport({
             <Menu.Item onSelect={() => void store.markdown(s)}>
               <Hash /> Markdown
             </Menu.Item>
+            {tools?.notion && (
+              <Menu.Item onSelect={() => setSaving(true)}>
+                <NotionLogo /> Save to Notion
+              </Menu.Item>
+            )}
           </Menu.Content>
         </Menu.Portal>
       </Menu.Root>
-      {accessOf(s) === 'owner' && !store.unlocked.has(s.id) && <PublishButton key={s.id} store={store} />}
+      {saving && (
+        <NotionSave
+          title={s.title}
+          text={s.versions.at(-1)?.text || ''}
+          close={() => setSaving(false)}
+        />
+      )}
+      {accessOf(s) === 'owner' && !store.unlocked.has(s.id) && (
+        <PublishButton key={s.id} store={store} />
+      )}
     </>
   )
 }

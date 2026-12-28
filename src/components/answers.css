@@ -123,3 +123,50 @@
     order: -1;
   }
 }
+/* Text a model prepared for Notion, waiting for a click. */
+.notion-card {
+  overflow: hidden;
+  margin-top: 12px;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+}
+.notion-card > header,
+.notion-card > footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.notion-card > header b {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notion-card > header span {
+  flex: none;
+  margin-left: auto;
+}
+.notion-card > header svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.notion-card > .prose {
+  overflow-y: auto;
+  max-height: 320px;
+  padding: 12px 14px;
+  border-block: 1px solid var(--stroke);
+}
+.notion-card:not(:has(> footer)) > .prose {
+  border-bottom: 0;
+}
+.notion-card a {
+  color: var(--link);
+}
+.notion-card > .attachment-error {
+  margin: 0 14px 12px;
+}

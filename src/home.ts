@@ -1,3 +1,4 @@
+import { files } from './live-files.ts'
 import { builtin, type Agent, type Session, type Workspace } from '../core/types.ts'
 import type { Setup, Store } from './store.ts'
 import { newSession, preferences } from './session.ts'
@@ -132,7 +133,7 @@ export class HomeDraft implements ComposerStore {
   }
   send = () => {
     const { input, attachments, images, team } = this.session
-    if (!input.trim() && !attachments?.length) return
+    if (!input.trim() && !files(attachments).length) return
     try {
       this.options.begin({
         text: input.trim(),

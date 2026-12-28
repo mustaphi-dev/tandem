@@ -51,6 +51,9 @@ export type Turn = {
   mentioned?: string[]
   // On a person's message: whether it asks for the synthesis, when that is known. On a reply: the model offers to write it.
   synthesis?: boolean
+  // On a person's message: what it asks for in Notion. On a reply: its text is for that page, and is
+  // saved there only when the person clicks (ADR-0045).
+  filing?: { kind: 'add' | 'page' | 'change'; title: string }
   // Sent in Parallel to several models, so the answers show side by side.
   parallel?: boolean
   section?: number
@@ -106,6 +109,10 @@ export type Session = Team & {
   pinned?: boolean
   // Holds one file added on the Files page. It is not a chat and is never listed as one (ADR-0030).
   library?: boolean
+  // By link: when the person stopped using a repository or page. Attaching it again later turns it back on.
+  unlinked?: Record<string, number>
+  // By reply: where its text for Notion was saved, or '' when the person cancelled.
+  filed?: Record<string, string>
   initialDefaults?: SessionDefaults
   updated: number
   input: string

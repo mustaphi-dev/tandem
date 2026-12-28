@@ -20,6 +20,7 @@ import {
   type Preferences,
 } from '../core/types.ts'
 import { current, latestRound } from '../core/turns.ts'
+import { files as filesIn, readLinks, withFiles } from './live-files.ts'
 import { runRound, synthesize, type Step } from '../core/runner.ts'
 import { buildPrompt, rate } from '../core/prompt.ts'
 import { savedCover, pruneImages } from '../core/images.ts'
@@ -34,7 +35,7 @@ import {
 import { readCommand, snapshot, titleFrom } from './workspace.js'
 import { suggestTitle } from './title.ts'
 import { comparable, compareReplies } from './compare.ts'
-import { readMessage } from './addressed.ts'
+import { readFiling, readMessage } from './addressed.ts'
 import { summarise, unsummarised } from './summary.ts'
 import { combineTakeaways } from './editor.ts'
 import { apply, changes, compare } from '../core/review.ts'
@@ -149,7 +150,7 @@ export class Store {
   contextOpen = false
   setup?: Setup
   // The half of Integrations on screen. Models first, until accounts can be linked in Tools.
-  hub: 'Tools' | 'Models' = 'Models'
+  hub: 'Tools' | 'Models' = 'Tools'
   message?: Turn
   confirmation?: Confirmation
   notice = ''
@@ -167,6 +168,8 @@ export class Store {
     frame?: number
     // The reply being tried again.
     redo?: string
+    // The linked repository or page being read before the first reply.
+    reading?: string
   }
   // Turns already read from the server for each shared session.
   private remote = new Map<string, number>()
@@ -315,6 +318,13 @@ export class Store {
   get active() {
     return this.run?.id === this.db.active ? this.run : undefined
   }
+  /** Records where a reply's text for Notion went, or that it was cancelled. */
+  file(id: string, url: string) {
+    const s = this.session
+    // ponytail: kept with the owner's session. A guest's choice lasts until they reload.
+    s.filed = { ...s.filed, [id]: url }
+    this.save(s)
+  }
   save = (s = this.session) => {
     this.writer.session(s)
     this.refresh()
@@ -387,7 +397,8 @@ export class Store {
     this.pendingMention = undefined
     this.setup = setup
     this.page = page
-    if (hub || setup || page === 'accounts') this.hub = hub || 'Models'
+    // Tools come first, unless something asks for the models.
+    this.hub = hub || (setup || page === 'accounts' ? 'Models' : 'Tools')
     this.modal = null
     this.picker = null
     if (compact()) this.left = false
@@ -667,7 +678,7 @@ export class Store {
   send = () => {
     const s = this.session
     if (this.viewOnly()) return
-    if ((!s.input.trim() && !s.attachments?.length) || this.run) return
+    if ((!s.input.trim() && !filesIn(s.attachments).length) || this.run) return
     if (reconcileSession(s, this.db.library)) this.save()
     this.input(s.input)
     if (!s.team.length && this.pool.team.length) {
@@ -675,7 +686,7 @@ export class Store {
       this.writer.modelsChanged(s)
     }
     const asked = readCommand(s.input.trim(), s.mode)
-    if (asked.command && !asked.body && !s.attachments?.length)
+    if (asked.command && !asked.body && !filesIn(s.attachments).length)
       return this.toast('Add a message after /' + asked.mode + '.')
     const result = route({ ...s, setup: this.pool.setup }, asked.command ? asked.body : s.input)
     if (result.unknown.length || !result.keys.length) {
@@ -683,7 +694,8 @@ export class Store {
       this.refresh()
       return
     }
-    if (!result.prompt && !s.attachments?.length) return this.toast('Add a message after the mention.')
+    if (!result.prompt && !filesIn(s.attachments).length)
+      return this.toast('Add a message after the mention.')
     let agents = result.keys.map((name) => {
       const agent = member(s, name)
       if (!agent) throw new Error('Model unavailable.')
@@ -869,7 +881,9 @@ export class Store {
     this.refresh()
     let done: Turn | undefined
     try {
-      await runRound(view, [agent], {
+      const items = await this.readLinks(run, view, agent)
+      if (run.controller.signal.aborted) return
+      await runRound(withFiles(view, items), [agent], {
         signal: run.controller.signal,
         live: complete,
         solo: true,
@@ -894,6 +908,22 @@ export class Store {
     this.save(s)
     void this.compare(s, asked.request || asked.text, latestRound(s.messages).slice(1), s.team)
     if (done.synthesis) void this.writeAsked(s, asked, [done])
+  }
+  private readLinks = async (run: NonNullable<Store['run']>, view: Session, agent: Agent) => {
+    const found = await readLinks(view, {
+      me: this.db.user,
+      agent,
+      signal: run.controller.signal,
+      start: (names) => {
+        run.reading = names
+        this.refresh()
+      },
+    })
+    if (run.reading) {
+      run.reading = undefined
+      this.refresh()
+    }
+    return found
   }
   private paint = (run: NonNullable<Store['run']>, event: Step) => {
     const started = !run.steps.has(event.index)
@@ -954,9 +984,11 @@ export class Store {
     const { input = '', attachments, quoteId } = this.editing || {}
     this.editing = undefined
     Object.assign(s, { input, attachments, quoteId })
+    const linked = this.readLinks(run, view, agents[0])
+    const filing = readFiling(view, agents[0])
+    this.refresh()
     if (names.length > 1) {
       // A saved message never changes, so this one is shown now and saved once it is read.
-      this.refresh()
       const reading = await readMessage(user.text, names, agents[0])
       const chosen = (reading?.asked || []).flatMap(
         (name) => agents.find((a) => a.handle === name) ?? [],
@@ -972,11 +1004,14 @@ export class Store {
         })
       }
     }
+    const items = await linked
+    const wanted = await filing
+    if (wanted) user.filing = wanted
     this.save(s)
     if (run.controller.signal.aborted) return
     let turns: (Turn | undefined)[] = []
     try {
-      turns = await runRound(view, agents, {
+      turns = await runRound(withFiles(view, items), agents, {
         signal: run.controller.signal,
         live: complete,
         person: (user.by || this.db.name).trim().split(/\s+/)[0],

@@ -1158,6 +1158,17 @@ button.note {
 .prose li :is(ul, ol) {
   margin: 0.35em 0 0;
 }
+/* A checklist item: the box takes the bullet's place, beside its text. */
+.prose li:has(> input, > p:first-child > input) {
+  list-style: none;
+}
+.prose li input[type='checkbox'] {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin: 0 8px 0 -1.5em;
+  vertical-align: -2px;
+}
 .prose li::marker {
   color: var(--muted);
 }
