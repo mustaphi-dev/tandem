@@ -1257,3 +1257,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-29 11:27 UTC | builder | issue #212 | done
+- Did: Google Drive now stays connected like Notion and GitHub. The card says Disconnect, and picked files are listed under + for reuse. Replaces the one-time button from earlier today.
+- Verified (command and result): test files run in two halves: 625 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with a stand-in for Google, 1200px dark and 375px light: connect, reuse a file without Google's window, choose more, cancel, disconnect, no page errors.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

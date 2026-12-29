@@ -1,4 +1,3 @@
-import { maxAttachments } from '../core/attachments.ts'
 import { readFile } from './documents.ts'
 import { exportImages, pngPictures, portableMarkdown } from './images.ts'
 import { accessToken } from './account.ts'
@@ -12,7 +11,6 @@ import {
   fileRecord,
 } from './session.ts'
 import {
-  type Attachment,
   builtin,
   type Agent,
   type Session,
@@ -538,17 +536,6 @@ export class Store {
       this.input(text)
       this.send()
     }
-  }
-  /** A new session with these files in its message box. Nothing is sent. */
-  startWith = (files: { item: Attachment; data?: string }[]) => {
-    if (files.length > maxAttachments)
-      this.toast('Added the first ' + maxAttachments + ' files. A message holds no more.')
-    files = files.slice(0, maxAttachments)
-    this.create()
-    const s = this.session
-    s.attachments = files.map(({ item }) => item)
-    s.images = Object.fromEntries(files.flatMap(({ item, data }) => (data ? [[item.id, data]] : [])))
-    this.save(s)
   }
   deleteSession = (s: Session) => {
     if (this.run?.id === s.id || !this.db.sessions.includes(s)) return

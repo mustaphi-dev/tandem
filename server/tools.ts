@@ -13,11 +13,20 @@ import {
   usableSecret,
 } from './oauth.ts'
 
-// Accounts people link to bring files in: Notion and GitHub. Google Drive is different: its picker
-// hands over the chosen files once, so its token is dropped as soon as they are read (ADR-0045).
+// Accounts people link to bring files in. In Google Drive, Tandem can open only the files the person
+// picked in Google's own window, so their IDs are kept with the token (ADR-0045).
 export const toolIds = ['notion', 'github', 'drive'] as const
 export type ToolId = (typeof toolIds)[number]
-type Token = { access: string; refresh?: string; expires?: number; name?: string; files?: string[] }
+type Token = {
+  access: string
+  refresh?: string
+  expires?: number
+  name?: string
+  // Drive: every file picked so far, newest first, and how many of them came from the last pick.
+  files?: string[]
+  latest?: number
+}
+const maxPicked = 20
 export type Item = { id: string; name: string; hint?: string }
 type File = { name: string; mime: string; data: Uint8Array }
 type Link = { db: Database; owner: string; secret: string; signal: AbortSignal }
@@ -81,6 +90,7 @@ export async function startTool(db: Database, owner: string, tool: ToolId, origi
       response_type: 'code',
       scope: 'https://www.googleapis.com/auth/drive.file',
       prompt: 'consent',
+      access_type: 'offline',
       trigger_onepick: 'true',
       allow_multiple: 'true',
       mimetypes: picked.join(','),
@@ -153,11 +163,14 @@ export async function finishTool(link: Omit<Link, 'signal'>, query: Record<strin
     if (user?.login) token.name = String(user.login).slice(0, 100)
   }
   if (tool === 'drive') {
-    token.files = (files || '')
+    const picks = (files || '')
       .split(',')
       .filter((id) => /^[\w-]{10,200}$/.test(id))
       .slice(0, 10)
-    if (!token.files.length) throw new SignInError('No files picked')
+    if (!picks.length) throw new SignInError('No files picked')
+    const before = (await load(link, tool).catch(() => undefined))?.token.files || []
+    token.files = [...new Set([...picks, ...before])].slice(0, maxPicked)
+    token.latest = new Set(picks).size
   }
   await save(link, tool, token)
   return tool
@@ -171,13 +184,7 @@ const load = async ({ db, owner, secret }: Omit<Link, 'signal'>, tool: ToolId) =
 export async function toolStatus(link: Omit<Link, 'signal'>) {
   const entries = toolIds.map(async (tool) => {
     if (!ready(tool, link.secret)) return
-    let linked = await load(link, tool).catch(() => undefined)
-    if (tool === 'drive') {
-      // Left behind only when a tab closed before the picked files were read.
-      if (linked && linked.token.expires! < Date.now())
-        await unlink(link.db, link.owner, row(tool), linked.sealed)
-      linked = undefined
-    }
+    const linked = await load(link, tool).catch(() => undefined)
     // Where a person chooses which repositories the app may read.
     const app = tool === 'github' && setting('GITHUB_APP')
     return [
@@ -197,7 +204,8 @@ export async function toolStatus(link: Omit<Link, 'signal'>) {
 
 /** Forgets the account here, and asks the other side to cancel the access too. */
 export async function disconnectTool(link: Omit<Link, 'signal'>, tool: ToolId) {
-  const access = (await load(link, tool).catch(() => undefined))?.token.access
+  const token = (await load(link, tool).catch(() => undefined))?.token
+  const access = token?.access
   await unlink(link.db, link.owner, row(tool))
   if (!access || !ready(tool, link.secret)) return
   const auth = { ...notionHeaders, Authorization: basic(tool) }
@@ -220,7 +228,8 @@ export async function disconnectTool(link: Omit<Link, 'signal'>, tool: ToolId) {
     drive: () =>
       fetch('https://oauth2.googleapis.com/revoke', {
         method: 'POST',
-        body: new URLSearchParams({ token: access }),
+        // The lasting token: an access token has often expired by now, and Google would refuse it.
+        body: new URLSearchParams({ token: token.refresh || access }),
         signal,
       }),
   }[tool]
@@ -319,7 +328,7 @@ function repoPath(value: string) {
   return { base: 'https://api.github.com/repos/' + owner + '/' + repo, path }
 }
 
-/** What a person can choose from: Notion pages, GitHub repositories or one's files, or the files just picked in Drive. */
+/** What a person can choose from: Notion pages, GitHub repositories or one's files, or the files picked in Drive (`inside` = 'latest' for the last pick only). */
 export async function toolItems(link: Link, tool: ToolId, query: string, inside = ''): Promise<Item[]> {
   const words = query.toLowerCase()
   if (tool === 'notion') {
@@ -336,13 +345,19 @@ export async function toolItems(link: Link, tool: ToolId, query: string, inside 
     return results.map((page) => ({ id: String(page.id), name: notionTitle(page) }))
   }
   if (tool === 'drive') {
-    const files = (await load(link, tool))?.token.files || []
-    return Promise.all(
-      files.map(async (id) => {
-        const file = await driveInfo(link, id)
-        return { id, name: file.name }
-      }),
-    )
+    const { files = [], latest } = (await load(link, tool))?.token || {}
+    const [first, ...rest] = inside === 'latest' ? files.slice(0, latest) : files
+    // A file deleted since, or picked with another Google account, is left out.
+    const read = (id: string) =>
+      driveInfo(link, id).then(
+        ({ name }) => [{ id, name }],
+        (error) => {
+          if (error instanceof LinkError && /can’t open/.test(error.message)) return []
+          throw error
+        },
+      )
+    // One goes first, so an expired token is renewed once and not once per file.
+    return first ? [...(await read(first)), ...(await Promise.all(rest.map(read))).flat()] : []
   }
   if (inside) {
     const { base } = repoPath(inside)

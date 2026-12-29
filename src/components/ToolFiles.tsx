@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { FileText, FolderGit2, LoaderCircle, Search, Settings2 } from 'lucide-react'
+import { FileText, FolderGit2, LoaderCircle, Plus, Search, Settings2 } from 'lucide-react'
 import type { Attachment } from '../../core/types.ts'
 import {
   connectTool,
   knownItems,
+  openItem,
   pickFromDrive,
   readTools,
   toolItems,
@@ -116,8 +117,8 @@ export function ToolSearch({
 }) {
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
-  // GitHub's whole list arrives once and is filtered here. Notion searches its own pages.
-  const local = tool === 'github'
+  // GitHub's and Drive's whole lists arrive once and are filtered here. Notion searches its own pages.
+  const local = tool !== 'notion'
   const sent = local ? '' : query.trim()
   const [items, setItems] = useState(() => knownItems(tool, sent))
   useEffect(() => {
@@ -149,7 +150,7 @@ export function ToolSearch({
     : items
   if (!error && items && !items.length && (local || !sent))
     return <div className="tool-files">{empty}</div>
-  const Icon = local ? FolderGit2 : FileText
+  const Icon = tool === 'github' ? FolderGit2 : FileText
   return (
     <div className="tool-files">
       <label>
@@ -203,23 +204,18 @@ export function ToolFiles({
       {error}
     </p>
   )
-  if (tool === 'drive')
+  const pick = () =>
+    void run('drive', async (signal) => {
+      const files = await pickFromDrive(signal)
+      if (signal.aborted) return
+      for (const { item, data } of files) add(item, data)
+      done()
+    })
+  if (tool === 'drive' && (busy === 'drive' || !state.connected))
     return (
       <div className="tool-connect">
         {busy && <span role="status">Waiting for Google…</span>}
-        <Button
-          variant={busy ? 'outline' : undefined}
-          onClick={() =>
-            busy
-              ? stop()
-              : void run('drive', async (signal) => {
-                  const files = await pickFromDrive(signal)
-                  if (signal.aborted) return
-                  for (const { item, data } of files) add(item, data)
-                  done()
-                })
-          }
-        >
+        <Button variant={busy ? 'outline' : undefined} onClick={busy ? stop : pick}>
           {busy ? 'Cancel' : 'Choose from Drive'}
         </Button>
         {problem}
@@ -241,23 +237,39 @@ export function ToolFiles({
     <>
       <ToolSearch
         tool={tool}
-        label={tool === 'notion' ? 'Search pages' : 'Search repositories'}
+        busy={busy}
+        label={{ notion: 'Search pages', github: 'Search repositories', drive: 'Search files' }[tool]}
         empty={
           <p>
-            {tool === 'notion'
-              ? 'No pages shared with Tandem.'
-              : 'Tandem can’t read any repositories yet.'}
+            {
+              {
+                notion: 'No pages shared with Tandem.',
+                github: 'Tandem can’t read any repositories yet.',
+                drive: 'No files shared with Tandem.',
+              }[tool]
+            }
           </p>
         }
         choose={({ id, name }) =>
-          void run(id, async () => {
-            add(toolLink(tool, id, name))
+          void run(id, async (signal) => {
+            // A repository or page is read later, when a message needs it. A Drive file is copied now.
+            if (tool === 'drive') {
+              const { item, data } = await openItem(tool, id, signal)
+              if (signal.aborted) return
+              add(item, data)
+            } else add(toolLink(tool, id, name))
             done()
           })
         }
       />
       {problem}
       {manage}
+      {tool === 'drive' && (
+        <button type="button" className="tool-manage" disabled={!!busy} onClick={pick}>
+          <Plus size={16} />
+          Choose more files
+        </button>
+      )}
     </>
   )
 }

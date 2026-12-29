@@ -344,7 +344,7 @@ export function Integrations({ store }: { store: Store }) {
         </div>
       </header>
       <div ref={page} className="hub-scroll" key={store.hub}>
-        <div className="hub-view">{models ? modelPages() : <Tools store={store} search={search} />}</div>
+        <div className="hub-view">{models ? modelPages() : <Tools search={search} />}</div>
       </div>
     </section>
   )
