@@ -2090,3 +2090,9 @@ dialog form {
     transition: none !important;
   }
 }
+/* A wide equation scrolls inside its own line and never widens the page. */
+.maths .katex-display {
+  margin: 0.9em 0;
+  padding: 2px 0;
+  overflow: auto hidden;
+}

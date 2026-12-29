@@ -17,7 +17,9 @@ import {
   type ParagraphChild,
 } from 'docx'
 import { lexer, type Token, type Tokens } from 'marked'
+import { codeMaths, mathsToCode } from '../core/maths.ts'
 import { tidyMarkdown } from './draft-markdown.ts'
+import { wordMaths } from './word-maths.ts'
 
 // Word can't show WebP, so pictures arrive here as PNG. Sizes are in pixels.
 export type Picture = { data: Uint8Array; width: number; height: number }
@@ -60,6 +62,8 @@ export function wordDocument(markdown: string, { title, cover, pictures, ai }: O
       if (t.type === 'del') return inline(t.tokens, { ...style, strike: true })
       if (t.type === 'br') return [new TextRun({ break: 1 })]
       if (t.type === 'html') return /^<br/i.test(t.raw) ? [new TextRun({ break: 1 })] : []
+      const maths = t.type === 'codespan' && codeMaths(plain(t.text))
+      if (maths) return [wordMaths(maths.tex, maths.display)]
       if (t.type === 'codespan')
         return [new TextRun({ ...style, font: 'Courier New', text: plain(t.text) })]
       if (t.type === 'link')
@@ -178,7 +182,7 @@ export function wordDocument(markdown: string, { title, cover, pictures, ai }: O
   }
 
   const text = tidyMarkdown(markdown)
-  const body = blocks(lexer(text))
+  const body = blocks(lexer(mathsToCode(text)))
   return new Document({
     title,
     creator: 'Tandem',

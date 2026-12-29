@@ -1,6 +1,7 @@
 import { LinkError, readDrive } from './drive.ts'
 import { readGitHub } from './github.ts'
 import { maxAttachments } from '../core/attachments.ts'
+import { notionMaths } from '../core/maths.ts'
 import { sql } from 'drizzle-orm'
 import { imageKey, imageMime } from '../core/images.ts'
 import { deleteFile, deleteVersion } from './files.ts'
@@ -281,8 +282,8 @@ for (const kind of ['save', 'add'] as const)
     const data = input.data
     try {
       const url = await ('page' in data
-        ? addToNotion(linkOf(c), data.page, data.markdown)
-        : saveToNotion(linkOf(c), data.parent, data.title, data.markdown))
+        ? addToNotion(linkOf(c), data.page, notionMaths(data.markdown))
+        : saveToNotion(linkOf(c), data.parent, data.title, notionMaths(data.markdown)))
       return c.json({ url })
     } catch (error) {
       if (error instanceof LinkError) return c.json({ error: error.message }, 400)

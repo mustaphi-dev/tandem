@@ -1264,3 +1264,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-29 12:06 UTC | builder | issue #214 | done
+- Did: Equations show as maths in replies, syntheses, public pages and PDF, and stay equations in Word and Notion.
+- Verified (command and result): test files run in two halves: 631 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome, 1440px dark and 375px light: 15 equations, a table, editing and saving, PDF copy, no page errors. 13 of 16 included models wrote LaTeX and all of it rendered.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

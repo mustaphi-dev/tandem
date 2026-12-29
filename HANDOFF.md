@@ -1,7 +1,7 @@
-# Handoff: issue #212
+# Handoff: issue #214
 
-Branch: `agent/212-drive-card`
-Last updated: 2026-12-29 11:27 UTC by builder (Claude Code)
+Branch: `agent/214-maths`
+Last updated: 2026-12-29 12:06 UTC by builder (Claude Code)
 
 ## State
 
@@ -65,6 +65,7 @@ done
 - signIn watches for a closed window, except Google's, which can report an open window as closed.
 - Store.startWith opens a new session with files in its message box.
 - Drive's token row also holds the IDs of the latest 20 picked files. Store.startWith was removed again.
+- core/maths.ts finds equations before Markdown is parsed. tidyMarkdown holds them aside, because it removes backslashes.
 
 ## Next steps, in order
 

@@ -5,8 +5,10 @@ import rehypeRaw from 'rehype-raw'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import type { Session } from '../../core/types.ts'
 import { imageId, imageSource } from '../../core/images.ts'
+import { codeMaths, mathsToCode } from '../../core/maths.ts'
 import { commandMode } from '../workspace.js'
 import { Pre } from './CodeBlock.ts'
+import { Maths } from './Maths.ts'
 
 const token = /(^|[\s([{,;:])((@[A-Za-z0-9_][\w-]*)|(\/([A-Za-z][\w-]*)))(?![\w-])/g
 // In a reply, `known` holds the models in this chat. A name that is not one of them called nobody, so it stays plain.
@@ -62,6 +64,10 @@ export const Markdown = memo(function Markdown({
     strong: text('strong', known),
     em: text('em', known),
     pre: Pre as Components['pre'],
+    code: ({ className, children }) => {
+      const maths = typeof children === 'string' && codeMaths(children)
+      return maths ? createElement(Maths, maths) : createElement('code', { className }, children)
+    },
     a: ({ href, children }) =>
       createElement(
         'a',
@@ -88,6 +94,6 @@ export const Markdown = memo(function Markdown({
       ],
       components,
     },
-    body,
+    mathsToCode(body),
   )
 })

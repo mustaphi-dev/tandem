@@ -61,3 +61,16 @@ test('a document with AI text says so in its details', async () => {
   assert.match(await part('Hi', { ai: true }, name), /Includes text written by AI/)
   assert.doesNotMatch(await part('Hi', {}, name), /AI/)
 })
+
+test('an equation becomes one that Word can edit', async () => {
+  const xml = await body(
+    'So $$x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}$$ and $$\\sum_{i=1}^n a_i < 3$$.\n\n$$\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}$$ and $\\nope_1$',
+  )
+  for (const tag of ['oMath', 'f', 'rad', 'sSup', 'sSub', 'limUpp', 'limLow'])
+    assert.ok(xml.includes('<m:' + tag + '>'), tag)
+  assert.match(xml, /&lt;/)
+  assert.doesNotMatch(xml, /frac|[\uE000-\uE003]/)
+  assert.match(xml.replace(/<[^>]+>/g, ''), /\[1, 2; 3, 4\]/)
+  // LaTeX that nothing understands stays readable.
+  assert.match(xml, /\\nope_1/)
+})
