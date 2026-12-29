@@ -12,9 +12,11 @@ export async function markDeleted(db: Database, owner: string, now: number) {
         on conflict (owner) do update set deleted = greatest(tandem.deleted_users.deleted, excluded.deleted)`,
   ])
 }
+const deleted = (owner: string, now: number) =>
+  sql`select 1 from tandem.deleted_users where owner = ${owner} and deleted > ${now - keep}`
 export async function isDeleted(db: Database, owner: string, now: number) {
-  const [[row]] = await db.atomic([
-    sql`select 1 from tandem.deleted_users where owner = ${owner} and deleted > ${now - keep}`,
-  ])
+  const [[row]] = await db.atomic([deleted(owner, now)])
   return !!row
 }
+/** For a write that can finish after its request was let in, such as a reply's usage. */
+export const notDeleted = (owner: string) => sql`not exists (${deleted(owner, Date.now())})`

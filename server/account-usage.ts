@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import type { Database } from './database.ts'
+import { notDeleted } from './tombstone.ts'
 
 /** What connected accounts used on each of the last 30 days. Days without use have no row. */
 export async function accountHistory(db: Database, owner: string) {
@@ -15,7 +16,7 @@ export async function accountHistory(db: Database, owner: string) {
 }
 export async function recordAccount(db: Database, owner: string, account: string, tokens: number) {
   await db.atomic([
-    sql`insert into tandem.account_usage(owner,account,day,tokens) values (${owner},${account},current_date,${Math.ceil(tokens)}) on conflict (owner,day,account) do update set tokens=tandem.account_usage.tokens+excluded.tokens`,
+    sql`insert into tandem.account_usage(owner,account,day,tokens) select ${owner}::text,${account}::text,current_date,${Math.ceil(tokens)}::bigint where ${notDeleted(owner)} on conflict (owner,day,account) do update set tokens=tandem.account_usage.tokens+excluded.tokens`,
   ])
 }
 /**
