@@ -1285,3 +1285,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-29 12:55 UTC | builder | issue #219 | done
+- Did: Full-colour tool logos, a green check on connected tools, one short line under Connect OpenRouter, and a stricter rule for CVs and letters.
+- Verified (command and result): test files run in two halves: 633 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with stand-ins, desktop and phone: 32 logos load, the check follows connect. 5 models, 49 CV replies: unsupported claims 8.0 to 2.1 each.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

@@ -80,6 +80,8 @@ export function buildPrompt(
   // A draft already holds what came before it, so it needs the summary only for newer messages.
   const summary = span.some((m) => old.has(m.id)) ? session.summary!.text : ''
   // A summary never quotes files, so a message with one stays.
+  // A CV or notes put straight into a message, instead of attached.
+  const pasted = (m?: Turn) => !!m && !m.live && (m.text || '').split('\n').length > 5
   const holdsFile = (m: Turn) => !!m.attachments?.some((a) => 'text' in a)
   const range = span.filter(
     (m) =>
@@ -208,8 +210,8 @@ export function buildPrompt(
     : 0
   // Kept next to the question: told only at the top, GPT-OSS still made up results and team sizes.
   const facts =
-    kind === 'reply' && (attached.length || range.some(holdsFile))
-      ? '\n\nAbout the files\nAbout the person, their work and what the files contain, state only what the files or the person say. Do not add results, percentages, team sizes, years of experience, tools or links that are not there. General knowledge is fine for advice.'
+    kind === 'reply' && (attached.length || range.some(holdsFile) || [...range, request].some(pasted))
+      ? '\n\nAbout what the person gave you\nAbout the person, their work and what their files or text contain, state only what those or the person say. General knowledge is fine for advice. When you write or rewrite a CV, letter or bio, every line must come from something the person gave. Before you send it, check each line and delete what they did not say. Better means clearer words and a better order, not more content, and a short text stays short. "Handle the till" can become "Operate the till", but not "with 100% accuracy", "cash reconciliation", "POS system" or "in a fast-paced cafe". Do not add a summary, a skills list, traits or results, not even as an example, because someone may be asked about every line in an interview. Keep every job, date and school. After the finished text, ask for up to three details that would make it stronger.'
       : ''
   // What the person points at, next to the question, so a wrong or missing author is easy to notice.
   const about = named

@@ -185,6 +185,7 @@
   line-height: 1.5;
 }
 .tool-logo {
+  position: relative;
   display: grid;
   place-items: center;
   flex: none;
@@ -194,15 +195,26 @@
   border-radius: 10px;
 }
 #workspace .tool-logo :is(svg, img) {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
 }
-#workspace .tool-logo .tinted {
-  color: var(--brand);
+.tool-on {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--connected);
+  color: var(--paper);
 }
-/* Dark brand colours, such as Jira's blue, are too dim on a dark page. */
-[data-theme='dark'] #workspace .tool-logo .tinted {
-  color: color-mix(in oklab, var(--brand) 78%, white);
+#workspace .tool-on svg {
+  width: 10px;
+  height: 10px;
 }
 /* The pages inside Models. Quieter than the Tools and Models tabs above them. */
 .hub-filter {
@@ -437,7 +449,7 @@
 }
 .accounts .account-hint {
   margin-top: 20px;
-  max-width: 62ch;
+  max-width: 80ch;
 }
 .hub-error:not(:empty) {
   margin-top: 16px;

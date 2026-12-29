@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Github, LoaderCircle } from 'lucide-react'
+import { LoaderCircle } from 'lucide-react'
 import type { Attachment } from '../../core/types.ts'
 import { request } from '../openrouter.ts'
 import { readResponse } from '../tools.ts'
+import { GithubLogo } from './ToolMark'
 
-export function DriveLogo() {
+function DriveLogo() {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 22">
       <path fill="#00ac47" d="M8 1.5 12 8.45 8.38 14.7H.38Q.38 14 .78 13.3L7 2.5Q7.45 1.8 8 1.5Z" />
@@ -41,7 +42,7 @@ export const linkTools = [
   {
     id: 'github',
     name: 'GitHub',
-    logo: <Github aria-hidden="true" />,
+    logo: <GithubLogo />,
     hint: 'Add a public link',
     use: 'Read your repositories',
     help: 'One file, or a repository for its README. Public repositories only.',

@@ -1,7 +1,7 @@
-# Handoff: issue #216
+# Handoff: issue #219
 
-Branch: `agent/216-no-send-popup`
-Last updated: 2026-12-29 12:25 UTC by builder (Claude Code)
+Branch: `agent/219-tool-logos`
+Last updated: 2026-12-29 12:55 UTC by builder (Claude Code)
 
 ## State
 
@@ -68,6 +68,7 @@ done
 - core/maths.ts finds equations before Markdown is parsed. tidyMarkdown holds them aside, because it removes backslashes.
 - store.confirm is gone; send, retry and synthesis start straight away. A shortened file shows a notice.
 - The maths instruction is shared by replies and the synthesis in core/prompt.ts.
+- The CV rule is in core/prompt.ts (ADR-0048). It is not used for the synthesis.
 
 ## Next steps, in order
 

@@ -21,3 +21,6 @@ Keep the answer in the account instead of the browser: one popup less often, but
 
 The size and price of a message are no longer shown before sending. Prices stay in Integrations. When a long file is shortened, a
 short notice says so and the message is sent.
+
+Update, 2026-12-29 (#219): the owner found the text under the button too long. It is now one line that says who gets what is sent and who
+bills, with a link to that part of the privacy notice. It is hidden once an account is connected.
