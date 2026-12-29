@@ -79,7 +79,14 @@ export const modelList = () =>
       output_modalities: ['text'],
     },
   }))
-const limit = (name: string, fallback: number) => Number(process.env[name]) || fallback
+const limit = (name: string, fallback: number) => {
+  const text = process.env[name]?.trim()
+  if (!text) return fallback
+  const value = Number(text)
+  if (Number.isFinite(value) && value >= 0) return value
+  console.error(name + ' must be a number, 0 or more. Using ' + fallback + '.')
+  return fallback
+}
 export const allowance = () => ({
   // Once per person, not per day (ADR-0032).
   user: limit('TANDEM_USER_TOKENS', 1_000_000),

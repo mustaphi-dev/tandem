@@ -63,7 +63,7 @@ export function useUsage(store: Store) {
     {
       id: builtin.id,
       name: 'Included tokens',
-      share: Math.min(1, used / limit),
+      share: limit ? Math.min(1, used / limit) : 1,
       amount: short(used) + ' of ' + short(limit),
       exact: used.toLocaleString() + ' of ' + limit.toLocaleString(),
       note:

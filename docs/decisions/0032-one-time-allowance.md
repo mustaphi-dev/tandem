@@ -33,3 +33,7 @@ The usage rows are kept for the life of the account. The privacy notice (#20) mu
 ## How we will know it was right
 
 People who run out connect an account rather than leave.
+
+## Amendment, 2026-12-29 (#225)
+
+`TANDEM_USER_TOKENS` and `TANDEM_GLOBAL_DAILY_TOKENS` accept 0, which turns the included models off. An empty setting uses the default. So does a value that is not a number or is below 0, and the server log names that setting. Stopping every reply because of a typing mistake was rejected: it would take the site down for people who did nothing wrong.
