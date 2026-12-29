@@ -749,6 +749,9 @@ export class Store {
         if (s.guest) {
           // Only their own messages change. The next check drops the file elsewhere if it is gone there too.
           s.messages = s.messages.map((m) => (m.byId === this.db.user ? withoutFile(m, item.id) : m))
+          s.attachments = s.attachments?.filter((a) => a.id !== item.id)
+          // It can repeat what the file said, and the next save would put it back.
+          delete s.summary
           continue
         }
         if (response) this.writer.revised(s.id, (await response.json()).revision)

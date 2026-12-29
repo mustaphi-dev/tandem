@@ -250,6 +250,8 @@ export function Files({ store }: { store: Store }) {
             <p>
               {removing.length > 1 ? 'They’re' : 'It’s'} removed from every message and draft too. This
               can’t be undone.
+              {removing.flat().some((f) => f.session.guest) &&
+                ' In a session shared with you, it’s removed only from the messages you sent.'}
             </p>
             <div className="files-confirm">
               <Button variant="outline" disabled={busy} onClick={() => setRemoving(undefined)}>

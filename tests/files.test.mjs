@@ -7,7 +7,8 @@ import { memoryDatabase } from '../server/memory.ts'
 import { api } from '../server/api.ts'
 import { readWorkspace, writeRecord } from '../server/database.ts'
 import { appendTurns, invite, join } from '../server/sharing.ts'
-import { applyShared } from '../src/storage.ts'
+import { applyShared, openWorkspace } from '../src/storage.ts'
+import { Store } from '../src/store.ts'
 
 const [doc, photo, theirs, other] = ['a', 'b', 'c', 'd'].map((c) => c.repeat(16))
 const pixel =
@@ -314,4 +315,42 @@ test('a file that only its sender had is dropped from open tabs too', async () =
   const { db, remove } = await setup()
   assert.equal((await remove('bea', theirs)).status, 200)
   assert.deepEqual((await readWorkspace(db, 'ada'))[0].metadata.gone, [theirs])
+})
+
+test('after a guest’s delete, their open tab does not save the file’s summary back', async (t) => {
+  const summary = { text: 'They sent SECRET', through: 't1' }
+  const context = { brief: '', audience: '', constraints: '', format: 'Summary' }
+  const metadata = { shared: true, roles: {}, mode: 'Co-create', summary, context }
+  const { db } = await shared({ metadata })
+  await appendTurns(db, 'ada', 's1', 'bea', 'Bea', [turn('t1', [file(doc, 'SECRET')])])
+  const fake = {
+    matchMedia: () => ({ matches: false }),
+    addEventListener() {},
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame() {},
+    location: { hash: '', origin: 'http://localhost' },
+    history: { pushState() {} },
+    document: { addEventListener() {}, hidden: false, getElementById: () => null },
+    sessionStorage: { getItem: () => null, setItem() {} },
+  }
+  for (const [key, value] of Object.entries(fake)) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+    t.after(() => (original ? Object.defineProperty(globalThis, key, original) : delete globalThis[key]))
+  }
+  const env = { db, owner: 'bea', display: 'Bea', secret: 'x' }
+  t.mock.method(globalThis, 'fetch', (path, init) => api.request(path, init, env))
+  const store = new Store(await openWorkspace())
+  t.after(() => clearTimeout(store.timer))
+  const s = store.db.sessions.find((s) => s.id === 's1')
+  assert.equal(s.summary.text, summary.text)
+  s.attachments = [file(doc, 'SECRET')]
+  await store.deleteFile(savedFiles([s])[0])
+  assert.deepEqual(s.attachments, [])
+  s.context = { ...s.context, brief: 'New' }
+  store.save(s)
+  await store.writer.flush()
+  const [saved] = await readWorkspace(db, 'ada')
+  assert.equal(saved.metadata.context.brief, 'New')
+  assert.doesNotMatch(JSON.stringify(saved), /SECRET/)
 })
