@@ -147,6 +147,29 @@ test('a collaborator who deletes their account takes their words off the public 
   await deleteAccount(db, 'bea', admin)
   assert.equal((await open(token)).status, 404)
 })
+test('someone who deletes their account while the owner publishes is not named on the page', async () => {
+  const { db, open, publish } = await setup()
+  const admin = {
+    getUser: async () => ({ data: null, error: { status: 404, code: 'USER_NOT_FOUND' } }),
+    deleteUser: async () => ({ error: null }),
+  }
+  const atomic = db.atomic
+  let gone = false
+  db.atomic = async (queries) => {
+    const results = await atomic(queries)
+    // The account goes after publishing has read the messages and before it stores the page.
+    if (!gone && queries.length === 3) {
+      gone = true
+      await deleteAccount(db, 'bea', admin)
+    }
+    return results
+  }
+  const { token } = await publish()
+  assert.equal(gone, true)
+  const text = await (await open(token)).text()
+  assert.match(text, /Where\?/)
+  assert.doesNotMatch(text, /Bea/)
+})
 test('anyone can report a page, within limits, and nothing else is open without signing in', async () => {
   const { db, open, publish } = await setup()
   const { token } = await publish()
