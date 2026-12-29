@@ -95,3 +95,54 @@ test('versions and drafts from a guest keep only fields of the right kind', asyn
   ])
   assert.deepEqual(metadata.proposal, { ...base, number: 3 })
 })
+
+test('a message with an impossible time is saved with the time it arrived', async () => {
+  const { bea, read } = await setup()
+  const before = Date.now()
+  const messages = [1e300, -1e300, 8.64e15].map((time, i) => turn('m' + i, { time }))
+  assert.equal((await call(bea, 'POST', 'shared/ada/s1/turns', { name: 'Bea', messages })).status, 200)
+  const times = (await read()).messages.map((m) => m.time)
+  assert.equal(times.pop(), 8.64e15)
+  for (const time of times) assert.ok(time >= before && time <= Date.now())
+})
+
+test('values the pages cannot show are not saved', async () => {
+  const { bea, read } = await setup()
+  const chart = { kind: 'chart', id: 'c1', name: 'a.csv', text: 'City,Cost\nPorto,5' }
+  const flags = { live: true, simulated: false, parallel: true, synthesis: false, hasOriginalTime: true }
+  const messages = [
+    turn('good', { section: 0, attachments: [chart], ...flags }),
+    turn('bad', {
+      section: 99,
+      ...Object.fromEntries(Object.keys(flags).map((name) => [name, 'yes'])),
+      attachments: [
+        { ...chart, text: 'no table' },
+        { kind: 'chat', id: 'x', name: 'x', count: 1, text: 'not JSON' },
+        { kind: 'link', id: 'l', name: 'l', url: 'https://' },
+      ],
+    }),
+    turn('half', { section: 1.5 }),
+  ]
+  await call(bea, 'POST', 'shared/ada/s1/turns', { name: 'Bea', messages })
+  const bare = { author: 'You', time: 1, by: 'Bea', byId: 'bea' }
+  assert.deepEqual((await read()).messages, [
+    { id: 'good', text: 'good', ...bare, section: 0, attachments: [chart], ...flags },
+    { id: 'bad', text: 'bad', ...bare, attachments: [{ ...chart, kind: 'file', text: 'no table' }] },
+    { id: 'half', text: 'half', ...bare },
+  ])
+})
+
+test('a proposal that could not become a version is dropped, and the rest of the draft is saved', async () => {
+  const { bea, read } = await setup()
+  const whole = { number: 2, tag: 'Synthesis', time: 1, text: 'Plan' }
+  const send = (proposal, workingDraft) =>
+    call(bea, 'POST', 'shared/ada/s1/draft', { proposal, decisions: [], workingDraft })
+  await send(whole, 'one')
+  for (const bad of [{ tag: 5 }, { number: 0 }, { number: 1.5 }, { number: null }, { time: 1e300 }]) {
+    assert.equal((await send({ ...whole, text: 'New', ...bad }, 'two')).status, 200)
+    const { metadata } = await read()
+    assert.deepEqual([metadata.proposal, metadata.workingDraft], [whole, 'two'])
+  }
+  await send(null, null)
+  assert.equal((await read()).metadata.proposal, undefined)
+})
