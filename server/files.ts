@@ -51,8 +51,13 @@ export async function deleteFile(
       mine || !elsewhere ? forgetFile(metadata, id) : { ...metadata, summary: undefined },
     )
     const guard = sql`exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and revision=${revision} and metadata=${written})`
-    const [updated] = await db.atomic([
-      sql`update tandem.sessions set metadata=${written}, revision=${revision}, updated=${Date.now()}::bigint where owner=${owner} and id=${session} and revision=${String(record.revision)} and metadata=${read} returning id`,
+    const copies = (table: string) =>
+      sql`(select count(*) from ${sql.raw('tandem.' + table)} where owner=${owner} and session=${session} and position(${id} in body)>0)`
+    const [, updated] = await db.atomic([
+      // Every save takes this lock, so after it no new copy can appear. One that was stored since the
+      // read above changes the count, and then this starts again.
+      sql`select 1 from tandem.sessions where owner=${owner} and id=${session} for update`,
+      sql`update tandem.sessions set metadata=${written}, revision=${revision}, updated=${Date.now()}::bigint where owner=${owner} and id=${session} and revision=${String(record.revision)} and metadata=${read} and ${copies('turns')}=${turns.length}::int and ${copies('versions')}=${versions.length}::int returning id`,
       ...holding.map(
         (turn) =>
           sql`update tandem.turns set body=${wellFormedJson(withoutFile(turn, id))} where owner=${owner} and session=${session} and id=${turn.id} and ${guard}`,

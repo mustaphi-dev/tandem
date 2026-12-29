@@ -318,6 +318,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
           comparisons: metadata.comparisons,
           picks: metadata.picks,
           summary: metadata.summary || null,
+          gone: metadata.gone,
           versions: sent,
         }
         if (typeof metadata.workingDraft === 'string') draft.workingDraft = metadata.workingDraft

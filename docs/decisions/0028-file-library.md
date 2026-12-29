@@ -60,3 +60,11 @@ Files deleted before this change can still be in older versions. Clearing them n
 - A file removed from Shared context long ago, with no mark in a message and no longer in `gone`, cannot be recognised and stays in old versions.
 - Each changed session gets a new revision, so an open tab must reload before it can save, and a reply arriving then can be lost. A guest's open tab can save an old review back. So run it at a quiet time and count again.
 - Database backups keep the old text until they expire.
+
+## Amendment, 2026-12-29 (#260)
+
+A save that was on its way during a delete could store the file again. The server now checks the `gone` list when it stores messages (`appendTurns`) and drafts (`saveDraft`), and takes the deleted files out. The rest of the save is kept. Both write only if the session is unchanged since they read it. The delete locks the session and starts again if a copy was stored after its own read.
+
+- A summary can repeat what a file said. So a tab sends the deleted files it knows of, and its summary is left out while the session has others. A tab opened before this change sends none, so it cannot save a summary in a session with deleted files until it is reloaded.
+- `gone` holds the last 200 files. An older one is not checked.
+- Text that a person or model copied from the file still stays, as above.
