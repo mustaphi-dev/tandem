@@ -1243,3 +1243,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-29 10:33 UTC | builder | issue #210 | done
+- Did: With a photo attached, the model list shows only models that read photos, without labels. Connecting a tool can be cancelled, and a closed Notion, GitHub or OpenRouter window ends the wait.
+- Verified (command and result): test files run in two halves: 625 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with stand-in services, 1200px dark and 375px light: stall, cancel, close, retry, no page errors.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

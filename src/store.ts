@@ -706,7 +706,7 @@ export class Store {
       agents = agents.filter((a) => supportsImages(a))
       if (!agents.length) {
         this.toast(
-          skipped.map((a) => '@' + a.handle).join(', ') + ' can’t read photos. Choose a vision model.',
+          skipped.map((a) => '@' + a.handle).join(', ') + ' can’t read photos. Choose another model.',
         )
         this.picker = ''
         this.refresh()

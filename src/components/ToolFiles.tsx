@@ -24,15 +24,20 @@ export function useTools(active = true) {
   useEffect(() => {
     if (!active) return
     let live = true
-    readTools().then(
-      (next) => {
-        known = next
-        if (live) setTools(next)
-      },
-      () => live && setTools((old) => old ?? {}),
-    )
+    const read = () =>
+      void readTools().then(
+        (next) => {
+          known = next
+          if (live) setTools(next)
+        },
+        () => live && setTools((old) => old ?? {}),
+      )
+    read()
+    // Someone who finishes connecting after the wait ended sees it when they come back.
+    window.addEventListener('focus', read)
     return () => {
       live = false
+      window.removeEventListener('focus', read)
     }
   }, [active, turn])
   return { tools, reload: () => setTurn((n) => n + 1) }
@@ -54,29 +59,37 @@ export function useTask() {
     } catch (e) {
       if (!controller.signal.aborted) setError((e as Error).message)
     } finally {
-      task.current = null
-      if (!controller.signal.aborted) setBusy('')
+      if (task.current === controller) {
+        task.current = null
+        if (!controller.signal.aborted) setBusy('')
+      }
     }
   }
-  return { busy, error, run }
+  function stop() {
+    task.current?.abort()
+    task.current = null
+    setBusy('')
+  }
+  return { busy, error, run, stop }
 }
 
 export function ConnectButton({ tool, done }: { tool: ToolId; done: () => void }) {
-  const { busy, error, run } = useTask()
+  const { busy, error, run, stop } = useTask()
   return (
     <>
       <Button
         variant="outline"
-        disabled={!!busy}
-        aria-label={'Connect ' + toolNames[tool]}
+        aria-label={(busy ? 'Cancel connecting ' : 'Connect ') + toolNames[tool]}
         onClick={() =>
-          void run('connect', async (signal) => {
-            await connectTool(tool, signal)
-            done()
-          })
+          busy
+            ? stop()
+            : void run('connect', async (signal) => {
+                await connectTool(tool, signal)
+                done()
+              })
         }
       >
-        {busy ? 'Connecting…' : 'Connect'}
+        {busy ? 'Cancel' : 'Connect'}
       </Button>
       {error && (
         <p className="tool-error" role="alert">
@@ -182,7 +195,7 @@ export function ToolFiles({
   done: () => void
 }) {
   const { tools, reload } = useTools()
-  const { busy, error, run } = useTask()
+  const { busy, error, run, stop } = useTask()
   const state = tools?.[tool]
   if (!state) return null
   const problem = error && (
@@ -193,18 +206,21 @@ export function ToolFiles({
   if (tool === 'drive')
     return (
       <div className="tool-connect">
+        {busy && <span role="status">Waiting for Google…</span>}
         <Button
-          disabled={!!busy}
+          variant={busy ? 'outline' : undefined}
           onClick={() =>
-            void run('drive', async (signal) => {
-              const files = await pickFromDrive(signal)
-              if (signal.aborted) return
-              for (const { item, data } of files) add(item, data)
-              done()
-            })
+            busy
+              ? stop()
+              : void run('drive', async (signal) => {
+                  const files = await pickFromDrive(signal)
+                  if (signal.aborted) return
+                  for (const { item, data } of files) add(item, data)
+                  done()
+                })
           }
         >
-          {busy ? 'Waiting for Google…' : 'Choose from Drive'}
+          {busy ? 'Cancel' : 'Choose from Drive'}
         </Button>
         {problem}
       </div>

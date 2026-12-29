@@ -121,7 +121,20 @@ export async function signIn({
         cleanup()
         reject(Error('Sign-in expired.'))
       }, 300000)
+      // Google can report an open window as closed, so there only Cancel ends the wait early.
+      // The pause lets a result sent just before the window closed arrive first.
+      const watch = setInterval(() => {
+        if (!popup.closed || page === 'https://accounts.google.com') return
+        clearInterval(watch)
+        closing = setTimeout(() => {
+          cleanup()
+          reject(Error('The ' + name + ' window was closed.'))
+        }, 1000)
+      }, 500)
+      let closing: ReturnType<typeof setTimeout> | undefined
       function cleanup() {
+        clearInterval(watch)
+        clearTimeout(closing)
         clearTimeout(timeout)
         signal.removeEventListener('abort', cancel)
       }
