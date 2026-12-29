@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { sql } from 'drizzle-orm'
 import { memoryDatabase } from '../server/memory.ts'
 import { writeRecord } from '../server/database.ts'
-import { invite, join, appendTurns, readShared, memberships } from '../server/sharing.ts'
+import { invite, join, leave, appendTurns, readShared, memberships } from '../server/sharing.ts'
 import { deleteAccount, authAdmin } from '../server/deletion.ts'
 import { markDeleted, isDeleted } from '../server/tombstone.ts'
 
@@ -246,4 +246,47 @@ test("deletion keeps its own tombstone and leaves other users' tombstones alone 
   assert.equal(await deleteAccount(db, 'ada', fakeAdmin([])), 'deleted')
   assert.equal(await isDeleted(db, 'ada', now), true)
   assert.equal(await isDeleted(db, 'bea', now), true)
+})
+
+// The test database has one connection, so it cannot run two transactions at once. A run on Postgres
+// is in the PR for #262. This checks that the lock comes first and takes every session it must.
+test('the deletion first locks every session with the person in it', async () => {
+  const db = await setup()
+  // Bea has left Cal's session, and a message of hers is still there.
+  await join(db, 'bea', 'Bea', await invite(db, 'cal', 'cal-s', 'Cal plan'))
+  await appendTurns(db, 'cal', 'cal-s', 'bea', 'Bea', [turn('bea-in-cal')])
+  await leave(db, 'cal', 'cal-s', 'bea')
+  await writeRecord(db, 'cal', 'other', session([]))
+  const atomic = db.atomic
+  let locked
+  db.atomic = async (queries) => {
+    const results = await atomic(queries)
+    if (queries.length > 5) locked ??= results[0]
+    return results
+  }
+  assert.equal(await deleteAccount(db, 'bea', fakeAdmin([])), 'deleted')
+  assert.deepEqual(
+    locked.map((row) => row.id),
+    ['ada-s', 'bea-s', 'cal-s'],
+  )
+  const { messages } = await readShared(db, 'cal', 'cal-s', 'cal')
+  assert.equal(messages.at(-1).by, 'Former member')
+})
+
+test('someone who is deleted while they join does not stay in the session', async () => {
+  const db = await setup()
+  const link = await invite(db, 'cal', 'cal-s', 'Cal plan')
+  const atomic = db.atomic
+  let reads = 0
+  db.atomic = async (queries) => {
+    const results = await atomic(queries)
+    // The deletion runs after the join has read the link and before it writes.
+    if (++reads === 1) {
+      await markDeleted(db, 'bea', Date.now())
+      await deleteAccount(db, 'bea', fakeAdmin([]))
+    }
+    return results
+  }
+  await join(db, 'bea', 'Bea', link)
+  assert.doesNotMatch(JSON.stringify(await dump(db)), /"Bea"|"bea"/)
 })

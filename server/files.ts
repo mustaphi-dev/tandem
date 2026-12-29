@@ -58,8 +58,8 @@ export async function deleteFile(
       return sql`(select md5(coalesce(string_agg(body,'' order by ${sql.raw(order)}),'')) from ${sql.raw('tandem.' + table)} where owner=${owner} and session=${session} and position(${id} in body)>0)=${read}`
     }
     const [, updated] = await db.atomic([
-      // Every save and delete takes this lock, so after it nothing can change. If a message or a
-      // version did since the read above, this starts again.
+      // Every save and delete takes this lock, an account deletion too, so after it nothing can change.
+      // If a message or a version did since the read above, this starts again.
       sql`select 1 from tandem.sessions where owner=${owner} and id=${session} for update`,
       sql`update tandem.sessions set metadata=${written}, revision=${revision}, updated=${Date.now()}::bigint where owner=${owner} and id=${session} and revision=${String(record.revision)} and metadata=${read} and ${same('turns', 'seq', turns)} and ${same('versions', 'number', versions)} returning id`,
       ...holding.map(

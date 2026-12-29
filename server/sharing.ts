@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import { goneFrom, withoutCopies, withoutFile } from '../core/files.ts'
 import type { Attachment } from '../core/types.ts'
 import { insertVersion, wellFormedJson, type Database } from './database.ts'
+import { notDeleted } from './tombstone.ts'
 
 const parse = (value: unknown) => JSON.parse(String(value))
 
@@ -39,7 +40,7 @@ export async function join(db: Database, member: string, name: string, token: st
   if (owner !== member)
     // The lock makes this wait for a removal in progress, and then find that the link has changed.
     await db.atomic([
-      sql`insert into tandem.members(owner,session,member,name,joined,role) select ${owner}::text,${session}::text,${member}::text,${name}::text,${Date.now()}::bigint,i.role from tandem.invites i where i.token=${token} for share on conflict (owner,session,member) do update set name=excluded.name, role=case when tandem.members.role='edit' then 'edit' else excluded.role end`,
+      sql`insert into tandem.members(owner,session,member,name,joined,role) select ${owner}::text,${session}::text,${member}::text,${name}::text,${Date.now()}::bigint,i.role from tandem.invites i where i.token=${token} and ${notDeleted(member)} for share on conflict (owner,session,member) do update set name=excluded.name, role=case when tandem.members.role='edit' then 'edit' else excluded.role end`,
     ])
   return { owner, session, name: String(found.name) }
 }

@@ -105,3 +105,10 @@ I could not verify this. I don't know whether that grant is scoped in a way that
 - Calls to the sign-in service stop after 10 seconds and count as `auth_failed`.
 - There is no scheduled job yet (#30). So each deletion also erases day-old deletion marks and deletion records past 12 months.
 - The 3-month inactivity rule (#28 to #30) is not built, so the privacy notice does not promise it.
+
+## Amendment, 2026-12-29 (#262): a save that is running during the deletion
+
+A message, a join or a file delete that was running during the deletion could leave the person's name and ID behind, or write them back. The data step now first locks every session that the person owns, is a member of, or has messages in. Saves and file deletes lock their session too, so one that is running ends first, and one that comes later finds the person gone. A join checks the deletion mark (ADR-0007) in the statement that stores it.
+
+- While the data step runs, saves in those sessions wait for it.
+- Accepted: a join whose statement starts in the same instant as the deletion mark can still store one row, as ADR-0007 says for other writes.
