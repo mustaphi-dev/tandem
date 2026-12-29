@@ -61,6 +61,8 @@ People attach from a tool instead of downloading and uploading.
 
 ## Amendment, 2026-12-29 (#234)
 
+- A renewal token works once, so one request renews and the others wait for it. It marks the stored access first (`renewing`). Another request takes over after 25 seconds if the first never finished.
 - Renewed access replaces only the access it was renewed from. If the person disconnected meanwhile, nothing is stored and Tandem cancels the new access at the service.
-- If connecting fails after the person approved, Tandem cancels the access, unless the tool was already connected: GitHub and Google cancel everything at once, which would end the working connection too.
-- A repository's file list says when it is not complete, and models are told so.
+- Disconnecting cancels the access that was removed from the database, not a copy read earlier.
+- If connecting fails after the person approved, Tandem cancels the access, unless the tool is connected by then, or the database cannot say: GitHub and Google cancel everything at once, which would end the working connection too.
+- A repository's file list says when it is not complete. Models are told so, also when only part of it fits in what they read.

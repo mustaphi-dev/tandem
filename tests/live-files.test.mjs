@@ -123,3 +123,13 @@ test('the box shows what the next message reads, until the person removes it', (
   assert.deepEqual(names({ ...view, attachments: [notion, repo] }), ['Trip notes', 'ada/planner'])
   assert.deepEqual(files([repo, { kind: 'file', id: '1', name: 'a.txt', text: 'x' }]).length, 1)
 })
+
+test('models are told when only part of a long list fits', async () => {
+  const names = Array.from({ length: 400 }, (_, i) => 'src/component-' + i + '.ts')
+  const [index] = await readLinks(session([you('What does it do?', { attachments: [repo] })]), options, {
+    list: async () => ({ items: names.map((path) => ({ id: 'ada/planner/' + path, name: path })) }),
+    ask: async () => names[0],
+    open: async () => ({ item: { kind: 'file', id: '1', name: 'a', text: 'CODE' } }),
+  })
+  assert.match(index.text, /\(400, but it has more than this list shows\)/)
+})

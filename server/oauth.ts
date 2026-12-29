@@ -110,14 +110,16 @@ export async function saveKey(
 const where = (owner: string, id: string) => and(eq(accounts.owner, owner), eq(accounts.id, id))
 export async function loadKey(db: Database, owner: string, id: string, secret: string) {
   const [row] = await db.orm.select().from(accounts).where(where(owner, id))
-  if (!row) return
-  const [iv, data] = row.sealed.split('.')
-  const { key, algorithm } = await cipher(secret, owner, id, iv)
-  return {
-    value: new TextDecoder().decode(await crypto.subtle.decrypt(algorithm, key, decode(data))),
-    sealed: row.sealed,
-  }
+  if (row) return { value: await unseal(owner, id, secret, row.sealed), sealed: row.sealed }
 }
+export async function unseal(owner: string, id: string, secret: string, sealed: string) {
+  const [iv, data] = sealed.split('.')
+  const { key, algorithm } = await cipher(secret, owner, id, iv)
+  return new TextDecoder().decode(await crypto.subtle.decrypt(algorithm, key, decode(data)))
+}
+/** Removes a key and returns it, still sealed. */
 export async function unlink(db: Database, owner: string, id: string, old?: string) {
-  await db.orm.delete(accounts).where(and(where(owner, id), old ? eq(accounts.sealed, old) : undefined))
+  const only = and(where(owner, id), old ? eq(accounts.sealed, old) : undefined)
+  const [row] = await db.orm.delete(accounts).where(only).returning()
+  return row?.sealed
 }

@@ -10,8 +10,10 @@ import {
   saveKey,
   SignInError,
   unlink,
+  unseal,
   usableSecret,
 } from './oauth.ts'
+import { isDeleted } from './tombstone.ts'
 
 // Accounts people link to bring files in. In Google Drive, Tandem can open only the files the person
 // picked in Google's own window, so their IDs are kept with the token (ADR-0045).
@@ -21,6 +23,8 @@ type Token = {
   access: string
   refresh?: string
   expires?: number
+  // When a request began to renew it. Others wait for that one.
+  renewing?: number
   name?: string
   // Drive: every file picked so far, newest first, and how many of them came from the last pick.
   files?: string[]
@@ -182,10 +186,13 @@ export async function finishTool(link: Omit<Link, 'signal'>, query: Record<strin
       token.files = [...new Set([...picks, ...(before?.files || [])])].slice(0, maxPicked)
       token.latest = new Set(picks).size
     }
+    if (await isDeleted(link.db, link.owner, Date.now())) throw new SignInError('Account deleted')
     await save(link, tool, token)
   } catch (error) {
-    // Approved there but not linked here. An earlier link still works, and cancelling would end it.
-    if (!before) await cancel(tool, token)
+    // Approved there but not linked here. Cancelling would also end a link that works, so not when
+    // there is one now, or when that is unknown.
+    const linked = await load(link, tool).then(Boolean, () => true)
+    if (!linked) await cancel(tool, token)
     throw error
   }
   return tool
@@ -250,9 +257,11 @@ async function cancel(tool: ToolId, token: Token) {
 }
 /** Forgets the account here, and at the other side too. */
 export async function disconnectTool(link: Omit<Link, 'signal'>, tool: ToolId) {
-  const token = (await load(link, tool).catch(() => undefined))?.token
-  await unlink(link.db, link.owner, row(tool))
-  if (token?.access && ready(tool, link.secret)) await cancel(tool, token)
+  // The access that was removed, not one read before: it may have been renewed in between.
+  const sealed = await unlink(link.db, link.owner, row(tool))
+  if (!sealed || !ready(tool, link.secret)) return
+  const value = await unseal(link.owner, row(tool), link.secret, sealed).catch(() => undefined)
+  if (value) await cancel(tool, JSON.parse(value))
 }
 
 const githubHeaders = (access: string) => ({
@@ -267,30 +276,42 @@ async function call(link: Link, tool: ToolId, url: string, init: RequestInit = {
   const again = new LinkError('Connect ' + names[tool] + ' again.')
   let saved = await load(link, tool)
   if (!saved) throw again
+  // A renewal token works once, so one request renews and the others wait for it. That request marks
+  // the row first, so only it or the person can remove the row, and it can tell which happened.
   const renew = async () => {
-    const old = saved!
-    try {
-      if (!old.token.refresh) throw again
-      const next = await exchange(tool, {
-        grant_type: 'refresh_token',
-        refresh_token: old.token.refresh,
-      })
-      const token = { ...old.token, ...next }
-      const sealed = await save(link, tool, token, old.sealed)
-      if (!sealed) {
-        // Disconnected while this ran, so the new access must not outlive it.
-        if (!(await load(link, tool))) await cancel(tool, token)
-        throw again
-      }
-      saved = { token, sealed }
-    } catch (error) {
-      // Refresh tokens work once, so another tab may have renewed it a moment ago.
+    const old = saved!.token
+    for (;;) {
       const now = await load(link, tool)
-      if (now && now.sealed !== old.sealed) saved = now
-      else if (error === again || error instanceof SignInError) {
-        await unlink(link.db, link.owner, row(tool), old.sealed)
+      if (!now) throw again
+      const { renewing, ...token } = now.token
+      if (renewing && Date.now() - renewing < 25000) {
+        await new Promise((resolve) => setTimeout(resolve, 200))
+        link.signal.throwIfAborted()
+        continue
+      }
+      if (token.access !== old.access) return void (saved = now)
+      const claim = await save(link, tool, { ...token, renewing: Date.now() }, now.sealed)
+      if (!claim) continue
+      try {
+        if (!token.refresh) throw new SignInError('Nothing to renew with')
+        const grant = { grant_type: 'refresh_token', refresh_token: token.refresh }
+        const next = { ...token, ...(await exchange(tool, grant)) }
+        const sealed = await save(link, tool, next, claim)
+        if (sealed) return void (saved = { token: next, sealed })
+        // Connected again while this ran.
+        if (await load(link, tool)) continue
+        // Disconnected while this ran, so the new access must not outlive it.
+        await cancel(tool, next)
         throw again
-      } else throw error
+      } catch (error) {
+        if (error instanceof SignInError) {
+          await unlink(link.db, link.owner, row(tool), claim)
+          throw again
+        }
+        // An outage. The next request may try again.
+        if (error !== again) await save(link, tool, token, claim)
+        throw error
+      }
     }
   }
   const send = () =>

@@ -2,6 +2,7 @@ import { beforeEach, afterEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { sql } from 'drizzle-orm'
 import { api } from '../server/api.ts'
+import { markDeleted } from '../server/tombstone.ts'
 import { memoryDatabase } from '../server/memory.ts'
 import { missingSettings } from '../server/tools.ts'
 import { pageId, settings, toolServices } from './tool-services.mjs'
@@ -301,4 +302,162 @@ test('a file list that GitHub cut short says so', async () => {
   }
   const { items, partial } = await list()
   assert.deepEqual([items.length, partial], [2, true])
+})
+
+const isRenewal = (input) => /oauth\/(token|access_token)$/.test(String(input))
+const pause = () => {
+  let release
+  const gate = new Promise((resolve) => (release = resolve))
+  return [gate, release]
+}
+
+test('requests that need new access at the same time share one renewal', async () => {
+  for (const tool of ['notion', 'github']) {
+    await link(tool)
+    services.valid[tool] = 'changed'
+    let renewals = 0
+    globalThis.fetch = async (input, init) => {
+      if (isRenewal(input)) {
+        renewals++
+        // Long enough for the other requests to be refused too.
+        await new Promise((resolve) => setTimeout(resolve, 300))
+      }
+      return services.handle(input, init)
+    }
+    const all = [1, 2, 3].map(() => send('tools/' + tool + '/items', { query: '' }))
+    assert.deepEqual(
+      (await Promise.all(all)).map((r) => r.status),
+      [200, 200, 200],
+    )
+    assert.equal(renewals, 1)
+    assert.equal((await status())[tool].connected, true)
+    globalThis.fetch = services.handle
+  }
+  assert.equal(revoked(), 0)
+})
+
+test('a renewal that never finished, or met an outage, does not block the next one', async (t) => {
+  await link('notion')
+  services.valid.notion = 'changed'
+  const [gate, release] = pause()
+  const [begun, renewing] = pause()
+  globalThis.fetch = async (input, init) => {
+    if (!isRenewal(input)) return services.handle(input, init)
+    renewing()
+    await gate
+    return Response.json({}, { status: 503 })
+  }
+  const stuck = send('tools/notion/items', { query: '' })
+  await begun
+  globalThis.fetch = services.handle
+  const now = Date.now()
+  t.mock.method(Date, 'now', () => now + 30000)
+  assert.equal((await send('tools/notion/items', { query: '' })).status, 200)
+  t.mock.restoreAll()
+  release()
+  assert.equal((await stuck).status, 502)
+  // The late answer changed nothing.
+  assert.equal((await send('tools/notion/items', { query: '' })).status, 200)
+  services.valid.notion = 'changed again'
+  globalThis.fetch = (input, init) =>
+    isRenewal(input) ? Promise.resolve(Response.json({}, { status: 503 })) : services.handle(input, init)
+  assert.equal((await send('tools/notion/items', { query: '' })).status, 502)
+  globalThis.fetch = services.handle
+  assert.equal((await send('tools/notion/items', { query: '' })).status, 200)
+})
+
+test('connecting again while access is renewed keeps the new link', async () => {
+  await link('notion')
+  services.valid.notion = 'changed'
+  const [gate, release] = pause()
+  const [begun, renewing] = pause()
+  globalThis.fetch = async (input, init) => {
+    const response = await services.handle(input, init)
+    if (isRenewal(input) && String(init.body).includes('refresh_token')) {
+      renewing()
+      await gate
+    }
+    return response
+  }
+  const search = send('tools/notion/items', { query: '' })
+  await begun
+  await link('notion')
+  release()
+  assert.equal((await search).status, 200)
+  assert.equal(revoked(), 0)
+})
+
+test('a failed sign-in never cancels a link that works', async () => {
+  // Two sign-ins at once: the second succeeds while the first is on its way to failing.
+  const first = await begin('drive')
+  const [gate, release] = pause()
+  const [begun, asked] = pause()
+  globalThis.fetch = async (input, init) => {
+    asked()
+    await gate
+    return services.handle(input, init)
+  }
+  const failing = get('tools/callback?code=good&state=' + first.searchParams.get('state'))
+  await begun
+  globalThis.fetch = services.handle
+  await link('drive', '&picked_file_ids=document-1')
+  release()
+  assert.equal((await failing).headers.get('location'), '/connected.html#failed')
+  assert.equal(revoked(), 0)
+  // Nor when the database cannot say whether there is one.
+  const url = await begin('drive')
+  const { orm } = env.db
+  const db = { ...env.db, orm: Object.create(orm, { select: { value: () => { throw Error('down') } } }) }
+  await get('tools/callback?code=good&state=' + url.searchParams.get('state'), { ...env, db })
+  assert.equal(revoked(), 0)
+  assert.equal((await status()).drive.connected, true)
+})
+
+test('disconnecting cancels the access that was stored last', async () => {
+  await link('github')
+  services.valid.github = 'changed'
+  const { orm } = env.db
+  // A renewal lands just before the row is removed.
+  let renewed
+  const remove = (table) => ({
+    where: (only) => ({
+      returning: async () => {
+        renewed ??= await send('tools/github/items', { query: '' })
+        return orm.delete(table).where(only).returning()
+      },
+    }),
+  })
+  const db = { ...env.db, orm: Object.create(orm, { delete: { value: remove } }) }
+  await send('tools/github', undefined, 'DELETE', { ...env, db })
+  assert.equal(renewed.status, 200)
+  const { body } = services.seen.findLast((s) => s.url.endsWith('/grant'))
+  assert.equal(body.access_token, services.valid.github)
+  assert.equal(await row('github'), undefined)
+})
+
+test('a tool is not linked to an account deleted during the sign-in', async () => {
+  const url = await begin('notion')
+  globalThis.fetch = async (input, init) => {
+    await markDeleted(env.db, 'ada', Date.now())
+    return services.handle(input, init)
+  }
+  await get('tools/callback?code=good&state=' + url.searchParams.get('state'))
+  assert.equal(await row('notion'), undefined)
+  assert.equal(revoked(), 1)
+})
+
+test('a list cut at 10,000 files says so', async () => {
+  await link('github')
+  const files = (count) =>
+    Array.from({ length: count }, (_, i) => ({ path: 'src/' + i + '.ts', type: 'blob' }))
+  let count = 10000
+  globalThis.fetch = (input, init) =>
+    String(input).includes('/git/trees/')
+      ? Promise.resolve(Response.json({ tree: files(count) }))
+      : services.handle(input, init)
+  const list = async () => (await send('tools/github/items', { query: '', inside: 'ada/planner' })).json()
+  assert.equal((await list()).partial, undefined)
+  count++
+  const { items, partial } = await list()
+  assert.deepEqual([items.length, partial], [10000, true])
 })
