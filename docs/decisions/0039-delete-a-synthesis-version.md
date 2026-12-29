@@ -31,3 +31,11 @@ Helps with the right to erasure: people can remove one text without losing the s
 ## How we will know it was right
 
 Nobody asks how to get rid of a saved version.
+
+## Amendment, 2026-12-29 (#266): a page that is being published during the delete
+
+Publishing read the versions first and stored the page later, so it could store the page of a synthesis whose last version had just been deleted. Nothing was left to unpublish it from. Publishing a synthesis now stores the page only if the versions are still the ones it read. If not, it reads them again, three times at most. So a version that is saved in between is on the page.
+
+- Each kind of page checks only what it shows: a synthesis its versions, a session its messages (ADR-0004). Checking both for both made publishing give up in busy sessions.
+- A session's page can still show a synthesis version that was deleted meanwhile, as it does when the version is deleted later. The owner can update it or turn it off.
+- Pages left behind before this change are not repaired.
