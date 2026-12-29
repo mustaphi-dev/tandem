@@ -1,6 +1,6 @@
 import { LinkError, readDrive } from './drive.ts'
 import { readGitHub } from './github.ts'
-import { maxAttachments } from '../core/attachments.ts'
+import { chartData, maxAttachments } from '../core/attachments.ts'
 import { notionMaths } from '../core/maths.ts'
 import { sql } from 'drizzle-orm'
 import { imageKey, imageMime } from '../core/images.ts'
@@ -78,13 +78,82 @@ export type Runtime = {
 }
 const identifier = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/)
 // Collaborators' turns render in the owner's workspace, so they must have the shape the transcript expects.
+// An optional field of the wrong kind is dropped, so it neither breaks a page nor holds back the rest.
+const lenient = <T extends z.ZodType>(type: T) => type.optional().catch(undefined)
+const isChart = (text: string) => {
+  try {
+    return !!chartData(text)
+  } catch {
+    return false
+  }
+}
+const file = { id: z.string(), name: z.string() }
+const sharedAttachment = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('image'), ...file, from: lenient(z.string()) }),
+  z.object({ kind: z.literal('deleted'), ...file }),
+  z.object({ kind: z.literal('file'), ...file, text: z.string() }),
+  // Without a table there is nothing to draw, so it is kept as a file.
+  z
+    .object({ kind: z.literal('chart'), ...file, text: z.string() })
+    .transform((item) => (isChart(item.text) ? item : { ...item, kind: 'file' as const })),
+  z.object({
+    kind: z.literal('link'),
+    ...file,
+    url: z.url({ protocol: /^https?$/ }),
+    from: lenient(z.string()),
+  }),
+])
+// The range of a JavaScript date. The pages turn these into dates.
+const latest = 8.64e15
 const sharedTurns = z
   .array(
     z
-      .object({ id: z.string().max(80), author: z.string().max(80), text: z.string(), time: z.number() })
+      .object({
+        id: z.string().max(80),
+        author: z.string().max(80),
+        text: z.string(),
+        // Refusing an impossible one would hold back every message sent with it.
+        time: z.number().transform((time) => (Math.abs(time) <= latest ? time : Date.now())),
+        attachments: lenient(
+          z.array(z.unknown()).transform((items) =>
+            items.flatMap((item) => {
+              const known = sharedAttachment.safeParse(item)
+              return known.success ? [known.data] : []
+            }),
+          ),
+        ),
+        recipients: lenient(z.array(z.string())),
+        mentioned: lenient(z.array(z.string())),
+        filing: lenient(z.object({ kind: z.enum(['add', 'page', 'change']), title: z.string() })),
+        section: lenient(z.literal([0, 1, 2])),
+        request: lenient(z.string()),
+        note: lenient(z.string()),
+        takeaway: lenient(z.string()),
+        safeguard: lenient(z.string()),
+        error: lenient(z.string()),
+        role: lenient(z.string()),
+        family: lenient(z.string()),
+        originalModel: lenient(z.string()),
+        importId: lenient(z.string()),
+        replyTo: lenient(z.string()),
+        live: lenient(z.boolean()),
+        simulated: lenient(z.boolean()),
+        parallel: lenient(z.boolean()),
+        synthesis: lenient(z.boolean()),
+        hasOriginalTime: lenient(z.boolean()),
+      })
       .passthrough(),
   )
   .max(100)
+const versionFields = {
+  number: z.number().int().positive(),
+  tag: z.string().max(120),
+  time: z.number().min(-latest).max(latest),
+  at: lenient(z.number()),
+  context: lenient(z.string()),
+  cover: lenient(z.union([z.boolean(), z.string().regex(imageKey)])),
+  disagreements: lenient(z.array(z.string())),
+}
 export const api = new Hono<{ Bindings: Runtime }>().basePath('/api')
 // Amplify calls this process on an internal URL. The browser still sends the public origin
 // and marks the fetch same-origin, which a page on another site cannot forge.
@@ -125,7 +194,7 @@ api.use('*', async (c, next) => {
     return c.json({ error: 'Invalid origin.' }, 403)
   await next()
 })
-api.on(['POST', 'PUT'], '*', bodyLimit({ maxSize: 8 * 1024 * 1024 }))
+api.on(['POST', 'PUT', 'DELETE'], '*', bodyLimit({ maxSize: 8 * 1024 * 1024 }))
 api.onError((error, c) => {
   if (c.req.path === '/api/workspace') console.error('Tandem workspace read failed', error.name)
   return c.json({ error: 'The request could not be completed. Please retry.' }, 500)
@@ -342,9 +411,9 @@ api.put('/records/:id', async (c) => {
   const patch = patchSchema.safeParse(await c.req.json())
   const id = identifier.safeParse(c.req.param('id'))
   if (!patch.success || !id.success) return c.json({ error: 'Unsupported workspace record.' }, 400)
-  const revision = await writeRecord(c.env.db, c.env.owner, id.data, patch.data)
-  return revision
-    ? c.json({ revision })
+  const saved = await writeRecord(c.env.db, c.env.owner, id.data, patch.data)
+  return saved
+    ? c.json(saved)
     : c.json({ error: 'Edited in another tab. Download your copy before reloading.' }, 409)
 })
 api.get('/sessions/:id/invite', async (c) => {
@@ -380,7 +449,7 @@ api.delete('/sessions/:id/invite', async (c) => {
 })
 api.delete('/sessions/:id/versions/:number', async (c) => {
   const id = identifier.safeParse(c.req.param('id'))
-  const number = z.coerce.number().int().min(1).max(1_000_000).safeParse(c.req.param('number'))
+  const number = z.coerce.number().int().min(1).max(2_147_483_647).safeParse(c.req.param('number'))
   if (!id.success || !number.success) return c.json({ error: 'Unsupported version.' }, 400)
   if (await sealed(c, c.env.owner, id.data)) return c.json(lockedError, 423)
   const result = await deleteVersion(c.env.db, c.env.owner, id.data, number.data)
@@ -510,7 +579,13 @@ const draftFields = z.object({
     .optional()
     .catch(undefined),
   workingDraft: z.string().max(200000).nullable().optional(),
-  proposal: z.record(z.string(), z.unknown()).nullable().optional(),
+  // It becomes a version when it is accepted, so without what a version needs it is dropped whole.
+  proposal: lenient(
+    z
+      .object({ text: z.string(), ...versionFields })
+      .passthrough()
+      .nullable(),
+  ),
   decisions: z.array(z.boolean().nullable()).max(500).optional(),
   team: z.array(sharedAgent).max(24).optional(),
   roles: z
@@ -520,12 +595,7 @@ const draftFields = z.object({
   versions: z
     .array(
       z
-        .object({
-          number: z.number().int().positive(),
-          tag: z.string().max(120),
-          time: z.number(),
-          text: z.string().max(200000),
-        })
+        .object({ text: z.string().max(200000), ...versionFields })
         .passthrough(),
     )
     .max(20)
@@ -539,7 +609,7 @@ api.post('/shared/:owner/:id/draft', async (c) => {
   if (saved === 'forbidden') return c.json({ error: 'You can view this session.' }, 403)
   if (saved === 'restore') return c.json({ error: 'Only the owner can restore a version.' }, 403)
   if (saved == null) return c.json({ error: 'You no longer have access to this session.' }, 404)
-  return c.json({ saved: true })
+  return c.json({ saved: true, versions: saved.versions })
 })
 api.delete('/shared/:owner/:id/files/:file', async (c) => {
   const key = shared(c)

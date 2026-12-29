@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { wellFormedJson, type Database } from './database.ts'
+import { insertVersion, wellFormedJson, type Database } from './database.ts'
 
 const parse = (value: unknown) => JSON.parse(String(value))
 
@@ -124,12 +124,11 @@ const visible = (metadata: Record<string, unknown>, role: string | null) => {
 // Turns after the first `after`, in the order they were saved, with everything else in full.
 export async function readShared(db: Database, owner: string, session: string, user: string, after = 0) {
   const access = allowed(owner, session, user)
-  const [[record], turns, versions, members, [count]] = await db.atomic([
+  const [[record], turns, versions, members] = await db.atomic([
     sql`select metadata from tandem.sessions where owner=${owner} and id=${session} and metadata is not null and ${access}`,
     sql`select body from tandem.turns where owner=${owner} and session=${session} and ${access} order by seq offset ${after}::int`,
     sql`select body from tandem.versions where owner=${owner} and session=${session} and ${access} order by number`,
     sql`select member,name,role from tandem.members where owner=${owner} and session=${session} and ${access} order by joined`,
-    sql`select count(*)::int as total from tandem.turns where owner=${owner} and session=${session} and ${access}`,
   ])
   if (!record) return null
   const role = await roleOf(db, owner, session, user)
@@ -143,7 +142,8 @@ export async function readShared(db: Database, owner: string, session: string, u
       role: accessRole(String(m.role)),
     })),
     role,
-    total: Number(count.total),
+    // Only what is returned here. A turn saved during these reads is left for the next check.
+    total: after + turns.length,
   }
 }
 type DraftAgent = {
@@ -259,17 +259,19 @@ export async function saveDraft(
     ]
     // Versions land only with the draft they belong to. A retry repeats them harmlessly.
     const dropped = Array.isArray(metadata.dropped) ? metadata.dropped : []
-    for (const version of patch.versions || []) {
-      // Deleted by the owner while this copy was on its way.
-      if (dropped.includes(version.number)) continue
-      const body = wellFormedJson(version)
-      // The tag comes from the cleaned body, as in writeRecord: a raw NUL fails the insert (#120).
-      queries.push(
-        sql`insert into tandem.versions(owner,session,number,tag,created,body) select ${owner}::text,${session}::text,${version.number}::int,${body}::json->>'tag',${version.time}::bigint,${body}::text where exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata=${written}) on conflict (owner,session,number) do nothing`,
-      )
-    }
-    const [updated] = await db.atomic(queries)
-    if (updated.length) return 'saved'
+    const versions = patch.versions || []
+    // The others were deleted by the owner while this copy was on its way.
+    const kept = versions.filter((version) => !dropped.includes(version.number))
+    const guard = sql`exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata=${written})`
+    for (const version of kept) queries.push(insertVersion(owner, session, version, dropped, guard))
+    const [updated, ...added] = await db.atomic(queries)
+    if (updated.length)
+      return {
+        versions: versions.map((version) => {
+          const at = kept.indexOf(version)
+          return at < 0 ? null : Number(added[at][0].number)
+        }),
+      }
   }
   console.warn('Tandem draft save: lost every try in session', session)
   throw new Error('Draft save lost to concurrent writes')
@@ -331,7 +333,9 @@ export async function appendTurns(
       ...((m.author === 'You' || m.manual === true) && { by: name, byId: user }),
     })),
   )
-  const [inserted] = await db.atomic([
+  const [, inserted] = await db.atomic([
+    // One save at a time, so turns become visible in the order of `seq`, which readShared counts on.
+    sql`select 1 from tandem.sessions where owner=${owner} and id=${session} for update`,
     sql`insert into tandem.turns(owner,session,id,body) select ${owner}::text,${session}::text,t.value->>'id',t.value::text from json_array_elements(${rows}::json) with ordinality as t(value,n) where exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata is not null) and ${allowed(owner, session, user)} order by t.n on conflict do nothing returning id`,
   ])
   return { saved: inserted.length, skipped }
