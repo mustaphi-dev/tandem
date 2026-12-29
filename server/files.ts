@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { forgetFile, withoutFile, withoutCopies, withoutVersions } from '../core/files.ts'
+import { forgetFile, holds, withoutFile, withoutCopies, withoutVersions } from '../core/files.ts'
 import type { Session, Turn } from '../core/types.ts'
 import { wellFormedJson, type Database } from './database.ts'
 import { roleOf } from './sharing.ts'
@@ -7,7 +7,8 @@ import { imageKey } from '../core/images.ts'
 
 /**
  * Removes one file from a session for good: its row, every message, Shared context and saved
- * versions, in one transaction (ADR-0028). Returns the session's new revision.
+ * versions, in one transaction (ADR-0028). A guest's delete changes only the messages they sent.
+ * Returns the session's new revision.
  */
 export async function deleteFile(
   db: Database,
@@ -30,21 +31,25 @@ export async function deleteFile(
     if (!record) return null
     const read = String(record.metadata)
     const metadata = JSON.parse(read) as Partial<Session>
-    const holding = turns
+    const all = turns
       .map((row) => JSON.parse(String(row.body)) as Turn)
-      .filter((turn) => turn.attachments?.some((a) => a.id === id && a.kind !== 'deleted'))
-    if (!mine && (!holding.length || holding.some((turn) => turn.byId !== user)))
-      return holding.length ? 'forbidden' : null
-    const known =
-      holding.length ||
+      .filter((turn) => holds(turn, id))
+    const holding = mine ? all : all.filter((turn) => turn.byId === user)
+    if (!mine && !holding.length) return all.length ? 'forbidden' : null
+    // A guest's message can name any ID, so it is no proof of who added the file. Every other copy
+    // stays, and then `gone` must not tell open tabs to drop it.
+    const elsewhere =
+      all.length > holding.length ||
       versions.length ||
       images.length ||
-      metadata.context?.files?.some((a) => a.id === id)
-    if (!known) return null
+      JSON.stringify({ ...metadata, gone: undefined }).includes(id)
+    if (!holding.length && !elsewhere) return null
     // A new revision makes the owner's other tabs reload before they save, so an old copy of the
     // file cannot come back. A guest keeps the revision, or the owner's open tab could not save.
     const revision = mine ? crypto.randomUUID() : String(record.revision)
-    const written = JSON.stringify(forgetFile(metadata, id))
+    const written = JSON.stringify(
+      mine || !elsewhere ? forgetFile(metadata, id) : { ...metadata, summary: undefined },
+    )
     const guard = sql`exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and revision=${revision} and metadata=${written})`
     const [updated] = await db.atomic([
       sql`update tandem.sessions set metadata=${written}, revision=${revision}, updated=${Date.now()}::bigint where owner=${owner} and id=${session} and revision=${String(record.revision)} and metadata=${read} returning id`,

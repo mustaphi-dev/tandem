@@ -428,7 +428,9 @@ function PreviousFiles({ store, choose }: Props & { choose: (s: Session, item: A
         <div className="previous-file" key={s.id + item.id}>
           {asking === item.id ? (
             <>
-              <span className="ask">Delete it everywhere?</span>
+              <span className="ask">
+                {copies.every((f) => f.session.guest) ? 'Delete it from your messages?' : 'Delete it everywhere?'}
+              </span>
               <button className="confirm" autoFocus onClick={() => setAsking('')}>
                 Cancel
               </button>

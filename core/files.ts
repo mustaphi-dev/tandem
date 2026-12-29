@@ -1,17 +1,21 @@
 import type { Attachment, Session, Turn, Version } from './types.ts'
 
-export type Saved = { session: Session; item: Attachment; time?: number; by?: string }
+/** `by` is everyone who sent it: any message can repeat a file's ID. */
+export type Saved = { session: Session; item: Attachment; time?: number; by: (string | undefined)[] }
 /** Everything uploaded to these sessions, the newest first. A copy counts as the file it came from. */
 export function savedFiles(sessions: Session[]) {
   const files = new Map<string, Saved[]>()
   for (const session of sessions) {
-    const seen = new Set<string>()
+    const seen = new Map<string, Saved>()
     const add = (item: Attachment, turn?: Turn) => {
       // Editing a message repeats its files under the same ID.
-      if (item.kind === 'deleted' || item.kind === 'chat' || seen.has(item.id)) return
-      seen.add(item.id)
+      if (item.kind === 'deleted' || item.kind === 'chat') return
+      const known = seen.get(item.id)
+      if (known) return void known.by.push(turn?.byId)
+      const saved = { session, item, time: turn?.time, by: [turn?.byId] }
+      seen.set(item.id, saved)
       const key = 'text' in item ? item.name + '\n' + item.text : item.from || item.id
-      files.set(key, [...(files.get(key) || []), { session, item, time: turn?.time, by: turn?.byId }])
+      files.set(key, [...(files.get(key) || []), saved])
     }
     for (const turn of [...session.messages].reverse()) turn.attachments?.forEach((a) => add(a, turn))
     session.context.files?.forEach((a) => add(a))
@@ -52,13 +56,17 @@ export function savedSyntheses(sessions: Session[]): Synthesis[] {
   })
 }
 /** The owner of a session can delete any file in it. Anyone else, only the files they sent. */
-export const canDelete = (file: Saved, user: string) => !file.session.guest || file.by === user
+export const canDelete = (file: Saved, user: string) => !file.session.guest || file.by.includes(user)
 
 export const deletedFile = (id: string): Attachment => ({ kind: 'deleted', id, name: 'File deleted' })
+type Holder = { attachments?: Attachment[] }
+/** Whether a message has the file. A stored message can hold anything a guest once sent. */
+export const holds = ({ attachments }: Holder, id: string) =>
+  Array.isArray(attachments) && attachments.some((a) => a?.id === id && a.kind !== 'deleted')
 /** The same turn with the file's name and contents gone. */
-export function withoutFile<T extends { attachments?: Attachment[] }>(turn: T, id: string): T {
-  if (!turn.attachments?.some((a) => a.id === id)) return turn
-  return { ...turn, attachments: turn.attachments.map((a) => (a.id === id ? deletedFile(id) : a)) }
+export function withoutFile<T extends Holder>(turn: T, id: string): T {
+  if (!holds(turn, id)) return turn
+  return { ...turn, attachments: turn.attachments!.map((a) => (a?.id === id ? deletedFile(id) : a)) }
 }
 // Each synthesis keeps the Shared context it was written from as JSON text, files included.
 function withoutContextFile(text: string, id: string) {
