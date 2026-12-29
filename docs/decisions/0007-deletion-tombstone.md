@@ -177,3 +177,9 @@ deletion it protects.
   a retried `DELETE /api/account` still reaches the handler.
 - Revisit if the measured token lifetime is longer than about 12 hours, or if the lookup shows
   up in latency traces.
+
+## Amendment, 2026-12-29 (#235)
+
+A reply or web search that was running when the account was deleted passed the check before the deletion. Its usage was written afterwards, with the deleted user's ID. The three writes that add a usage row (`record`, `reserve` and `recordAccount`) now check the tombstone in the same statement.
+
+Accepted: a statement that starts in the same instant as the deletion can still write one row. Closing that needs a lock on every usage write.
