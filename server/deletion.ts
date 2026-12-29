@@ -63,6 +63,13 @@ export async function deleteAccount(
     if (held.length) return 'held'
   }
   await db.atomic([
+    // Every save and file delete locks its session. So one that is running ends first, and one that
+    // comes later finds the person gone. Without this it could write their name back. Sessions they
+    // have left count too, if a message there names them.
+    sql`select owner,id from tandem.sessions s where owner=${owner}
+      or exists (select 1 from tandem.members m where m.owner=s.owner and m.session=s.id and m.member=${owner})
+      or exists (select 1 from tandem.turns t where t.owner=s.owner and t.session=s.id and position(${owner} in t.body)>0)
+      order by owner,id for update`,
     // Before the usage delete, which it sums. Never delete from deletion_records or holds here.
     ...(record ? [record.insert] : []),
     // Owned sessions go whole, with collaborators' turns in them (#23 A1).

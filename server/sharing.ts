@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import { goneFrom, withoutCopies, withoutFile } from '../core/files.ts'
 import type { Attachment } from '../core/types.ts'
 import { insertVersion, wellFormedJson, type Database } from './database.ts'
+import { notDeleted } from './tombstone.ts'
 
 const parse = (value: unknown) => JSON.parse(String(value))
 
@@ -22,8 +23,14 @@ export async function inviteLink(db: Database, owner: string, session: string) {
   return row ? accessRole(String(row.role)) : null
 }
 
+// First in whatever ends a membership, so a message that is being stored is there afterwards. An account
+// deletion finds the person's sessions by their memberships and messages (ADR-0004).
+const lockSession = (owner: string, session: string) =>
+  sql`select 1 from tandem.sessions where owner=${owner} and id=${session} for update`
+
 export async function stopSharing(db: Database, owner: string, session: string) {
   await db.atomic([
+    lockSession(owner, session),
     sql`delete from tandem.invites where owner=${owner} and session=${session}`,
     sql`delete from tandem.members where owner=${owner} and session=${session}`,
   ])
@@ -39,13 +46,14 @@ export async function join(db: Database, member: string, name: string, token: st
   if (owner !== member)
     // The lock makes this wait for a removal in progress, and then find that the link has changed.
     await db.atomic([
-      sql`insert into tandem.members(owner,session,member,name,joined,role) select ${owner}::text,${session}::text,${member}::text,${name}::text,${Date.now()}::bigint,i.role from tandem.invites i where i.token=${token} for share on conflict (owner,session,member) do update set name=excluded.name, role=case when tandem.members.role='edit' then 'edit' else excluded.role end`,
+      sql`insert into tandem.members(owner,session,member,name,joined,role) select ${owner}::text,${session}::text,${member}::text,${name}::text,${Date.now()}::bigint,i.role from tandem.invites i where i.token=${token} and ${notDeleted(member)} for share on conflict (owner,session,member) do update set name=excluded.name, role=case when tandem.members.role='edit' then 'edit' else excluded.role end`,
     ])
   return { owner, session, name: String(found.name) }
 }
 
 export async function leave(db: Database, owner: string, session: string, member: string) {
   await db.atomic([
+    lockSession(owner, session),
     sql`delete from tandem.members where owner=${owner} and session=${session} and member=${member}`,
   ])
 }
@@ -89,6 +97,7 @@ export async function setRole(
 }
 export async function removeMember(db: Database, owner: string, session: string, member: string) {
   await db.atomic([
+    lockSession(owner, session),
     replaceLink(owner, session, member),
     sql`delete from tandem.members where owner=${owner} and session=${session} and member=${member}`,
   ])
