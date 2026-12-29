@@ -32,8 +32,14 @@ export async function deleteFile(
     const holding = turns
       .map((row) => JSON.parse(String(row.body)) as Turn)
       .filter((turn) => turn.attachments?.some((a) => a.id === id && a.kind !== 'deleted'))
-    if (!mine && (!holding.length || holding.some((turn) => turn.byId !== user)))
-      return holding.length ? 'forbidden' : null
+    if (!mine) {
+      if (!holding.length) return null
+      // Only the owner fills these. A guest's message can name any ID, so it is no proof of who sent the file.
+      const owners =
+        [...(metadata.context?.files || []), ...(metadata.attachments || [])].some((a) => a.id === id) ||
+        Object.hasOwn(metadata.images || {}, id)
+      if (owners || holding.some((turn) => turn.byId !== user)) return 'forbidden'
+    }
     const known =
       holding.length ||
       versions.length ||

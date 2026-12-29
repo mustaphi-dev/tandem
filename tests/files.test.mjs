@@ -242,3 +242,21 @@ test('deleting a file clears the copies of Shared context kept with the synthesi
   for (const kept of [versions[0], metadata.draftBase, metadata.proposal]) assert.equal(kept.context, left)
   assert.deepEqual([versions[0].text, versions[1].context], ['Plan', 'notes on ' + doc])
 })
+
+test('a guest cannot delete a file the owner added by naming it in their own message', async () => {
+  const { db, remove, stored } = await setup()
+  const [shared, waiting] = ['e', 'f'].map((c) => c.repeat(16))
+  const [{ metadata, revision }] = await readWorkspace(db, 'ada')
+  metadata.context.files.push(file(shared, 'OWNER shared'))
+  metadata.attachments = [file(waiting, 'OWNER waiting')]
+  metadata.images = { ...metadata.images, [shared.replace('e', '0')]: '' }
+  await writeRecord(db, 'ada', 's1', { revision, metadata, messages: [], versions: [] })
+  const named = [shared, waiting, shared.replace('e', '0')]
+  await appendTurns(db, 'ada', 's1', 'bea', 'Bea', [turn('t9', named.map((id) => file(id, '')))])
+  const before = await stored()
+  for (const id of named) assert.equal((await remove('bea', id)).status, 403)
+  assert.equal(await stored(), before)
+  // The owner still can.
+  assert.equal((await remove('ada', shared)).status, 200)
+  assert.doesNotMatch(await stored(), /OWNER shared/)
+})

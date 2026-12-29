@@ -20,6 +20,7 @@ Files sit inside the message they were sent with, in Shared context, or in `draf
 Option 1. `savedFiles()` in `core/files.ts` makes the list. `DELETE /api/shared/:owner/:session/files/:id` (`server/files.ts`) removes the contents and the name from the messages, Shared context, the message box, drafts, saved versions, covers and `draft_images`, in one transaction. The message keeps a "File deleted" mark. The running summary (ADR-0027) goes too.
 
 - The session's owner can delete any file in it. A guest can delete only files they sent.
+  Amended 2026-12-29 (#246): a message can name any file ID, so it does not prove who sent the file. A guest's delete is refused if the file is also in Shared context, the owner's message box or the session's pictures, which only the owner fills.
 - A delete by the owner gives the session a new revision, so a tab with an old copy must reload before it can save.
 - `gone` in the session's record tells open tabs to drop the file at their next check.
 
