@@ -787,11 +787,15 @@ export class Store {
     this.save(s)
     requestAnimationFrame(() => document.getElementById('input')?.focus())
   }
+  // A file can be deleted while the message box is put aside for an edit.
+  private kept(items: Session['attachments']) {
+    return items?.filter((item) => !this.session.gone?.includes(item.id))
+  }
   cancelEdit = () => {
     if (!this.editing) return
     const { input, attachments, quoteId } = this.editing
     this.editing = undefined
-    Object.assign(this.session, { input, attachments, quoteId })
+    Object.assign(this.session, { input, attachments: this.kept(attachments), quoteId })
     this.save()
   }
   // Asks the same model again, with what it saw the first time.
@@ -944,7 +948,7 @@ export class Store {
     // What was in the box before the edit goes back.
     const { input = '', attachments, quoteId } = this.editing || {}
     this.editing = undefined
-    Object.assign(s, { input, attachments, quoteId })
+    Object.assign(s, { input, attachments: this.kept(attachments), quoteId })
     const linked = this.readLinks(run, view, agents[0])
     const filing = readFiling(view, agents[0])
     this.refresh()

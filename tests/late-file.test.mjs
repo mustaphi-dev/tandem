@@ -26,12 +26,12 @@ const draft = {
   summary: { text: 'SECRET said so', through: 't1' },
 }
 
-async function setup() {
+async function setup({ context = { brief: '', files }, messages = [turn('t1')] } = {}) {
   const db = await memoryDatabase()
   await writeRecord(db, 'ada', 's1', {
     revision: '',
-    metadata: { title: 'Trip', shared: true, team: [], context: { brief: '', files } },
-    messages: [turn('t1')],
+    metadata: { title: 'Trip', shared: true, team: [], context },
+    messages,
     versions: [],
   })
   await join(db, 'bea', 'Bea', await invite(db, 'ada', 's1', 'Ada'))
@@ -103,14 +103,78 @@ test('a delete also takes the copies that a save stores while it runs', async ()
     const result = await atomic(queries)
     // The save runs after the delete has read the session and before it writes.
     if (queries.length === 4 && result[0][0]?.revision && ++reads === 1) {
+      // Only a message, because a draft also changes the session's own record.
       await call('bea', 'POST', 'turns', { name: 'Bea', messages: [turn('late')] })
-      await call('bea', 'POST', 'draft', draft)
     }
     return result
   }
   await remove()
   assert.equal(reads, 2)
+  await call('bea', 'POST', 'draft', draft)
   await check(db)
+})
+
+test('two deletes at once do not bring back each other’s file', async () => {
+  const { db, call, remove } = await setup()
+  await call('bea', 'POST', 'turns', { name: 'Bea', messages: [turn('late')] })
+  const atomic = db.atomic
+  let reads = 0
+  db.atomic = async (queries) => {
+    const result = await atomic(queries)
+    // Bea deletes one file from her message while Ada is deleting the other.
+    if (queries.length === 4 && result[0][0]?.revision && ++reads === 1)
+      await call('bea', 'DELETE', 'files/' + other)
+    return result
+  }
+  await remove()
+  const [{ messages }] = await readWorkspace(db, 'ada')
+  assert.deepEqual(
+    messages[1].attachments.map((a) => a.kind),
+    ['deleted', 'deleted'],
+  )
+})
+
+test('an owner’s tab that has not heard of the deleted file cannot save it back', async () => {
+  for (const overtaken of [false, true]) {
+    const { db, call } = await setup({ context: { brief: '' }, messages: [] })
+    await call('bea', 'POST', 'turns', { name: 'Bea', messages: [turn('t1')] })
+    const [{ revision }] = await readWorkspace(db, 'ada')
+    const remove = () => call('bea', 'DELETE', 'files/' + doc)
+    if (overtaken) {
+      // The delete runs after the save has read the list and before it writes.
+      const atomic = db.atomic
+      let reads = 0
+      db.atomic = async (queries) => {
+        const result = await atomic(queries)
+        if (result[0]?.[0] && 'gone' in result[0][0] && ++reads === 1) await remove()
+        return result
+      }
+    } else await remove()
+    const saved = await writeRecord(db, 'ada', 's1', {
+      revision,
+      metadata: {
+        title: 'New title',
+        shared: true,
+        context: { brief: '', files },
+        attachments: files,
+        ...draft,
+        versions: undefined,
+      },
+      // Editing a message repeats its files.
+      messages: [{ ...turn('late'), byId: 'bea' }],
+      versions: draft.versions,
+    })
+    assert.ok(saved.revision)
+    const [{ metadata }] = await readWorkspace(db, 'ada')
+    assert.equal(metadata.title, 'New title')
+    assert.deepEqual(metadata.gone, [doc])
+    assert.deepEqual([metadata.attachments, metadata.context.files], [[files[1]], [files[1]]])
+    assert.equal(metadata.summary, undefined)
+    await check(db)
+    // The list is still there for the next late save.
+    await call('bea', 'POST', 'turns', { name: 'Bea', messages: [turn('later')] })
+    await check(db)
+  }
 })
 
 test('a guest’s tab that has heard of the deleted file can save a new summary', async (t) => {

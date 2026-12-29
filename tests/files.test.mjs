@@ -317,12 +317,8 @@ test('a file that only its sender had is dropped from open tabs too', async () =
   assert.deepEqual((await readWorkspace(db, 'ada'))[0].metadata.gone, [theirs])
 })
 
-test('after a guest’s delete, their open tab does not save the file’s summary back', async (t) => {
-  const summary = { text: 'They sent SECRET', through: 't1' }
-  const context = { brief: '', audience: '', constraints: '', format: 'Summary' }
-  const metadata = { shared: true, roles: {}, mode: 'Co-create', summary, context }
-  const { db } = await shared({ metadata })
-  await appendTurns(db, 'ada', 's1', 'bea', 'Bea', [turn('t1', [file(doc, 'SECRET')])])
+// The app as `owner` has it open, against the real API.
+async function openApp(t, db, owner) {
   const fake = {
     matchMedia: () => ({ matches: false }),
     addEventListener() {},
@@ -338,10 +334,19 @@ test('after a guest’s delete, their open tab does not save the file’s summar
     Object.defineProperty(globalThis, key, { configurable: true, value })
     t.after(() => (original ? Object.defineProperty(globalThis, key, original) : delete globalThis[key]))
   }
-  const env = { db, owner: 'bea', display: 'Bea', secret: 'x' }
+  const env = { db, owner, display: owner, secret: 'x' }
   t.mock.method(globalThis, 'fetch', (path, init) => api.request(path, init, env))
   const store = new Store(await openWorkspace())
   t.after(() => clearTimeout(store.timer))
+  return store
+}
+test('after a guest’s delete, their open tab does not save the file’s summary back', async (t) => {
+  const summary = { text: 'They sent SECRET', through: 't1' }
+  const context = { brief: '', audience: '', constraints: '', format: 'Summary' }
+  const metadata = { shared: true, roles: {}, mode: 'Co-create', summary, context }
+  const { db } = await shared({ metadata })
+  await appendTurns(db, 'ada', 's1', 'bea', 'Bea', [turn('t1', [file(doc, 'SECRET')])])
+  const store = await openApp(t, db, 'bea')
   const s = store.db.sessions.find((s) => s.id === 's1')
   assert.equal(s.summary.text, summary.text)
   s.attachments = [file(doc, 'SECRET')]
@@ -353,4 +358,44 @@ test('after a guest’s delete, their open tab does not save the file’s summar
   const [saved] = await readWorkspace(db, 'ada')
   assert.equal(saved.metadata.context.brief, 'New')
   assert.doesNotMatch(JSON.stringify(saved), /SECRET/)
+})
+
+test('an owner’s open tab drops a file that a guest deleted, also after it saved without knowing', async (t) => {
+  const context = { brief: '', audience: '', constraints: '', format: 'Summary' }
+  const { db, remove } = await shared({ metadata: { shared: true, roles: {}, mode: 'Co-create', context } })
+  await appendTurns(db, 'ada', 's1', 'bea', 'Bea', [turn('t1', [file(doc, 'SECRET')])])
+  const store = await openApp(t, db, 'ada')
+  const s = store.db.sessions.find((s) => s.id === 's1')
+  store.db.active = 's1'
+  assert.equal((await remove('bea', doc)).status, 200)
+  store.input('typing')
+  store.save(s)
+  await store.writer.flush()
+  assert.equal(store.error || '', '')
+  await store.poll()
+  assert.equal(s.messages[0].attachments[0].kind, 'deleted')
+  assert.deepEqual((await readWorkspace(db, 'ada'))[0].metadata.gone, [doc])
+})
+
+test('cancelling an edit does not put a deleted file back in the message box', async (t) => {
+  const context = { brief: '', audience: '', constraints: '', format: 'Summary' }
+  const { db } = await shared({
+    metadata: { roles: {}, mode: 'Co-create', context },
+    messages: [turn('t1')],
+  })
+  const store = await openApp(t, db, 'ada')
+  const s = store.db.sessions.find((s) => s.id === 's1')
+  store.db.active = 's1'
+  s.attachments = [file(doc, 'SECRET'), file(other, 'KEEP')]
+  store.save(s)
+  await store.writer.flush()
+  const [copies] = savedFiles([{ ...s, messages: [turn('box', [file(doc, 'SECRET')])] }])
+  store.edit(s.messages[0])
+  await store.deleteFile(copies.map((copy) => ({ ...copy, session: s })))
+  store.cancelEdit()
+  await store.writer.flush()
+  assert.deepEqual(s.attachments, [file(other, 'KEEP')])
+  const [saved] = await readWorkspace(db, 'ada')
+  assert.doesNotMatch(JSON.stringify(saved), /SECRET/)
+  assert.match(JSON.stringify(saved), /KEEP/)
 })

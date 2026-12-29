@@ -63,7 +63,10 @@ Files deleted before this change can still be in older versions. Clearing them n
 
 ## Amendment, 2026-12-29 (#260)
 
-A save that was on its way during a delete could store the file again. The server now checks the `gone` list when it stores messages (`appendTurns`) and drafts (`saveDraft`), and takes the deleted files out. The rest of the save is kept. Both write only if the session is unchanged since they read it. The delete locks the session and starts again if a copy was stored after its own read.
+A save that was on its way during a delete could store the file again. The server now checks the `gone` list when it stores messages (`appendTurns`) and drafts (`saveDraft`), and takes the deleted files out. The rest of the save is kept. Both write only if the session is unchanged since they read it. The delete locks the session and starts again if a message or version with the file changed after its own read, also when two people delete at once.
+
+The owner's save (`writeRecord`) does the same check and keeps the stored list. A guest's delete leaves the session's revision as it is, so the owner's open tab can save before it has heard of the delete. Without this it would replace the list. A file is always added under a new ID, so an ID on the list is never in use again.
+
 
 - A summary can repeat what a file said. So a tab sends the deleted files it knows of, and its summary is left out while the session has others. A tab opened before this change sends none, so it cannot save a summary in a session with deleted files until it is reloaded.
 - `gone` holds the last 200 files. An older one is not checked.

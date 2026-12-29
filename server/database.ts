@@ -2,6 +2,8 @@ import { pgSchema, text, bigint, PgDialect, type PgDatabase } from 'drizzle-orm/
 import { eq, and, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { imageKey, imageMime } from '../core/images.ts'
+import { forgetFile, goneFrom, withoutCopies, withoutFile } from '../core/files.ts'
+import type { Attachment, Session } from '../core/types.ts'
 const schema = pgSchema('tandem')
 const owner = () => text('owner').notNull()
 const sessions = schema.table('sessions', {
@@ -58,7 +60,44 @@ export const patchSchema = z.object({
 export type Patch = z.infer<typeof patchSchema>
 // Also listed in writeRecord's SQL. saveDraft writes these together (server/sharing.ts).
 const modelFields = ['team', 'roles', 'lead', 'target']
+// Postgres JSON functions refuse \u0000 and lone surrogate escapes, so they are read as \ufffd.
+const readable = sql`regexp_replace(${sessions.metadata}, '\\\\u(0000|[dD][89a-fA-F][0-9a-fA-F]{2})', '\\\\ufffd', 'g')::json`
+const storedGone = sql`case when position('"gone"' in ${sessions.metadata})>0 then (${readable}->'gone')::text end`
+/** The owner's save without the files deleted from the session meanwhile. The stored list is kept. */
+function withoutGone(patch: Patch, gone: unknown): Patch {
+  if (!patch.metadata || !Array.isArray(gone) || !gone.length) return patch
+  const { gone: sent, ...rest } = patch.metadata as Partial<Session>
+  const heard = Array.isArray(sent) ? sent : []
+  const metadata = goneFrom(rest, gone).reduce(forgetFile, rest as Partial<Session>)
+  // A summary from a tab that has not heard of every deleted file can repeat what one said.
+  metadata.summary = gone.every((id) => heard.includes(id)) ? rest.summary : undefined
+  metadata.gone = [...new Set([...gone, ...heard])].slice(-200)
+  return {
+    ...patch,
+    metadata,
+    messages: goneFrom(patch.messages, gone).reduce(
+      (turns, id) => turns.map((turn) => withoutFile(turn as typeof turn & { attachments?: Attachment[] }, id)),
+      patch.messages,
+    ),
+    versions: goneFrom(patch.versions, gone).reduce(withoutCopies, patch.versions),
+  }
+}
 export async function writeRecord(db: Database, user: string, id: string, patch: Patch) {
+  if (!patch.revision || !patch.metadata) return write(db, user, id, patch)
+  // A guest's delete adds to `gone` and keeps the revision (ADR-0028), so the list is read first and
+  // the save is written only while it is still the same.
+  for (let tries = 0; tries < 3; tries++) {
+    const [[row]] = await db.atomic([
+      sql`select ${storedGone} as gone from ${sessions} where ${sessions.owner}=${user} and ${sessions.id}=${id} and ${sessions.revision}=${patch.revision}`,
+    ])
+    if (!row) return null
+    const gone = row.gone == null ? null : String(row.gone)
+    const saved = await write(db, user, id, withoutGone(patch, gone && JSON.parse(gone)), gone)
+    if (saved) return saved
+  }
+  return null
+}
+async function write(db: Database, user: string, id: string, patch: Patch, gone?: string | null) {
   const token = crypto.randomUUID(),
     now = Date.now(),
     expected = patch.revision
@@ -76,7 +115,7 @@ export async function writeRecord(db: Database, user: string, id: string, patch:
       Object.fromEntries(Object.entries(patch.metadata).filter(([key]) => !modelFields.includes(key))),
     )
     const tail = rest === '{}' ? '}' : ',' + rest.slice(1)
-    update = sql`coalesce((select '{' || string_agg(to_json(key)::text || ':' || value::text, ',') || ${tail} from json_each(regexp_replace(${sessions.metadata}, '\\\\u(0000|[dD][89a-fA-F][0-9a-fA-F]{2})', '\\\\ufffd', 'g')::json) where key in ('team','roles','lead','target')), ${rest})`
+    update = sql`coalesce((select '{' || string_agg(to_json(key)::text || ':' || value::text, ',') || ${tail} from json_each(${readable}) where key in ('team','roles','lead','target')), ${rest})`
   }
   // The CAS and dependent writes execute in one transaction. The random
   // revision guards every statement, including deletes from a stale tab.
@@ -84,7 +123,14 @@ export async function writeRecord(db: Database, user: string, id: string, patch:
     ? db.orm
         .update(sessions)
         .set({ revision: token, metadata: update, updated: now })
-        .where(and(eq(sessions.owner, user), eq(sessions.id, id), eq(sessions.revision, expected)))
+        .where(
+          and(
+            eq(sessions.owner, user),
+            eq(sessions.id, id),
+            eq(sessions.revision, expected),
+            gone === undefined ? undefined : sql`${storedGone} is not distinct from ${gone}::text`,
+          ),
+        )
         .returning({ revision: sessions.revision })
     : db.orm
         .insert(sessions)
