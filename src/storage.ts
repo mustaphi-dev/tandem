@@ -340,9 +340,12 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
             throw drafted
           if (!(drafted instanceof Error))
             takeNumbers(session, sent, (await drafted.json()).versions, cursor.versions)
-          if (fresh.length) {
-            await request(path + '/turns', { messages: fresh, name: guestName })
-            for (const message of fresh) cursor.messages.add(message.id)
+          // The server takes 100 at a time, and an import can be longer. Counted per part, so a retry
+          // sends only what is missing.
+          for (let i = 0; i < fresh.length; i += 100) {
+            const part = fresh.slice(i, i + 100)
+            await request(path + '/turns', { messages: part, name: guestName })
+            for (const message of part) cursor.messages.add(message.id)
           }
           if (drafted instanceof Error) throw drafted
           // A selection made while this save was in flight still has to go out.
