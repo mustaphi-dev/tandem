@@ -269,6 +269,9 @@ test('the deletion first locks every session with the person in it', async () =>
   await appendTurns(db, 'cal', 'cal-s', 'bea', 'Bea', [turn('bea-in-cal')])
   await leave(db, 'cal', 'cal-s', 'bea')
   await writeRecord(db, 'cal', 'other', session([]))
+  // Bea joined this one and has not written yet: a first message could be on its way.
+  await writeRecord(db, 'cal', 'quiet', session([]))
+  await join(db, 'bea', 'Bea', await invite(db, 'cal', 'quiet', 'Quiet plan'))
   const atomic = db.atomic
   let locked
   db.atomic = async (queries) => {
@@ -282,7 +285,7 @@ test('the deletion first locks every session with the person in it', async () =>
   assert.equal(await deleteAccount(db, 'bea', fakeAdmin([])), 'deleted')
   assert.deepEqual(
     locked.map((row) => row.id),
-    ['ada-s', 'bea-s', 'cal-s'],
+    ['ada-s', 'bea-s', 'cal-s', 'quiet'],
   )
   const { messages } = await readShared(db, 'cal', 'cal-s', 'cal')
   assert.equal(messages.at(-1).by, 'Former member')
