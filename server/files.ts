@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { forgetFile, holds, withoutFile, withoutCopies, withoutVersions } from '../core/files.ts'
 import type { Session, Turn } from '../core/types.ts'
@@ -24,8 +25,8 @@ export async function deleteFile(
   for (let tries = 0; tries < 3; tries++) {
     const [[record], turns, versions, images] = await db.atomic([
       sql`select metadata,revision from tandem.sessions where owner=${owner} and id=${session} and metadata is not null`,
-      sql`select id,body from tandem.turns where owner=${owner} and session=${session} and position(${id} in body)>0`,
-      sql`select number,body from tandem.versions where owner=${owner} and session=${session} and position(${id} in body)>0`,
+      sql`select id,body from tandem.turns where owner=${owner} and session=${session} and position(${id} in body)>0 order by seq`,
+      sql`select number,body from tandem.versions where owner=${owner} and session=${session} and position(${id} in body)>0 order by number`,
       sql`select id from tandem.draft_images where owner=${owner} and session=${session} and id=${id}`,
     ])
     if (!record) return null
@@ -51,8 +52,16 @@ export async function deleteFile(
       mine || !elsewhere ? forgetFile(metadata, id) : { ...metadata, summary: undefined },
     )
     const guard = sql`exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and revision=${revision} and metadata=${written})`
-    const [updated] = await db.atomic([
-      sql`update tandem.sessions set metadata=${written}, revision=${revision}, updated=${Date.now()}::bigint where owner=${owner} and id=${session} and revision=${String(record.revision)} and metadata=${read} returning id`,
+    // Whether the rows that name the file are still the ones read above.
+    const same = (table: string, order: string, rows: { body?: unknown }[]) => {
+      const read = createHash('md5').update(rows.map((row) => row.body).join('')).digest('hex')
+      return sql`(select md5(coalesce(string_agg(body,'' order by ${sql.raw(order)}),'')) from ${sql.raw('tandem.' + table)} where owner=${owner} and session=${session} and position(${id} in body)>0)=${read}`
+    }
+    const [, updated] = await db.atomic([
+      // Every save and delete takes this lock, so after it nothing can change. If a message or a
+      // version did since the read above, this starts again.
+      sql`select 1 from tandem.sessions where owner=${owner} and id=${session} for update`,
+      sql`update tandem.sessions set metadata=${written}, revision=${revision}, updated=${Date.now()}::bigint where owner=${owner} and id=${session} and revision=${String(record.revision)} and metadata=${read} and ${same('turns', 'seq', turns)} and ${same('versions', 'number', versions)} returning id`,
       ...holding.map(
         (turn) =>
           sql`update tandem.turns set body=${wellFormedJson(withoutFile(turn, id))} where owner=${owner} and session=${session} and id=${turn.id} and ${guard}`,

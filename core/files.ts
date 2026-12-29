@@ -1,3 +1,4 @@
+import { imageKey } from './images.ts'
 import type { Attachment, Session, Turn, Version } from './types.ts'
 
 /** `by` is everyone who sent it: any message can repeat a file's ID. */
@@ -92,6 +93,12 @@ export function withoutCopies<T>(value: T, id: string): T {
           : v,
     ),
   )
+}
+/** The deleted files, from a session's `gone` list, that something sent to it still names. */
+export function goneFrom(value: unknown, gone: unknown): string[] {
+  if (!Array.isArray(gone) || !gone.length) return []
+  const text = JSON.stringify(value)
+  return gone.filter((id) => typeof id === 'string' && imageKey.test(id) && text.includes(id))
 }
 type Details = Pick<Session, 'attachments' | 'images' | 'summary' | 'gone'> & {
   context?: Partial<Session['context']>

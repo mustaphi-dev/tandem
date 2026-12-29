@@ -1,4 +1,6 @@
 import { sql } from 'drizzle-orm'
+import { goneFrom, withoutCopies, withoutFile } from '../core/files.ts'
+import type { Attachment } from '../core/types.ts'
 import { insertVersion, wellFormedJson, type Database } from './database.ts'
 
 const parse = (value: unknown) => JSON.parse(String(value))
@@ -198,7 +200,8 @@ export async function saveDraft(
   owner: string,
   session: string,
   user: string,
-  patch: {
+  sent: {
+    gone?: string[]
     context?: { brief: string; audience: string; constraints: string; format: string }
     comparisons?: Record<string, unknown>
     picks?: Record<string, string>
@@ -214,8 +217,9 @@ export async function saveDraft(
 ) {
   const role = await roleOf(db, owner, session, user)
   if (role !== 'edit' && role !== 'owner') return role ? 'forbidden' : null
+  const { gone: heard = [], ...draft } = sent
   // An editor can save the draft they are writing. Only the owner can put an older version back.
-  if (role !== 'owner' && (patch.versions || []).some((version) => /^Restored\b/i.test(version.tag)))
+  if (role !== 'owner' && (sent.versions || []).some((version) => /^Restored\b/i.test(version.tag)))
     return 'restore'
   // Read, patch, then write only if the row still holds the text that was read, so an owner save
   // landing in between is kept, not overwritten (ADR-0012). Compared as text: Postgres JSON parsing
@@ -229,10 +233,14 @@ export async function saveDraft(
     if (!row) return null
     const read = String(row.metadata)
     const metadata = parse(read) as Record<string, unknown>
+    // A file deleted while this copy was on its way stays deleted (ADR-0028).
+    const patch = goneFrom(draft, metadata.gone).reduce((next, id) => withoutCopies(next, id), draft)
     // The patch has no files, so the owner's stay.
     if (patch.context) metadata.context = { ...(metadata.context as object), ...patch.context }
     if (patch.picks) metadata.picks = patch.picks
-    if (patch.summary) metadata.summary = patch.summary
+    // A summary from a tab that has not heard of every deleted file can repeat what one said.
+    const late = Array.isArray(metadata.gone) && metadata.gone.some((id) => !heard.includes(id))
+    if (patch.summary && !late) metadata.summary = patch.summary
     else if (patch.summary === null) delete metadata.summary
     if (patch.comparisons)
       metadata.comparisons = Object.fromEntries(
@@ -283,62 +291,70 @@ export async function appendTurns(
   session: string,
   user: string,
   name: string,
-  messages: { author: string; manual?: unknown; replaces?: unknown }[],
+  messages: { author: string; manual?: unknown; replaces?: unknown; attachments?: Attachment[] }[],
 ) {
   const role = await roleOf(db, owner, session, user)
   if (role !== 'edit' && role !== 'owner') return role === 'view' ? 'view' : null
-  const [[record]] = await db.atomic([
-    sql`select metadata from tandem.sessions where owner=${owner} and id=${session} and metadata is not null`,
-  ])
-  const team = record ? (parse(record.metadata) as { team?: unknown }).team : undefined
-  const handles = new Set(
-    (Array.isArray(team) ? team : []).map((agent) => handleKey(agent?.handle)).filter(Boolean),
-  )
-  // ADR-0012: only 'You', a handle in the saved team, or an imported turn is stored.
-  const kept = messages.filter((m) => {
-    if (m.author === 'You' || m.manual === true) return true
-    const key = handleKey(m.author)
-    return !!key && key !== 'you' && handles.has(key)
-  })
-  const skipped = messages.length - kept.length
-  if (skipped) console.warn('Tandem shared turns: skipped', skipped, 'in session', session)
-  // ADR-0022: a member may replace model replies and their own messages, never someone else's.
-  const wanted = kept.flatMap((m) => (Array.isArray(m.replaces) ? m.replaces.slice(0, 500) : []))
-  const theirs = new Set<unknown>()
-  if (wanted.length && user !== owner) {
-    const [rows] = await db.atomic([
-      sql`select body from tandem.turns where owner=${owner} and session=${session} and id in (select value from json_array_elements_text(${wellFormedJson(wanted.map(String))}::json))`,
+  // Written only if the session still holds what was read, as saveDraft does: a file can be deleted
+  // in between.
+  for (let tries = 0; tries < 3; tries++) {
+    const [[record]] = await db.atomic([
+      sql`select metadata from tandem.sessions where owner=${owner} and id=${session} and metadata is not null`,
     ])
-    for (const row of rows) {
-      const turn = parse(row.body) as { id: string; author: string; byId?: string; manual?: boolean }
-      if ((turn.author === 'You' || turn.manual) && turn.byId !== user) theirs.add(turn.id)
+    if (!record) return null
+    const read = String(record.metadata)
+    const { team, gone } = parse(read) as { team?: unknown; gone?: unknown }
+    const handles = new Set(
+      (Array.isArray(team) ? team : []).map((agent) => handleKey(agent?.handle)).filter(Boolean),
+    )
+    // ADR-0012: only 'You', a handle in the saved team, or an imported turn is stored.
+    const kept = messages.filter((m) => {
+      if (m.author === 'You' || m.manual === true) return true
+      const key = handleKey(m.author)
+      return !!key && key !== 'you' && handles.has(key)
+    })
+    const skipped = messages.length - kept.length
+    if (skipped) console.warn('Tandem shared turns: skipped', skipped, 'in session', session)
+    // ADR-0022: a member may replace model replies and their own messages, never someone else's.
+    const wanted = kept.flatMap((m) => (Array.isArray(m.replaces) ? m.replaces.slice(0, 500) : []))
+    const theirs = new Set<unknown>()
+    if (wanted.length && user !== owner) {
+      const [rows] = await db.atomic([
+        sql`select body from tandem.turns where owner=${owner} and session=${session} and id in (select value from json_array_elements_text(${wellFormedJson(wanted.map(String))}::json))`,
+      ])
+      for (const row of rows) {
+        const turn = parse(row.body) as { id: string; author: string; byId?: string; manual?: boolean }
+        if ((turn.author === 'You' || turn.manual) && turn.byId !== user) theirs.add(turn.id)
+      }
     }
+    const replaces = (ids: unknown) =>
+      Array.isArray(ids)
+        ? ids.slice(0, 500).filter((id) => typeof id === 'string' && !theirs.has(id))
+        : undefined
+    // by/byId always come from the signed-in member, never the client: on their own messages and on
+    // turns they import (ADR-0012), and on nothing else. Sources are dropped: only Tandem's own search
+    // may put links under a reply, so a member cannot plant them (ADR 0010).
+    const rows = wellFormedJson(
+      // A file deleted while these were on their way stays deleted (ADR-0028).
+      goneFrom(kept, gone).reduce((turns, id) => turns.map((m) => withoutFile(m, id)), kept).map((m) => ({
+        ...m,
+        sources: undefined,
+        replaces: replaces(m.replaces),
+        by: undefined,
+        byId: undefined,
+        // Readers treat any truthy manual as imported, so only the boolean the filter accepted is kept.
+        manual: m.manual === true || undefined,
+        ...((m.author === 'You' || m.manual === true) && { by: name, byId: user }),
+      })),
+    )
+    const [held, inserted] = await db.atomic([
+      // One save at a time, so turns become visible in the order of `seq`, which readShared counts on.
+      sql`select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata=${read} for update`,
+      sql`insert into tandem.turns(owner,session,id,body) select ${owner}::text,${session}::text,t.value->>'id',t.value::text from json_array_elements(${rows}::json) with ordinality as t(value,n) where exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata=${read}) and ${allowed(owner, session, user)} order by t.n on conflict do nothing returning id`,
+    ])
+    if (held.length) return { saved: inserted.length, skipped }
   }
-  const replaces = (ids: unknown) =>
-    Array.isArray(ids)
-      ? ids.slice(0, 500).filter((id) => typeof id === 'string' && !theirs.has(id))
-      : undefined
-  // by/byId always come from the signed-in member, never the client: on their own messages and on
-  // turns they import (ADR-0012), and on nothing else. Sources are dropped: only Tandem's own search
-  // may put links under a reply, so a member cannot plant them (ADR 0010).
-  const rows = wellFormedJson(
-    kept.map((m) => ({
-      ...m,
-      sources: undefined,
-      replaces: replaces(m.replaces),
-      by: undefined,
-      byId: undefined,
-      // Readers treat any truthy manual as imported, so only the boolean the filter accepted is kept.
-      manual: m.manual === true || undefined,
-      ...((m.author === 'You' || m.manual === true) && { by: name, byId: user }),
-    })),
-  )
-  const [, inserted] = await db.atomic([
-    // One save at a time, so turns become visible in the order of `seq`, which readShared counts on.
-    sql`select 1 from tandem.sessions where owner=${owner} and id=${session} for update`,
-    sql`insert into tandem.turns(owner,session,id,body) select ${owner}::text,${session}::text,t.value->>'id',t.value::text from json_array_elements(${rows}::json) with ordinality as t(value,n) where exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata is not null) and ${allowed(owner, session, user)} order by t.n on conflict do nothing returning id`,
-  ])
-  return { saved: inserted.length, skipped }
+  throw new Error('Messages lost to concurrent writes')
 }
 // Case-insensitive over printable ASCII only. Handles are ASCII (src/models.ts:62, sharedHandle in
 // api.ts), and toLowerCase alone would let the Kelvin sign U+212A match "k". Spaces never match.

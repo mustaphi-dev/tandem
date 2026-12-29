@@ -556,6 +556,8 @@ const comparison = z.object({
     .max(5),
 })
 const draftFields = z.object({
+  // The deleted files this tab has heard of.
+  gone: lenient(z.array(z.string().max(80)).max(200)),
   summary: z
     .object({ text: z.string().max(5000), through: z.string().max(80) })
     .nullable()
