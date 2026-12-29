@@ -23,8 +23,14 @@ export async function inviteLink(db: Database, owner: string, session: string) {
   return row ? accessRole(String(row.role)) : null
 }
 
+// First in whatever ends a membership, so a message that is being stored is there afterwards. An account
+// deletion finds the person's sessions by their memberships and messages (ADR-0004).
+const lockSession = (owner: string, session: string) =>
+  sql`select 1 from tandem.sessions where owner=${owner} and id=${session} for update`
+
 export async function stopSharing(db: Database, owner: string, session: string) {
   await db.atomic([
+    lockSession(owner, session),
     sql`delete from tandem.invites where owner=${owner} and session=${session}`,
     sql`delete from tandem.members where owner=${owner} and session=${session}`,
   ])
@@ -47,6 +53,7 @@ export async function join(db: Database, member: string, name: string, token: st
 
 export async function leave(db: Database, owner: string, session: string, member: string) {
   await db.atomic([
+    lockSession(owner, session),
     sql`delete from tandem.members where owner=${owner} and session=${session} and member=${member}`,
   ])
 }
@@ -90,6 +97,7 @@ export async function setRole(
 }
 export async function removeMember(db: Database, owner: string, session: string, member: string) {
   await db.atomic([
+    lockSession(owner, session),
     replaceLink(owner, session, member),
     sql`delete from tandem.members where owner=${owner} and session=${session} and member=${member}`,
   ])

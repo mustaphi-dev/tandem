@@ -52,19 +52,21 @@ export async function deleteFile(
       mine || !elsewhere ? forgetFile(metadata, id) : { ...metadata, summary: undefined },
     )
     const guard = sql`exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and revision=${revision} and metadata=${written})`
+    const md5 = (rows: { body?: unknown }[]) =>
+      createHash('md5').update(rows.map((row) => row.body).join('')).digest('hex')
     // Whether the rows that name the file are still the ones read above.
-    const same = (table: string, order: string, rows: { body?: unknown }[]) => {
-      const read = createHash('md5').update(rows.map((row) => row.body).join('')).digest('hex')
-      return sql`(select md5(coalesce(string_agg(body,'' order by ${sql.raw(order)}),'')) from ${sql.raw('tandem.' + table)} where owner=${owner} and session=${session} and position(${id} in body)>0)=${read}`
-    }
+    const same = (table: string, order: string, rows: { body?: unknown }[]) =>
+      sql`(select md5(coalesce(string_agg(body,'' order by ${sql.raw(order)}),'')) from ${sql.raw('tandem.' + table)} where owner=${owner} and session=${session} and position(${id} in body)>0)=${md5(rows)}`
     const [, updated] = await db.atomic([
       // Every save and delete takes this lock, an account deletion too, so after it nothing can change.
       // If a message or a version did since the read above, this starts again.
       sql`select 1 from tandem.sessions where owner=${owner} and id=${session} for update`,
       sql`update tandem.sessions set metadata=${written}, revision=${revision}, updated=${Date.now()}::bigint where owner=${owner} and id=${session} and revision=${String(record.revision)} and metadata=${read} and ${same('turns', 'seq', turns)} and ${same('versions', 'number', versions)} returning id`,
+      // A guest's delete can leave the session row as it was, and then the guard holds even if the
+      // update above did not run. So each message must also still be the one read above.
       ...holding.map(
         (turn) =>
-          sql`update tandem.turns set body=${wellFormedJson(withoutFile(turn, id))} where owner=${owner} and session=${session} and id=${turn.id} and ${guard}`,
+          sql`update tandem.turns set body=${wellFormedJson(withoutFile(turn, id))} where owner=${owner} and session=${session} and id=${turn.id} and md5(body)=${md5(turns.filter((row) => row.id === turn.id))} and ${guard}`,
       ),
       ...(mine
         ? versions.map(

@@ -3,7 +3,17 @@ import assert from 'node:assert/strict'
 import { sql } from 'drizzle-orm'
 import { memoryDatabase } from '../server/memory.ts'
 import { writeRecord } from '../server/database.ts'
-import { invite, join, leave, appendTurns, readShared, memberships } from '../server/sharing.ts'
+import {
+  invite,
+  join,
+  leave,
+  removeMember,
+  stopSharing,
+  appendTurns,
+  readShared,
+  memberships,
+} from '../server/sharing.ts'
+import { deleteFile } from '../server/files.ts'
 import { deleteAccount, authAdmin } from '../server/deletion.ts'
 import { markDeleted, isDeleted } from '../server/tombstone.ts'
 
@@ -249,7 +259,9 @@ test("deletion keeps its own tombstone and leaves other users' tombstones alone 
 })
 
 // The test database has one connection, so it cannot run two transactions at once. A run on Postgres
-// is in the PR for #262. This checks that the lock comes first and takes every session it must.
+// is in the PR for #262. These check that the lock comes first and takes every session it must.
+const text = (query) => query.queryChunks.map((chunk) => chunk?.value?.join('') ?? '?').join('')
+const lock = /^\s*select [^;]* from tandem\.sessions [^;]* for update\s*$/
 test('the deletion first locks every session with the person in it', async () => {
   const db = await setup()
   // Bea has left Cal's session, and a message of hers is still there.
@@ -261,7 +273,10 @@ test('the deletion first locks every session with the person in it', async () =>
   let locked
   db.atomic = async (queries) => {
     const results = await atomic(queries)
-    if (queries.length > 5) locked ??= results[0]
+    if (queries.length > 5) {
+      assert.match(text(queries[0]), lock)
+      locked ??= results[0]
+    }
     return results
   }
   assert.equal(await deleteAccount(db, 'bea', fakeAdmin([])), 'deleted')
@@ -289,4 +304,45 @@ test('someone who is deleted while they join does not stay in the session', asyn
   }
   await join(db, 'bea', 'Bea', link)
   assert.doesNotMatch(JSON.stringify(await dump(db)), /"Bea"|"bea"/)
+})
+
+test('leaving, removing someone and stopping sharing wait for a message that is being stored', async () => {
+  for (const end of [leave, removeMember, stopSharing]) {
+    const db = await setup()
+    const atomic = db.atomic
+    const first = []
+    db.atomic = (queries) => {
+      first.push(text(queries[0]))
+      return atomic(queries)
+    }
+    await end(db, 'ada', 'ada-s', 'bea')
+    assert.equal(first.length, 1)
+    assert.match(first[0], lock, end.name)
+  }
+})
+
+test('a guest who deletes a file while their account goes does not get their name back', async () => {
+  const db = await setup()
+  const id = 'c'.repeat(16)
+  await appendTurns(db, 'ada', 'ada-s', 'bea', 'Bea', [
+    { ...turn('with-file'), attachments: [{ kind: 'file', id, name: 'plan', text: 'x' }] },
+  ])
+  // Another copy, so the guest's delete leaves the session row as it was.
+  await db.atomic([
+    sql`update tandem.versions set body=${JSON.stringify({ number: 1, tag: 'Draft', time: 1, text: `![x](images/${id})` })} where owner='ada' and session='ada-s'`,
+  ])
+  const atomic = db.atomic
+  let gone = false
+  db.atomic = async (queries) => {
+    const results = await atomic(queries)
+    // The account goes after the file delete has read the messages and before it writes them.
+    if (!gone && queries.length === 4) {
+      gone = true
+      await deleteAccount(db, 'bea', fakeAdmin([]))
+    }
+    return results
+  }
+  await deleteFile(db, 'ada', 'ada-s', 'bea', id)
+  assert.equal(gone, true)
+  assert.doesNotMatch(JSON.stringify(await dump(db)), /"Bea"|"bea"|\\"bea\\"/)
 })

@@ -110,5 +110,7 @@ I could not verify this. I don't know whether that grant is scoped in a way that
 
 A message, a join or a file delete that was running during the deletion could leave the person's name and ID behind, or write them back. The data step now first locks every session that the person owns, is a member of, or has messages in. Saves and file deletes lock their session too, so one that is running ends first, and one that comes later finds the person gone. A join checks the deletion mark (ADR-0007) in the statement that stores it.
 
-- While the data step runs, saves in those sessions wait for it.
+- Leaving a session, removing someone and stopping sharing lock the session first too. Otherwise a message that is being stored could be missed: the person is no longer a member, and the message is not visible yet.
+- A file delete writes a message only if it is still the one it read.
+- While the data step runs, saves in those sessions wait for it, and each waiting save holds one of the server's 5 database connections (`server/postgres.ts`). The review measured this with 100,000 messages and five people saving at once: a save in another session took 495 ms instead of 3 ms. Fine at today's size.
 - Accepted: a join whose statement starts in the same instant as the deletion mark can still store one row, as ADR-0007 says for other writes.
