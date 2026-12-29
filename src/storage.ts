@@ -285,6 +285,9 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
     },
   ]
   const cursors = new Map<string, Cursor>(records.map(cursorOf))
+  // The last message of each session that the server returned. A save does not move it: another
+  // person's message can be stored before the one just saved.
+  const returned = new Map(records.map((r) => [r.id, r.messages.at(-1)?.id]))
   const queue = new Map<string, Session | Settings | null>()
   // Set when someone chooses the session's models. Dropping an unavailable model
   // on load must not publish that smaller list back to the shared session.
@@ -423,25 +426,21 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
   return {
     session: (s: Session) => enqueue(s.id, s),
     /**
-     * Takes in what a check returned, in the server's order: before the next message in the answer,
-     * or else before any this person has not saved yet. Returns whether anything was new.
+     * Takes in what a check returned, in the server's order: each new message goes after the one
+     * the server returned before it. Returns whether anything was new.
      */
     received: (s: Session, turns: Turn[]) => {
       const saved = cursors.get(s.id)?.messages
       const known = new Set(s.messages.map((message) => message.id))
       let added = false
-      let next = ''
-      for (const turn of turns) saved?.add(turn.id)
-      // From the last to the first, so the message each one goes before is already in place.
-      for (const turn of [...turns].reverse()) {
+      for (const turn of turns) {
         if (!known.has(turn.id)) {
-          const place = s.messages.findIndex((message) =>
-            next ? message.id === next : saved && !saved.has(message.id),
-          )
-          s.messages.splice(place < 0 ? s.messages.length : place, 0, turn)
+          const last = returned.get(s.id)
+          s.messages.splice(s.messages.findIndex((message) => message.id === last) + 1, 0, turn)
           added = true
         }
-        next = turn.id
+        returned.set(s.id, turn.id)
+        saved?.add(turn.id)
       }
       return added
     },
@@ -459,7 +458,10 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
     },
     // Sessions read after the page opened, such as locked ones.
     opened: (records: RecordData[]) => {
-      for (const record of records) cursors.set(...cursorOf(record))
+      for (const record of records) {
+        cursors.set(...cursorOf(record))
+        returned.set(record.id, record.messages.at(-1)?.id)
+      }
     },
     pending: () => !!active || !!queue.size,
     modelsChanged: (s: Session) => modelEdits.add(s),

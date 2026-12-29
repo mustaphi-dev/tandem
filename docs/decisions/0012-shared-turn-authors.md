@@ -230,4 +230,4 @@ it, so a steady count means either an attack or the removal case above. Revisit 
 
 A message is shown at once, and with several models it is saved only after one of them has read who is asked. The browser counted the saved messages from the start of the list. A message that a check brought in went to the end and was counted, so the waiting one before it was taken for saved and never sent.
 
-The browser now remembers which messages are saved by their IDs. A message that a check returns counts as saved. A new one goes before the next message of the same answer (#254), or else before the ones this person has not saved yet (`received` in `src/storage.ts`). That is the order the server keeps.
+The browser now remembers which messages are saved by their IDs. A message that a check returns counts as saved. A new one goes directly after the message the server returned before it, in the same answer or an earlier one (#254; `received` in `src/storage.ts`). That is the order the server keeps.
