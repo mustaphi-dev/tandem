@@ -170,6 +170,22 @@ test('someone who deletes their account while the owner publishes is not named o
   assert.match(text, /Where\?/)
   assert.doesNotMatch(text, /Bea/)
 })
+test('a message that arrives while the owner publishes does not stop it', async () => {
+  const { db, open, publish } = await setup()
+  const atomic = db.atomic
+  let reads = 0
+  db.atomic = async (queries) => {
+    const results = await atomic(queries)
+    if (queries.length === 3)
+      await atomic([
+        sql`insert into tandem.turns(owner,session,id,body) values ('ada','s1',${'late' + ++reads},${JSON.stringify({ id: 'late' + reads, author: 'You', text: 'LATER', time: 2 })})`,
+      ])
+    return results
+  }
+  const { token } = await publish()
+  assert.equal(reads, 1)
+  assert.doesNotMatch(await (await open(token)).text(), /LATER/)
+})
 test('anyone can report a page, within limits, and nothing else is open without signing in', async () => {
   const { db, open, publish } = await setup()
   const { token } = await publish()

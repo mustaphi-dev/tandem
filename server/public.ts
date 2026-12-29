@@ -109,12 +109,12 @@ export async function publish(
   name: string,
   kind: Kind = 'session',
 ) {
-  // Stored only if the messages are still the ones read, so someone who deletes their account in
-  // between is not on the page (ADR-0004).
+  // Stored only if the messages on it are still the ones read, so someone who deletes their account in
+  // between is not on the page (ADR-0004). Messages that arrived since do not matter.
   for (let tries = 0; tries < 3; tries++) {
     const [[record], turns, versions] = await db.atomic([
       sql`select metadata from tandem.sessions where owner=${owner} and id=${session} and metadata is not null`,
-      sql`select body from tandem.turns where owner=${owner} and session=${session} order by seq`,
+      sql`select body,seq from tandem.turns where owner=${owner} and session=${session} order by seq`,
       sql`select body from tandem.versions where owner=${owner} and session=${session} order by number`,
     ])
     if (!record) return null
@@ -138,7 +138,7 @@ export async function publish(
     // Updating keeps the link. The session check repeats, so a deletion in between wins.
     const [held, [row]] = await db.atomic([
       sql`select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata is not null for update`,
-      sql`insert into ${table(kind)}(token,owner,session,created,body) select ${token}::text,${owner}::text,${session}::text,${Date.now()}::bigint,${wellFormedJson(page)}::text where exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata is not null) and (select md5(coalesce(string_agg(body,'' order by seq),'')) from tandem.turns where owner=${owner} and session=${session})=${read} on conflict (owner,session) do update set created=excluded.created, body=excluded.body returning token,created`,
+      sql`insert into ${table(kind)}(token,owner,session,created,body) select ${token}::text,${owner}::text,${session}::text,${Date.now()}::bigint,${wellFormedJson(page)}::text where exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata is not null) and (select md5(coalesce(string_agg(body,'' order by seq),'')) from tandem.turns where owner=${owner} and session=${session} and seq<=${Number(turns.at(-1)?.seq ?? 0)}::bigint)=${read} on conflict (owner,session) do update set created=excluded.created, body=excluded.body returning token,created`,
     ])
     if (row) return { token: String(row.token), created: Number(row.created) }
     if (!held.length) return null

@@ -117,6 +117,7 @@ A message, a join or a file delete that was running during the deletion could le
 
 ## Amendment, 2026-12-29 (#264): public pages and invite links
 
-Publishing read the messages first and stored the page later, so it could put back the name of someone whose account went in between. It now locks the session and stores the page only if the messages are still the ones it read. If not, it reads them again, three times at most. A new invite link also takes a lock on its session. So a page or link of a deleted owner is not stored after the deletion.
+Publishing read the messages first and stored the page later, so it could put back the name of someone whose account went in between. It now locks the session and stores the page only if the messages on it are still the ones it read. If not, it reads them again, three times at most. A new invite link also takes a lock on its session. So a page or link of a deleted owner is not stored after the deletion.
 
-- Accepted: publishing can fail in a session where messages arrive all the time. The owner can try again.
+- A message that arrives in between does not matter: it is not on the page until the owner updates it.
+- Accepted: publishing can fail if messages on the page change three times in a row. The owner can try again.
