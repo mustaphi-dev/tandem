@@ -125,7 +125,7 @@ api.use('*', async (c, next) => {
     return c.json({ error: 'Invalid origin.' }, 403)
   await next()
 })
-api.on(['POST', 'PUT'], '*', bodyLimit({ maxSize: 8 * 1024 * 1024 }))
+api.on(['POST', 'PUT', 'DELETE'], '*', bodyLimit({ maxSize: 8 * 1024 * 1024 }))
 api.onError((error, c) => {
   if (c.req.path === '/api/workspace') console.error('Tandem workspace read failed', error.name)
   return c.json({ error: 'The request could not be completed. Please retry.' }, 500)
