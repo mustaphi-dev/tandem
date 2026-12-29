@@ -1243,3 +1243,24 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-29 10:33 UTC | builder | issue #210 | done
+- Did: With a photo attached, the model list shows only models that read photos, without labels. Connecting a tool can be cancelled, and a closed Notion, GitHub or OpenRouter window ends the wait.
+- Verified (command and result): test files run in two halves: 625 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with stand-in services, 1200px dark and 375px light: stall, cancel, close, retry, no page errors.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-29 11:11 UTC | builder | issue #212 | done
+- Did: The Google Drive card has a Connect button that opens Google's picker and puts the files in a new session.
+- Verified (command and result): test files run in two halves: 625 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with a stand-in for Google, 1200px dark and 375px light: cancel, one file, seven files (six kept, with a notice), kept after a reload, nothing sent, no page errors.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-29 11:27 UTC | builder | issue #212 | done
+- Did: Google Drive now stays connected like Notion and GitHub. The card says Disconnect, and picked files are listed under + for reuse. Replaces the one-time button from earlier today.
+- Verified (command and result): test files run in two halves: 625 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with a stand-in for Google, 1200px dark and 375px light: connect, reuse a file without Google's window, choose more, cancel, disconnect, no page errors.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

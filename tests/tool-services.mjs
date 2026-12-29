@@ -13,7 +13,7 @@ export function toolServices() {
   const seen = []
   // Access tokens each service accepts now. Refresh tokens work once.
   const valid = { notion: 'n1', github: 'g1', drive: 'd1' }
-  const refresh = { notion: 'nr1', github: 'gr1' }
+  const refresh = { notion: 'nr1', github: 'gr1', drive: 'dr1' }
   let turn = 1
   const reply = (body, status = 200) => Response.json(body, { status })
   const basic = (id, secret) => 'Basic ' + btoa(id + ':' + secret)
@@ -22,7 +22,8 @@ export function toolServices() {
       if (body.refresh_token !== refresh[tool]) return null
       turn++
       valid[tool] = tool[0] + turn
-      refresh[tool] = tool[0] + 'r' + turn
+      // Google's stays the same; the others hand out a new one each time.
+      if (tool !== 'drive') refresh[tool] = tool[0] + 'r' + turn
     } else if (body.code !== 'good') return null
     return { access_token: valid[tool], refresh_token: refresh[tool] }
   }
@@ -102,11 +103,17 @@ export function toolServices() {
       if (path === '/revoke') return reply({})
       const token = body.client_secret === 'd-secret' && grant('drive', body)
       return token
-        ? reply({ access_token: token.access_token, expires_in: 3599 })
+        ? // Google sends the lasting token only once, not with a renewal.
+          reply({
+            access_token: token.access_token,
+            expires_in: 3599,
+            ...(body.code && { refresh_token: token.refresh_token }),
+          })
         : reply({ error: 'invalid_grant' }, 400)
     }
     if (url.host === 'www.googleapis.com') {
       if (auth !== 'Bearer ' + valid.drive) return reply({}, 401)
+      if (path.startsWith('/drive/v3/files/deleted-file')) return reply({}, 404)
       const doc = path.startsWith('/drive/v3/files/document-1')
       if (path.endsWith('/export'))
         return new Response('# Budget\n\n' + url.searchParams.get('mimeType'))

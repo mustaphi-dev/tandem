@@ -69,8 +69,7 @@ function Connected({ id, name, done }: { id: ToolId; name: string; done: () => v
   )
 }
 
-// A tool has a button only when this site can connect it. Drive has none: its picker opens from
-// the message box, so there is nothing to connect.
+// A tool has a button only when this site is set up for it.
 export function Tools({ search }: { search: string }) {
   const { tools: status, reload } = useTools()
   const words = search.toLowerCase().trim()
@@ -86,7 +85,7 @@ export function Tools({ search }: { search: string }) {
       <h2>{title}</h2>
       <div className="tool-grid">
         {tools.map((tool) => {
-          const state = tool.id && tool.id !== 'drive' && status?.[tool.id]
+          const state = tool.id && status?.[tool.id]
           return (
             <Card tool={state && state.name ? { ...tool, use: state.name } : tool} key={tool.name}>
               {state &&

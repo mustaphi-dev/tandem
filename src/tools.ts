@@ -48,15 +48,11 @@ export async function readResponse(response: Response) {
   return readFile(new File([await response.blob()], name, { type }))
 }
 
-/** Opens Google's picker and reads what was picked. Access ends straight after. */
+/** Opens Google's picker and reads what was picked. */
 export async function pickFromDrive(signal: AbortSignal) {
   await connectTool('drive', signal)
-  try {
-    const items = await toolItems('drive', '', undefined, signal)
-    return await Promise.all(items.map(({ id }) => openItem('drive', id, signal)))
-  } finally {
-    void disconnectTool('drive').catch(() => {})
-  }
+  const items = await toolItems('drive', '', 'latest', signal)
+  return Promise.all(items.map(({ id }) => openItem('drive', id, signal)))
 }
 
 // Pictures live in Tandem, so Notion could not open them.

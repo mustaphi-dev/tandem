@@ -149,26 +149,33 @@ test('GitHub: list repositories and files Tandem can read, and open one', async 
   )
 })
 
-test('Drive: only the files just picked can be read, and nothing stays connected', async () => {
-  const url = await link('drive', '&picked_file_ids=document-1,spreadsheet2')
+test('Drive: stays connected, for the picked files only', async () => {
+  const names = async (inside) =>
+    (await (await send('tools/drive/items', { query: '', inside })).json()).items.map((i) => i.name)
+  const url = await link('drive', '&picked_file_ids=document-1,deleted-file')
   assert.equal(url.searchParams.get('scope'), 'https://www.googleapis.com/auth/drive.file')
   assert.equal(url.searchParams.get('trigger_onepick'), 'true')
-  assert.equal(url.searchParams.get('access_type'), null)
-  const { items } = await (await send('tools/drive/items', { query: '' })).json()
-  assert.deepEqual(
-    items.map((i) => i.name),
-    ['Budget', 'costs.csv'],
-  )
+  assert.equal(url.searchParams.get('access_type'), 'offline')
+  assert.equal((await status()).drive.connected, true)
   const doc = await send('tools/drive/open', { id: 'document-1' })
   assert.equal(doc.headers.get('x-file-name'), 'Budget.md')
   assert.match(await doc.text(), /text\/markdown/)
-  assert.equal(await (await send('tools/drive/open', { id: 'spreadsheet2' })).text(), 'a,b\n1,2')
   assert.equal(
     await error(await send('tools/drive/open', { id: 'another-file' })),
     'Choose the file again.',
   )
-  assert.equal((await status()).drive.connected, false)
+  // A second pick adds to the list, and only its files are attached straight away.
+  await link('drive', '&picked_file_ids=spreadsheet2')
+  assert.deepEqual(await names('latest'), ['costs.csv'])
+  assert.deepEqual(await names(), ['costs.csv', 'Budget'])
+  assert.equal(await (await send('tools/drive/open', { id: 'spreadsheet2' })).text(), 'a,b\n1,2')
+  // Renewed without asking the person, and the picked files are still known.
+  services.valid.drive = 'changed'
+  assert.deepEqual(await names(), ['costs.csv', 'Budget'])
   await send('tools/drive', undefined, 'DELETE')
+  const revoked = services.seen.findLast(({ url }) => String(url).includes('revoke'))
+  assert.equal(revoked.body.token, services.refresh.drive)
+  assert.equal((await status()).drive.connected, false)
   assert.equal(await row('drive'), undefined)
 })
 

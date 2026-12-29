@@ -1,7 +1,7 @@
-# Handoff: issue #208
+# Handoff: issue #212
 
-Branch: `agent/208-connect-tools`
-Last updated: 2026-12-28 22:50 UTC by builder (Claude Code)
+Branch: `agent/212-drive-card`
+Last updated: 2026-12-29 11:27 UTC by builder (Claude Code)
 
 ## State
 
@@ -62,6 +62,9 @@ done
 - Tools: `server/tools.ts` works against stand-ins only. The owner must register an app with Notion, GitHub and Google and save the settings in README before it can be tried for real.
 - #208 live reading: `src/live-files.ts`. Notion writing: `core/notion.ts`, `readFiling` in `src/addressed.ts`, `src/components/NotionCard.tsx`. Next: the owner allows Update content in Notion and tries it on preview, then Google Drive settings.
 - Connected repositories and pages show as pills on the message box (LinkedTools); removing one is saved in Session.unlinked.
+- signIn watches for a closed window, except Google's, which can report an open window as closed.
+- Store.startWith opens a new session with files in its message box.
+- Drive's token row also holds the IDs of the latest 20 picked files. Store.startWith was removed again.
 
 ## Next steps, in order
 

@@ -97,9 +97,6 @@ function Picker({ store, close }: { store: ComposerStore; close: () => void }) {
             <b className="truncate">{handle}</b>
             <small className="truncate">{info}</small>
           </span>
-          {!setup && s.attachments?.some((a) => a.kind === 'image') && (
-            <span className="vision-label">{supportsImages(agent) ? 'Vision' : 'Text only'}</span>
-          )}
           {setup ? (
             <span className="pick-action">{action}</span>
           ) : (
@@ -132,9 +129,16 @@ function Picker({ store, close }: { store: ComposerStore; close: () => void }) {
           (m) => !pool.team.some((a) => isModel(a, m)),
         ),
   )
-  const ready = pool.team.filter((a) => match(a) && !more.some((m) => isModel(a, m)))
-  const extra = more.filter((m) =>
-    [m.name, m.family, m.provider, m.modelId, account(m)].some((x) => x?.toLowerCase().includes(q)),
+  // With a photo attached, only models that can read it are offered. Ticked ones stay, to untick.
+  const photo = s.attachments?.some((a) => a.kind === 'image')
+  const reads = (m: { accountId?: string; modelId?: string }) => !photo || supportsImages(m)
+  const ready = pool.team.filter(
+    (a) => match(a) && (reads(a) || names.includes(a.handle)) && !more.some((m) => isModel(a, m)),
+  )
+  const extra = more.filter(
+    (m) =>
+      (reads(m) || pool.team.some((a) => isModel(a, m) && names.includes(a.handle))) &&
+      [m.name, m.family, m.provider, m.modelId, account(m)].some((x) => x?.toLowerCase().includes(q)),
   )
   // A family nobody has can't be set up here once the person has connected an account.
   const own = store.db.accounts.some((a) => a.id !== builtin.id)
@@ -212,7 +216,9 @@ function Picker({ store, close }: { store: ComposerStore; close: () => void }) {
           {!!(ready.length + extra.length) && !!setup.length && <p className="pick-group">Set up</p>}
           {setup.map((o) => row(o.agent, o))}
           {!ready.length && !extra.length && !setup.length && (
-            <p className="pick-empty">No matching models</p>
+            <p className="pick-empty">
+              {photo ? 'No matching models read photos' : 'No matching models'}
+            </p>
           )}
         </div>
         <div className="pick-foot">

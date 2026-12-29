@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { FileText, FolderGit2, LoaderCircle, Search, Settings2 } from 'lucide-react'
+import { FileText, FolderGit2, LoaderCircle, Plus, Search, Settings2 } from 'lucide-react'
 import type { Attachment } from '../../core/types.ts'
 import {
   connectTool,
   knownItems,
+  openItem,
   pickFromDrive,
   readTools,
   toolItems,
@@ -24,15 +25,20 @@ export function useTools(active = true) {
   useEffect(() => {
     if (!active) return
     let live = true
-    readTools().then(
-      (next) => {
-        known = next
-        if (live) setTools(next)
-      },
-      () => live && setTools((old) => old ?? {}),
-    )
+    const read = () =>
+      void readTools().then(
+        (next) => {
+          known = next
+          if (live) setTools(next)
+        },
+        () => live && setTools((old) => old ?? {}),
+      )
+    read()
+    // Someone who finishes connecting after the wait ended sees it when they come back.
+    window.addEventListener('focus', read)
     return () => {
       live = false
+      window.removeEventListener('focus', read)
     }
   }, [active, turn])
   return { tools, reload: () => setTurn((n) => n + 1) }
@@ -54,29 +60,37 @@ export function useTask() {
     } catch (e) {
       if (!controller.signal.aborted) setError((e as Error).message)
     } finally {
-      task.current = null
-      if (!controller.signal.aborted) setBusy('')
+      if (task.current === controller) {
+        task.current = null
+        if (!controller.signal.aborted) setBusy('')
+      }
     }
   }
-  return { busy, error, run }
+  function stop() {
+    task.current?.abort()
+    task.current = null
+    setBusy('')
+  }
+  return { busy, error, run, stop }
 }
 
 export function ConnectButton({ tool, done }: { tool: ToolId; done: () => void }) {
-  const { busy, error, run } = useTask()
+  const { busy, error, run, stop } = useTask()
   return (
     <>
       <Button
         variant="outline"
-        disabled={!!busy}
-        aria-label={'Connect ' + toolNames[tool]}
+        aria-label={(busy ? 'Cancel connecting ' : 'Connect ') + toolNames[tool]}
         onClick={() =>
-          void run('connect', async (signal) => {
-            await connectTool(tool, signal)
-            done()
-          })
+          busy
+            ? stop()
+            : void run('connect', async (signal) => {
+                await connectTool(tool, signal)
+                done()
+              })
         }
       >
-        {busy ? 'Connecting…' : 'Connect'}
+        {busy ? 'Cancel' : 'Connect'}
       </Button>
       {error && (
         <p className="tool-error" role="alert">
@@ -103,8 +117,8 @@ export function ToolSearch({
 }) {
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
-  // GitHub's whole list arrives once and is filtered here. Notion searches its own pages.
-  const local = tool === 'github'
+  // GitHub's and Drive's whole lists arrive once and are filtered here. Notion searches its own pages.
+  const local = tool !== 'notion'
   const sent = local ? '' : query.trim()
   const [items, setItems] = useState(() => knownItems(tool, sent))
   useEffect(() => {
@@ -136,7 +150,7 @@ export function ToolSearch({
     : items
   if (!error && items && !items.length && (local || !sent))
     return <div className="tool-files">{empty}</div>
-  const Icon = local ? FolderGit2 : FileText
+  const Icon = tool === 'github' ? FolderGit2 : FileText
   return (
     <div className="tool-files">
       <label>
@@ -182,7 +196,7 @@ export function ToolFiles({
   done: () => void
 }) {
   const { tools, reload } = useTools()
-  const { busy, error, run } = useTask()
+  const { busy, error, run, stop } = useTask()
   const state = tools?.[tool]
   if (!state) return null
   const problem = error && (
@@ -190,21 +204,19 @@ export function ToolFiles({
       {error}
     </p>
   )
-  if (tool === 'drive')
+  const pick = () =>
+    void run('drive', async (signal) => {
+      const files = await pickFromDrive(signal)
+      if (signal.aborted) return
+      for (const { item, data } of files) add(item, data)
+      done()
+    })
+  if (tool === 'drive' && (busy === 'drive' || !state.connected))
     return (
       <div className="tool-connect">
-        <Button
-          disabled={!!busy}
-          onClick={() =>
-            void run('drive', async (signal) => {
-              const files = await pickFromDrive(signal)
-              if (signal.aborted) return
-              for (const { item, data } of files) add(item, data)
-              done()
-            })
-          }
-        >
-          {busy ? 'Waiting for Google…' : 'Choose from Drive'}
+        {busy && <span role="status">Waiting for Google…</span>}
+        <Button variant={busy ? 'outline' : undefined} onClick={busy ? stop : pick}>
+          {busy ? 'Cancel' : 'Choose from Drive'}
         </Button>
         {problem}
       </div>
@@ -225,23 +237,39 @@ export function ToolFiles({
     <>
       <ToolSearch
         tool={tool}
-        label={tool === 'notion' ? 'Search pages' : 'Search repositories'}
+        busy={busy}
+        label={{ notion: 'Search pages', github: 'Search repositories', drive: 'Search files' }[tool]}
         empty={
           <p>
-            {tool === 'notion'
-              ? 'No pages shared with Tandem.'
-              : 'Tandem can’t read any repositories yet.'}
+            {
+              {
+                notion: 'No pages shared with Tandem.',
+                github: 'Tandem can’t read any repositories yet.',
+                drive: 'No files shared with Tandem.',
+              }[tool]
+            }
           </p>
         }
         choose={({ id, name }) =>
-          void run(id, async () => {
-            add(toolLink(tool, id, name))
+          void run(id, async (signal) => {
+            // A repository or page is read later, when a message needs it. A Drive file is copied now.
+            if (tool === 'drive') {
+              const { item, data } = await openItem(tool, id, signal)
+              if (signal.aborted) return
+              add(item, data)
+            } else add(toolLink(tool, id, name))
             done()
           })
         }
       />
       {problem}
       {manage}
+      {tool === 'drive' && (
+        <button type="button" className="tool-manage" disabled={!!busy} onClick={pick}>
+          <Plus size={16} />
+          Choose more files
+        </button>
+      )}
     </>
   )
 }
