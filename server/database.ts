@@ -127,13 +127,39 @@ export async function writeRecord(db: Database, user: string, id: string, patch:
       queries.push(
         sql`insert into tandem.turns(owner,session,id,body) select ${user}::text,${id}::text,t.value->>'id',t.value::text from json_array_elements(${part}::json) with ordinality as t(value,n) where ${guard} order by t.n on conflict do nothing`,
       )
-    for (const part of chunks(patch.versions))
-      queries.push(
-        sql`insert into tandem.versions(owner,session,number,tag,created,body) select ${user}::text,${id}::text,(t.value->>'number')::int,t.value->>'tag',(t.value->>'time')::numeric::bigint,t.value::text from json_array_elements(${part}::json) as t(value) where ${guard}`,
-      )
+    for (const version of patch.versions)
+      queries.push(insertVersion(user, id, version, patch.metadata?.dropped, guard))
   }
-  const [result] = await db.atomic(queries)
-  return result.length ? token : null
+  const results = await db.atomic(queries)
+  if (!results[0].length) return null
+  // The versions are the last queries, one each.
+  const added = metadata ? results.slice(results.length - patch.versions.length) : []
+  return { revision: token, versions: added.map(([row]) => Number(row.number)) }
+}
+// Numbers from here on were sent by a client before the server chose them, and are not counted.
+const highest = 1_000_000
+/**
+ * Saves a version under the next free number and returns that number (ADR-0052). A version that is
+ * already saved keeps its number, so a save can be sent again: it has the same time, and either the
+ * same number (a deleted file may have changed its text) or the same text. The caller's transaction
+ * must have updated the session's row first, so that two saves never choose the same number.
+ */
+export function insertVersion(
+  owner: string,
+  session: string,
+  version: Patch['versions'][number],
+  dropped: unknown,
+  guard: SQL,
+) {
+  const used = (Array.isArray(dropped) ? dropped : []).filter((n) => Number.isInteger(n) && n < highest)
+  const body = wellFormedJson({ ...version, number: undefined })
+  // The number goes in front as text, so the rest stays exactly as it was sent.
+  // ponytail: one statement per version. Batch them if someone imports thousands.
+  return sql`with sent as (select v->>'tag' as tag, v->>'text' as text, (v->>'time')::numeric::bigint as created from (select ${body}::json as v) j),
+    same as (select o.number from tandem.versions o, sent where o.owner=${owner} and o.session=${session} and o.created=sent.created and (o.number=${version.number}::bigint or (o.tag=sent.tag and o.body::json->>'text'=sent.text)) order by o.number limit 1),
+    next as (select 1+greatest(${Math.max(0, ...used)}::int, coalesce(max(number),0)) as number from tandem.versions where owner=${owner} and session=${session} and number<${highest}::int),
+    added as (insert into tandem.versions(owner,session,number,tag,created,body) select ${owner}::text,${session}::text,next.number,sent.tag,sent.created,'{"number":'||next.number||','||${body.slice(1)}::text from sent, next where ${guard} and not exists (select 1 from same) returning number)
+    select number from same union all select number from added`
 }
 // Postgres refuses the \u0000 and lone surrogate escapes JSON.stringify writes for these characters,
 // and one such turn would fail every later save. Fix the strings, not the JSON text: a regex on the

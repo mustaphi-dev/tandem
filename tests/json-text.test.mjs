@@ -12,13 +12,14 @@ const emoji = 'ok \u{1F600} and \\u0000 typed as text'
 
 async function setup() {
   const db = await memoryDatabase()
-  const token = await writeRecord(db, 'ada', 's1', {
+  const saved = await writeRecord(db, 'ada', 's1', {
     revision: '',
     metadata: { title: 'Plan' },
     messages: [],
     versions: [],
   })
-  assert.ok(token)
+  assert.ok(saved)
+  const token = saved.revision
   const read = async (table) => {
     const [rows] = await db.atomic([
       sql`select body from ${sql.raw('tandem.' + table)} where owner='ada' and session='s1' order by ${sql.raw(table === 'turns' ? 'seq' : 'number')}`,
@@ -70,7 +71,8 @@ for (const [name, text] of Object.entries(bad)) {
     await join(db, 'bea', 'Bea', await invite(db, 'ada', 's1', 'Ada'))
     // The tag column is bound on its own here, so it needs the same cleaning as the body (#120).
     const version = { number: 1, tag: text, time: 5, text }
-    assert.equal(await saveDraft(db, 'ada', 's1', 'bea', { versions: [version] }), 'saved')
+    const saved = await saveDraft(db, 'ada', 's1', 'bea', { versions: [version] })
+    assert.deepEqual(saved, { versions: [1] })
     assert.deepEqual(await read('versions'), [{ ...version, tag: 'a\ufffdb', text: 'a\ufffdb' }])
     assert.deepEqual(await tags(db), ['a\ufffdb'])
   })
@@ -102,8 +104,8 @@ test('emoji and an escaped backslash round-trip exactly in turns, versions, gues
   )
   await join(db, 'bea', 'Bea', await invite(db, 'ada', 's1', 'Ada'))
   await appendTurns(db, 'ada', 's1', 'bea', 'Bea', [{ id: 'g1', author: 'You', text: emoji }])
-  const edited = { ...version, number: 2 }
-  assert.equal(await saveDraft(db, 'ada', 's1', 'bea', { versions: [edited] }), 'saved')
+  const edited = { ...version, number: 2, time: 6 }
+  assert.deepEqual(await saveDraft(db, 'ada', 's1', 'bea', { versions: [edited] }), { versions: [2] })
   assert.deepEqual(await read('versions'), [version, edited])
   assert.deepEqual(await read('turns'), [
     turn,
@@ -167,7 +169,7 @@ for (const [name, text] of Object.entries(bad)) {
     // The keep list is only parsed when a stored image row exists, so store one first.
     const first = await save(token, { [id]: '' }, { [id]: png })
     assert.ok(first)
-    assert.ok(await save(first, { [id]: '', [text]: '' }))
+    assert.ok(await save(first.revision, { [id]: '', [text]: '' }))
     const [rows] = await db.atomic([sql`select id from tandem.draft_images where owner='ada'`])
     assert.deepEqual(
       rows.map((row) => row.id),

@@ -25,7 +25,7 @@ const turn = (id, attachments, x = {}) => ({
 
 async function setup() {
   const db = await memoryDatabase()
-  const revision = await writeRecord(db, 'ada', 's1', {
+  const { revision } = await writeRecord(db, 'ada', 's1', {
     revision: '',
     metadata: {
       title: 'Trip',
@@ -220,7 +220,7 @@ test('deleting a file clears the copies of Shared context kept with the synthesi
   const db = await memoryDatabase()
   const context = { brief: 'Porto', files: [file(doc), { ...file(other, 'keep me'), name: 'other.txt' }] }
   const copy = JSON.stringify(context)
-  const version = (number) => ({ number, tag: 'Synthesis', time: 1, at: 1, text: 'Plan', context: copy })
+  const version = (number) => ({ number, tag: 'Synthesis', time: number, at: 1, text: 'Plan', context: copy })
   await writeRecord(db, 'ada', 's1', {
     revision: '',
     metadata: { title: 'Trip', context, draftBase: { at: 1, context: copy }, proposal: version(3) },
