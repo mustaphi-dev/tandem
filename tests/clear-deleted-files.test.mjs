@@ -18,7 +18,7 @@ const turn = (id, attachments, extra) => ({
   ...extra,
 })
 
-const none = { sessions: 0, versions: 0, drafts: 0, left: 0, skipped: 0, unreadable: [] }
+const none = { sessions: 0, versions: 0, drafts: 0, left: 0, leftIn: [], skipped: 0, unreadable: [] }
 
 // As a database looks when the files were deleted before #224.
 async function setup() {
@@ -68,7 +68,7 @@ async function setup() {
 test('a count changes nothing', async () => {
   const { db, stored } = await setup()
   const before = await stored()
-  assert.deepEqual(await clearDeletedFiles(db), { ...none, sessions: 1, versions: 1, drafts: 1, left: 1 })
+  assert.deepEqual(await clearDeletedFiles(db), { ...none, sessions: 1, versions: 1, drafts: 1, left: 1, leftIn: ['ada/s1'] })
   assert.equal(await stored(), before)
 })
 
@@ -89,7 +89,7 @@ test('only deleted files are cleared, and a second run finds none', async () => 
   assert.notEqual(s.revision, old.revision)
   assert.deepEqual((await readWorkspace(db, 'bea'))[0], other)
   const after = await stored()
-  assert.deepEqual(await clearDeletedFiles(db, true), { ...none, left: 1 })
+  assert.deepEqual(await clearDeletedFiles(db, true), { ...none, left: 1, leftIn: ['ada/s1'] })
   assert.equal(await stored(), after)
 })
 
@@ -139,10 +139,13 @@ test('a file that is still somewhere is never cleared, whatever a message says',
 })
 
 test('a deleted file that a guest sent is left and counted, also when the owner deleted it', async () => {
-  const db = await memoryDatabase()
-  await session(db, 's', { gone: [guest] }, [turn('t', [deleted(guest)], { byId: 'bea' })])
-  assert.deepEqual(await clearDeletedFiles(db, true), { ...none, left: 1 })
-  assert.ok((await left(db, 's')).includes(guest))
+  // A guest can also send a message under another name, as an imported one.
+  for (const sent of [{}, { author: 'GPT', manual: true }]) {
+    const db = await memoryDatabase()
+    await session(db, 's', { gone: [guest] }, [turn('t', [deleted(guest)], { byId: 'bea', ...sent })])
+    assert.deepEqual(await clearDeletedFiles(db, true), { ...none, left: 1, leftIn: ['ada/s'] })
+    assert.ok((await left(db, 's')).includes(guest))
+  }
 })
 
 test('a session that cannot be read is named and left, and the others are still cleared', async () => {

@@ -13,15 +13,16 @@ import { postgres } from '../server/postgres.ts'
 
 const write = process.argv.includes('--write')
 const db = await postgres()
-const { AMPLIFY_BACKEND_BRANCH_ARN: branch, AMPLIFY_BACKEND_URL: local } = process.env
-console.log('Database: ' + (branch ? 'deployed branch ' + branch : 'local stack ' + local))
-const { sessions, versions, drafts, left, skipped, unreadable } = await clearDeletedFiles(db, write)
+const { AMPLIFY_BACKEND_BRANCH_ARN: branch, AMPLIFY_DATABASE_HOST: host, AMPLIFY_BACKEND_URL: local } = process.env
+console.log('Database: ' + (branch ? `${host}, deployed branch ${branch}` : 'local stack ' + local))
+const { sessions, versions, drafts, left, leftIn, skipped, unreadable } = await clearDeletedFiles(db, write)
 console.log(
   `${write ? 'Cleared' : 'Would clear'} ${versions} versions and ${drafts} drafts in ${sessions} sessions.`,
 )
 if (left)
   console.log(
-    `Left ${left} deleted files that a guest had sent. Their text is still in old versions. To remove it, delete those versions in the app.`,
+    `Left ${left} deleted files that a guest had sent. Their text is still in old versions or drafts of these sessions (owner/session). Only the session’s owner can delete those, in the app:\n` +
+      leftIn.join('\n'),
   )
 if (skipped) console.log(`Skipped ${skipped} sessions that were being saved. Run it again.`)
 if (unreadable.length)

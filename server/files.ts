@@ -102,10 +102,19 @@ export async function deleteVersion(db: Database, owner: string, session: string
 /**
  * Clears files deleted before #224 from the copies in saved versions and drafts. Counts what it
  * would change, and changes it only when `write` is true. Safe to run again. `left` counts deleted
- * files a guest sent: nothing records who deleted those, and a guest's delete leaves versions alone.
+ * files a guest sent, in the sessions `leftIn`: nothing records who deleted those, and a guest's
+ * delete leaves versions alone.
  */
 export async function clearDeletedFiles(db: Database, write = false) {
-  const found = { sessions: 0, versions: 0, drafts: 0, left: 0, skipped: 0, unreadable: [] as string[] }
+  const found = {
+    sessions: 0,
+    versions: 0,
+    drafts: 0,
+    left: 0,
+    leftIn: [] as string[],
+    skipped: 0,
+    unreadable: [] as string[],
+  }
   const [sessions] = await db.atomic([
     sql`select owner,id from tandem.sessions where metadata is not null order by owner,id`,
   ])
@@ -128,6 +137,7 @@ export async function clearDeletedFiles(db: Database, write = false) {
     }
     const { old, draft, left } = change
     found.left += left
+    if (left) found.leftIn.push(owner + '/' + session)
     if (!old.length && !draft) continue
     if (write) {
       // A new revision makes open tabs reload, as deleting a file does.
@@ -165,9 +175,10 @@ function withoutDeleted(owner: string, read: string, turns: Row[], versions: Row
     const turn = JSON.parse(String(row.body)) as Turn
     for (const file of turn.attachments || [])
       if (file.kind !== 'deleted') live.add(file.id)
-      else if (turn.author === 'You') {
+      else {
         // Only a person's own message is proof: a guest can send one in a model's name.
-        deleted.add(file.id)
+        if (turn.author === 'You') deleted.add(file.id)
+        // `gone` holds what guests deleted too, so a guest's mark counts under any name.
         if (turn.byId && turn.byId !== owner) guests.add(file.id)
       }
   }
