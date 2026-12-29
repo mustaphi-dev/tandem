@@ -1292,3 +1292,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-29 13:53 UTC | builder | issue #223 | done
+- Did: The server lists the session fields that viewers and editors receive (ADR-0051).
+- Verified (command and result): test files in one run: 634 pass, 0 fail; `npm run typecheck` and both builds exit 0.
+- Not verified: a shared session in a browser with two real accounts.
+- Next: review.
+- Problems seen (for the improver): none.
