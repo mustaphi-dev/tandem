@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { add, snapshot, consolidate } from '../src/workspace.js'
 import { runRound, recipients, synthesize } from '../core/runner.ts'
 import { buildPrompt, BUDGET, rate } from '../core/prompt.ts'
-import { simulateSpeaker } from '../core/simulation.ts'
+import { simulateSpeaker } from './simulation.ts'
 import { readStream } from '../src/openrouter.ts'
 const signal = new AbortController().signal
 function round() {
