@@ -1,5 +1,5 @@
 import { runRound, recipients } from '../core/runner.ts'
-import { sampleReply } from '../core/simulation.ts'
+import { sampleReply } from './simulation.ts'
 import { route } from '../src/models.ts'
 import { add } from '../src/workspace.js'
 
