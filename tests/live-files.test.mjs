@@ -74,8 +74,10 @@ test('models get the files as they are now, and the session keeps none of the te
   const opened = []
   const view = session([you('What does it do?', { attachments: [repo, notion] })])
   const items = await readLinks(view, options, {
-    list: async () =>
-      ['README.md', 'src/a.ts'].map((path) => ({ id: 'ada/planner/' + path, name: path })),
+    list: async () => ({
+      items: ['README.md', 'src/a.ts'].map((path) => ({ id: 'ada/planner/' + path, name: path })),
+      partial: true,
+    }),
     ask: async (prompt) => (
       assert.match(prompt, /What does it do\?/),
       'src/a.ts\nREADME.md\netc/passwd'
@@ -93,6 +95,7 @@ test('models get the files as they are now, and the session keeps none of the te
   assert.match(prompt, /CODE NOW/)
   assert.match(prompt, /PAGE NOW/)
   assert.match(prompt, /opened these files just now, for this message: src\/a\.ts\./)
+  assert.match(prompt, /Files in the repository \(2, but it has more than this list shows\)/)
   assert.doesNotMatch(JSON.stringify(view), /CODE NOW|PAGE NOW/)
 })
 
@@ -103,9 +106,9 @@ test('a repository that will not open is said to be unread, and small talk opens
   }
   const items = await readLinks(view, options, { list: fail, open: fail, ask: fail })
   assert.match(items[0].text, /The reason: Connect GitHub again\. Tell/)
-  const bare = await readLinks(view, options, { list: async () => [], open: fail, ask: fail })
+  const bare = await readLinks(view, options, { list: async () => ({ items: [] }), open: fail, ask: fail })
   assert.match(bare[0].text, /no text or code files/)
-  const list = async () => [{ id: 'ada/planner/README.md', name: 'README.md' }]
+  const list = async () => ({ items: [{ id: 'ada/planner/README.md', name: 'README.md' }] })
   assert.deepEqual(await readLinks(view, options, { list, open: fail, ask: async () => 'NONE' }), [])
 })
 

@@ -241,3 +241,64 @@ test('deleting an account cancels its linked tools', async () => {
   assert.ok(urls.includes('DELETE https://api.github.com/applications/g-id/grant'))
   assert.equal(await row('notion'), undefined)
 })
+
+const revoked = () => services.seen.filter((s) => /revoke|\/grant$/.test(s.url)).length
+
+test('a tool disconnected while its access is renewed stays disconnected', async () => {
+  await link('notion')
+  services.valid.notion = 'changed'
+  let renewing, release
+  const begun = new Promise((resolve) => (renewing = resolve))
+  const gate = new Promise((resolve) => (release = resolve))
+  globalThis.fetch = async (input, init) => {
+    if (String(input).endsWith('/oauth/token')) {
+      renewing()
+      await gate
+    }
+    return services.handle(input, init)
+  }
+  const search = send('tools/notion/items', { query: '' })
+  await begun
+  await send('tools/notion', undefined, 'DELETE')
+  release()
+  assert.equal(await error(await search), 'Connect Notion again.')
+  assert.equal(await row('notion'), undefined)
+  // Once for the person's own disconnect, and once for the access that arrived after it.
+  assert.equal(revoked(), 2)
+})
+
+test('a sign-in that fails after approval is cancelled at the service, unless the tool was linked before', async () => {
+  const fail = async (tool) => {
+    const url = await begin(tool)
+    const res = await get('tools/callback?code=good&state=' + url.searchParams.get('state'))
+    assert.equal(res.headers.get('location'), '/connected.html#failed')
+  }
+  // Google sends no picked files.
+  await fail('drive')
+  assert.equal(revoked(), 1)
+  await link('drive', '&picked_file_ids=document-1')
+  await fail('drive')
+  assert.equal(revoked(), 1)
+  assert.equal((await status()).drive.connected, true)
+  // The account name is a detail. Without it the tool still connects.
+  globalThis.fetch = (input, init) =>
+    String(input).endsWith('api.github.com/user')
+      ? Promise.reject(new TypeError('network'))
+      : services.handle(input, init)
+  await link('github')
+  assert.equal((await status()).github.connected, true)
+})
+
+test('a file list that GitHub cut short says so', async () => {
+  await link('github')
+  const list = async () => (await send('tools/github/items', { query: '', inside: 'ada/planner' })).json()
+  assert.equal((await list()).partial, undefined)
+  globalThis.fetch = async (input, init) => {
+    const response = await services.handle(input, init)
+    return String(input).includes('/git/trees/')
+      ? Response.json({ ...(await response.json()), truncated: true })
+      : response
+  }
+  const { items, partial } = await list()
+  assert.deepEqual([items.length, partial], [2, true])
+})

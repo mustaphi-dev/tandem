@@ -58,3 +58,9 @@ read only public Drive and GitHub links.
 ## How we will know it was right
 
 People attach from a tool instead of downloading and uploading.
+
+## Amendment, 2026-12-29 (#234)
+
+- Renewed access replaces only the access it was renewed from. If the person disconnected meanwhile, nothing is stored and Tandem cancels the new access at the service.
+- If connecting fails after the person approved, Tandem cancels the access, unless the tool was already connected: GitHub and Google cancel everything at once, which would end the working connection too.
+- A repository's file list says when it is not complete, and models are told so.
