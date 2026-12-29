@@ -14,7 +14,6 @@ import {
   ChartNoAxesColumn,
   FileText,
   FolderOpen,
-  Github,
   Link2,
   Paperclip,
   Plus,
@@ -40,7 +39,7 @@ import type { ToolId } from '../tools.ts'
 import { LinkImport, linkTools, readLink, type LinkTool } from './LinkImport'
 import { files, linkedNow } from '../live-files.ts'
 import { ToolFiles, useTools } from './ToolFiles'
-import { NotionLogo } from './Tools'
+import { GithubLogo, NotionLogo } from './ToolMark'
 import { IconButton } from './ui/button'
 import {
   chatAttachment,
@@ -294,7 +293,7 @@ export function LinkedTools({ store }: Props) {
     <ul className="linked-tools" aria-label="Connected to this chat">
       {links.map(({ tool, name, url }) => (
         <li key={url}>
-          {tool === 'github' ? <Github aria-hidden="true" /> : <NotionLogo />}
+          {tool === 'github' ? <GithubLogo /> : <NotionLogo />}
           <span className="sr-only">{tool === 'github' ? 'GitHub' : 'Notion'}</span>
           <span className="truncate" title={name}>
             {name}

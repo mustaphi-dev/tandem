@@ -332,10 +332,6 @@
     transform: rotate(1turn);
   }
 }
-.cost-files {
-  overflow-wrap: anywhere;
-}
-
 .file-gone {
   align-self: center;
   padding: 6px 10px;

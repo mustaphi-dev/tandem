@@ -390,7 +390,17 @@ test('a file sent earlier stays whole on later messages, even once summarised (#
   const later = buildPrompt(s, s.team[0])
   assert.ok(later.includes(text))
   assert.ok(!later.includes('Reply 0'))
-  assert.match(later, /state only what the files or the person say/)
+  assert.match(later, /state only what those or the person say/)
   first.attachments = undefined
-  assert.doesNotMatch(buildPrompt(s, s.team[0]), /state only what the files/)
+  assert.doesNotMatch(buildPrompt(s, s.team[0]), /state only what those/)
+})
+
+test('a CV pasted into the message gets the same rule as an attached one (#219)', () => {
+  const s = pairedSession()
+  const cv = 'Improve my CV\n\nJO BAIDOO\nWard nurse, 2019 to now\n- Give medicines\n- Cover nights\nBSc, 2018'
+  add(s, 'You', cv, { request: cv })
+  assert.match(buildPrompt(s, s.team[0]), /every line must come from something the person gave/)
+  const plain = pairedSession()
+  add(plain, 'You', 'Hello', { request: 'Hello' })
+  assert.doesNotMatch(buildPrompt(plain, plain.team[0]), /every line must come from/)
 })

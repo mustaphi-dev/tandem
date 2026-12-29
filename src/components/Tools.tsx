@@ -1,40 +1,35 @@
-import type { CSSProperties, ReactNode } from 'react'
-import { Github, Slack } from 'lucide-react'
-import microsoft from '@lobehub/icons-static-svg/icons/microsoft-color.svg'
+import type { ReactNode } from 'react'
+import { Check } from 'lucide-react'
 import { toolGroups, type Tool } from '../tool-catalogue.ts'
 import { disconnectTool, toolNames, type ToolId } from '../tools.ts'
-import { DriveLogo } from './LinkImport'
+import { Mark } from './ToolMark'
 import { ConnectButton, useTask, useTools } from './ToolFiles'
 import { Button } from './ui/button'
 
-function Logo({ tool }: { tool: Tool }) {
-  if (tool.path)
-    return (
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 24 24"
-        className={tool.color && 'tinted'}
-        style={{ '--brand': tool.color } as CSSProperties}
-      >
-        <path fill="currentColor" d={tool.path} />
-      </svg>
-    )
-  if (tool.name === 'Google Drive') return <DriveLogo />
-  if (tool.name === 'Microsoft 365') return <img src={microsoft} alt="" />
-  return tool.name === 'Slack' ? <Slack aria-hidden="true" /> : <Github aria-hidden="true" />
-}
+const logos = import.meta.glob<string>('../tool-logos/*.svg', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+})
+const file = (name: string) =>
+  logos['../tool-logos/' + name.toLowerCase().replace(/[^a-z0-9]/g, '') + '.svg']
 
-const notion = toolGroups.flatMap((g) => g.tools).find((t) => t.id === 'notion')!
-export const NotionLogo = () => <Logo tool={notion} />
-
-function Card({ tool, children }: { tool: Tool; children?: ReactNode }) {
+function Card({ tool, on, children }: { tool: Tool; on?: boolean; children?: ReactNode }) {
   return (
     <article className="tool-card">
       <span className="tool-logo">
-        <Logo tool={tool} />
+        {tool.path ? <Mark tool={tool} /> : <img src={file(tool.name)} alt="" />}
+        {on && (
+          <i className="tool-on">
+            <Check aria-hidden="true" strokeWidth={3.5} />
+          </i>
+        )}
       </span>
       <div>
-        <h3>{tool.name}</h3>
+        <h3>
+          {tool.name}
+          {on && <span className="sr-only">, connected</span>}
+        </h3>
         <p>{tool.use}</p>
       </div>
       {children}
@@ -87,7 +82,11 @@ export function Tools({ search }: { search: string }) {
         {tools.map((tool) => {
           const state = tool.id && status?.[tool.id]
           return (
-            <Card tool={state && state.name ? { ...tool, use: state.name } : tool} key={tool.name}>
+            <Card
+              tool={state && state.name ? { ...tool, use: state.name } : tool}
+              on={state?.connected}
+              key={tool.name}
+            >
               {state &&
                 (state.connected ? (
                   <Connected id={tool.id!} name={state.name} done={reload} />

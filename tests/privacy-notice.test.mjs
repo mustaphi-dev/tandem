@@ -49,7 +49,6 @@ test('the privacy notice names every recipient and browser storage key', () => {
     'tandem.pending',
     'tandem.pendingExtras',
     'tandem.sidebar',
-    'tandem.sends',
     'tandem.split.v1',
     'tandem.motion',
     'tandem.theme',

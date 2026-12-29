@@ -128,7 +128,7 @@ async function started(t, text) {
   // Choose a default in Settings, as a person would, so it is not the built-in Co-create.
   await store.preferences({ defaults: { ...store.db.defaults, mode: 'Handoff' } })
   const modes = []
-  store.confirm = (view) => modes.push(view.mode)
+  store.begin = (_session, view) => modes.push(view.mode)
   // What the start screen's send button does once signed in (src/welcome.js begin: store.create).
   store.create(text)
   return modes

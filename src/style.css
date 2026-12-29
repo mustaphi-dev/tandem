@@ -33,6 +33,7 @@
   --accent-ink: #5434c4; /* text on the accent tint */
   --link: #6746df;
   --live: #146f5b;
+  --connected: #1e8e4e;
   --warn-text: #8d611b;
   --danger: #b0263a;
   --danger-bg: #fdf0f1;
@@ -1823,9 +1824,6 @@ dialog form {
   border-radius: var(--radius-sm);
   background: var(--hover);
 }
-.cost b {
-  font-weight: 500;
-}
 .versions details + details {
   margin-top: 0;
   border-top: 1px solid var(--stroke);
@@ -2089,4 +2087,10 @@ dialog form {
     animation: none !important;
     transition: none !important;
   }
+}
+/* A wide equation scrolls inside its own line and never widens the page. */
+.maths .katex-display {
+  margin: 0.9em 0;
+  padding: 2px 0;
+  overflow: auto hidden;
 }

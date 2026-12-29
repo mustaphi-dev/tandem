@@ -1264,3 +1264,31 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-29 12:06 UTC | builder | issue #214 | done
+- Did: Equations show as maths in replies, syntheses, public pages and PDF, and stay equations in Word and Notion.
+- Verified (command and result): test files run in two halves: 631 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome, 1440px dark and 375px light: 15 equations, a table, editing and saving, PDF copy, no page errors. 13 of 16 included models wrote LaTeX and all of it rendered.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-29 12:19 UTC | builder | issue #216 | done
+- Did: Removed the Send to OpenRouter popup. Connecting the account is the agreement.
+- Verified (command and result): test files run in two halves: 631 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with a stand-in for OpenRouter, 1280px dark: connect, add Claude, send, no popup, no page errors.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-29 12:25 UTC | builder | issue #216 | done
+- Did: Models are told that Tandem shows equations, so Claude no longer writes maths as plain text.
+- Verified (command and result): test files run in two halves: 632 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. 16 included models with the full prompt: 15 wrote equations, prices stayed plain, one was rate-limited.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-29 12:55 UTC | builder | issue #219 | done
+- Did: Full-colour tool logos, a green check on connected tools, one short line under Connect OpenRouter, and a stricter rule for CVs and letters.
+- Verified (command and result): test files run in two halves: 633 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with stand-ins, desktop and phone: 32 logos load, the check follows connect. 5 models, 49 CV replies: unsupported claims 8.0 to 2.1 each.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

@@ -399,8 +399,10 @@ export function Integrations({ store }: { store: Store }) {
               <div className="model-paths">
                 {!holder(detail.family) && (
                   <p>
-                    {detail.family} runs on your own OpenRouter account. Your prompts go to OpenRouter
-                    and the model’s provider, and OpenRouter bills you.
+                    OpenRouter and the model’s provider get what you send, and OpenRouter bills you.{' '}
+                    <a href="/privacy.html#openrouter" target="_blank" rel="noreferrer">
+                      Details
+                    </a>
                   </p>
                 )}
                 <Button onClick={() => chooseAccount(detail.family)}>
@@ -526,16 +528,14 @@ export function Integrations({ store }: { store: Store }) {
                   </Button>
                 </div>
                 {problem}
-                <p className="account-hint">
-                  Use Claude, Gemini, Grok and more with your own OpenRouter account. Your prompts go to
-                  OpenRouter and the model’s provider, and OpenRouter bills you. We suggest a $10 limit,
-                  which you can change there before you approve.
-                </p>
-                <p className="account-hint">
-                  Titles, comparisons and summaries of these chats use your included tokens while you
-                  have some left, so those parts also go to Tandem’s included models. A web search costs
-                  about $0.007, and OpenRouter sends its search text to Exa.
-                </p>
+                {!own.length && (
+                  <p className="account-hint">
+                    OpenRouter and the model’s provider get what you send, and OpenRouter bills you.{' '}
+                    <a href="/privacy.html#openrouter" target="_blank" rel="noreferrer">
+                      Details
+                    </a>
+                  </p>
+                )}
               </>
             )}
           </div>

@@ -7,7 +7,7 @@ import { addToNotion } from '../tools.ts'
 import { Markdown } from './Markdown.ts'
 import { NotionSave } from './NotionSave'
 import { useTask } from './ToolFiles'
-import { NotionLogo } from './Tools'
+import { NotionLogo } from './ToolMark'
 import { Button } from './ui/button'
 
 /** Text a model prepared for Notion. Nothing is saved until the person who asked clicks. */
