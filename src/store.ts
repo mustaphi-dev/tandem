@@ -745,7 +745,12 @@ export class Store {
           // Another tab or person got there first.
           if (!(e instanceof RequestError && e.status === 404)) throw e
         })
-        if (response && !s.guest) this.writer.revised(s.id, (await response.json()).revision)
+        if (s.guest) {
+          // Only their own messages change. The next check drops the file elsewhere if it is gone there too.
+          s.messages = s.messages.map((m) => (m.byId === this.db.user ? withoutFile(m, item.id) : m))
+          continue
+        }
+        if (response) this.writer.revised(s.id, (await response.json()).revision)
         const messages = s.messages.map((m) => withoutFile(m, item.id))
         const versions = s.versions.map((v) => withoutCopies(v, item.id))
         const kept = forgetFile({ ...s, messages: [], versions: [] }, item.id)

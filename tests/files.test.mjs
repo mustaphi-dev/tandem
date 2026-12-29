@@ -59,6 +59,22 @@ async function setup() {
   return { db, revision, remove, stored, as }
 }
 
+// Ada's session with only what `record` says, shared with Bea and Cal.
+async function shared(record = {}) {
+  const db = await memoryDatabase()
+  const { metadata, ...rest } = record
+  const team = [{ handle: 'GPT', family: 'GPT' }]
+  const blank = { revision: '', messages: [], versions: [] }
+  await writeRecord(db, 'ada', 's1', { ...blank, metadata: { title: 'Trip', team, context: {}, ...metadata }, ...rest })
+  for (const name of ['Bea', 'Cal'])
+    await join(db, name.toLowerCase(), name, await invite(db, 'ada', 's1', 'Ada'))
+  const init = { method: 'DELETE', headers: { 'X-Tandem': '1' } }
+  const remove = (user, id) =>
+    api.request('/api/shared/ada/s1/files/' + id, init, { db, owner: user, display: user, secret: 'x' })
+  const stored = async () => JSON.stringify(await readWorkspace(db, 'ada'))
+  return { db, remove, stored }
+}
+
 test('deleting a file removes its contents everywhere and leaves the rest', async () => {
   const { db, remove, stored } = await setup()
   assert.match(await stored(), /SECRET body/)
@@ -171,6 +187,10 @@ test('the list shows each file once, the newest first', () => {
   assert.equal(canDelete(files[0][0], 'ada'), true)
   assert.equal(canDelete(files[0][1], 'ada'), false)
   assert.equal(canDelete(files[0][1], 'bea'), true)
+  // Someone else's later message that repeats the ID does not take the button away.
+  const copied = [...sessions[1].messages, turn('t4', [file(other)], { byId: 'cal' })]
+  const [copy] = savedFiles([{ ...sessions[1], messages: copied }]).find(([f]) => f.item.id === other)
+  assert.deepEqual([canDelete(copy, 'bea'), canDelete(copy, 'cal'), canDelete(copy, 'ada')], [true, true, false])
 })
 
 test('models are told a file was deleted, and nothing about it', () => {
@@ -243,20 +263,55 @@ test('deleting a file clears the copies of Shared context kept with the synthesi
   assert.deepEqual([versions[0].text, versions[1].context], ['Plan', 'notes on ' + doc])
 })
 
-test('a guest cannot delete a file the owner added by naming it in their own message', async () => {
-  const { db, remove, stored } = await setup()
-  const [shared, waiting] = ['e', 'f'].map((c) => c.repeat(16))
-  const [{ metadata, revision }] = await readWorkspace(db, 'ada')
-  metadata.context.files.push(file(shared, 'OWNER shared'))
-  metadata.attachments = [file(waiting, 'OWNER waiting')]
-  metadata.images = { ...metadata.images, [shared.replace('e', '0')]: '' }
-  await writeRecord(db, 'ada', 's1', { revision, metadata, messages: [], versions: [] })
-  const named = [shared, waiting, shared.replace('e', '0')]
-  await appendTurns(db, 'ada', 's1', 'bea', 'Bea', [turn('t9', named.map((id) => file(id, '')))])
-  const before = await stored()
-  for (const id of named) assert.equal((await remove('bea', id)).status, 403)
-  assert.equal(await stored(), before)
-  // The owner still can.
-  assert.equal((await remove('ada', shared)).status, 200)
-  assert.doesNotMatch(await stored(), /OWNER shared/)
+test('a guest’s delete changes their own message and no other copy of the file', async () => {
+  const copies = {
+    shared: { metadata: { context: { brief: '', files: [file(doc)] } } },
+    waiting: { metadata: { attachments: [file(doc)] } },
+    picture: { metadata: { images: { [doc]: '' } } },
+    draft: { metadata: { draftBase: { at: 0, context: JSON.stringify({ files: [file(doc)] }) } } },
+    review: { metadata: { proposal: { text: 'P', context: JSON.stringify({ files: [file(doc)] }) } } },
+    version: {
+      versions: [
+        { number: 1, tag: 'Draft', time: 1, text: 'V', context: JSON.stringify({ files: [file(doc)] }) },
+      ],
+    },
+    message: { messages: [turn('t1', [file(doc)])] },
+  }
+  for (const [place, record] of Object.entries(copies)) {
+    const { db, remove } = await shared(record)
+    await appendTurns(db, 'ada', 's1', 'bea', 'Bea', [turn('t9', [file(doc, 'BEA')])])
+    const [before] = await readWorkspace(db, 'ada')
+    assert.equal((await remove('bea', doc)).status, 200, place)
+    const [after] = await readWorkspace(db, 'ada')
+    const own = before.messages.find((m) => m.id === 't9')
+    own.attachments = [{ kind: 'deleted', id: doc, name: 'File deleted' }]
+    assert.deepEqual(after, before, place)
+    // The owner still can.
+    assert.equal((await remove('ada', doc)).status, 200, place)
+  }
+})
+
+test('one guest cannot delete another’s file, or stop them from deleting it', async () => {
+  const { db, remove, stored } = await shared()
+  await appendTurns(db, 'ada', 's1', 'bea', 'Bea', [turn('t1', [file(doc, 'BEA body')])])
+  assert.equal((await remove('cal', doc)).status, 403)
+  const odd = [
+    turn('t2', [file(doc, 'CAL')]),
+    turn('t3', [file(doc, 'CAL')], { author: 'GPT' }),
+    // What a guest could store before attachments were checked.
+    turn('t4', [null, { id: doc }]),
+    turn('t5', { id: doc }),
+  ]
+  await appendTurns(db, 'ada', 's1', 'cal', 'Cal', odd)
+  assert.equal((await remove('bea', doc)).status, 200)
+  assert.doesNotMatch(await stored(), /BEA body/)
+  assert.match(await stored(), /CAL/)
+  assert.equal((await remove('ada', doc)).status, 200)
+  assert.doesNotMatch(await stored(), /CAL/)
+})
+
+test('a file that only its sender had is dropped from open tabs too', async () => {
+  const { db, remove } = await setup()
+  assert.equal((await remove('bea', theirs)).status, 200)
+  assert.deepEqual((await readWorkspace(db, 'ada'))[0].metadata.gone, [theirs])
 })
