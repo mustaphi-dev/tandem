@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { instruction } from '../core/prompt.ts'
 import { mathsToCode, notionMaths, replaceMaths } from '../core/maths.ts'
 import { markdownToHtml, storedMarkdown, tidyMarkdown } from '../src/draft-markdown.ts'
 import { renderMaths } from '../src/katex.ts'
@@ -70,4 +71,9 @@ test('shows the LaTeX until the renderer loads, and cannot add links or scripts'
 
 test('Notion gets each equation block on its own lines', () => {
   assert.equal(notionMaths('Area: $$a^2$$ and \\(b_1\\), $5'), 'Area: \n$$\na^2\n$$\n and $b_1$, $5')
+})
+
+test('models are told to write maths as LaTeX, in replies and in the synthesis', () => {
+  for (const text of Object.values(instruction))
+    assert.match(text, /Write every mathematical expression in LaTeX/)
 })

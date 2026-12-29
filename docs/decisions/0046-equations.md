@@ -15,6 +15,8 @@ a synthesis were damaged as well. The owner asked for this to be fixed.
   skipped. A `$` followed by a space, or a closing one followed by a digit, is money.
 - KaTeX runs with `trust` off and limits on size and macros, so a reply cannot add links, images or styles through an equation.
   Tests cover this. It also writes MathML, which screen readers use.
+- Models are told that Tandem shows LaTeX, and to use it only for maths. Without this, Claude wrote maths as plain text. With it, 15 of 15
+  included models that answered wrote equations, and none did so for prices or small talk (2026-12-29).
 - Word gets real equations, made from KaTeX's MathML. Notion gets its own equation syntax. The editor shows the LaTeX as code.
 
 ## Alternatives

@@ -1278,3 +1278,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-29 12:25 UTC | builder | issue #216 | done
+- Did: Models are told that Tandem shows equations, so Claude no longer writes maths as plain text.
+- Verified (command and result): test files run in two halves: 632 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. 16 included models with the full prompt: 15 wrote equations, prices stayed plain, one was rate-limited.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

@@ -1,7 +1,7 @@
 # Handoff: issue #216
 
 Branch: `agent/216-no-send-popup`
-Last updated: 2026-12-29 12:19 UTC by builder (Claude Code)
+Last updated: 2026-12-29 12:25 UTC by builder (Claude Code)
 
 ## State
 
@@ -67,6 +67,7 @@ done
 - Drive's token row also holds the IDs of the latest 20 picked files. Store.startWith was removed again.
 - core/maths.ts finds equations before Markdown is parsed. tidyMarkdown holds them aside, because it removes backslashes.
 - store.confirm is gone; send, retry and synthesis start straight away. A shortened file shows a notice.
+- The maths instruction is shared by replies and the synthesis in core/prompt.ts.
 
 ## Next steps, in order
 
