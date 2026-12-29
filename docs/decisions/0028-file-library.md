@@ -47,3 +47,15 @@ No deleted file comes back. Revisit when boards need a home.
 Each synthesis version keeps the Shared context it was written from, as JSON text with the files inside. So do the open draft and a synthesis under review. Deleting a file now removes it from those copies too (`withoutCopies` in `core/files.ts`). A guest's delete still leaves saved versions alone, as before.
 
 Files deleted before this change can still be in older versions. Clearing them needs a one-off job on the database, which the owner has to approve.
+
+## Amendment, 2026-12-29 (#236)
+
+`scripts/clear-deleted-files.ts` is that one-off job. It counts first, and clears only with `--write`. The owner runs it.
+
+- It finds deleted files by the "File deleted" marks in people's own messages and by the session's `gone` list, which holds the last 200.
+- It never clears a file that is still in a message, the message box, Shared context or the draft's pictures.
+- Bad, and accepted: it leaves every deleted file that a guest sent, also when the owner deleted it. The mark does not say who deleted a file, and a guest's delete leaves saved versions alone. The script says how many it left, and in which sessions. Only the session's owner can delete those versions, in the app.
+- It names a session it cannot read, changes nothing in it and goes on with the next.
+- A file removed from Shared context long ago, with no mark in a message and no longer in `gone`, cannot be recognised and stays in old versions.
+- Each changed session gets a new revision, so an open tab must reload before it can save, and a reply arriving then can be lost. A guest's open tab can save an old review back. So run it at a quiet time and count again.
+- Database backups keep the old text until they expire.
