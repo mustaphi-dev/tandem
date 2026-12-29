@@ -60,15 +60,27 @@ export function withoutFile<T extends { attachments?: Attachment[] }>(turn: T, i
   if (!turn.attachments?.some((a) => a.id === id)) return turn
   return { ...turn, attachments: turn.attachments.map((a) => (a.id === id ? deletedFile(id) : a)) }
 }
-/** The same record with every picture link to the file removed from its text, and the cover too. */
-export function withoutPicture<T>(value: T, id: string): T {
+// Each synthesis keeps the Shared context it was written from as JSON text, files included.
+function withoutContextFile(text: string, id: string) {
+  if (!text.includes(id)) return text
+  try {
+    const context = JSON.parse(text)
+    if (!Array.isArray(context?.files)) return text
+    return JSON.stringify({ ...context, files: context.files.filter((a: Attachment) => a?.id !== id) })
+  } catch {
+    // Old versions may have no readable context.
+    return text
+  }
+}
+/** The same record without the file's picture links, its use as a cover, and its copy in a saved context. */
+export function withoutCopies<T>(value: T, id: string): T {
   const link = new RegExp('!\\[[^\\]\\n]*\\]\\(images/' + id + '\\)', 'g')
   return JSON.parse(
     JSON.stringify(value, (key, v) =>
       (key === 'cover' || key === 'draftCover') && v === id
         ? false
         : typeof v === 'string'
-          ? v.replace(link, '')
+          ? (key === 'context' ? withoutContextFile(v, id) : v).replace(link, '')
           : v,
     ),
   )
@@ -78,7 +90,7 @@ type Details = Pick<Session, 'attachments' | 'images' | 'summary' | 'gone'> & {
 }
 /** The session's own record without the file. `gone` tells tabs that are already open. */
 export function forgetFile<T extends Partial<Details>>(session: T, id: string): T {
-  const next = withoutPicture(session, id)
+  const next = withoutCopies(session, id)
   if (next.context?.files) next.context.files = next.context.files.filter((a) => a.id !== id)
   if (next.attachments) next.attachments = next.attachments.filter((a) => a.id !== id)
   if (next.images) delete next.images[id]

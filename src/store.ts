@@ -27,7 +27,7 @@ import {
   canDelete,
   forgetFile,
   withoutFile,
-  withoutPicture,
+  withoutCopies,
   withoutVersions,
   type Saved,
 } from '../core/files.ts'
@@ -747,7 +747,7 @@ export class Store {
         })
         if (response && !s.guest) this.writer.revised(s.id, (await response.json()).revision)
         const messages = s.messages.map((m) => withoutFile(m, item.id))
-        const versions = s.versions.map((v) => withoutPicture(v, item.id))
+        const versions = s.versions.map((v) => withoutCopies(v, item.id))
         const kept = forgetFile({ ...s, messages: [], versions: [] }, item.id)
         if (!kept.summary) delete s.summary
         Object.assign(s, kept, { messages, versions })

@@ -41,3 +41,9 @@ The proposal to the owner said each file would get its own record. This gives th
 ## How we will know it was right
 
 No deleted file comes back. Revisit when boards need a home.
+
+## Amendment, 2026-12-29 (#224)
+
+Each synthesis version keeps the Shared context it was written from, as JSON text with the files inside. So do the open draft and a synthesis under review. Deleting a file now removes it from those copies too (`withoutCopies` in `core/files.ts`). A guest's delete still leaves saved versions alone, as before.
+
+Files deleted before this change can still be in older versions. Clearing them needs a one-off job on the database, which the owner has to approve.
