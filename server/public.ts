@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { current, setAside } from '../core/turns.ts'
@@ -108,33 +109,41 @@ export async function publish(
   name: string,
   kind: Kind = 'session',
 ) {
-  const [[record], turns, versions] = await db.atomic([
-    sql`select metadata from tandem.sessions where owner=${owner} and id=${session} and metadata is not null`,
-    sql`select body from tandem.turns where owner=${owner} and session=${session} order by seq`,
-    sql`select body from tandem.versions where owner=${owner} and session=${session} order by number`,
-  ])
-  if (!record) return null
-  const metadata = JSON.parse(String(record.metadata))
-  const saved: Version[] = versions.map((v) => JSON.parse(String(v.body)))
-  const by = firstName(name)
-  const page =
-    kind === 'document'
-      ? publicDocument(metadata.title, saved, by)
-      : turns.length
-        ? publicPage(
-            metadata,
-            turns.map((t) => JSON.parse(String(t.body))),
-            saved.at(-1)?.text,
-            { id: owner, name: by },
-          )
-        : null
-  if (!page) return null
-  const token = Buffer.from(crypto.getRandomValues(new Uint8Array(18))).toString('base64url')
-  // Updating keeps the link. The session check repeats, so a deletion in between wins.
-  const [[row]] = await db.atomic([
-    sql`insert into ${table(kind)}(token,owner,session,created,body) select ${token}::text,${owner}::text,${session}::text,${Date.now()}::bigint,${wellFormedJson(page)}::text where exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata is not null) on conflict (owner,session) do update set created=excluded.created, body=excluded.body returning token,created`,
-  ])
-  return row ? { token: String(row.token), created: Number(row.created) } : null
+  // Stored only if the messages on it are still the ones read, so someone who deletes their account in
+  // between is not on the page (ADR-0004). Messages that arrived since do not matter.
+  for (let tries = 0; tries < 3; tries++) {
+    const [[record], turns, versions] = await db.atomic([
+      sql`select metadata from tandem.sessions where owner=${owner} and id=${session} and metadata is not null`,
+      sql`select body,seq from tandem.turns where owner=${owner} and session=${session} order by seq`,
+      sql`select body from tandem.versions where owner=${owner} and session=${session} order by number`,
+    ])
+    if (!record) return null
+    const metadata = JSON.parse(String(record.metadata))
+    const saved: Version[] = versions.map((v) => JSON.parse(String(v.body)))
+    const by = firstName(name)
+    const page =
+      kind === 'document'
+        ? publicDocument(metadata.title, saved, by)
+        : turns.length
+          ? publicPage(
+              metadata,
+              turns.map((t) => JSON.parse(String(t.body))),
+              saved.at(-1)?.text,
+              { id: owner, name: by },
+            )
+          : null
+    if (!page) return null
+    const token = Buffer.from(crypto.getRandomValues(new Uint8Array(18))).toString('base64url')
+    const read = createHash('md5').update(turns.map((t) => t.body).join('')).digest('hex')
+    // Updating keeps the link. The session check repeats, so a deletion in between wins.
+    const [held, [row]] = await db.atomic([
+      sql`select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata is not null for update`,
+      sql`insert into ${table(kind)}(token,owner,session,created,body) select ${token}::text,${owner}::text,${session}::text,${Date.now()}::bigint,${wellFormedJson(page)}::text where exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata is not null) and (select md5(coalesce(string_agg(body,'' order by seq),'')) from tandem.turns where owner=${owner} and session=${session} and seq<=${Number(turns.at(-1)?.seq ?? 0)}::bigint)=${read} on conflict (owner,session) do update set created=excluded.created, body=excluded.body returning token,created`,
+    ])
+    if (row) return { token: String(row.token), created: Number(row.created) }
+    if (!held.length) return null
+  }
+  throw new Error('Public page lost to concurrent writes')
 }
 export async function published(db: Database, owner: string, session: string, kind: Kind = 'session') {
   const [[row]] = await db.atomic([

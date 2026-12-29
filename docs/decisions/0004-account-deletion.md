@@ -114,3 +114,10 @@ A message, a join or a file delete that was running during the deletion could le
 - A file delete writes a message only if it is still the one it read.
 - While the data step runs, saves in those sessions wait for it, and each waiting save holds one of the server's 5 database connections (`server/postgres.ts`). The review measured this with 100,000 messages and five people saving at once: a save in another session took 495 ms instead of 3 ms. Fine at today's size.
 - Accepted: a join whose statement starts in the same instant as the deletion mark can still store one row, as ADR-0007 says for other writes.
+
+## Amendment, 2026-12-29 (#264): public pages and invite links
+
+Publishing read the messages first and stored the page later, so it could put back the name of someone whose account went in between. It now locks the session and stores the page only if the messages on it are still the ones it read. If not, it reads them again, three times at most. A new invite link also takes a lock on its session. So a page or link of a deleted owner is not stored after the deletion.
+
+- A message that arrives in between does not matter: it is not on the page until the owner updates it.
+- Accepted: publishing can fail if messages on the page change three times in a row. The owner can try again.

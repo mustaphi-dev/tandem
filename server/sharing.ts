@@ -11,8 +11,9 @@ const newToken = () => Buffer.from(crypto.getRandomValues(new Uint8Array(18))).t
 export async function invite(db: Database, owner: string, session: string, name: string, role = 'edit') {
   const granted = accessRole(role)
   const token = newToken()
+  // The lock makes this wait for an account deletion, and then find that the session is gone.
   const [[row]] = await db.atomic([
-    sql`insert into tandem.invites(token,owner,session,name,created,role) select ${token}::text,${owner}::text,${session}::text,${name}::text,${Date.now()}::bigint,${granted}::text where exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata is not null) on conflict (owner,session) do update set name=excluded.name, role=excluded.role returning token`,
+    sql`insert into tandem.invites(token,owner,session,name,created,role) select ${token}::text,${owner}::text,${session}::text,${name}::text,${Date.now()}::bigint,${granted}::text from tandem.sessions where owner=${owner} and id=${session} and metadata is not null for key share on conflict (owner,session) do update set name=excluded.name, role=excluded.role returning token`,
   ])
   return row ? String(row.token) : null
 }
