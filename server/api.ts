@@ -49,7 +49,17 @@ import {
 } from './locks.ts'
 import { BUDGET } from '../core/prompt.ts'
 import { accountHistory, countTokens, recordAccount } from './account-usage.ts'
-import { model, modelList, record, relay, searchable, usage, usageHistory } from './bedrock.ts'
+import {
+  estimate,
+  model,
+  modelList,
+  relay,
+  reserve,
+  searchable,
+  settle,
+  usage,
+  usageHistory,
+} from './bedrock.ts'
 import { webSearch } from './search.ts'
 import { isDeleted, markDeleted } from './tombstone.ts'
 import { authAdmin, deleteAccount, purgeDeletionRecords } from './deletion.ts'
@@ -657,25 +667,29 @@ for (const kind of ['reply', 'synthesis', 'models']) {
       if (models) return c.json({ data: modelList() })
       const languageModel = model(input.model)
       if (!languageModel) return c.json({ error: 'This model is no longer included.' }, 400)
-      const { used, limit, remaining } = await usage(db, owner)
-      if (used >= limit) return c.json({ error: tokensSpent }, 429)
-      if (remaining <= 0)
+      const { prompt, images } = request.data!
+      const longest = kind === 'reply' ? 3000 : 8000
+      const held = await reserve(db, owner, estimate(prompt, images) + longest)
+      if (!held) {
+        const { used, limit } = await usage(db, owner)
+        if (used >= limit) return c.json({ error: tokensSpent }, 429)
         return c.json(
           {
             error: 'Tandem’s included models have reached today’s limit. Try again after midnight UTC.',
           },
           429,
         )
+      }
       c.header('Cache-Control', 'no-cache, no-store, no-transform')
       c.header('X-Accel-Buffering', 'no')
       return new Response(
         relay(
           languageModel,
-          request.data!.prompt,
-          request.data!.images,
-          kind === 'reply' ? 3000 : 8000,
+          prompt,
+          images,
+          longest,
           AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(120000)]),
-          (tokens) => record(db, owner, tokens),
+          (tokens) => settle(db, owner, held, tokens),
           kind === 'reply' && request.data!.search && searchable(input.model) ? { db, owner, find: webSearch } : undefined,
         ),
         {

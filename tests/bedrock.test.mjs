@@ -6,7 +6,7 @@ import { simulateReadableStream } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import { memoryDatabase } from '../server/memory.ts'
 import { api } from '../server/api.ts'
-import { enabledModels, record, relay, usage } from '../server/bedrock.ts'
+import { enabledModels, record, relay, reserve, settle, usage } from '../server/bedrock.ts'
 import { liveModels } from '../src/models.ts'
 import { readStream } from '../src/openrouter.ts'
 
@@ -158,4 +158,71 @@ test('the included account cannot start an OpenRouter sign-in or call an unknown
   assert.equal((await post(env, 'oauth/start', { id: 'tandem' })).status, 503)
   const response = await post(env, 'reply', { accountId: 'tandem', model: 'other/model', prompt: 'Hi' })
   assert.equal(response.status, 400)
+})
+
+test('a reply that is stopped still counts what was sent and written', async () => {
+  const env = await setup()
+  const stop = new AbortController()
+  const model = new MockLanguageModelV4({
+    doStream: async ({ abortSignal }) => ({
+      stream: simulateReadableStream({
+        chunkDelayInMs: 5,
+        abortSignal,
+        chunks: [
+          { type: 'text-start', id: 't' },
+          ...Array.from({ length: 200 }, () => ({ type: 'text-delta', id: 't', delta: 'word' })),
+        ],
+      }),
+    }),
+  })
+  const counts = []
+  const held = await reserve(env.db, env.owner, 5000)
+  const stream = relay(model, 'p'.repeat(4000), undefined, 100, stop.signal, async (n) => {
+    counts.push(n)
+    await settle(env.db, env.owner, held, n)
+  })
+  const reader = stream.getReader()
+  await reader.read()
+  stop.abort()
+  while (!(await reader.read().catch(() => ({ done: true }))).done);
+  for (let i = 0; i < 100 && !counts.length; i++) await new Promise((r) => setTimeout(r, 10))
+  assert.equal(counts.length, 1)
+  assert.ok(counts[0] > 1000 && counts[0] < 1300, String(counts[0]))
+  assert.equal((await usage(env.db, env.owner)).used, Math.ceil(counts[0]))
+})
+
+test('a reader that goes away does not count a reply twice', async () => {
+  const counts = []
+  const stream = relay(mock(['Done.']), 'Go', undefined, 100, new AbortController().signal, async (n) => {
+    counts.push(n)
+    await stream.cancel()
+  })
+  await new Promise((r) => setTimeout(r, 100))
+  assert.deepEqual(counts, [52])
+})
+
+test('replies asked for at the same time share one balance', async (t) => {
+  limit(t, 'TANDEM_USER_TOKENS', '1000')
+  const env = await setup()
+  const held = await Promise.all(Array.from({ length: 8 }, () => reserve(env.db, env.owner, 900)))
+  // The balance may be passed by one reply, never by all of them.
+  assert.equal(held.filter(Boolean).length, 2)
+  assert.equal(await reserve(env.db, env.owner, 1), null)
+  for (const one of held.filter(Boolean)) await settle(env.db, env.owner, one, 100)
+  assert.equal((await usage(env.db, env.owner)).used, 200)
+})
+
+test('tokens set aside by one person count toward the daily limit for everyone', async (t) => {
+  limit(t, 'TANDEM_GLOBAL_DAILY_TOKENS', '1000')
+  const env = await setup()
+  assert.ok(await reserve(env.db, 'bob', 1000))
+  assert.equal(await reserve(env.db, env.owner, 1), null)
+})
+
+test('a reply that ends after the account is deleted leaves no usage behind', async () => {
+  const env = await setup()
+  const held = await reserve(env.db, env.owner, 500)
+  await env.db.atomic([sql`delete from tandem.usage where owner=${env.owner}`])
+  await settle(env.db, env.owner, held, 700)
+  assert.equal((await usage(env.db, env.owner)).used, 0)
 })
