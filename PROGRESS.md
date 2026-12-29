@@ -1292,3 +1292,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-29 13:53 UTC | builder | issue #221 | done
+- Did: Tokens are set aside before an included model is called and corrected when the reply ends (ADR-0049).
+- Verified (command and result): test files in one run: 638 pass, 0 fail; `npm run typecheck` and both builds exit 0. Local Postgres 18, 30 replies at once, 20 rounds: exactly 2 pass a limit with room for 2; without the lock up to 11.
+- Not verified: real Bedrock billing for a stopped reply; the lock on the hosted database.
+- Next: review.
+- Problems seen (for the improver): none.
