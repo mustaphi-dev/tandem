@@ -1,6 +1,6 @@
-import type { Session, Agent, Stream } from './types.ts'
+import type { Session, Agent, Stream } from '../core/types.ts'
 import { exampleReply, compact } from '../src/workspace.js'
-import { takeaway } from './prompt.ts'
+import { takeaway } from '../core/prompt.ts'
 async function* words(text: string, signal: AbortSignal) {
   for (const chunk of text.match(/[\s\S]{1,18}/g) || []) {
     signal.throwIfAborted()

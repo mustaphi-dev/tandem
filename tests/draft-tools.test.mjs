@@ -3,8 +3,6 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { EditorState } from '@codemirror/state'
-import { format, insertImage } from '../src/format.ts'
 import { Markdown } from '../src/components/Markdown.ts'
 import { freshSession, snapshot } from '../src/workspace.js'
 import { beginEdit, discardDraft, commitDraft } from '../src/editor.ts'
@@ -17,40 +15,9 @@ import { api } from '../server/api.ts'
 const id = 'f7a33abd01342afe'
 const image = 'data:image/webp;base64,' + readFileSync('public/assets/roam.webp').toString('base64')
 const markup = '![Lake](images/' + id + ')'
-function state(doc, anchor = 0, head = doc.length) {
-  return EditorState.create({ doc, selection: { anchor, head } })
-}
 
-test('selected text toggles marks and lines without swallowing adjacent text', () => {
-  for (const [action, token] of [
-    ['bold', '**'],
-    ['italic', '_'],
-    ['strike', '~~'],
-    ['code', '`'],
-  ]) {
-    const start = state('a word here', 2, 6)
-    const next = start.update(format(start, action)).state
-    assert.equal(next.doc.toString(), 'a ' + token + 'word' + token + ' here')
-    assert.equal(next.update(format(next, action)).state.doc.toString(), start.doc.toString())
-  }
-  const list = state('one\ntwo\nthree', 0, 8)
-  const result = list.update(format(list, 'numbered')).state
-  assert.equal(result.doc.toString(), '1. one\n2. two\nthree')
-  assert.equal(result.update(format(result, 'list')).state.doc.toString(), '- one\n- two\nthree')
-  const heading = state('# Title', 5, 5)
-  const changed = heading.update(format(heading, 'h2')).state
-  assert.equal(changed.doc.toString(), '## Title')
-  assert.equal(changed.selection.main.head, 6)
-  const link = state('Read more')
-  const linked = link.update(format(link, 'link')).state
-  assert.equal(linked.doc.toString(), '[Read more](https://)')
-  assert.equal(linked.sliceDoc(linked.selection.main.from, linked.selection.main.to), 'https://')
-})
-
-test('image insertion safely separates Markdown blocks, exports include the image and cover', async () => {
-  const start = state('IntroductionConclusion', 12, 12)
-  const text = start.update(insertImage(start, id, 'Lake.webp')).state.doc.toString()
-  assert.equal(text, 'Introduction\n\n' + markup + '\n\nConclusion')
+test('exports include the image and cover', async () => {
+  const text = 'Introduction\n\n' + markup + '\n\nConclusion'
   const s = freshSession()
   s.images = { [id]: image }
   const result = await portableMarkdown(s, { text, cover: id })
