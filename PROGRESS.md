@@ -1252,7 +1252,7 @@ Format:
 - Problems seen (for the improver): none.
 
 ## 2026-12-29 11:11 UTC | builder | issue #212 | done
-- Did: The Google Drive card has a Choose button that opens Google's picker and puts the files in a new session.
+- Did: The Google Drive card has a Connect button that opens Google's picker and puts the files in a new session.
 - Verified (command and result): test files run in two halves: 625 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with a stand-in for Google, 1200px dark and 375px light: cancel, one file, seven files (six kept, with a notice), kept after a reload, nothing sent, no page errors.
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.

@@ -77,7 +77,7 @@ function DriveButton({ store }: { store: Store }) {
     <>
       <Button
         variant="outline"
-        aria-label={busy ? 'Cancel choosing files' : 'Choose files from Google Drive'}
+        aria-label={busy ? 'Cancel connecting Google Drive' : 'Connect Google Drive'}
         onClick={() =>
           busy
             ? stop()
@@ -87,7 +87,7 @@ function DriveButton({ store }: { store: Store }) {
               })
         }
       >
-        {busy ? 'Cancel' : 'Choose'}
+        {busy ? 'Cancel' : 'Connect'}
       </Button>
       {error && (
         <p className="tool-error" role="alert">
