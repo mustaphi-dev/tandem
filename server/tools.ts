@@ -13,7 +13,6 @@ import {
   unseal,
   usableSecret,
 } from './oauth.ts'
-import { isDeleted } from './tombstone.ts'
 
 // Accounts people link to bring files in. In Google Drive, Tandem can open only the files the person
 // picked in Google's own window, so their IDs are kept with the token (ADR-0045).
@@ -186,8 +185,7 @@ export async function finishTool(link: Omit<Link, 'signal'>, query: Record<strin
       token.files = [...new Set([...picks, ...(before?.files || [])])].slice(0, maxPicked)
       token.latest = new Set(picks).size
     }
-    if (await isDeleted(link.db, link.owner, Date.now())) throw new SignInError('Account deleted')
-    await save(link, tool, token)
+    if (!(await save(link, tool, token))) throw new SignInError('Account deleted')
   } catch (error) {
     // Approved there but not linked here. Cancelling would also end a link that works, so not when
     // there is one now, or when that is unknown.

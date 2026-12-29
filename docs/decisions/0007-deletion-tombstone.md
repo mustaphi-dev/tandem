@@ -183,3 +183,9 @@ deletion it protects.
 A reply or web search that was running when the account was deleted passed the check before the deletion. Its usage was written afterwards, with the deleted user's ID. The three writes that add a usage row (`record`, `reserve` and `recordAccount`) now check the tombstone in the same statement.
 
 Accepted: a statement that starts in the same instant as the deletion can still write one row. Closing that needs a lock on every usage write.
+
+## Amendment, 2026-12-29 (#255)
+
+Connecting an account has the same gap: the return from the other service can finish after the deletion. `saveKey` now checks the tombstone in the statement that stores a new connection, for OpenRouter and for the tools. A tool's access is then cancelled at the service. Tandem has no way to cancel an OpenRouter key, so that key stays in the person's OpenRouter account until they remove it there.
+
+The accepted limit above applies here too.
