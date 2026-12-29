@@ -518,3 +518,45 @@ test('a person the owner removed, or made a viewer, stays that way (ADR-0050)', 
   await call(ada, 'DELETE', 'sessions/s1/members/nobody')
   assert.equal(await share(ada), third)
 })
+
+test('guests receive only the fields their role needs (ADR-0051)', async () => {
+  const { ada, bea, cal, revision } = await setup()
+  const everyone = {
+    title: 'Launch plan',
+    team: [{ family: 'GPT', handle: 'GPT' }],
+    roles: {},
+    lead: 'GPT',
+    context: { brief: 'June', files: [] },
+    picks: { t1: 't2' },
+  }
+  const editors = {
+    workingDraft: 'Open draft',
+    draftBase: { at: 1, context: '{}' },
+    proposal: { text: 'Maybe', number: 2, tag: 'Synthesis', time: 2 },
+    decisions: [null],
+  }
+  const mine = {
+    input: 'Not sent yet',
+    attachments: [{ kind: 'file', id: 'a'.repeat(16), name: 'pay.txt', text: 'Not sent' }],
+    quoteId: 't1',
+    images: {},
+    filed: { t1: 'https://www.notion.so/x' },
+    unlinked: { x: 1 },
+    pinned: true,
+    // A field added later is private until someone lists it.
+    addedLater: 'x',
+  }
+  const saved = await call(ada, 'PUT', 'records/s1', {
+    revision,
+    metadata: { ...everyone, ...editors, ...mine },
+    messages: [],
+    versions: [],
+  })
+  assert.equal(saved.status, 200)
+  await call(bea, 'POST', 'join', { token: await share(ada, 's1', 'edit'), name: 'Bea' })
+  await call(cal, 'POST', 'join', { token: await share(ada, 's1', 'view'), name: 'Cal' })
+  const read = async (env) => (await (await call(env, 'GET', 'shared/ada/s1')).json()).metadata
+  assert.deepEqual(await read(cal), everyone)
+  assert.deepEqual(await read(bea), { ...everyone, ...editors })
+  assert.deepEqual(await read(ada), { ...everyone, ...editors, ...mine })
+})

@@ -95,6 +95,32 @@ export async function removeMember(db: Database, owner: string, session: string,
 const allowed = (owner: string, session: string, user: string) =>
   sql`(${owner}::text=${user}::text or exists (select 1 from tandem.members where owner=${owner} and session=${session} and member=${user}))`
 
+// What guests receive of a session's own record. Listed one by one, so a new field stays with the owner
+// until someone decides otherwise (ADR-0051). The browser hides the owner's fields too (src/storage.ts).
+const viewerFields = [
+  'title',
+  'mode',
+  'updated',
+  'team',
+  'roles',
+  'lead',
+  'target',
+  'context',
+  'comparisons',
+  'picks',
+  'summary',
+  'cover',
+  'imports',
+  'gone',
+  'dropped',
+]
+const editorFields = [...viewerFields, 'workingDraft', 'draftBase', 'draftCover', 'proposal', 'decisions']
+const visible = (metadata: Record<string, unknown>, role: string | null) => {
+  if (role === 'owner') return metadata
+  const fields = role === 'edit' ? editorFields : viewerFields
+  return Object.fromEntries(Object.entries(metadata).filter(([key]) => fields.includes(key)))
+}
+
 // Turns after the first `after`, in the order they were saved, with everything else in full.
 export async function readShared(db: Database, owner: string, session: string, user: string, after = 0) {
   const access = allowed(owner, session, user)
@@ -106,8 +132,9 @@ export async function readShared(db: Database, owner: string, session: string, u
     sql`select count(*)::int as total from tandem.turns where owner=${owner} and session=${session} and ${access}`,
   ])
   if (!record) return null
+  const role = await roleOf(db, owner, session, user)
   return {
-    metadata: parse(record.metadata),
+    metadata: visible(parse(record.metadata), role),
     messages: turns.map((t) => parse(t.body)),
     versions: versions.map((v) => parse(v.body)),
     members: members.map((m) => ({
@@ -115,7 +142,7 @@ export async function readShared(db: Database, owner: string, session: string, u
       name: String(m.name),
       role: accessRole(String(m.role)),
     })),
-    role: await roleOf(db, owner, session, user),
+    role,
     total: Number(count.total),
   }
 }
