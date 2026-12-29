@@ -100,6 +100,25 @@ for (const who of ['ada', 'bea']) {
     await x.same(['t1', 'theirs', 'mine'])
   })
 
+  test(`${who} sees a message that was stored before their own in its place`, async (t) => {
+    const x = await open(t, who)
+    await x.arrive('o1')
+    x.write('m1')
+    await x.flush()
+    await x.store.poll()
+    await x.same(['t1', 'o1', 'm1'])
+    // Several at once, with one of their own still waiting.
+    await x.arrive('o2', 'o3')
+    x.write('m2')
+    await x.flush()
+    x.write('m3')
+    await x.arrive('o4')
+    await x.store.poll()
+    await x.flush()
+    await x.store.poll()
+    await x.same(['t1', 'o1', 'm1', 'o2', 'o3', 'm2', 'o4', 'm3'])
+  })
+
   test(`messages stay in order for ${who} when a check runs during a save`, async (t) => {
     const x = await open(t, who)
     x.write('m1')

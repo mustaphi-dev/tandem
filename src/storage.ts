@@ -423,20 +423,25 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
   return {
     session: (s: Session) => enqueue(s.id, s),
     /**
-     * Takes in what a check returned, in the server's order: before any message this person has not
-     * saved yet, unless the check shows that one was saved. Returns whether anything was new.
+     * Takes in what a check returned, in the server's order: before the next message in the answer,
+     * or else before any this person has not saved yet. Returns whether anything was new.
      */
     received: (s: Session, turns: Turn[]) => {
       const saved = cursors.get(s.id)?.messages
       const known = new Set(s.messages.map((message) => message.id))
       let added = false
-      for (const turn of turns) {
+      let next = ''
+      for (const turn of turns) saved?.add(turn.id)
+      // From the last to the first, so the message each one goes before is already in place.
+      for (const turn of [...turns].reverse()) {
         if (!known.has(turn.id)) {
-          const waiting = saved ? s.messages.findIndex((message) => !saved.has(message.id)) : -1
-          s.messages.splice(waiting < 0 ? s.messages.length : waiting, 0, turn)
+          const place = s.messages.findIndex((message) =>
+            next ? message.id === next : saved && !saved.has(message.id),
+          )
+          s.messages.splice(place < 0 ? s.messages.length : place, 0, turn)
           added = true
         }
-        saved?.add(turn.id)
+        next = turn.id
       }
       return added
     },
