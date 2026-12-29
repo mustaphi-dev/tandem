@@ -1,5 +1,6 @@
-import { and, eq, gt, lte } from 'drizzle-orm'
+import { and, eq, gt, lte, sql } from 'drizzle-orm'
 import { accounts, challenges, type Database } from './database.ts'
+import { notDeleted } from './tombstone.ts'
 const encoder = new TextEncoder()
 const encode = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
 const decode = (value: string) => Uint8Array.from(atob(value), (s) => s.charCodeAt(0))
@@ -77,12 +78,13 @@ export async function finish(db: Database, owner: string, secret: string, code: 
   if (!response.ok) throw new SignInError('Exchange failed ' + response.status)
   const { key: raw } = (await response.json()) as { key: string }
   if (!raw || typeof raw !== 'string') throw new SignInError('No key')
-  await saveKey(db, owner, row.account, secret, raw)
+  if (!(await saveKey(db, owner, row.account, secret, raw))) throw new SignInError('Account deleted')
   return row.account
 }
 /**
  * Stores a key and returns it sealed. With `old`, only that key is replaced: nothing is stored, and
- * nothing returned, when it was removed or replaced meanwhile.
+ * nothing returned, when it was removed or replaced meanwhile. The same goes for a person whose
+ * account was deleted meanwhile.
  */
 export async function saveKey(
   db: Database,
@@ -101,11 +103,10 @@ export async function saveKey(
     const [row] = await db.orm.update(accounts).set({ sealed }).where(mine).returning()
     return row?.sealed
   }
-  await db.orm
-    .insert(accounts)
-    .values({ owner, id, sealed })
-    .onConflictDoUpdate({ target: [accounts.owner, accounts.id], set: { sealed } })
-  return sealed
+  const [[row]] = await db.atomic([
+    sql`insert into tandem.accounts(owner,id,sealed) select ${owner}::text,${id}::text,${sealed}::text where ${notDeleted(owner)} on conflict (owner,id) do update set sealed=excluded.sealed returning sealed`,
+  ])
+  return row && sealed
 }
 const where = (owner: string, id: string) => and(eq(accounts.owner, owner), eq(accounts.id, id))
 export async function loadKey(db: Database, owner: string, id: string, secret: string) {

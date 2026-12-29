@@ -7,6 +7,7 @@ import { memoryDatabase } from '../server/memory.ts'
 import { api } from '../server/api.ts'
 import { accounts } from '../server/database.ts'
 import { liveModels } from '../src/models.ts'
+import { markDeleted } from '../server/tombstone.ts'
 
 test('sign-in carries a unique state and SHA-256 challenge, keeping the verifier local', async () => {
   const callback = 'https://example.com/connect.html'
@@ -81,6 +82,19 @@ async function setup(t, status = 200) {
   }
   return { env, post, authorize, calls }
 }
+test('no key is stored for an account deleted during the sign-in', async (t) => {
+  const {
+    env: { db, owner, secret },
+  } = await setup(t)
+  const url = new URL(await start(db, owner, 'work', 'https://example.org'))
+  const answer = globalThis.fetch
+  t.mock.method(globalThis, 'fetch', async (...args) => {
+    await markDeleted(db, owner, Date.now())
+    return answer(...args)
+  })
+  await assert.rejects(finish(db, owner, secret, 'private', url.searchParams.get('state')), /Account deleted/)
+  assert.deepEqual(await db.orm.select().from(accounts), [])
+})
 test('the account key stays encrypted, OAuth state is single-use, bound to its owner, and never exported', async (t) => {
   const {
     env: { db, owner, secret },
