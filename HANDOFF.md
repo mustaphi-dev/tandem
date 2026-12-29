@@ -1,7 +1,7 @@
-# Handoff: issue #225
+# Handoff: issues #221, #223, #224 and #225
 
-Branch: `agent/225-zero-limit`
-Last updated: 2026-12-29 13:53 UTC by builder (Claude Code)
+Branches: `agent/221-count-every-reply`, `agent/223-guest-fields`, `agent/224-delete-file-copies`, `agent/225-zero-limit`
+Last updated: 2026-12-29 14:17 UTC by builder (Claude Code)
 
 ## State
 
@@ -69,6 +69,10 @@ done
 - store.confirm is gone; send, retry and synthesis start straight away. A shortened file shows a notice.
 - The maths instruction is shared by replies and the synthesis in core/prompt.ts.
 - The CV rule is in core/prompt.ts (ADR-0048). It is not used for the synthesis.
+- #222 on `agent/222-lasting-access`. `replaceLink` in `server/sharing.ts` changes the invite link when access is taken away (ADR-0050). Touches the same files as #223.
+- #223 on `agent/223-guest-fields`. `viewerFields` and `editorFields` in `server/sharing.ts` decide what guests receive (ADR-0051). Touches the same files as #222.
+- #221 on `agent/221-count-every-reply`. `reserve` and `settle` in `server/bedrock.ts` hold and correct tokens (ADR-0049). Touches the same test file as #225.
+- #224 on `agent/224-delete-file-copies`. `withoutCopies` in `core/files.ts` also cleans the saved Shared context (ADR-0028 amendment). Older deletes need a one-off clean-up that the owner approves.
 - #225 on `agent/225-zero-limit`. `limit` in `server/bedrock.ts` accepts 0 (ADR-0032 amendment). Touches the same test file as #221.
 
 ## Next steps, in order
