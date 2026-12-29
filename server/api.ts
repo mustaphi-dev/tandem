@@ -78,13 +78,61 @@ export type Runtime = {
 }
 const identifier = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/)
 // Collaborators' turns render in the owner's workspace, so they must have the shape the transcript expects.
+// An optional field of the wrong kind is dropped, so it neither breaks a page nor holds back the rest.
+const lenient = <T extends z.ZodType>(type: T) => type.optional().catch(undefined)
+const file = { id: z.string(), name: z.string() }
+const sharedAttachment = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('image'), ...file, from: lenient(z.string()) }),
+  z.object({ kind: z.literal('deleted'), ...file }),
+  z.object({ kind: z.enum(['file', 'chart']), ...file, text: z.string() }),
+  z.object({
+    kind: z.literal('link'),
+    ...file,
+    url: z.string().regex(/^https?:\/\//i),
+    from: lenient(z.string()),
+  }),
+  z.object({ kind: z.literal('chat'), ...file, count: z.number(), text: z.string() }),
+])
 const sharedTurns = z
   .array(
     z
-      .object({ id: z.string().max(80), author: z.string().max(80), text: z.string(), time: z.number() })
+      .object({
+        id: z.string().max(80),
+        author: z.string().max(80),
+        text: z.string(),
+        time: z.number(),
+        attachments: lenient(
+          z.array(z.unknown()).transform((items) =>
+            items.flatMap((item) => {
+              const known = sharedAttachment.safeParse(item)
+              return known.success ? [known.data] : []
+            }),
+          ),
+        ),
+        recipients: lenient(z.array(z.string())),
+        mentioned: lenient(z.array(z.string())),
+        filing: lenient(z.object({ kind: z.enum(['add', 'page', 'change']), title: z.string() })),
+        section: lenient(z.number()),
+        request: lenient(z.string()),
+        note: lenient(z.string()),
+        takeaway: lenient(z.string()),
+        safeguard: lenient(z.string()),
+        error: lenient(z.string()),
+        role: lenient(z.string()),
+        family: lenient(z.string()),
+        originalModel: lenient(z.string()),
+        importId: lenient(z.string()),
+        replyTo: lenient(z.string()),
+      })
       .passthrough(),
   )
   .max(100)
+const versionExtras = {
+  at: lenient(z.number()),
+  context: lenient(z.string()),
+  cover: lenient(z.union([z.boolean(), z.string().regex(imageKey)])),
+  disagreements: lenient(z.array(z.string())),
+}
 export const api = new Hono<{ Bindings: Runtime }>().basePath('/api')
 // Amplify calls this process on an internal URL. The browser still sends the public origin
 // and marks the fetch same-origin, which a page on another site cannot forge.
@@ -510,7 +558,18 @@ const draftFields = z.object({
     .optional()
     .catch(undefined),
   workingDraft: z.string().max(200000).nullable().optional(),
-  proposal: z.record(z.string(), z.unknown()).nullable().optional(),
+  proposal: lenient(
+    z
+      .object({
+        text: z.string(),
+        number: lenient(z.number()),
+        tag: lenient(z.string()),
+        time: lenient(z.number()),
+        ...versionExtras,
+      })
+      .passthrough()
+      .nullable(),
+  ),
   decisions: z.array(z.boolean().nullable()).max(500).optional(),
   team: z.array(sharedAgent).max(24).optional(),
   roles: z
@@ -525,6 +584,7 @@ const draftFields = z.object({
           tag: z.string().max(120),
           time: z.number(),
           text: z.string().max(200000),
+          ...versionExtras,
         })
         .passthrough(),
     )
