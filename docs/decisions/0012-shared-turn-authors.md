@@ -226,6 +226,10 @@ Watch the server log for `Tandem shared turns: skipped`. Real clients should alm
 it, so a steady count means either an attack or the removal case above. Revisit if option 3
 (server-recorded replies) is built.
 
+## Amendment, 2026-12-29 (#252): a guest's long import
+
+The server takes at most 100 messages from a guest at once, and an import can hold 1,000. The browser now sends them in parts of 100, in order, and remembers each part that was saved. The limit stays, so one request cannot carry more. Other people can see the first part of an import before the rest arrives.
+
 ## Amendment, 2026-12-29 (#248): messages that arrive before one is saved
 
 A message is shown at once, and with several models it is saved only after one of them has read who is asked. The browser counted the saved messages from the start of the list. A message that a check brought in went to the end and was counted, so the waiting one before it was taken for saved and never sent.
