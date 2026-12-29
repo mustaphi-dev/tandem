@@ -215,3 +215,30 @@ test('the latest synthesis of each session is listed, and AI text stays marked a
     ],
   )
 })
+
+test('deleting a file clears the copies of Shared context kept with the synthesis', async () => {
+  const db = await memoryDatabase()
+  const context = { brief: 'Porto', files: [file(doc), { ...file(other, 'keep me'), name: 'other.txt' }] }
+  const copy = JSON.stringify(context)
+  const version = (number) => ({ number, tag: 'Synthesis', time: 1, at: 1, text: 'Plan', context: copy })
+  await writeRecord(db, 'ada', 's1', {
+    revision: '',
+    metadata: { title: 'Trip', context, draftBase: { at: 1, context: copy }, proposal: version(3) },
+    messages: [],
+    // Old versions may have no readable context.
+    versions: [version(1), { ...version(2), context: 'notes on ' + doc }],
+  })
+  const response = await api.request(
+    '/api/shared/ada/s1/files/' + doc,
+    { method: 'DELETE', headers: { 'X-Tandem': '1' } },
+    { db, owner: 'ada', display: 'ada', secret: 'x' },
+  )
+  assert.equal(response.status, 200)
+  const [{ metadata, versions }] = await readWorkspace(db, 'ada')
+  assert.doesNotMatch(JSON.stringify([metadata, versions]), /SECRET body|plan\.txt/)
+  const left = JSON.stringify(metadata.context)
+  assert.match(left, /keep me/)
+  // Still equal, so the synthesis is not shown as out of date.
+  for (const kept of [versions[0], metadata.draftBase, metadata.proposal]) assert.equal(kept.context, left)
+  assert.deepEqual([versions[0].text, versions[1].context], ['Plan', 'notes on ' + doc])
+})

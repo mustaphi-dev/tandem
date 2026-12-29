@@ -1292,3 +1292,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-29 13:53 UTC | builder | issue #224 | done
+- Did: Deleting a file also clears it from the Shared context kept with saved versions, the open draft and a synthesis under review.
+- Verified (command and result): test files in one run: 634 pass, 0 fail; `npm run typecheck` and both builds exit 0.
+- Not verified: a delete in a browser; how many older versions still hold a file deleted earlier.
+- Next: review.
+- Problems seen (for the improver): none.

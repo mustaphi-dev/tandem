@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { forgetFile, withoutFile, withoutPicture, withoutVersions } from '../core/files.ts'
+import { forgetFile, withoutFile, withoutCopies, withoutVersions } from '../core/files.ts'
 import type { Session, Turn } from '../core/types.ts'
 import { wellFormedJson, type Database } from './database.ts'
 import { roleOf } from './sharing.ts'
@@ -54,7 +54,7 @@ export async function deleteFile(
       ...(mine
         ? versions.map(
             (row) =>
-              sql`update tandem.versions set body=${wellFormedJson(withoutPicture(JSON.parse(String(row.body)), id))} where owner=${owner} and session=${session} and number=${Number(row.number)}::int and ${guard}`,
+              sql`update tandem.versions set body=${wellFormedJson(withoutCopies(JSON.parse(String(row.body)), id))} where owner=${owner} and session=${session} and number=${Number(row.number)}::int and ${guard}`,
           )
         : []),
       ...(mine

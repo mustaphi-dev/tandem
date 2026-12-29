@@ -1,7 +1,7 @@
-# Handoff: issue #219
+# Handoff: issue #224
 
-Branch: `agent/219-tool-logos`
-Last updated: 2026-12-29 12:55 UTC by builder (Claude Code)
+Branch: `agent/224-delete-file-copies`
+Last updated: 2026-12-29 13:53 UTC by builder (Claude Code)
 
 ## State
 
@@ -69,6 +69,7 @@ done
 - store.confirm is gone; send, retry and synthesis start straight away. A shortened file shows a notice.
 - The maths instruction is shared by replies and the synthesis in core/prompt.ts.
 - The CV rule is in core/prompt.ts (ADR-0048). It is not used for the synthesis.
+- #224 on `agent/224-delete-file-copies`. `withoutCopies` in `core/files.ts` also cleans the saved Shared context (ADR-0028 amendment). Older deletes need a one-off clean-up that the owner approves.
 
 ## Next steps, in order
 
