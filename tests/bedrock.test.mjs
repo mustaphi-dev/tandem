@@ -6,7 +6,7 @@ import { simulateReadableStream } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import { memoryDatabase } from '../server/memory.ts'
 import { api } from '../server/api.ts'
-import { enabledModels, record, relay, usage } from '../server/bedrock.ts'
+import { allowance, enabledModels, record, relay, usage } from '../server/bedrock.ts'
 import { liveModels } from '../src/models.ts'
 import { readStream } from '../src/openrouter.ts'
 
@@ -158,4 +158,30 @@ test('the included account cannot start an OpenRouter sign-in or call an unknown
   assert.equal((await post(env, 'oauth/start', { id: 'tandem' })).status, 503)
   const response = await post(env, 'reply', { accountId: 'tandem', model: 'other/model', prompt: 'Hi' })
   assert.equal(response.status, 400)
+})
+
+test('a limit of 0 turns the included models off', async (t) => {
+  const env = await setup()
+  const input = { accountId: 'tandem', model: 'openai/gpt-oss-120b', prompt: 'Hi' }
+  for (const name of ['TANDEM_GLOBAL_DAILY_TOKENS', 'TANDEM_USER_TOKENS']) {
+    process.env[name] = '0'
+    t.after(() => delete process.env[name])
+    assert.equal((await post(env, 'reply', input)).status, 429)
+    delete process.env[name]
+  }
+})
+
+test('a limit that is missing or not a number uses the default, and a wrong one is logged', (t) => {
+  const log = t.mock.method(console, 'error', () => {})
+  const usual = allowance()
+  limit(t, 'TANDEM_USER_TOKENS', ' ')
+  assert.deepEqual(allowance(), usual)
+  assert.equal(log.mock.callCount(), 0)
+  for (const wrong of ['6 million', '-1', 'Infinity']) {
+    process.env.TANDEM_USER_TOKENS = wrong
+    assert.deepEqual(allowance(), usual)
+    assert.match(log.mock.calls.at(-1).arguments[0], /TANDEM_USER_TOKENS/)
+  }
+  process.env.TANDEM_USER_TOKENS = '2500'
+  assert.equal(allowance().user, 2500)
 })

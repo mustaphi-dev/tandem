@@ -1292,3 +1292,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-29 13:53 UTC | builder | issue #225 | done
+- Did: A token limit of 0 now means 0. A wrong value is logged by name and the default applies.
+- Verified (command and result): test files in one run: 635 pass, 0 fail; `npm run typecheck` and both builds exit 0.
+- Not verified: the setting on Amplify; the usage page in a browser with a limit of 0.
+- Next: review.
+- Problems seen (for the improver): none.
