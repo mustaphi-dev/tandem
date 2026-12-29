@@ -15,6 +15,7 @@ import {
 } from '../server/sharing.ts'
 import { deleteFile } from '../server/files.ts'
 import { deleteAccount, authAdmin } from '../server/deletion.ts'
+import { publish } from '../server/public.ts'
 import { markDeleted, isDeleted } from '../server/tombstone.ts'
 
 // Each test file runs in its own process, so this reaches only these tests. Deletion records
@@ -269,6 +270,9 @@ test('the deletion first locks every session with the person in it', async () =>
   await appendTurns(db, 'cal', 'cal-s', 'bea', 'Bea', [turn('bea-in-cal')])
   await leave(db, 'cal', 'cal-s', 'bea')
   await writeRecord(db, 'cal', 'other', session([]))
+  // Bea joined this one and has not written yet: a first message could be on its way.
+  await writeRecord(db, 'cal', 'quiet', session([]))
+  await join(db, 'bea', 'Bea', await invite(db, 'cal', 'quiet', 'Quiet plan'))
   const atomic = db.atomic
   let locked
   db.atomic = async (queries) => {
@@ -282,7 +286,7 @@ test('the deletion first locks every session with the person in it', async () =>
   assert.equal(await deleteAccount(db, 'bea', fakeAdmin([])), 'deleted')
   assert.deepEqual(
     locked.map((row) => row.id),
-    ['ada-s', 'bea-s', 'cal-s'],
+    ['ada-s', 'bea-s', 'cal-s', 'quiet'],
   )
   const { messages } = await readShared(db, 'cal', 'cal-s', 'cal')
   assert.equal(messages.at(-1).by, 'Former member')
@@ -319,6 +323,23 @@ test('leaving, removing someone and stopping sharing wait for a message that is 
     assert.equal(first.length, 1)
     assert.match(first[0], lock, end.name)
   }
+})
+
+test('publishing and inviting wait for an account deletion', async () => {
+  const db = await setup()
+  await writeRecord(db, 'ada', 'plan', session([turn('m')]))
+  const atomic = db.atomic
+  let first
+  db.atomic = (queries) => {
+    first = text(queries[0])
+    return atomic(queries)
+  }
+  for (const kind of ['session', 'document']) {
+    assert.ok(await publish(db, 'ada', 'plan', 'Ada', kind))
+    assert.match(first, lock, kind)
+  }
+  assert.ok(await invite(db, 'ada', 'plan', 'Plan'))
+  assert.match(first, / from tandem\.sessions [^;]* for key share /)
 })
 
 test('a guest who deletes a file while their account goes does not get their name back', async () => {

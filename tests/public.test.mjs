@@ -3,7 +3,10 @@ import test from 'node:test'
 import { sql } from 'drizzle-orm'
 import { api } from '../server/api.ts'
 import { deleteAccount } from '../server/deletion.ts'
+import { writeRecord } from '../server/database.ts'
+import { deleteVersion } from '../server/files.ts'
 import { memoryDatabase } from '../server/memory.ts'
+import { publish as store } from '../server/public.ts'
 import { createApiHandler } from '../server/runtime.ts'
 
 const headers = { 'X-Tandem': '1', 'Content-Type': 'application/json' }
@@ -185,6 +188,39 @@ test('a message that arrives while the owner publishes does not stop it', async 
   const { token } = await publish()
   assert.equal(reads, 1)
   assert.doesNotMatch(await (await open(token)).text(), /LATER/)
+})
+test('a synthesis whose versions change while it is published follows the change', async () => {
+  const versions = [{ number: 1, tag: 'Draft', time: 1, text: 'FIRST' }]
+  const during = async (change) => {
+    const db = await memoryDatabase()
+    const record = { revision: '', metadata: { title: 'Trip' }, messages: [], versions }
+    const { revision } = await writeRecord(db, 'ada', 's', record)
+    const atomic = db.atomic
+    let changed = false
+    db.atomic = async (queries) => {
+      const results = await atomic(queries)
+      // After publishing has read the versions and before it stores the page.
+      if (!changed && queries.length === 3) {
+        changed = true
+        await change({ ...db, atomic }, revision)
+      }
+      return results
+    }
+    const page = await store(db, 'ada', 's', 'Ada', 'document')
+    assert.equal(changed, true)
+    return [page, (await atomic([sql`select body from tandem.public_documents`]))[0]]
+  }
+  // Without a version, no button is left to turn the page off (ADR-0039).
+  assert.deepEqual(await during((db) => deleteVersion(db, 'ada', 's', 1)), [null, []])
+  const [, [row]] = await during((db, revision) =>
+    writeRecord(db, 'ada', 's', {
+      revision,
+      metadata: { title: 'Trip' },
+      messages: [],
+      versions: [{ number: 2, tag: 'Draft', time: 2, text: 'SECOND' }],
+    }),
+  )
+  assert.equal(JSON.parse(row.body).synthesis, 'SECOND')
 })
 test('anyone can report a page, within limits, and nothing else is open without signing in', async () => {
   const { db, open, publish } = await setup()

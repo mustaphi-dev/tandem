@@ -121,3 +121,4 @@ Publishing read the messages first and stored the page later, so it could put ba
 
 - A message that arrives in between does not matter: it is not on the page until the owner updates it.
 - Accepted: publishing can fail if messages on the page change three times in a row. The owner can try again.
+- When a session's page is published, saves in that session wait while the messages are compared. The review measured this locally with messages of 2,000 characters: publishing 5,000 messages took 74 ms instead of 48 ms and held the session for 40 ms, and 20,000 took 302 ms instead of 187 ms and held it for 161 ms. Fine at today's size.
