@@ -21,7 +21,8 @@ export type RecordData = {
 }
 type Cursor = {
   revision: string
-  messages: number
+  // The IDs of the messages saved. A count goes wrong when one arrives before another is saved.
+  messages: Set<string>
   // The numbers of the versions the server has. It chooses them, so a higher one is not always newer.
   versions: Set<number>
   // Whether the last saved copy had an open draft or a synthesis review.
@@ -275,7 +276,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
     r.id,
     {
       revision: r.revision,
-      messages: r.messages.length,
+      messages: new Set(r.messages.map((message) => message.id)),
       versions: new Set(r.versions.map((version) => version.number)),
       draft: {
         working: typeof r.metadata.workingDraft === 'string',
@@ -294,7 +295,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
       queue.delete(id)
       const cursor = cursors.get(id) || {
         revision: '',
-        messages: 0,
+        messages: new Set<string>(),
         versions: new Set<number>(),
         draft: { ...blankDraft },
       }
@@ -305,9 +306,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
           modelEdits.delete(session)
           continue
         }
-        const fresh = messages.slice(cursor.messages)
-        // Counted now: a message added while this save runs is not in it.
-        const count = messages.length
+        const fresh = messages.filter((message) => !cursor.messages.has(message.id))
         const sent = versions.filter(
           (version) => !cursor.versions.has(version.number) && !/^Restored\b/i.test(version.tag || ''),
         )
@@ -343,7 +342,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
             takeNumbers(session, sent, (await drafted.json()).versions, cursor.versions)
           if (fresh.length) {
             await request(path + '/turns', { messages: fresh, name: guestName })
-            cursor.messages = count
+            for (const message of fresh) cursor.messages.add(message.id)
           }
           if (drafted instanceof Error) throw drafted
           // A selection made while this save was in flight still has to go out.
@@ -352,7 +351,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
             working: 'workingDraft' in draft ? typeof draft.workingDraft === 'string' : had.working,
             proposal: 'proposal' in draft ? !!draft.proposal : had.proposal,
           }
-          cursors.set(id, { ...cursor, messages: count })
+          cursors.set(id, cursor)
         } catch (e) {
           if (!queue.has(id)) queue.set(id, value)
           report((e as Error).message)
@@ -375,21 +374,23 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
       }
       const next = {
         ...cursor,
-        messages: messages.length,
+        messages: value ? cursor.messages : new Set<string>(),
         versions: value ? cursor.versions : new Set<number>(),
       }
       const sent = versions.filter((version) => !cursor.versions.has(version.number))
+      const fresh = messages.filter((message) => !cursor.messages.has(message.id))
       const body = {
         revision: cursor.revision,
         metadata: value ? metadata : null,
         uploads,
-        messages: messages.slice(cursor.messages),
+        messages: fresh,
         versions: sent,
       }
       try {
         const result = await request('records/' + id, body, undefined, 'PUT')
         const saved = await result.json()
         next.revision = saved.revision
+        for (const message of fresh) next.messages.add(message.id)
         if (sent.length) takeNumbers(value as Session, sent, saved.versions, next.versions)
         if (value && !queue.has(id)) modelEdits.delete(value as Session)
         if (images && uploads)
@@ -421,10 +422,23 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
   let guestName = ''
   return {
     session: (s: Session) => enqueue(s.id, s),
-    // Turns merged from collaborators are already saved.
-    seen: (id: string, count: number) => {
-      const cursor = cursors.get(id)
-      if (cursor && cursor.messages < count && !queue.has(id)) cursor.messages = count
+    /**
+     * Takes in what a check returned, in the server's order: before any message this person has not
+     * saved yet, unless the check shows that one was saved. Returns whether anything was new.
+     */
+    received: (s: Session, turns: Turn[]) => {
+      const saved = cursors.get(s.id)?.messages
+      const known = new Set(s.messages.map((message) => message.id))
+      let added = false
+      for (const turn of turns) {
+        if (!known.has(turn.id)) {
+          const waiting = saved ? s.messages.findIndex((message) => !saved.has(message.id)) : -1
+          s.messages.splice(waiting < 0 ? s.messages.length : waiting, 0, turn)
+          added = true
+        }
+        saved?.add(turn.id)
+      }
+      return added
     },
     name: (name: string) => (guestName = name),
     remove: (id: string) => enqueue(id, null),

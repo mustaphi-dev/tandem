@@ -80,27 +80,46 @@ export async function finish(db: Database, owner: string, secret: string, code: 
   await saveKey(db, owner, row.account, secret, raw)
   return row.account
 }
-export async function saveKey(db: Database, owner: string, id: string, secret: string, raw: string) {
+/**
+ * Stores a key and returns it sealed. With `old`, only that key is replaced: nothing is stored, and
+ * nothing returned, when it was removed or replaced meanwhile.
+ */
+export async function saveKey(
+  db: Database,
+  owner: string,
+  id: string,
+  secret: string,
+  raw: string,
+  old?: string,
+) {
   const iv = encode(crypto.getRandomValues(new Uint8Array(12)))
   const { key, algorithm } = await cipher(secret, owner, id, iv)
   const sealed =
     iv + '.' + encode(new Uint8Array(await crypto.subtle.encrypt(algorithm, key, encoder.encode(raw))))
+  if (old) {
+    const mine = and(where(owner, id), eq(accounts.sealed, old))
+    const [row] = await db.orm.update(accounts).set({ sealed }).where(mine).returning()
+    return row?.sealed
+  }
   await db.orm
     .insert(accounts)
     .values({ owner, id, sealed })
     .onConflictDoUpdate({ target: [accounts.owner, accounts.id], set: { sealed } })
+  return sealed
 }
 const where = (owner: string, id: string) => and(eq(accounts.owner, owner), eq(accounts.id, id))
 export async function loadKey(db: Database, owner: string, id: string, secret: string) {
   const [row] = await db.orm.select().from(accounts).where(where(owner, id))
-  if (!row) return
-  const [iv, data] = row.sealed.split('.')
-  const { key, algorithm } = await cipher(secret, owner, id, iv)
-  return {
-    value: new TextDecoder().decode(await crypto.subtle.decrypt(algorithm, key, decode(data))),
-    sealed: row.sealed,
-  }
+  if (row) return { value: await unseal(owner, id, secret, row.sealed), sealed: row.sealed }
 }
+export async function unseal(owner: string, id: string, secret: string, sealed: string) {
+  const [iv, data] = sealed.split('.')
+  const { key, algorithm } = await cipher(secret, owner, id, iv)
+  return new TextDecoder().decode(await crypto.subtle.decrypt(algorithm, key, decode(data)))
+}
+/** Removes a key and returns it, still sealed. */
 export async function unlink(db: Database, owner: string, id: string, old?: string) {
-  await db.orm.delete(accounts).where(and(where(owner, id), old ? eq(accounts.sealed, old) : undefined))
+  const only = and(where(owner, id), old ? eq(accounts.sealed, old) : undefined)
+  const [row] = await db.orm.delete(accounts).where(only).returning()
+  return row?.sealed
 }

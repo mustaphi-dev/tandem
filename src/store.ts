@@ -485,13 +485,7 @@ export class Store {
       const response = await request(path + '?after=' + (this.remote.get(s.id) ?? 0))
       const data: SharedData = await response.json()
       this.remote.set(s.id, data.total)
-      const known = new Set(s.messages.map((m) => m.id))
-      const fresh = data.messages.filter((m) => !known.has(m.id))
-      if (fresh.length) {
-        s.messages.push(...fresh)
-        s.updated = Date.now()
-        this.writer.seen(s.id, s.messages.length)
-      }
+      if (this.writer.received(s, data.messages)) s.updated = Date.now()
       applyShared(s, data, { pending: this.writer.pending(), keepModels: this.writer.modelsPending(s) })
       this.refresh()
     } catch (e) {

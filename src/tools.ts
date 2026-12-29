@@ -32,12 +32,15 @@ const lists = new Map<string, Item[]>()
 const listKey = (tool: ToolId, query: string, inside = '') => [tool, inside, query].join('\n')
 export const knownItems = (tool: ToolId, query: string, inside?: string) =>
   lists.get(listKey(tool, query, inside))
-export async function toolItems(tool: ToolId, query: string, inside?: string, signal?: AbortSignal) {
+async function list(tool: ToolId, query: string, inside?: string, signal?: AbortSignal) {
   const response = await request('tools/' + tool + '/items', { query, inside }, signal)
-  const { items } = (await response.json()) as { items: Item[] }
-  if (!signal?.aborted) lists.set(listKey(tool, query, inside), items)
-  return items
+  const found = (await response.json()) as { items: Item[]; partial?: boolean }
+  if (!signal?.aborted) lists.set(listKey(tool, query, inside), found.items)
+  return found
 }
+export const toolItems = async (...args: Parameters<typeof list>) => (await list(...args)).items
+/** The files in a repository. `partial` when it has more than the list holds. */
+export const repositoryFiles = (id: string, signal?: AbortSignal) => list('github', '', id, signal)
 export const openItem = async (tool: ToolId, id: string, signal?: AbortSignal) =>
   readResponse(await request('tools/' + tool + '/open', { id }, signal))
 

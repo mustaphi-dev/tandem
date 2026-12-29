@@ -225,3 +225,9 @@ turns so the new model's reply is kept.
 Watch the server log for `Tandem shared turns: skipped`. Real clients should almost never cause
 it, so a steady count means either an attack or the removal case above. Revisit if option 3
 (server-recorded replies) is built.
+
+## Amendment, 2026-12-29 (#248): messages that arrive before one is saved
+
+A message is shown at once, and with several models it is saved only after one of them has read who is asked. The browser counted the saved messages from the start of the list. A message that a check brought in went to the end and was counted, so the waiting one before it was taken for saved and never sent.
+
+The browser now remembers which messages are saved by their IDs. Messages from a check go before the ones this person has not saved yet (`received` in `src/storage.ts`), and a message that the check returns counts as saved. That is the order the server keeps.
