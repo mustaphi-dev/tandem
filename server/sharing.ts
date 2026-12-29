@@ -4,9 +4,10 @@ import { wellFormedJson, type Database } from './database.ts'
 const parse = (value: unknown) => JSON.parse(String(value))
 
 const accessRole = (role: string) => (role === 'view' ? 'view' : 'edit')
+const newToken = () => Buffer.from(crypto.getRandomValues(new Uint8Array(18))).toString('base64url')
 export async function invite(db: Database, owner: string, session: string, name: string, role = 'edit') {
   const granted = accessRole(role)
-  const token = Buffer.from(crypto.getRandomValues(new Uint8Array(18))).toString('base64url')
+  const token = newToken()
   const [[row]] = await db.atomic([
     sql`insert into tandem.invites(token,owner,session,name,created,role) select ${token}::text,${owner}::text,${session}::text,${name}::text,${Date.now()}::bigint,${granted}::text where exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata is not null) on conflict (owner,session) do update set name=excluded.name, role=excluded.role returning token`,
   ])
@@ -34,8 +35,9 @@ export async function join(db: Database, member: string, name: string, token: st
   const owner = String(found.owner),
     session = String(found.session)
   if (owner !== member)
+    // The lock makes this wait for a removal in progress, and then find that the link has changed.
     await db.atomic([
-      sql`insert into tandem.members(owner,session,member,name,joined,role) select ${owner}::text,${session}::text,${member}::text,${name}::text,${Date.now()}::bigint,i.role from tandem.invites i where i.token=${token} on conflict (owner,session,member) do update set name=excluded.name, role=case when tandem.members.role='edit' then 'edit' else excluded.role end`,
+      sql`insert into tandem.members(owner,session,member,name,joined,role) select ${owner}::text,${session}::text,${member}::text,${name}::text,${Date.now()}::bigint,i.role from tandem.invites i where i.token=${token} for share on conflict (owner,session,member) do update set name=excluded.name, role=case when tandem.members.role='edit' then 'edit' else excluded.role end`,
     ])
   return { owner, session, name: String(found.name) }
 }
@@ -64,6 +66,10 @@ export async function roleOf(db: Database, owner: string, session: string, user:
   ])
   return row ? accessRole(String(row.role)) : null
 }
+// Someone whose access is taken away still knows the link, and opening it would give the access back.
+// So the link changes with it, in the same transaction (ADR-0050).
+const replaceLink = (owner: string, session: string, member: string, only = sql`true`) =>
+  sql`update tandem.invites set token=${newToken()} where owner=${owner} and session=${session} and exists (select 1 from tandem.members where owner=${owner} and session=${session} and member=${member} and ${only})`
 export async function setRole(
   db: Database,
   owner: string,
@@ -73,13 +79,15 @@ export async function setRole(
 ) {
   if (member === owner) return false
   const granted = accessRole(role)
-  const [rows] = await db.atomic([
+  const results = await db.atomic([
+    ...(granted === 'view' ? [replaceLink(owner, session, member, sql`role='edit'`)] : []),
     sql`update tandem.members set role=${granted} where owner=${owner} and session=${session} and member=${member} returning member`,
   ])
-  return rows.length > 0
+  return results.at(-1)!.length > 0
 }
 export async function removeMember(db: Database, owner: string, session: string, member: string) {
   await db.atomic([
+    replaceLink(owner, session, member),
     sql`delete from tandem.members where owner=${owner} and session=${session} and member=${member}`,
   ])
 }

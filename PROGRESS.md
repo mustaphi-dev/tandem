@@ -1297,5 +1297,9 @@ Format:
 - Did: The server lists the session fields that viewers and editors receive (ADR-0051).
 - Verified (command and result): test files in one run: 634 pass, 0 fail; `npm run typecheck` and both builds exit 0.
 - Not verified: a shared session in a browser with two real accounts.
+## 2026-12-29 13:53 UTC | builder | issue #222 | done
+- Did: Removing a person or making them a viewer also replaces the invite link (ADR-0050).
+- Verified (command and result): test files in one run: 634 pass, 0 fail; `npm run typecheck` and both builds exit 0. Local Postgres 18, 300 removals and 300 role changes with joins at the same moment: access stayed as the owner set it every time.
+- Not verified: the two new messages in a browser; a signed-in session with two real accounts.
 - Next: review.
 - Problems seen (for the improver): none.

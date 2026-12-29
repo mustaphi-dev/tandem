@@ -1,6 +1,9 @@
 # Handoff: issue #223
 
 Branch: `agent/223-guest-fields`
+# Handoff: issue #222
+
+Branch: `agent/222-lasting-access`
 Last updated: 2026-12-29 13:53 UTC by builder (Claude Code)
 
 ## State
@@ -70,6 +73,7 @@ done
 - The maths instruction is shared by replies and the synthesis in core/prompt.ts.
 - The CV rule is in core/prompt.ts (ADR-0048). It is not used for the synthesis.
 - #223 on `agent/223-guest-fields`. `viewerFields` and `editorFields` in `server/sharing.ts` decide what guests receive (ADR-0051). Touches the same files as #222.
+- #222 on `agent/222-lasting-access`. `replaceLink` in `server/sharing.ts` changes the invite link when access is taken away (ADR-0050). Touches the same files as #223.
 
 ## Next steps, in order
 
