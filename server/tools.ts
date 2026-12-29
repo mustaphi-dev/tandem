@@ -10,8 +10,10 @@ import {
   saveKey,
   SignInError,
   unlink,
+  unseal,
   usableSecret,
 } from './oauth.ts'
+import { isDeleted } from './tombstone.ts'
 
 // Accounts people link to bring files in. In Google Drive, Tandem can open only the files the person
 // picked in Google's own window, so their IDs are kept with the token (ADR-0045).
@@ -21,6 +23,8 @@ type Token = {
   access: string
   refresh?: string
   expires?: number
+  // When a request began to renew it. Others wait for that one.
+  renewing?: number
   name?: string
   // Drive: every file picked so far, newest first, and how many of them came from the last pick.
   files?: string[]
@@ -28,6 +32,8 @@ type Token = {
 }
 const maxPicked = 20
 export type Item = { id: string; name: string; hint?: string }
+/** `partial` when there are more than the list holds. */
+export type Items = { items: Item[]; partial?: true }
 type File = { name: string; mime: string; data: Uint8Array }
 type Link = { db: Database; owner: string; secret: string; signal: AbortSignal }
 
@@ -138,8 +144,12 @@ async function exchange(tool: ToolId, grant: Record<string, string>): Promise<To
   }
 }
 
-const save = ({ db, owner, secret }: Omit<Link, 'signal'>, tool: ToolId, token: Token) =>
-  saveKey(db, owner, row(tool), secret, JSON.stringify(token))
+const save = (
+  { db, owner, secret }: Omit<Link, 'signal'>,
+  tool: ToolId,
+  token: Token,
+  old?: string,
+) => saveKey(db, owner, row(tool), secret, JSON.stringify(token), old)
 
 /** Finishes any tool's sign-in. The remembered state says which tool it was. */
 export async function finishTool(link: Omit<Link, 'signal'>, query: Record<string, string>) {
@@ -149,30 +159,42 @@ export async function finishTool(link: Omit<Link, 'signal'>, query: Record<strin
   const tool = known.account.slice(5) as ToolId
   if (!code) throw new SignInError('Not approved')
   const [verifier, callback] = known.verifier.split(' ')
+  const before = (await load(link, tool).catch(() => undefined))?.token
   const token = await exchange(tool, {
     grant_type: 'authorization_code',
     code,
     redirect_uri: callback,
     ...(tool !== 'notion' && { code_verifier: verifier }),
   })
-  if (tool === 'github') {
-    const user = await fetch('https://api.github.com/user', {
-      headers: githubHeaders(token.access),
-      signal: AbortSignal.timeout(20000),
-    }).then((r) => (r.ok ? r.json() : null))
-    if (user?.login) token.name = String(user.login).slice(0, 100)
+  try {
+    if (tool === 'github') {
+      // Only a label, so the tool is linked without it.
+      const user = await fetch('https://api.github.com/user', {
+        headers: githubHeaders(token.access),
+        signal: AbortSignal.timeout(20000),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null)
+      if (user?.login) token.name = String(user.login).slice(0, 100)
+    }
+    if (tool === 'drive') {
+      const picks = (files || '')
+        .split(',')
+        .filter((id) => /^[\w-]{10,200}$/.test(id))
+        .slice(0, 10)
+      if (!picks.length) throw new SignInError('No files picked')
+      token.files = [...new Set([...picks, ...(before?.files || [])])].slice(0, maxPicked)
+      token.latest = new Set(picks).size
+    }
+    if (await isDeleted(link.db, link.owner, Date.now())) throw new SignInError('Account deleted')
+    await save(link, tool, token)
+  } catch (error) {
+    // Approved there but not linked here. Cancelling would also end a link that works, so not when
+    // there is one now, or when that is unknown.
+    const linked = await load(link, tool).then(Boolean, () => true)
+    if (!linked) await cancel(tool, token)
+    throw error
   }
-  if (tool === 'drive') {
-    const picks = (files || '')
-      .split(',')
-      .filter((id) => /^[\w-]{10,200}$/.test(id))
-      .slice(0, 10)
-    if (!picks.length) throw new SignInError('No files picked')
-    const before = (await load(link, tool).catch(() => undefined))?.token.files || []
-    token.files = [...new Set([...picks, ...before])].slice(0, maxPicked)
-    token.latest = new Set(picks).size
-  }
-  await save(link, tool, token)
   return tool
 }
 
@@ -202,12 +224,8 @@ export async function toolStatus(link: Omit<Link, 'signal'>) {
   return Object.fromEntries((await Promise.all(entries)).filter((e) => !!e))
 }
 
-/** Forgets the account here, and asks the other side to cancel the access too. */
-export async function disconnectTool(link: Omit<Link, 'signal'>, tool: ToolId) {
-  const token = (await load(link, tool).catch(() => undefined))?.token
-  const access = token?.access
-  await unlink(link.db, link.owner, row(tool))
-  if (!access || !ready(tool, link.secret)) return
+/** Asks the other side to cancel the access. GitHub and Google then cancel all of the person's access. */
+async function cancel(tool: ToolId, token: Token) {
   const auth = { ...notionHeaders, Authorization: basic(tool) }
   const signal = AbortSignal.timeout(8000)
   const request = {
@@ -215,27 +233,35 @@ export async function disconnectTool(link: Omit<Link, 'signal'>, tool: ToolId) {
       fetch('https://api.notion.com/v1/oauth/revoke', {
         method: 'POST',
         headers: auth,
-        body: JSON.stringify({ token: access }),
+        body: JSON.stringify({ token: token.access }),
         signal,
       }),
     github: () =>
       fetch('https://api.github.com/applications/' + encodeURIComponent(client(tool).id) + '/grant', {
         method: 'DELETE',
         headers: { ...githubHeaders(''), Authorization: basic(tool) },
-        body: JSON.stringify({ access_token: access }),
+        body: JSON.stringify({ access_token: token.access }),
         signal,
       }),
     drive: () =>
       fetch('https://oauth2.googleapis.com/revoke', {
         method: 'POST',
         // The lasting token: an access token has often expired by now, and Google would refuse it.
-        body: new URLSearchParams({ token: token.refresh || access }),
+        body: new URLSearchParams({ token: token.refresh || token.access }),
         signal,
       }),
   }[tool]
   const done = await request().catch(() => undefined)
   if (!done?.ok)
     console.error('Tandem could not cancel access at', names[tool], done?.status ?? 'unreachable')
+}
+/** Forgets the account here, and at the other side too. */
+export async function disconnectTool(link: Omit<Link, 'signal'>, tool: ToolId) {
+  // The access that was removed, not one read before: it may have been renewed in between.
+  const sealed = await unlink(link.db, link.owner, row(tool))
+  if (!sealed || !ready(tool, link.secret)) return
+  const value = await unseal(link.owner, row(tool), link.secret, sealed).catch(() => undefined)
+  if (value) await cancel(tool, JSON.parse(value))
 }
 
 const githubHeaders = (access: string) => ({
@@ -250,25 +276,54 @@ async function call(link: Link, tool: ToolId, url: string, init: RequestInit = {
   const again = new LinkError('Connect ' + names[tool] + ' again.')
   let saved = await load(link, tool)
   if (!saved) throw again
+  // A renewal token works once, so one request renews and the others wait for it. That request marks
+  // the row first, so only it or the person can remove the row, and it can tell which happened.
   const renew = async () => {
-    const old = saved!
-    try {
-      if (!old.token.refresh) throw again
-      const next = await exchange(tool, {
-        grant_type: 'refresh_token',
-        refresh_token: old.token.refresh,
-      })
-      const token = { ...old.token, ...next }
-      await save(link, tool, token)
-      saved = { token, sealed: '' }
-    } catch (error) {
-      // Refresh tokens work once, so another tab may have renewed it a moment ago.
+    const old = saved!.token
+    let waited = false
+    for (;;) {
       const now = await load(link, tool)
-      if (now && now.sealed !== old.sealed) saved = now
-      else if (error === again || error instanceof SignInError) {
-        await unlink(link.db, link.owner, row(tool), old.sealed)
+      if (!now) throw again
+      const { renewing, ...token } = now.token
+      if (renewing && Date.now() - renewing < 25000) {
+        await new Promise((resolve) => setTimeout(resolve, 200))
+        link.signal.throwIfAborted()
+        waited = true
+        continue
+      }
+      if (token.access !== old.access) return void (saved = now)
+      // The request it waited for met an outage, so asking again now would only add to the wait.
+      if (waited && !renewing) throw Error(names[tool] + ' could not renew')
+      const claim = await save(link, tool, { ...token, renewing: Date.now() }, now.sealed)
+      if (!claim) continue
+      let keep = token
+      try {
+        if (!token.refresh) throw new SignInError('Nothing to renew with')
+        const grant = { grant_type: 'refresh_token', refresh_token: token.refresh }
+        const next = { ...token, ...(await exchange(tool, grant)) }
+        // The old renewal token is used up now, so a failed save must not put it back.
+        keep = next
+        let sealed = await save(link, tool, next, claim)
+        let other
+        // If another request took over, it has the used-up token, so this access goes over it.
+        while (!sealed && (other = await load(link, tool))?.token.access === token.access)
+          sealed = await save(link, tool, next, other!.sealed)
+        if (sealed) return void (saved = { token: next, sealed })
+        // Connected again while this ran.
+        if (other) continue
+        // Disconnected while this ran, so the new access must not outlive it.
+        await cancel(tool, next)
         throw again
-      } else throw error
+      } catch (error) {
+        if (error instanceof SignInError) {
+          // Nothing to remove: another request renewed it, or the person connected again.
+          if (!(await unlink(link.db, link.owner, row(tool), claim))) continue
+          throw again
+        }
+        // An outage. The next request may try again.
+        if (error !== again) await save(link, tool, keep, claim)
+        throw error
+      }
     }
   }
   const send = () =>
@@ -329,7 +384,7 @@ function repoPath(value: string) {
 }
 
 /** What a person can choose from: Notion pages, GitHub repositories or one's files, or the files picked in Drive (`inside` = 'latest' for the last pick only). */
-export async function toolItems(link: Link, tool: ToolId, query: string, inside = ''): Promise<Item[]> {
+export async function toolItems(link: Link, tool: ToolId, query: string, inside = ''): Promise<Items> {
   const words = query.toLowerCase()
   if (tool === 'notion') {
     const response = await call(link, tool, 'https://api.notion.com/v1/search', {
@@ -342,7 +397,7 @@ export async function toolItems(link: Link, tool: ToolId, query: string, inside 
       }),
     })
     const { results = [] } = (await response.json()) as { results?: any[] }
-    return results.map((page) => ({ id: String(page.id), name: notionTitle(page) }))
+    return { items: results.map((page) => ({ id: String(page.id), name: notionTitle(page) })) }
   }
   if (tool === 'drive') {
     const { files = [], latest } = (await load(link, tool))?.token || {}
@@ -357,28 +412,27 @@ export async function toolItems(link: Link, tool: ToolId, query: string, inside 
         },
       )
     // One goes first, so an expired token is renewed once and not once per file.
-    return first ? [...(await read(first)), ...(await Promise.all(rest.map(read))).flat()] : []
+    if (!first) return { items: [] }
+    return { items: [...(await read(first)), ...(await Promise.all(rest.map(read))).flat()] }
   }
   if (inside) {
     const { base } = repoPath(inside)
     const response = await call(link, tool, base + '/git/trees/HEAD?recursive=1')
     const message =
       'This repository is too large to list. If it’s public, paste the file’s link in your message.'
-    const { tree = [] } = JSON.parse(
+    const { tree = [], truncated } = JSON.parse(
       new TextDecoder().decode(await readCapped(response, 8 * 1024 * 1024, message)),
-    ) as { tree?: { path: string; type: string }[] }
-    return (
-      tree
-        .filter(({ path, type }) => type === 'blob' && (isText(path) || imageType(path)))
-        .filter(({ path }) => path.toLowerCase().includes(words))
-        // ponytail: the page filters this list itself. Search here instead if larger repositories matter.
-        .slice(0, 10000)
-        .map(({ path }) => ({
-          id: inside + '/' + path,
-          name: path.split('/').at(-1)!,
-          hint: path.split('/').slice(0, -1).join('/'),
-        }))
-    )
+    ) as { tree?: { path: string; type: string }[]; truncated?: boolean }
+    const files = tree
+      .filter(({ path, type }) => type === 'blob' && (isText(path) || imageType(path)))
+      .filter(({ path }) => path.toLowerCase().includes(words))
+    // ponytail: a longer list is cut and marked. Read it folder by folder if larger repositories matter.
+    const items = files.slice(0, 10000).map(({ path }) => ({
+      id: inside + '/' + path,
+      name: path.split('/').at(-1)!,
+      hint: path.split('/').slice(0, -1).join('/'),
+    }))
+    return { items, ...((truncated || files.length > items.length) && { partial: true }) }
   }
   const { installations = [] } = (await (
     await call(link, tool, 'https://api.github.com/user/installations?per_page=100')
@@ -393,7 +447,7 @@ export async function toolItems(link: Link, tool: ToolId, query: string, inside 
       )
     }),
   )
-  return lists
+  const items = lists
     .flat()
     .filter((repo) => String(repo.full_name).toLowerCase().includes(words))
     .map((repo) => ({
@@ -401,6 +455,7 @@ export async function toolItems(link: Link, tool: ToolId, query: string, inside 
       name: String(repo.name),
       hint: String(repo.owner?.login),
     }))
+  return { items }
 }
 
 const driveFile = 'https://www.googleapis.com/drive/v3/files/'

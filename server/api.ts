@@ -331,7 +331,7 @@ api.post('/tools/:tool/items', (c) =>
       .object({ query: z.string().trim().max(200), inside: z.string().max(140).optional() })
       .safeParse(await c.req.json().catch(() => null))
     if (!input.success) return c.json({ error: 'Try a shorter search.' }, 400)
-    return c.json({ items: await toolItems(linkOf(c), tool, input.data.query, input.data.inside) })
+    return c.json(await toolItems(linkOf(c), tool, input.data.query, input.data.inside))
   }),
 )
 api.post('/tools/:tool/open', (c) =>
