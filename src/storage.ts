@@ -1,4 +1,4 @@
-import { forgetFile, withoutFile, withoutVersions } from '../core/files.ts'
+import { forgetFile, nextVersion, withoutFile, withoutVersions } from '../core/files.ts'
 import { request, refreshAccount, RequestError } from './openrouter.ts'
 import {
   builtin,
@@ -22,8 +22,8 @@ export type RecordData = {
 type Cursor = {
   revision: string
   messages: number
-  // The highest version number saved. Counting them would go wrong once one is deleted.
-  versions: number
+  // The numbers of the versions the server has. It chooses them, so a higher one is not always newer.
+  versions: Set<number>
   // Whether the last saved copy had an open draft or a synthesis review.
   // Clearing one of those is sent as null. Leaving the field out must not wipe it.
   draft: { working: boolean; proposal: boolean }
@@ -241,13 +241,42 @@ export async function openWorkspace() {
 }
 
 const blankDraft = { working: false, proposal: false }
+/**
+ * Takes over the numbers the server gave the versions in `sent` (ADR-0052). Null means the owner
+ * deleted that version. `saved` holds the numbers the server has.
+ */
+function takeNumbers(
+  s: Pick<Session, 'versions' | 'dropped'>,
+  sent: Version[],
+  numbers: (number | null)[] = [],
+  saved: Set<number>,
+) {
+  const waiting = s.versions.filter((v) => !sent.includes(v) && !saved.has(v.number))
+  sent.forEach((v, i) => saved.add((v.number = numbers[i] ?? v.number)))
+  const same = (a: Version, b: Version) => a.number === b.number && a.time === b.time && a.text === b.text
+  s.versions = s.versions.filter((v) =>
+    sent.includes(v)
+      ? // Sent twice when a check brought it back before a retry.
+        numbers[sent.indexOf(v)] !== null && sent.find((mine) => same(mine, v)) === v
+      : // A check that ran meanwhile may have brought the same version back already.
+        !sent.some((mine) => same(mine, v)),
+  )
+  const sort = () => s.versions.sort((a, b) => a.number - b.number)
+  sort()
+  // Versions made during the save move out of the way.
+  for (const v of waiting)
+    if (s.versions.some((other) => other !== v && other.number === v.number)) {
+      v.number = nextVersion(s)
+      sort()
+    }
+}
 export function createWriter(records: RecordData[], report: (msg: string) => void) {
   const cursorOf = (r: RecordData): [string, Cursor] => [
     r.id,
     {
       revision: r.revision,
       messages: r.messages.length,
-      versions: r.versions.at(-1)?.number || 0,
+      versions: new Set(r.versions.map((version) => version.number)),
       draft: {
         working: typeof r.metadata.workingDraft === 'string',
         proposal: !!r.metadata.proposal,
@@ -266,7 +295,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
       const cursor = cursors.get(id) || {
         revision: '',
         messages: 0,
-        versions: 0,
+        versions: new Set<number>(),
         draft: { ...blankDraft },
       }
       const { messages = [], versions = [], ...metadata } = (value || {}) as Partial<Session>
@@ -277,6 +306,11 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
           continue
         }
         const fresh = messages.slice(cursor.messages)
+        // Counted now: a message added while this save runs is not in it.
+        const count = messages.length
+        const sent = versions.filter(
+          (version) => !cursor.versions.has(version.number) && !/^Restored\b/i.test(version.tag || ''),
+        )
         const path = sharedPath(metadata.guest.owner, id)
         const had = cursor.draft || blankDraft
         const shareModels = modelEdits.has(session)
@@ -285,9 +319,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
           comparisons: metadata.comparisons,
           picks: metadata.picks,
           summary: metadata.summary || null,
-          versions: versions.filter(
-            (version) => version.number > cursor.versions && !/^Restored\b/i.test(version.tag || ''),
-          ),
+          versions: sent,
         }
         if (typeof metadata.workingDraft === 'string') draft.workingDraft = metadata.workingDraft
         else if (had.working) draft.workingDraft = null
@@ -307,9 +339,11 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
           const drafted = await request(path + '/draft', draft).catch((e: Error) => e)
           if (drafted instanceof Error && !(drafted instanceof RequestError && drafted.status === 400))
             throw drafted
+          if (!(drafted instanceof Error))
+            takeNumbers(session, sent, (await drafted.json()).versions, cursor.versions)
           if (fresh.length) {
             await request(path + '/turns', { messages: fresh, name: guestName })
-            cursor.messages = messages.length
+            cursor.messages = count
           }
           if (drafted instanceof Error) throw drafted
           // A selection made while this save was in flight still has to go out.
@@ -318,11 +352,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
             working: 'workingDraft' in draft ? typeof draft.workingDraft === 'string' : had.working,
             proposal: 'proposal' in draft ? !!draft.proposal : had.proposal,
           }
-          cursors.set(id, {
-            ...cursor,
-            messages: messages.length,
-            versions: versions.at(-1)?.number || cursor.versions,
-          })
+          cursors.set(id, { ...cursor, messages: count })
         } catch (e) {
           if (!queue.has(id)) queue.set(id, value)
           report((e as Error).message)
@@ -344,21 +374,23 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
         delete metadata.target
       }
       const next = {
-        revision: '',
+        ...cursor,
         messages: messages.length,
-        versions: versions.at(-1)?.number || 0,
-        draft: cursor.draft,
+        versions: value ? cursor.versions : new Set<number>(),
       }
+      const sent = versions.filter((version) => !cursor.versions.has(version.number))
       const body = {
         revision: cursor.revision,
         metadata: value ? metadata : null,
         uploads,
         messages: messages.slice(cursor.messages),
-        versions: versions.filter((version) => version.number > cursor.versions),
+        versions: sent,
       }
       try {
         const result = await request('records/' + id, body, undefined, 'PUT')
-        next.revision = (await result.json()).revision
+        const saved = await result.json()
+        next.revision = saved.revision
+        if (sent.length) takeNumbers(value as Session, sent, saved.versions, next.versions)
         if (value && !queue.has(id)) modelEdits.delete(value as Session)
         if (images && uploads)
           for (const key of Object.keys(uploads)) {

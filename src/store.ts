@@ -25,6 +25,7 @@ import { buildPrompt } from '../core/prompt.ts'
 import { savedCover, pruneImages } from '../core/images.ts'
 import {
   canDelete,
+  nextVersion,
   forgetFile,
   withoutFile,
   withoutCopies,
@@ -1088,7 +1089,8 @@ export class Store {
   publish = (s: Session, version: Version) => {
     if (accessOf(s) === 'view')
       return this.toast('You can view this session. Ask the owner for edit access.')
-    s.versions.push(version)
+    // Numbered now: someone else's version may have arrived while this one was written or reviewed.
+    s.versions.push({ ...version, number: nextVersion(s) })
     s.updated = version.time
     this.save(s)
     this.show(null)

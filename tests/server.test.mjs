@@ -52,7 +52,7 @@ test('session and version writes are atomic, owner-scoped, and protected from st
     versions: [],
     revision: '',
   }
-  const revision = await writeRecord(db, 'alice', 's', first)
+  const { revision } = await writeRecord(db, 'alice', 's', first)
   await writeRecord(db, 'bob', 's', { ...first, metadata: { title: 'Bob' } })
   const append = {
     ...first,
@@ -60,13 +60,19 @@ test('session and version writes are atomic, owner-scoped, and protected from st
     versions: [{ number: 1, tag: 'Manual', text: '# One', time: 3 }],
     revision,
   }
-  const next = await writeRecord(db, 'alice', 's', append)
+  const { revision: next } = await writeRecord(db, 'alice', 's', append)
   assert.equal(
     await writeRecord(db, 'alice', 's', { ...append, messages: [{ id: '3', text: 'Stale' }] }),
     null,
   )
   await assert.rejects(
-    writeRecord(db, 'alice', 's', { ...append, revision: next, metadata: { title: 'Must roll back' } }),
+    writeRecord(db, 'alice', 's', {
+      ...append,
+      revision: next,
+      metadata: { title: 'Must roll back' },
+      // Too large for the column, so the last statement fails.
+      versions: [{ ...append.versions[0], time: 1e30 }],
+    }),
   )
   const [s] = await readWorkspace(db, 'alice')
   assert.equal(s.metadata.title, 'One')

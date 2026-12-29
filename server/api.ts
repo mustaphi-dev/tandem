@@ -342,9 +342,9 @@ api.put('/records/:id', async (c) => {
   const patch = patchSchema.safeParse(await c.req.json())
   const id = identifier.safeParse(c.req.param('id'))
   if (!patch.success || !id.success) return c.json({ error: 'Unsupported workspace record.' }, 400)
-  const revision = await writeRecord(c.env.db, c.env.owner, id.data, patch.data)
-  return revision
-    ? c.json({ revision })
+  const saved = await writeRecord(c.env.db, c.env.owner, id.data, patch.data)
+  return saved
+    ? c.json(saved)
     : c.json({ error: 'Edited in another tab. Download your copy before reloading.' }, 409)
 })
 api.get('/sessions/:id/invite', async (c) => {
@@ -380,7 +380,7 @@ api.delete('/sessions/:id/invite', async (c) => {
 })
 api.delete('/sessions/:id/versions/:number', async (c) => {
   const id = identifier.safeParse(c.req.param('id'))
-  const number = z.coerce.number().int().min(1).max(1_000_000).safeParse(c.req.param('number'))
+  const number = z.coerce.number().int().min(1).max(2_147_483_647).safeParse(c.req.param('number'))
   if (!id.success || !number.success) return c.json({ error: 'Unsupported version.' }, 400)
   if (await sealed(c, c.env.owner, id.data)) return c.json(lockedError, 423)
   const result = await deleteVersion(c.env.db, c.env.owner, id.data, number.data)
@@ -539,7 +539,7 @@ api.post('/shared/:owner/:id/draft', async (c) => {
   if (saved === 'forbidden') return c.json({ error: 'You can view this session.' }, 403)
   if (saved === 'restore') return c.json({ error: 'Only the owner can restore a version.' }, 403)
   if (saved == null) return c.json({ error: 'You no longer have access to this session.' }, 404)
-  return c.json({ saved: true })
+  return c.json({ saved: true, versions: saved.versions })
 })
 api.delete('/shared/:owner/:id/files/:file', async (c) => {
   const key = shared(c)

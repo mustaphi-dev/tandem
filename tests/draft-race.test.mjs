@@ -14,13 +14,14 @@ async function setup() {
   const db = await memoryDatabase()
   const owner = { revision: '' }
   owner.save = async (title) => {
-    owner.revision = await writeRecord(db, 'ada', 's1', {
+    const saved = await writeRecord(db, 'ada', 's1', {
       revision: owner.revision,
       metadata: { title },
       messages: [],
       versions: [],
     })
-    assert.ok(owner.revision)
+    assert.ok(saved)
+    owner.revision = saved.revision
   }
   await owner.save('Launch plan')
   await join(db, 'bea', 'Bea', await invite(db, 'ada', 's1', 'Ada'))
@@ -50,11 +51,12 @@ test('an owner save between a guest draft read and its write is kept, and the dr
   const { db, owner, stored } = await setup()
   let writes = 0
   const raced = racing(db, () => (writes++ ? undefined : owner.save('Renamed by owner')))
-  assert.equal(await saveDraft(raced, 'ada', 's1', 'bea', { context, versions: [version] }), 'saved')
+  const saved = await saveDraft(raced, 'ada', 's1', 'bea', { context, versions: [version] })
+  assert.deepEqual(saved, { versions: [1] })
   const after = await stored()
   assert.equal(after.metadata.title, 'Renamed by owner')
   assert.deepEqual(after.metadata.context, context)
-  assert.deepEqual(after.versions, [2])
+  assert.deepEqual(after.versions, [1])
 })
 
 test('a draft save that loses every try throws and writes nothing', async () => {
