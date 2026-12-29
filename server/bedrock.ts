@@ -4,6 +4,7 @@ import { fromNodeProviderChain } from '@aws-sdk/credential-providers'
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Database } from './database.ts'
+import { notDeleted } from './tombstone.ts'
 import { imageMime } from '../core/images.ts'
 import { safeSources } from '../core/search.ts'
 import type { Found } from './search.ts'
@@ -116,7 +117,7 @@ export async function usageHistory(db: Database, owner: string) {
 }
 export async function record(db: Database, owner: string, tokens: number) {
   await db.atomic([
-    sql`insert into tandem.usage(owner,day,tokens) values (${owner},current_date,${Math.ceil(tokens)}) on conflict (owner,day) do update set tokens=tandem.usage.tokens+excluded.tokens`,
+    sql`insert into tandem.usage(owner,day,tokens) select ${owner}::text,current_date,${Math.ceil(tokens)}::bigint where ${notDeleted(owner)} on conflict (owner,day) do update set tokens=tandem.usage.tokens+excluded.tokens`,
   ])
 }
 // What a call costs when the model gives no total. Bytes, so text in any script is counted fairly; the
@@ -134,7 +135,8 @@ export async function reserve(db: Database, owner: string, tokens: number): Prom
   const [, [row]] = await db.atomic([
     sql`select pg_advisory_xact_lock(hashtext('tandem.usage'))`,
     sql`insert into tandem.usage(owner,day,tokens) select ${owner}::text,current_date,${amount}::bigint
-        where (select coalesce(sum(tokens),0) from tandem.usage where owner=${owner}) < ${user}::bigint
+        where ${notDeleted(owner)}
+          and (select coalesce(sum(tokens),0) from tandem.usage where owner=${owner}) < ${user}::bigint
           and (select coalesce(sum(tokens),0) from tandem.usage where day=current_date) < ${everyone}::bigint
         on conflict (owner,day) do update set tokens=tandem.usage.tokens+excluded.tokens
         returning to_char(day,'YYYY-MM-DD') as day`,
