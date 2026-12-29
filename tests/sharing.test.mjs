@@ -489,6 +489,36 @@ test('a draft that fails for a passing reason is retried before the turns, so th
   assert.deepEqual(await ids(ada), ['t1', 'ask', 'reply'])
 })
 
+test('a person the owner removed, or made a viewer, stays that way (ADR-0050)', async () => {
+  const { ada, bea, cal, turn } = await setup()
+  const first = await share(ada)
+  await call(bea, 'POST', 'join', { token: first, name: 'Bea' })
+  await call(cal, 'POST', 'join', { token: first, name: 'Cal' })
+  const write = (env, id) =>
+    call(env, 'POST', 'shared/ada/s1/turns', { name: 'x', messages: [turn(id)] }).then((r) => r.status)
+
+  await call(ada, 'PUT', 'sessions/s1/members/bea', { role: 'view' })
+  assert.equal((await call(bea, 'POST', 'join', { token: first, name: 'Bea' })).status, 404)
+  assert.equal(await write(bea, 'b1'), 403)
+  // Everyone else stays, and the owner has a new link to give out.
+  assert.equal(await write(cal, 'c1'), 200)
+  const second = await share(ada)
+  assert.notEqual(second, first)
+
+  await call(ada, 'DELETE', 'sessions/s1/members/cal')
+  assert.equal((await call(cal, 'POST', 'join', { token: second, name: 'Cal' })).status, 404)
+  assert.equal((await call(cal, 'GET', 'shared/ada/s1')).status, 404)
+  assert.equal((await call(bea, 'GET', 'shared/ada/s1')).status, 200)
+  const third = await share(ada)
+  assert.notEqual(third, second)
+
+  // Nothing was taken away, so the link stays.
+  await call(ada, 'PUT', 'sessions/s1/members/bea', { role: 'view' })
+  await call(ada, 'PUT', 'sessions/s1/members/bea', { role: 'edit' })
+  await call(ada, 'DELETE', 'sessions/s1/members/nobody')
+  assert.equal(await share(ada), third)
+})
+
 test('guests receive only the fields their role needs (ADR-0051)', async () => {
   const { ada, bea, cal, revision } = await setup()
   const everyone = {
@@ -529,32 +559,4 @@ test('guests receive only the fields their role needs (ADR-0051)', async () => {
   assert.deepEqual(await read(cal), everyone)
   assert.deepEqual(await read(bea), { ...everyone, ...editors })
   assert.deepEqual(await read(ada), { ...everyone, ...editors, ...mine })
-test('a person the owner removed, or made a viewer, stays that way (ADR-0050)', async () => {
-  const { ada, bea, cal, turn } = await setup()
-  const first = await share(ada)
-  await call(bea, 'POST', 'join', { token: first, name: 'Bea' })
-  await call(cal, 'POST', 'join', { token: first, name: 'Cal' })
-  const write = (env, id) =>
-    call(env, 'POST', 'shared/ada/s1/turns', { name: 'x', messages: [turn(id)] }).then((r) => r.status)
-
-  await call(ada, 'PUT', 'sessions/s1/members/bea', { role: 'view' })
-  assert.equal((await call(bea, 'POST', 'join', { token: first, name: 'Bea' })).status, 404)
-  assert.equal(await write(bea, 'b1'), 403)
-  // Everyone else stays, and the owner has a new link to give out.
-  assert.equal(await write(cal, 'c1'), 200)
-  const second = await share(ada)
-  assert.notEqual(second, first)
-
-  await call(ada, 'DELETE', 'sessions/s1/members/cal')
-  assert.equal((await call(cal, 'POST', 'join', { token: second, name: 'Cal' })).status, 404)
-  assert.equal((await call(cal, 'GET', 'shared/ada/s1')).status, 404)
-  assert.equal((await call(bea, 'GET', 'shared/ada/s1')).status, 200)
-  const third = await share(ada)
-  assert.notEqual(third, second)
-
-  // Nothing was taken away, so the link stays.
-  await call(ada, 'PUT', 'sessions/s1/members/bea', { role: 'view' })
-  await call(ada, 'PUT', 'sessions/s1/members/bea', { role: 'edit' })
-  await call(ada, 'DELETE', 'sessions/s1/members/nobody')
-  assert.equal(await share(ada), third)
 })

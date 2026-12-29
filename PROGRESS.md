@@ -1293,13 +1293,44 @@ Format:
 - Next: review.
 - Problems seen (for the improver): none.
 
-## 2026-12-29 13:53 UTC | builder | issue #223 | done
-- Did: The server lists the session fields that viewers and editors receive (ADR-0051).
-- Verified (command and result): test files in one run: 634 pass, 0 fail; `npm run typecheck` and both builds exit 0.
-- Not verified: a shared session in a browser with two real accounts.
 ## 2026-12-29 13:53 UTC | builder | issue #222 | done
 - Did: Removing a person or making them a viewer also replaces the invite link (ADR-0050).
 - Verified (command and result): test files in one run: 634 pass, 0 fail; `npm run typecheck` and both builds exit 0. Local Postgres 18, 300 removals and 300 role changes with joins at the same moment: access stayed as the owner set it every time.
 - Not verified: the two new messages in a browser; a signed-in session with two real accounts.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-29 13:53 UTC | builder | issue #223 | done
+- Did: The server lists the session fields that viewers and editors receive (ADR-0051).
+- Verified (command and result): test files in one run: 634 pass, 0 fail; `npm run typecheck` and both builds exit 0.
+- Not verified: a shared session in a browser with two real accounts.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-29 13:53 UTC | builder | issue #221 | done
+- Did: Tokens are set aside before an included model is called and corrected when the reply ends (ADR-0049).
+- Verified (command and result): test files in one run: 638 pass, 0 fail; `npm run typecheck` and both builds exit 0. Local Postgres 18, 30 replies at once, 20 rounds: exactly 2 pass a limit with room for 2; without the lock up to 11.
+- Not verified: real Bedrock billing for a stopped reply; the lock on the hosted database.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-29 13:53 UTC | builder | issue #224 | done
+- Did: Deleting a file also clears it from the Shared context kept with saved versions, the open draft and a synthesis under review.
+- Verified (command and result): test files in one run: 634 pass, 0 fail; `npm run typecheck` and both builds exit 0.
+- Not verified: a delete in a browser; how many older versions still hold a file deleted earlier.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-29 13:53 UTC | builder | issue #225 | done
+- Did: A token limit of 0 now means 0. A wrong value is logged by name and the default applies.
+- Verified (command and result): test files in one run: 635 pass, 0 fail; `npm run typecheck` and both builds exit 0.
+- Not verified: the setting on Amplify; the usage page in a browser with a limit of 0.
+- Next: review.
+- Problems seen (for the improver): none.
+
+## 2026-12-29 14:17 UTC | builder | issues #221, #223, #224, #225 | done
+- Did: Merged `main` into the four open branches. All four carry the same `PROGRESS.md` and `HANDOFF.md`, so they merge in any order. Repaired `tests/sharing.test.mjs` on #223 and moved the tests of #225 away from those of #221.
+- Verified (command and result): test files in one run per branch: #221 639, #223 635, #224 635, #225 636 pass, 0 fail; `npm run typecheck` exit 0 on each.
+- Not verified: anything in a browser.
+- Next: review.
+- Problems seen (for the improver): every PR appends to the end of `PROGRESS.md` and `HANDOFF.md`, so any two open PRs conflict after one merges. One file per entry would avoid it.
