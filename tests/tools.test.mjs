@@ -461,3 +461,78 @@ test('a list cut at 10,000 files says so', async () => {
   const { items, partial } = await list()
   assert.deepEqual([items.length, partial], [10000, true])
 })
+
+test('requests that wait for a renewal fail together when the service is down', async () => {
+  await link('notion')
+  services.valid.notion = 'changed'
+  let renewals = 0
+  globalThis.fetch = async (input, init) => {
+    if (!isRenewal(input)) return services.handle(input, init)
+    renewals++
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    return Response.json({}, { status: 503 })
+  }
+  const all = [1, 2, 3].map(() => send('tools/notion/items', { query: '' }))
+  assert.deepEqual(
+    (await Promise.all(all)).map((r) => r.status),
+    [502, 502, 502],
+  )
+  assert.equal(renewals, 1)
+  globalThis.fetch = services.handle
+  assert.equal((await send('tools/notion/items', { query: '' })).status, 200)
+})
+
+test('a slow renewal that another request took over still keeps the tool connected', { timeout: 10000 }, async (t) => {
+  await link('notion')
+  services.valid.notion = 'changed'
+  const gates = [pause(), pause()]
+  const begun = [pause(), pause()]
+  let count = 0
+  // So a failure ends the test instead of leaving a request waiting.
+  t.after(() => gates.forEach(([, release]) => release()))
+  globalThis.fetch = async (input, init) => {
+    if (!isRenewal(input)) return services.handle(input, init)
+    const turn = count++
+    // The first uses up the renewal token, so the second is refused.
+    const response = turn
+      ? Response.json({ error: 'invalid_grant' }, { status: 400 })
+      : await services.handle(input, init)
+    begun[turn][1]()
+    await gates[turn][0]
+    return response
+  }
+  const first = send('tools/notion/items', { query: '' })
+  await begun[0][0]
+  const now = Date.now()
+  t.mock.method(Date, 'now', () => now + 30000)
+  const second = send('tools/notion/items', { query: '' })
+  await begun[1][0]
+  gates[0][1]()
+  assert.equal((await first).status, 200)
+  gates[1][1]()
+  assert.equal((await second).status, 200)
+  assert.equal(count, 2)
+  assert.equal((await status()).notion.connected, true)
+  assert.equal(revoked(), 0)
+})
+
+test('renewed access is not lost when saving it fails once', async () => {
+  await link('notion')
+  services.valid.notion = 'changed'
+  const { orm } = env.db
+  let updates = 0
+  // The first marks the row, and the second saves the new access.
+  const update = (table) => {
+    if (++updates === 2) throw Error('down')
+    return orm.update(table)
+  }
+  const db = { ...env.db, orm: Object.create(orm, { update: { value: update } }) }
+  assert.equal((await send('tools/notion/items', { query: '' }, 'POST', { ...env, db })).status, 502)
+  let renewals = 0
+  globalThis.fetch = (input, init) => {
+    if (isRenewal(input)) renewals++
+    return services.handle(input, init)
+  }
+  assert.equal((await send('tools/notion/items', { query: '' })).status, 200)
+  assert.equal(renewals, 0)
+})

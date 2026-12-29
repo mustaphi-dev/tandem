@@ -280,6 +280,7 @@ async function call(link: Link, tool: ToolId, url: string, init: RequestInit = {
   // the row first, so only it or the person can remove the row, and it can tell which happened.
   const renew = async () => {
     const old = saved!.token
+    let waited = false
     for (;;) {
       const now = await load(link, tool)
       if (!now) throw again
@@ -287,29 +288,40 @@ async function call(link: Link, tool: ToolId, url: string, init: RequestInit = {
       if (renewing && Date.now() - renewing < 25000) {
         await new Promise((resolve) => setTimeout(resolve, 200))
         link.signal.throwIfAborted()
+        waited = true
         continue
       }
       if (token.access !== old.access) return void (saved = now)
+      // The request it waited for met an outage, so asking again now would only add to the wait.
+      if (waited && !renewing) throw Error(names[tool] + ' could not renew')
       const claim = await save(link, tool, { ...token, renewing: Date.now() }, now.sealed)
       if (!claim) continue
+      let keep = token
       try {
         if (!token.refresh) throw new SignInError('Nothing to renew with')
         const grant = { grant_type: 'refresh_token', refresh_token: token.refresh }
         const next = { ...token, ...(await exchange(tool, grant)) }
-        const sealed = await save(link, tool, next, claim)
+        // The old renewal token is used up now, so a failed save must not put it back.
+        keep = next
+        let sealed = await save(link, tool, next, claim)
+        let other
+        // If another request took over, it has the used-up token, so this access goes over it.
+        while (!sealed && (other = await load(link, tool))?.token.access === token.access)
+          sealed = await save(link, tool, next, other!.sealed)
         if (sealed) return void (saved = { token: next, sealed })
         // Connected again while this ran.
-        if (await load(link, tool)) continue
+        if (other) continue
         // Disconnected while this ran, so the new access must not outlive it.
         await cancel(tool, next)
         throw again
       } catch (error) {
         if (error instanceof SignInError) {
-          await unlink(link.db, link.owner, row(tool), claim)
+          // Nothing to remove: another request renewed it, or the person connected again.
+          if (!(await unlink(link.db, link.owner, row(tool), claim))) continue
           throw again
         }
         // An outage. The next request may try again.
-        if (error !== again) await save(link, tool, token, claim)
+        if (error !== again) await save(link, tool, keep, claim)
         throw error
       }
     }
