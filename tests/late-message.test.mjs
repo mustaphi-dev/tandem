@@ -55,6 +55,12 @@ async function open(t, who) {
     await run('before', init)
     const response = await api.request(path, init, as(who))
     await run('after', init)
+    // Once, when a check has been answered and the page does not have the answer yet.
+    if (during.read && path.includes('?after=')) {
+      const step = during.read
+      delete during.read
+      await step()
+    }
     return response
   })
   const store = new Store(await openWorkspace())
@@ -98,6 +104,45 @@ for (const who of ['ada', 'bea']) {
     await x.store.poll()
     await x.flush()
     await x.same(['t1', 'theirs', 'mine'])
+  })
+
+  test(`${who} sees a message that was stored before their own in its place`, async (t) => {
+    const x = await open(t, who)
+    await x.arrive('o1')
+    x.write('m1')
+    await x.flush()
+    await x.store.poll()
+    await x.same(['t1', 'o1', 'm1'])
+    // Several at once, with one of their own still waiting.
+    await x.arrive('o2', 'o3')
+    x.write('m2')
+    await x.flush()
+    x.write('m3')
+    await x.arrive('o4')
+    await x.store.poll()
+    await x.flush()
+    await x.store.poll()
+    await x.same(['t1', 'o1', 'm1', 'o2', 'o3', 'm2', 'o4', 'm3'])
+  })
+
+  test(`messages stay in order for ${who} when their own is saved during a check`, async (t) => {
+    const x = await open(t, who)
+    await x.arrive('question')
+    x.write('m1')
+    x.during.read = async () => {
+      await x.arrive('answer')
+      await x.flush()
+    }
+    await x.store.poll()
+    await x.store.poll()
+    await x.same(['t1', 'question', 'answer', 'm1'])
+    // The same without anything new after it.
+    await x.arrive('o1')
+    x.write('m2')
+    x.during.read = x.flush
+    await x.store.poll()
+    await x.store.poll()
+    await x.same(['t1', 'question', 'answer', 'm1', 'o1', 'm2'])
   })
 
   test(`messages stay in order for ${who} when a check runs during a save`, async (t) => {
