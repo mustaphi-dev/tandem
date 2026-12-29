@@ -18,6 +18,8 @@ const turn = (id, attachments, extra) => ({
   ...extra,
 })
 
+const none = { sessions: 0, versions: 0, drafts: 0, left: 0, skipped: 0, unreadable: [] }
+
 // As a database looks when the files were deleted before #224.
 async function setup() {
   const db = await memoryDatabase()
@@ -66,7 +68,7 @@ async function setup() {
 test('a count changes nothing', async () => {
   const { db, stored } = await setup()
   const before = await stored()
-  assert.deepEqual(await clearDeletedFiles(db), { sessions: 1, versions: 1, drafts: 1, skipped: 0 })
+  assert.deepEqual(await clearDeletedFiles(db), { ...none, sessions: 1, versions: 1, drafts: 1, left: 1 })
   assert.equal(await stored(), before)
 })
 
@@ -87,7 +89,7 @@ test('only deleted files are cleared, and a second run finds none', async () => 
   assert.notEqual(s.revision, old.revision)
   assert.deepEqual((await readWorkspace(db, 'bea'))[0], other)
   const after = await stored()
-  assert.deepEqual(await clearDeletedFiles(db, true), { sessions: 0, versions: 0, drafts: 0, skipped: 0 })
+  assert.deepEqual(await clearDeletedFiles(db, true), { ...none, left: 1 })
   assert.equal(await stored(), after)
 })
 
@@ -104,4 +106,65 @@ test('a session saved at the same moment is left for the next run', async () => 
   }
   assert.equal((await clearDeletedFiles({ ...db, atomic }, true)).skipped, 1)
   assert.equal((await clearDeletedFiles(db, true)).versions, 1)
+})
+
+// One session of ada's whose version 1 holds all four files.
+async function session(db, id, metadata, messages = []) {
+  const text = 'One ![me](images/' + marked + ') end'
+  const only = { number: 1, tag: 'Draft', time: 1, at: 1, text, context: context([gone, marked, guest, kept]) }
+  await writeRecord(db, 'ada', id, {
+    revision: '',
+    metadata: { title: id, context: {}, ...metadata },
+    messages,
+    versions: [only],
+  })
+}
+const left = async (db, id) => {
+  const s = (await readWorkspace(db, 'ada')).find((s) => s.id === id)
+  return JSON.parse(s.versions[0].context).files.map((f) => f.id)
+}
+
+test('a file that is still somewhere is never cleared, whatever a message says', async () => {
+  const db = await memoryDatabase()
+  const all = [gone, marked, guest, kept]
+  const marks = turn('m', [deleted(marked)])
+  await session(db, 'message', { gone: [marked] }, [turn('t', [file(marked)]), marks])
+  await session(db, 'box', { attachments: [file(marked)] }, [marks])
+  await session(db, 'context', { context: { files: [file(marked)] } }, [marks])
+  await session(db, 'picture', { images: { [marked]: '' } }, [marks])
+  // A mark in a model's name could come from a guest.
+  await session(db, 'model', {}, [turn('m', [deleted(marked)], { author: 'GPT' })])
+  assert.deepEqual(await clearDeletedFiles(db, true), none)
+  for (const id of ['message', 'box', 'context', 'picture', 'model']) assert.deepEqual(await left(db, id), all)
+})
+
+test('a deleted file that a guest sent is left and counted, also when the owner deleted it', async () => {
+  const db = await memoryDatabase()
+  await session(db, 's', { gone: [guest] }, [turn('t', [deleted(guest)], { byId: 'bea' })])
+  assert.deepEqual(await clearDeletedFiles(db, true), { ...none, left: 1 })
+  assert.ok((await left(db, 's')).includes(guest))
+})
+
+test('a session that cannot be read is named and left, and the others are still cleared', async () => {
+  const db = await memoryDatabase()
+  await session(db, 'a', { gone: [gone] })
+  await session(db, 'b', { gone: 5 })
+  await session(db, 'c', { gone: [gone], context: { files: {} } })
+  await session(db, 'd', { gone: [gone] }, [turn('t', [null])])
+  await session(db, 'e', { gone: [gone] })
+  await session(db, 'f', { gone: [gone] })
+  await db.atomic([sql`update tandem.versions set body='{"text":"PRIVATE' where session='e'`])
+  const found = await clearDeletedFiles(db, true)
+  assert.deepEqual(found, { ...none, sessions: 2, versions: 2, unreadable: ['ada/b', 'ada/c', 'ada/d', 'ada/e'] })
+  await db.atomic([sql`delete from tandem.versions where session='e'`])
+  for (const id of ['a', 'f']) assert.ok(!(await left(db, id)).includes(gone))
+  for (const id of ['b', 'c', 'd']) assert.ok((await left(db, id)).includes(gone))
+})
+
+test('the rest of the session’s record is kept exactly as it was', async () => {
+  const db = await memoryDatabase()
+  const title = 'odd \ud800 \0 title'
+  await session(db, 's', { gone: [gone], title, proposal: { text: 'New', context: context([gone]) } })
+  assert.equal((await clearDeletedFiles(db, true)).drafts, 1)
+  assert.equal((await readWorkspace(db, 'ada'))[0].metadata.title, title)
 })

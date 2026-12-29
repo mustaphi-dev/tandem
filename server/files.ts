@@ -101,10 +101,11 @@ export async function deleteVersion(db: Database, owner: string, session: string
 
 /**
  * Clears files deleted before #224 from the copies in saved versions and drafts. Counts what it
- * would change, and changes it only when `write` is true. Safe to run again.
+ * would change, and changes it only when `write` is true. Safe to run again. `left` counts deleted
+ * files a guest sent: nothing records who deleted those, and a guest's delete leaves versions alone.
  */
 export async function clearDeletedFiles(db: Database, write = false) {
-  const found = { sessions: 0, versions: 0, drafts: 0, skipped: 0 }
+  const found = { sessions: 0, versions: 0, drafts: 0, left: 0, skipped: 0, unreadable: [] as string[] }
   const [sessions] = await db.atomic([
     sql`select owner,id from tandem.sessions where metadata is not null order by owner,id`,
   ])
@@ -112,36 +113,21 @@ export async function clearDeletedFiles(db: Database, write = false) {
   for (const { owner, id: session } of sessions) {
     const [[record], turns, versions] = await db.atomic([
       sql`select metadata,revision from tandem.sessions where owner=${owner} and id=${session} and metadata is not null`,
-      sql`select body from tandem.turns where owner=${owner} and session=${session} and position('"deleted"' in body)>0`,
+      sql`select body from tandem.turns where owner=${owner} and session=${session} and position('"attachments"' in body)>0`,
       sql`select number,body from tandem.versions where owner=${owner} and session=${session}`,
     ])
     if (!record) continue
     const read = String(record.metadata)
-    const metadata = JSON.parse(read) as Partial<Session>
-    const ids = new Set(metadata.gone)
-    const guests = new Set<string>()
-    for (const row of turns) {
-      const turn = JSON.parse(String(row.body)) as Turn
-      for (const file of turn.attachments || [])
-        if (file.kind === 'deleted') {
-          ids.add(file.id)
-          // A guest's delete leaves saved versions alone (ADR-0028).
-          if (turn.byId && turn.byId !== owner) guests.add(file.id)
-        }
+    let change
+    try {
+      change = withoutDeleted(String(owner), read, turns, versions)
+    } catch {
+      // Its error could quote what people wrote, so only the session is named.
+      found.unreadable.push(owner + '/' + session)
+      continue
     }
-    // Still in Shared context, so it is in use.
-    for (const file of metadata.context?.files || []) guests.add(file.id)
-    const clear = [...ids].filter((id) => imageKey.test(id) && !guests.has(id))
-    const without = (text: string) => {
-      const old = JSON.parse(text)
-      const next = clear.filter((id) => text.includes(id)).reduce(withoutCopies, old)
-      return JSON.stringify(next) === JSON.stringify(old) ? null : wellFormedJson(next)
-    }
-    const old = versions.flatMap((row) => {
-      const body = without(String(row.body))
-      return body ? [{ number: Number(row.number), read: String(row.body), body }] : []
-    })
-    const draft = without(read)
+    const { old, draft, left } = change
+    found.left += left
     if (!old.length && !draft) continue
     if (write) {
       // A new revision makes open tabs reload, as deleting a file does.
@@ -165,4 +151,44 @@ export async function clearDeletedFiles(db: Database, write = false) {
     if (draft) found.drafts++
   }
   return found
+}
+type Row = Record<string, unknown>
+/** What a session's draft and versions look like without the files its owner deleted. */
+function withoutDeleted(owner: string, read: string, turns: Row[], versions: Row[]) {
+  const metadata = JSON.parse(read) as Partial<Session>
+  const deleted = new Set(metadata.gone)
+  const guests = new Set<string>()
+  // A file that is still somewhere was not deleted, whatever a message says.
+  const live = new Set(Object.keys(metadata.images || {}))
+  for (const file of [...(metadata.context?.files || []), ...(metadata.attachments || [])]) live.add(file.id)
+  for (const row of turns) {
+    const turn = JSON.parse(String(row.body)) as Turn
+    for (const file of turn.attachments || [])
+      if (file.kind !== 'deleted') live.add(file.id)
+      else if (turn.author === 'You') {
+        // Only a person's own message is proof: a guest can send one in a model's name.
+        deleted.add(file.id)
+        if (turn.byId && turn.byId !== owner) guests.add(file.id)
+      }
+  }
+  const gone = [...deleted].filter((id) => imageKey.test(id) && !live.has(id))
+  const without = (text: string, ids: string[]) => {
+    const before = JSON.parse(text)
+    const after = ids.filter((id) => text.includes(id)).reduce(withoutCopies, before)
+    return JSON.stringify(after) === JSON.stringify(before) ? null : after
+  }
+  const clear = gone.filter((id) => !guests.has(id))
+  const draft = without(read, clear)
+  return {
+    old: versions.flatMap((row) => {
+      const text = String(row.body)
+      const body = without(text, clear)
+      return body ? [{ number: Number(row.number), read: text, body: wellFormedJson(body) }] : []
+    }),
+    draft: draft && JSON.stringify(draft),
+    left: gone.filter(
+      (id) =>
+        guests.has(id) && [read, ...versions.map((row) => String(row.body))].some((text) => without(text, [id])),
+    ).length,
+  }
 }
