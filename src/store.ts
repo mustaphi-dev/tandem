@@ -487,9 +487,8 @@ export class Store {
       const known = new Set(s.messages.map((m) => m.id))
       const fresh = data.messages.filter((m) => !known.has(m.id))
       if (fresh.length) {
-        s.messages.push(...fresh)
+        this.writer.received(s, fresh)
         s.updated = Date.now()
-        this.writer.seen(s.id, s.messages.length)
       }
       applyShared(s, data, { pending: this.writer.pending(), keepModels: this.writer.modelsPending(s) })
       this.refresh()

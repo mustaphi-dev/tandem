@@ -389,10 +389,11 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
   let guestName = ''
   return {
     session: (s: Session) => enqueue(s.id, s),
-    // Turns merged from collaborators are already saved.
-    seen: (id: string, count: number) => {
-      const cursor = cursors.get(id)
-      if (cursor && cursor.messages < count && !queue.has(id)) cursor.messages = count
+    // Turns from collaborators are already saved, so they go before any this person has not saved yet.
+    received: (s: Session, turns: Turn[]) => {
+      const cursor = cursors.get(s.id)
+      s.messages.splice(cursor?.messages ?? s.messages.length, 0, ...turns)
+      if (cursor) cursor.messages += turns.length
     },
     name: (name: string) => (guestName = name),
     remove: (id: string) => enqueue(id, null),
