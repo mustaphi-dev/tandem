@@ -16,9 +16,9 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
-mapfile -t names < <(jq -r '.skills[].name' "$LOCK")
-
-for name in "${names[@]}"; do
+# A while-read loop, not mapfile, so this runs on the bash 3.2 that ships with macOS.
+# The list is read on fd 3 so git and jq inside the loop cannot consume it.
+while IFS= read -r name <&3; do
   entry="$(jq -c --arg n "$name" '.skills[] | select(.name==$n)' "$LOCK")"
   st="$(jq -r .status <<<"$entry")"
   target="$DEST/vendor-$name"
@@ -59,6 +59,6 @@ for name in "${names[@]}"; do
       "$repo" "$commit" "$path" "$(jq -r .license <<<"$entry")" > "$target/SOURCE.txt"
     echo "synced $name @ ${commit:0:12}"
   fi
-done
+done 3< <(jq -r '.skills[].name' "$LOCK")
 
 exit $status

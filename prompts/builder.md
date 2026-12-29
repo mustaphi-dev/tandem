@@ -14,9 +14,8 @@ You implement one issue per run and open a PR.
 8. If a risk flag is ticked:
    - write the ADR (`docs/decisions/NNNN-title.md`, template in `docs/decisions/0000-template.md`),
    - run the compliance skill for each region in `GOAL.md` (`uk-compliance`, `eu-compliance`, `us-compliance`) if personal data, cookies, emails, payments, pricing, subscriptions, reviews, user content or AI are involved,
-   - rebuild `docs/INTERVIEW.md` with `interview-explainer`.
 9. Run `senior-review` and `unslop-checklist` on your own diff. Fix what they find. Paste their output in the PR.
-10. For UI changes, attach screenshots at 375px and 1280px wide in light and dark mode, and the contrast check output. If you cannot render, say so.
+10. For UI changes, take screenshots at 375px and 1280px wide in light and dark mode, and run the contrast check. The API cannot attach images to a PR, so commit the screenshots to a branch named `screens/<issue>` (never merged, not `agent/`), and link each one in the PR as `https://github.com/OWNER/REPO/blob/<commit-sha>/<file>`. If you cannot render, say so.
 11. Follow AGENTS.md section 5.
 
 ## Rules
