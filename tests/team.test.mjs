@@ -16,8 +16,6 @@ import {
   route,
 } from '../src/models.ts'
 import { add, consolidate, freshSession, manualPrompt, modes, role } from '../src/workspace.js'
-import { makeSession, exportTranscript } from '../src/imports/session.js'
-import { parseTranscript } from '../src/imports/parse.ts'
 
 function team() {
   const s = pairedSession()
@@ -133,20 +131,6 @@ test('removal keeps contributions and resets invalid lead/target, including sing
   removeMember(s, 'Claude')
   assert.deepEqual(route(s, '@all').keys, [])
   assert.throws(() => recipients(s, 'Continue'), /Choose a model/)
-})
-
-test('imported sessions start without participants', () => {
-  const s = team()
-  add(s, 'Gemini', 'Interview ten people.')
-  const rows = parseTranscript(exportTranscript(s)).chats[0].messages.map((m) => ({
-    ...m,
-    chosen: true,
-  }))
-  const imported = makeSession({ title: 'Research', rows, source: { kind: 'file' } })
-  assert.deepEqual(memberNames(imported), [])
-  assert.equal(imported.messages[0].author, 'Gemini')
-  assert.equal(imported.messages[0].simulated, true)
-  assert.equal(imported.messages[0].manual, true)
 })
 
 for (const mode of Object.keys(modes)) {

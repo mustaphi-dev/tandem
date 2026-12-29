@@ -1,0 +1,49 @@
+# ADR-0028: Build the file list from sessions, and delete a file everywhere at once
+
+- Status: proposed
+- Date: 2026-12-27
+- Deciders: owner (approved one workspace, a file library and a real delete, 2026-12-27), builder (Claude Code)
+- Issue: #147
+
+## Context
+
+Files sit inside the message they were sent with, in Shared context, or in `draft_images`. People cannot list or delete them. Saved messages were only ever added, never changed (ADR-0022).
+
+## Options considered
+
+1. **Build the list from the sessions the app already loads, and add one delete route.** Covers every existing file. No second copy to keep in step.
+2. **A `files` table, with messages pointing to it.** Cleaner on paper. Needs a migration of every message, and changes prompts, sharing, imports and public pages.
+3. **A `files` table beside the messages.** Two copies of the same facts, which can disagree about what was deleted.
+
+## Decision
+
+Option 1. `savedFiles()` in `core/files.ts` makes the list. `DELETE /api/shared/:owner/:session/files/:id` (`server/files.ts`) removes the contents and the name from the messages, Shared context, the message box, drafts, saved versions, covers and `draft_images`, in one transaction. The message keeps a "File deleted" mark. The running summary (ADR-0027) goes too.
+
+- The session's owner can delete any file in it. A guest can delete only files they sent.
+- A delete by the owner gives the session a new revision, so a tab with an old copy must reload before it can save.
+- `gone` in the session's record tells open tabs to drop the file at their next check.
+
+The proposal to the owner said each file would get its own record. This gives the same result without one.
+
+## Consequences
+
+- Good: it works for files uploaded before today, with no migration.
+- Bad, and accepted: it cannot be undone. Text a person or model copied from the file into a message or a synthesis stays.
+- Bad, and accepted: a photo reused in another session before today counts as a separate file. New copies remember their source in `from`.
+- Follow-up work: move to a table when files exist outside a session (boards, #150) or loading every session gets slow.
+
+## Security and UK compliance impact
+
+- Helps with UK and EU GDPR erasure (Art 17): people can remove one file without deleting a session.
+- Database backups keep a deleted file until they expire. The privacy notice (#20) must say how long.
+- Strangers get 404. A guest who tries another person's file gets 403.
+
+## How we will know it was right
+
+No deleted file comes back. Revisit when boards need a home.
+
+## Amendment, 2026-12-29 (#224)
+
+Each synthesis version keeps the Shared context it was written from, as JSON text with the files inside. So do the open draft and a synthesis under review. Deleting a file now removes it from those copies too (`withoutCopies` in `core/files.ts`). A guest's delete still leaves saved versions alone, as before.
+
+Files deleted before this change can still be in older versions. Clearing them needs a one-off job on the database, which the owner has to approve.

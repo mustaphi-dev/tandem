@@ -183,7 +183,7 @@ function parseJSON(text: string) {
 // Recognise chat transcripts, not arbitrary Markdown headings. A speaker-like
 // line in a fenced code sample is content, never a message boundary.
 const label =
-  /^(?:#{1,6}\s+)?(?:\*\*|__)?(you|me|human|user|assistant|ai|bot|model|chatgpt|gpt|claude|gemini|copilot|grok|perplexity|deepseek|mistral|llama|qwen|kimi|sonar|minimax|gemma|command|glm|nova|phi|codex|gpt-[\w.-]+|claude(?:[- ](?:opus|sonnet|haiku|\d[\w.]*)){1,5})(?:\s+(?:said|wrote|replied))?(?:\*\*|__)?\s*(?:(?:[:：](?:\*\*|__)?|[—–]\s)\s*(.*))?$/i
+  /^(?:#{1,6}\s+)?(?:\*\*|__)?(you|me|human|user|assistant|ai|bot|model|chatgpt|gpt|claude|gemini|copilot|grok|perplexity|deepseek|mistral|llama|qwen|kimi|sonar|minimax|gemma|command|glm|nova|phi|codex|gpt-[\w.-]+|claude(?:[- ](?:opus|sonnet|haiku|\d[\w.]*)){1,5})(?:\s+(?:said|wrote|replied|responded))?(?:\*\*|__)?\s*(?:(?:[:：](?:\*\*|__)?|[—–]\s)\s*(.*))?$/i
 const tandemLabel = /^### (You|GPT|Claude|[^·\n]{1,72}?)(?: · (.*?))? (?:\((imported|simulated|live)\))$/i
 function parseText(text: string) {
   const lines = text.split('\n')

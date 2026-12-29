@@ -16,7 +16,7 @@ const post = (url, owner = 'tester', origin = 'http://localhost') =>
       headers: { 'Content-Type': 'application/json', 'X-Tandem': '1', origin },
       body: JSON.stringify({ url }),
     },
-    { owner },
+    { owner, db: { atomic: async () => [[]] } },
   )
 test('Drive imports preserve the sheet tab or file resource key and drop tracking parameters', () => {
   assert.equal(

@@ -1,37 +1,27 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildPrompt } from '../core/prompt.ts'
-import { safeSources, searchQuery, wantsSources, wikiResults } from '../core/search.ts'
+import { safeSources } from '../core/search.ts'
 import { freshSession } from '../src/workspace.js'
 
-test('search runs when sources are asked for, and the query stays short', () => {
-  assert.equal(wantsSources('compare the options and cite sources'), true)
-  assert.equal(wantsSources('search for talent on the platform'), false)
-  assert.equal(searchQuery('@GPT /parallel compare agent marketplaces for hiring'), 'compare agent marketplaces for hiring')
-})
-
-test('only wikipedia pages from the lookup can be cited', () => {
-  const found = wikiResults({
-    query: {
-      search: [
-        { title: 'AI agent', snippet: 'An <span class="searchmatch">agent</span> that acts.' },
-        { title: 'Marketplace', snippet: 'A place to trade.' },
-      ],
-    },
-  })
-  assert.equal(found[0].url, 'https://en.wikipedia.org/wiki/AI_agent')
-  assert.equal(found[0].snippet, 'An agent that acts.')
+test('only https links with a title and no username or password can be cited', () => {
   assert.deepEqual(
     safeSources([
-      ...found,
-      { title: 'Bad', url: 'javascript:alert(1)', snippet: 'no' },
-      { title: 'Elsewhere', url: 'https://example.com/post', snippet: 'no' },
+      { title: 'Kept', url: 'https://example.com/a', snippet: 'yes' },
+      { title: 'Plain', url: 'http://example.com/b', snippet: 'no' },
+      { title: 'Login', url: 'https://user:pass@example.com/c', snippet: 'no' },
+      { title: 'User only', url: 'https://user@example.com/d', snippet: 'no' },
+      { title: 'Script', url: 'javascript:alert(1)', snippet: 'no' },
+      { title: 'No link', snippet: 'no' },
+      { title: '', url: 'https://example.com/e', snippet: 'no' },
     ]).map((item) => item.url),
-    found.map((item) => item.url),
+    ['https://example.com/a'],
   )
+  const many = Array.from({ length: 12 }, (_, i) => ({ title: 'P' + i, url: 'https://example.com/' + i }))
+  assert.equal(safeSources(many).length, 10)
 })
 
-test('shared files and looked-up pages are part of the reply prompt', () => {
+test('shared files and pages on an old session’s turn are part of the reply prompt', () => {
   const s = freshSession()
   s.team = [{ handle: 'GPT', family: 'GPT' }]
   s.lead = 'GPT'
@@ -45,7 +35,7 @@ test('shared files and looked-up pages are part of the reply prompt', () => {
     time: 1,
     sources: [
       { title: 'Marketplace', url: 'https://en.wikipedia.org/wiki/Marketplace', snippet: 'A market.' },
-      { title: 'Off site', url: 'https://example.com', snippet: 'Ignore me.' },
+      { title: 'Not https', url: 'http://example.com', snippet: 'Ignore me.' },
     ],
   })
   const prompt = buildPrompt(s, s.team[0], 'reply', 'Ada')

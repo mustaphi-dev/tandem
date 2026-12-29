@@ -41,6 +41,7 @@ function installed(source: string, server: boolean) {
   const exports = pkg.exports as Record<string, unknown> | undefined
   const rel =
     (exports && exportFile(exports[sub ? './' + sub : '.'], server)) ||
+    (!exports && /\.[a-z]+$/.test(sub) && sub) ||
     (!sub && (pkg.module || pkg.main))
   if (typeof rel !== 'string') return
   const full = path.resolve(process.cwd(), 'node_modules', name, rel)

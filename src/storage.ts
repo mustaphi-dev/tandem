@@ -1,3 +1,4 @@
+import { forgetFile, withoutFile, withoutVersions } from '../core/files.ts'
 import { request, refreshAccount, RequestError } from './openrouter.ts'
 import {
   builtin,
@@ -7,10 +8,11 @@ import {
   type Turn,
   type Version,
 } from '../core/types.ts'
-import { preferences, newSession, isUntouched, applyDefaults } from './session.ts'
+import { preferences, openingSession, isUntouched, applyDefaults } from './session.ts'
 import { prepareWorkspace, seedLibrary } from './library.js'
 
-type RecordData = {
+export type LockState = { pin: boolean; count: number }
+export type RecordData = {
   id: string
   revision: string
   metadata: Partial<Session & Settings>
@@ -20,6 +22,7 @@ type RecordData = {
 type Cursor = {
   revision: string
   messages: number
+  // The highest version number saved. Counting them would go wrong once one is deleted.
   versions: number
   // Whether the last saved copy had an open draft or a synthesis review.
   // Clearing one of those is sent as null. Leaving the field out must not wipe it.
@@ -38,7 +41,17 @@ export const sharedPath = (owner: string, id: string) =>
   'shared/' + encodeURIComponent(owner) + '/' + encodeURIComponent(id)
 // The owner's composer, pending edits and sharing state stay private to the owner.
 export function guestFields({ metadata, members, role }: SharedData) {
-  const hidden = ['input', 'attachments', 'quoteId', 'images', 'inactive', 'initialDefaults', 'shared']
+  const hidden = [
+    'input',
+    'attachments',
+    'quoteId',
+    'images',
+    'inactive',
+    'initialDefaults',
+    'shared',
+    'filed',
+    'unlinked',
+  ]
   if (role !== 'edit') hidden.push('workingDraft', 'draftBase', 'draftCover', 'proposal', 'decisions')
   const source = metadata as Session & Record<string, unknown>
   const rest = Object.fromEntries(Object.entries(source).filter(([key]) => !hidden.includes(key)))
@@ -65,6 +78,15 @@ export function applyShared(
   options: { pending?: boolean; keepModels?: boolean } = {},
 ) {
   s.members = data.members
+  for (const id of data.metadata.gone || [])
+    if (!s.gone?.includes(id))
+      Object.assign(s, forgetFile(s, id), { messages: s.messages.map((m) => withoutFile(m, id)) })
+  if (data.metadata.dropped?.length) Object.assign(s, withoutVersions(s, data.metadata.dropped))
+  if (data.metadata.comparisons) s.comparisons = { ...data.metadata.comparisons, ...s.comparisons }
+  if (!options.pending) {
+    s.picks = data.metadata.picks
+    s.summary = data.metadata.summary
+  }
   if (s.guest && (data.role === 'view' || data.role === 'edit')) s.guest.role = data.role
   // A viewer cannot keep a draft or a version this tab invented. An editor can
   // keep an unsaved edit, but a restore belongs to the owner and never lands.
@@ -108,7 +130,10 @@ export function applyShared(
   const proposal = data.metadata.proposal
   if (proposal && typeof proposal === 'object' && typeof proposal.text === 'string') {
     const decisions = Array.isArray(data.metadata.decisions) ? data.metadata.decisions : []
-    if (s.proposal?.text !== proposal.text || JSON.stringify(s.decisions) !== JSON.stringify(decisions)) {
+    if (
+      s.proposal?.text !== proposal.text ||
+      JSON.stringify(s.decisions) !== JSON.stringify(decisions)
+    ) {
       s.proposal = proposal
       s.decisions = decisions
     }
@@ -136,6 +161,20 @@ async function workspaceSnapshot() {
   }
 }
 
+const sessionsFrom = (records: RecordData[]) =>
+  records.map(
+    ({ metadata, id, messages, versions }) => ({ ...metadata, id, messages, versions }) as Session,
+  )
+
+/** Reads the locked sessions with the right PIN. The key goes with every later request about them. */
+export async function openLocked(pin: string, library: Workspace['library']) {
+  const { key, records }: { key: string; records: RecordData[] } = await (
+    await request('lock/open', { pin })
+  ).json()
+  const sessions = sessionsFrom(records)
+  prepareWorkspace({ sessions, library, accounts: [] })
+  return { key, records, sessions }
+}
 export async function openWorkspace() {
   const {
     display,
@@ -143,19 +182,20 @@ export async function openWorkspace() {
     records,
     memberships = [],
     hosted = false,
+    locked = { pin: false, count: 0 },
   }: {
     display: string
     user: string
     records: RecordData[]
     memberships?: Membership[]
     hosted?: boolean
+    locked?: LockState
   } = await (await workspaceSnapshot()).json()
   const settings = records.find((row) => row.id === 'settings')?.metadata
-  const sessions = records
-    .filter((row) => row.id !== 'settings')
-    .map(({ metadata, id, messages, versions }) => ({ ...metadata, id, messages, versions }) as Session)
+  const owned = sessionsFrom(records.filter((row) => row.id !== 'settings'))
+  const sessions = owned.filter((s) => !s.library)
+  const files = owned.filter((s) => s.library)
   const prefs = preferences(settings)
-  if (!sessions.length) sessions.push(newSession(prefs.defaults))
   const extras = AbortSignal.timeout(15000)
   const joined = await Promise.allSettled(
     memberships.map(async (m) => {
@@ -182,39 +222,39 @@ export async function openWorkspace() {
   for (const result of joined) if (result.status === 'fulfilled') sessions.push(result.value)
   for (const s of sessions)
     if (s.guest && prefs.pins.includes(s.guest.owner + '/' + s.id)) s.pinned = true
-  const current = sessionStorage.getItem('tandem.active')
   const db: Workspace = {
     library: settings?.library || { team: [], roles: {} },
     accounts: [builtin, ...(settings?.accounts || []).filter((a) => a.id !== builtin.id)],
     name: settings?.name || display,
     ...prefs,
     sessions,
-    active: sessions.find((s) => s.id === current)?.id || sessions[0].id,
+    files,
+    active: '',
     user,
   }
   await Promise.allSettled(db.accounts.map((a) => refreshAccount(a.id, extras)))
   seedLibrary(db.library)
   prepareWorkspace(db)
+  db.active = openingSession(sessions, sessionStorage.getItem('tandem.active'), prefs.defaults).id
   for (const s of sessions) if (isUntouched(s)) applyDefaults(s, prefs.defaults)
-  return { db, records, hosted }
+  return { db, records, hosted, locked }
 }
 
 const blankDraft = { working: false, proposal: false }
 export function createWriter(records: RecordData[], report: (msg: string) => void) {
-  const cursors = new Map<string, Cursor>(
-    records.map((r) => [
-      r.id,
-      {
-        revision: r.revision,
-        messages: r.messages.length,
-        versions: r.versions.length,
-        draft: {
-          working: typeof r.metadata.workingDraft === 'string',
-          proposal: !!r.metadata.proposal,
-        },
+  const cursorOf = (r: RecordData): [string, Cursor] => [
+    r.id,
+    {
+      revision: r.revision,
+      messages: r.messages.length,
+      versions: r.versions.at(-1)?.number || 0,
+      draft: {
+        working: typeof r.metadata.workingDraft === 'string',
+        proposal: !!r.metadata.proposal,
       },
-    ]),
-  )
+    },
+  ]
+  const cursors = new Map<string, Cursor>(records.map(cursorOf))
   const queue = new Map<string, Session | Settings | null>()
   // Set when someone chooses the session's models. Dropping an unavailable model
   // on load must not publish that smaller list back to the shared session.
@@ -242,9 +282,12 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
         const shareModels = modelEdits.has(session)
         const draft: Record<string, unknown> = {
           context: metadata.context,
-          versions: versions
-            .slice(cursor.versions)
-            .filter((version) => !/^Restored\b/i.test(version.tag || '')),
+          comparisons: metadata.comparisons,
+          picks: metadata.picks,
+          summary: metadata.summary || null,
+          versions: versions.filter(
+            (version) => version.number > cursor.versions && !/^Restored\b/i.test(version.tag || ''),
+          ),
         }
         if (typeof metadata.workingDraft === 'string') draft.workingDraft = metadata.workingDraft
         else if (had.working) draft.workingDraft = null
@@ -258,18 +301,28 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
           draft.lead = metadata.lead || ''
         }
         try {
+          // The draft carries the team, so a model added in this sync is saved before its first reply.
+          // A draft the server refuses (400, such as an owner's brief over its limit) would be refused
+          // on every retry, so it must not hold back the turns. Any other failure retries with the draft first.
+          const drafted = await request(path + '/draft', draft).catch((e: Error) => e)
+          if (drafted instanceof Error && !(drafted instanceof RequestError && drafted.status === 400))
+            throw drafted
           if (fresh.length) {
             await request(path + '/turns', { messages: fresh, name: guestName })
             cursor.messages = messages.length
           }
-          await request(path + '/draft', draft)
+          if (drafted instanceof Error) throw drafted
           // A selection made while this save was in flight still has to go out.
           if (shareModels && !queue.has(id)) modelEdits.delete(session)
           cursor.draft = {
             working: 'workingDraft' in draft ? typeof draft.workingDraft === 'string' : had.working,
             proposal: 'proposal' in draft ? !!draft.proposal : had.proposal,
           }
-          cursors.set(id, { ...cursor, messages: messages.length, versions: versions.length })
+          cursors.set(id, {
+            ...cursor,
+            messages: messages.length,
+            versions: versions.at(-1)?.number || cursor.versions,
+          })
         } catch (e) {
           if (!queue.has(id)) queue.set(id, value)
           report((e as Error).message)
@@ -282,10 +335,18 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
         ? Object.fromEntries(Object.entries(images).filter(([, data]) => data))
         : undefined
       if (images) metadata.images = Object.fromEntries(Object.keys(images).map((id) => [id, '']))
+      // ADR-0013: a guest may have changed a shared session's models since this tab last polled.
+      // Without `team` the server keeps the stored model fields, so send them only when this person chose them.
+      if (metadata.shared && cursor.revision && !modelEdits.has(value as Session)) {
+        delete metadata.team
+        delete metadata.roles
+        delete metadata.lead
+        delete metadata.target
+      }
       const next = {
         revision: '',
         messages: messages.length,
-        versions: versions.length,
+        versions: versions.at(-1)?.number || 0,
         draft: cursor.draft,
       }
       const body = {
@@ -293,7 +354,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
         metadata: value ? metadata : null,
         uploads,
         messages: messages.slice(cursor.messages),
-        versions: versions.slice(cursor.versions),
+        versions: versions.filter((version) => version.number > cursor.versions),
       }
       try {
         const result = await request('records/' + id, body, undefined, 'PUT')
@@ -340,6 +401,15 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
       enqueue('settings', { library, accounts, name, ...preferences(db) })
     },
     flush,
+    // The server changed the session itself, so the next save starts from there.
+    revised: (id: string, revision: string) => {
+      const cursor = cursors.get(id)
+      if (cursor) cursor.revision = revision
+    },
+    // Sessions read after the page opened, such as locked ones.
+    opened: (records: RecordData[]) => {
+      for (const record of records) cursors.set(...cursorOf(record))
+    },
     pending: () => !!active || !!queue.size,
     modelsChanged: (s: Session) => modelEdits.add(s),
     modelsPending: (s: Session) => modelEdits.has(s),

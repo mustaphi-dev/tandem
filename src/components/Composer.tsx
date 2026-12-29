@@ -1,6 +1,18 @@
-import { useState, useRef, useLayoutEffect, useEffect } from 'react'
-import { ArrowUp, Check, ChevronDown, Globe, Plug, Reply, Search, Square, UsersRound, X } from 'lucide-react'
-import type { Agent } from '../../core/types.ts'
+import { useState, useRef, useLayoutEffect, useEffect, type RefObject } from 'react'
+import {
+  ArrowUp,
+  Check,
+  ChevronDown,
+  Mic,
+  Pencil,
+  Plug,
+  Reply,
+  Search,
+  Square,
+  UsersRound,
+  X,
+} from 'lucide-react'
+import { builtin, type Agent } from '../../core/types.ts'
 import {
   memberNames,
   member,
@@ -11,17 +23,22 @@ import {
   type Range,
   definition,
 } from '../models.ts'
-import type { Store, Setup } from '../store.ts'
+import type { ConnectedModel, Setup } from '../store.ts'
+import { connectedModels, sessionNames } from '../library.js'
+import type { ComposerStore } from '../home.ts'
 import { accessOf } from '../session.ts'
 import { supportsImages } from '../openrouter.ts'
+import { engine, useSpeech } from '../speech.ts'
 import { commandChoices, commandRange } from '../workspace.js'
-import { AttachmentList, AttachmentMenu, useAttachments } from './Attachments'
+import { files } from '../live-files.ts'
+import { AttachmentList, AttachmentMenu, LinkedTools, useAttachments } from './Attachments'
 import { Avatar } from './Avatar'
+import { Recorder } from './Recorder'
 import { IconButton } from './ui/button'
-function Picker({ store, close }: { store: Store; close: () => void }) {
+function Picker({ store, close }: { store: ComposerStore; close: () => void }) {
   const s = store.session,
     pool = store.pool,
-    names = memberNames(s)
+    names: string[] = sessionNames(s, pool)
   const [query, setQuery] = useState(store.picker || '')
   const q = query.trim().toLowerCase().replace(/^@/, '')
   const ref = useRef<HTMLDivElement>(null)
@@ -32,7 +49,8 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
     document.addEventListener('pointerdown', dismiss)
     return () => document.removeEventListener('pointerdown', dismiss)
   }, [])
-  const account = (a: Agent) => store.db.accounts.find((acc) => acc.id === a.accountId)?.name
+  const account = (a: { accountId?: string }) =>
+    store.db.accounts.find((acc) => acc.id === a.accountId)?.name
   const match = (a: Agent) =>
     [
       a.handle,
@@ -45,19 +63,17 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
     ].some((name) => name?.toLowerCase().includes(q))
   function row(agent: Agent, setup?: Setup) {
     const { family, handle, accountId } = agent,
-      checked = !!member(s, handle)
+      checked = names.includes(handle)
     const action = setup?.status === 'signin' ? 'Sign in' : 'Configure'
-    const info = (
-      accountId
-        ? [
-            setup ? (setup.status === 'signin' ? 'Offline' : 'Unavailable') : 'Live',
-            account(agent),
-            agent.name,
-          ]
-        : [definition(family)?.provider]
-    )
-      .filter(Boolean)
-      .join(' · ')
+    // A model that is ready shows only which version it is. One that needs setup also says why.
+    const info = !setup
+      ? agent.name
+      : (accountId
+          ? [setup.status === 'signin' ? 'Offline' : 'Unavailable', account(agent), agent.name]
+          : [definition(family)?.provider]
+        )
+          .filter(Boolean)
+          .join(' · ')
     return (
       <div key={handle} className="pick-row">
         <button
@@ -81,9 +97,6 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
             <b className="truncate">{handle}</b>
             <small className="truncate">{info}</small>
           </span>
-          {!setup && s.attachments?.some((a) => a.kind === 'image') && (
-            <span className="vision-label">{supportsImages(agent) ? 'Vision' : 'Text only'}</span>
-          )}
           {setup ? (
             <span className="pick-action">{action}</span>
           ) : (
@@ -107,8 +120,60 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
       </div>
     )
   }
-  const ready = pool.team.filter(match),
-    setup = pool.setup.filter((o) => match(o.agent))
+  const isModel = (a: Agent, m: ConnectedModel) => a.accountId === m.accountId && a.modelId === m.modelId
+  // Fixed while the picker is open, so a model ticked under More models stays where it was.
+  const [more] = useState(() =>
+    store.signedOut
+      ? []
+      : (connectedModels(store.db.accounts) as ConnectedModel[]).filter(
+          (m) => !pool.team.some((a) => isModel(a, m)),
+        ),
+  )
+  // With a photo attached, only models that can read it are offered. Ticked ones stay, to untick.
+  const photo = s.attachments?.some((a) => a.kind === 'image')
+  const reads = (m: { accountId?: string; modelId?: string }) => !photo || supportsImages(m)
+  const ready = pool.team.filter(
+    (a) => match(a) && (reads(a) || names.includes(a.handle)) && !more.some((m) => isModel(a, m)),
+  )
+  const extra = more.filter(
+    (m) =>
+      (reads(m) || pool.team.some((a) => isModel(a, m) && names.includes(a.handle))) &&
+      [m.name, m.family, m.provider, m.modelId, account(m)].some((x) => x?.toLowerCase().includes(q)),
+  )
+  // A family nobody has can't be set up here once the person has connected an account.
+  const own = store.db.accounts.some((a) => a.id !== builtin.id)
+  const setup = pool.setup.filter(
+    ({ agent }) =>
+      match(agent) && (agent.accountId || (!own && !more.some((m) => m.family === agent.family))),
+  )
+  function extraRow(m: ConnectedModel) {
+    const agent = pool.team.find((a) => isModel(a, m))
+    const checked = !!agent && names.includes(agent.handle)
+    return (
+      <div key={m.accountId + m.modelId} className="pick-row">
+        <button
+          type="button"
+          role="checkbox"
+          aria-label={m.name + ', ' + (m.accountId === builtin.id ? 'Included' : account(m))}
+          aria-checked={checked}
+          title={m.name}
+          onClick={() => {
+            if (!agent) return store.addModel(m)
+            store.choose(checked ? names.filter((n) => n !== agent.handle) : [...names, agent.handle])
+          }}
+        >
+          <Avatar family={m.family} />
+          <span className="pick-name full">
+            <b className="truncate">{m.name}</b>
+            <small className="truncate">{m.accountId === builtin.id ? 'Included' : account(m)}</small>
+          </span>
+          <span className="pick-box">
+            <Check size={13} />
+          </span>
+        </button>
+      </div>
+    )
+  }
   return (
     <div
       id="pop"
@@ -133,17 +198,6 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
       }}
     >
       <div className="team-picker">
-        <div className="pick-head">
-          <strong>Session models</strong>
-          {!!names.length && (
-            <span className="pick-count" aria-live="polite">
-              {names.length}
-            </span>
-          )}
-          <button disabled={!names.length} onClick={() => store.choose([])}>
-            Clear
-          </button>
-        </div>
         <label className="pick-filter">
           <Search className="icon" size={16} />
           <input
@@ -157,14 +211,25 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
         </label>
         <div className="pick-list">
           {ready.map((a) => row(a))}
-          {!!ready.length && !!setup.length && <p className="pick-group">Set up</p>}
+          {!!ready.length && !!extra.length && <p className="pick-group">More models</p>}
+          {extra.map(extraRow)}
+          {!!(ready.length + extra.length) && !!setup.length && <p className="pick-group">Set up</p>}
           {setup.map((o) => row(o.agent, o))}
-          {!ready.length && !setup.length && <p className="pick-empty">No matching models</p>}
+          {!ready.length && !extra.length && !setup.length && (
+            <p className="pick-empty">
+              {photo ? 'No matching models read photos' : 'No matching models'}
+            </p>
+          )}
         </div>
         <div className="pick-foot">
-          <button onClick={() => store.navigate('integrations')}>
-            <Plug size={16} />
-            Integrations
+          {!store.signedOut && (
+            <button onClick={() => store.navigate('integrations', undefined, 'Models')}>
+              <Plug size={16} />
+              Integrations
+            </button>
+          )}
+          <button data-pick="clear" disabled={!s.team.length} onClick={() => store.choose([])}>
+            Clear
           </button>
           <button data-pick="done" onClick={close}>
             Done
@@ -174,20 +239,108 @@ function Picker({ store, close }: { store: Store; close: () => void }) {
     </div>
   )
 }
-export function Composer({ store }: { store: Store }) {
+// The slash command list.
+export function CommandList({
+  items,
+  index,
+  choose,
+}: {
+  items: { name: string; description: string }[]
+  index: number
+  choose: (i: number) => void
+}) {
+  return (
+    <div
+      id="mentions"
+      className="commands"
+      role="listbox"
+      aria-label="How this message runs"
+      onMouseDown={(e) => e.preventDefault()}
+    >
+      {items.map((item, i) => (
+        <button
+          key={item.name}
+          type="button"
+          tabIndex={-1}
+          role="option"
+          id={'suggest-' + i}
+          aria-selected={index === i}
+          onClick={() => choose(i)}
+        >
+          <strong>/{item.name}</strong>
+          <span className="command-note">{item.description}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+/**
+ * One slim row until the text needs a second line, then a taller box with the controls underneath.
+ * It is measured in the slim shape every time, so deleting text brings the slim row back.
+ */
+export function useCapsule(input: RefObject<HTMLTextAreaElement | null>, content: string, tall = false) {
+  useLayoutEffect(() => {
+    const el = input.current
+    const box = el?.closest<HTMLElement>('.writebox')
+    if (!el || !box) return
+    const fit = () => {
+      delete box.dataset.tall
+      el.style.height = 'auto'
+      const wraps = !!el.value && el.scrollHeight > parseFloat(getComputedStyle(el).lineHeight) * 1.5
+      if (tall || wraps) box.dataset.tall = ''
+      el.style.height = el.value ? el.scrollHeight + 'px' : ''
+    }
+    fit()
+    let width = box.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (box.clientWidth === width) return
+      width = box.clientWidth
+      fit()
+    })
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [input, content, tall])
+}
+export function insertCommand(text: string, slash: Range, name: string) {
+  const value = text.slice(0, slash.start) + '/' + name + ' ' + text.slice(slash.end).replace(/^\s*/, '')
+  return { value, caret: slash.start + name.length + 2 }
+}
+// The message box, used in a session and on the homepage. `prompt` replaces its placeholder.
+export function Composer({ store, prompt }: { store: ComposerStore; prompt?: string }) {
   const s = store.session,
     pool = store.pool,
     input = useRef<HTMLTextAreaElement>(null)
   const uploads = useAttachments(store)
+  const speech = useSpeech(s.id, (text) => store.input(text.slice(0, 25000)), store.toast)
+  const empty = !s.input.trim() && !files(s.attachments).length
+  const talk = empty && !speech.listening && !!engine
+  const send = () => {
+    if (uploads.busy) return
+    if (speech.listening) speech.stop(() => store.send())
+    else store.send()
+  }
+  // The box is hidden while recording, so it takes focus after the next paint.
+  const edit = () => requestAnimationFrame(() => input.current?.focus())
+  const discard = () => {
+    speech.drop()
+    store.input('')
+    edit()
+  }
   const [dragging, setDragging] = useState(false)
   const [range, setRange] = useState<Range | null>(null),
     [slash, setSlash] = useState<Range | null>(null),
     [index, setIndex] = useState(0)
   const slashItems = slash ? commandChoices(slash.query) : []
+  // A bare @ offers this session's models. Typing a name also finds saved ones that can join it.
+  const starting: string[] = sessionNames(s, pool)
+  const joins = (handle: string) => handle !== 'all' && !starting.includes(handle)
   const items = range
-    ? candidates(pool, range.query).filter((a) => a.handle !== 'all' || s.team.length)
+    ? candidates(pool, range.query)
+        .filter((a) => (a.handle === 'all' ? s.team.length : range.query || !joins(a.handle)))
+        .sort((a, b) => Number(joins(a.handle)) - Number(joins(b.handle)))
     : []
-  const { keys, unknown } = route({ ...s, setup: pool.setup }, s.input)
+  const team = s.team.length ? s.team : pool.team.filter((a) => starting.includes(a.handle))
+  const { keys, unknown } = route({ ...s, team, setup: pool.setup }, s.input)
   const label =
     unknown.length && !range
       ? 'Check mention'
@@ -195,7 +348,7 @@ export function Composer({ store }: { store: Store }) {
         ? 'Models'
         : keys.length === 1
           ? keys[0]
-          : keys.length + ' models'
+          : '' // The icons say it.
   const composer = useRef<HTMLDivElement>(null)
   const menuOpen = store.picker !== null || !!range || !!slash
   useLayoutEffect(() => {
@@ -225,6 +378,7 @@ export function Composer({ store }: { store: Store }) {
   }, [menuOpen, store.picker !== null, store.right, s.team.length > 0, s.messages.length > 0])
   const quote = s.messages.find((m) => s.quoteId === m.id)
   const view = accessOf(s) === 'view'
+  const phone = matchMedia('(max-width:600px)').matches
   const close = () => {
     store.picker = null
     store.pendingMention = undefined
@@ -248,13 +402,7 @@ export function Composer({ store }: { store: Store }) {
   function chooseSlash(i: number) {
     const choice = slashItems[i]
     if (!slash || !choice) return
-    const value =
-      s.input.slice(0, slash.start) +
-      '/' +
-      choice.name +
-      ' ' +
-      s.input.slice(slash.end).replace(/^\s*/, '')
-    const caret = slash.start + choice.name.length + 2
+    const { value, caret } = insertCommand(s.input, slash, choice.name)
     setSlash(null)
     store.input(value, caret)
     requestAnimationFrame(() => {
@@ -279,11 +427,11 @@ export function Composer({ store }: { store: Store }) {
       input.current?.setSelectionRange(caret, caret)
     })
   }
-  useLayoutEffect(() => {
-    const el = input.current!
-    el.style.height = 'auto'
-    el.style.height = el.scrollHeight + 'px'
-  }, [s.input, store.right, store.left, store.directory])
+  useCapsule(
+    input,
+    s.input + label + keys.length + speech.listening,
+    !!quote || !!files(s.attachments).length,
+  )
   useLayoutEffect(() => {
     document.getElementById('suggest-' + index)?.scrollIntoView({ block: 'nearest' })
   }, [index, range, slash])
@@ -291,27 +439,7 @@ export function Composer({ store }: { store: Store }) {
     <div id="composer" ref={composer}>
       {store.picker !== null && <Picker store={store} close={close} />}
       {slash && store.picker === null && !!slashItems.length && (
-        <div
-          id="mentions"
-          className="commands"
-          role="listbox"
-          aria-label="How this message runs"
-          onMouseDown={(e) => e.preventDefault()}
-        >
-          {slashItems.map((item, i) => (
-            <button
-              key={item.name}
-              tabIndex={-1}
-              role="option"
-              id={'suggest-' + i}
-              aria-selected={index === i}
-              onClick={() => chooseSlash(i)}
-            >
-              <strong>/{item.name}</strong>
-              <span className="command-note">{item.description}</span>
-            </button>
-          ))}
-        </div>
+        <CommandList items={slashItems} index={index} choose={chooseSlash} />
       )}
       {range && !slash && store.picker === null && (
         <div
@@ -335,9 +463,7 @@ export function Composer({ store }: { store: Store }) {
                   {a ? <Avatar family={a.family} /> : <UsersRound size={18} />}
                   <strong>@{item.handle}</strong>
                   <span className="truncate">
-                    {!a
-                      ? 'Session models'
-                      : 'Live · ' + store.db.accounts.find((x) => x.id === a.accountId)?.name}
+                    {!a ? 'Session models' : joins(a.handle) ? 'Add to session' : a.name}
                   </span>
                 </button>
               )
@@ -350,12 +476,16 @@ export function Composer({ store }: { store: Store }) {
           )}
         </div>
       )}
+      <LinkedTools store={store} />
       <div
         className={'writebox' + (dragging ? ' drop-files' : '')}
         onPaste={(e) => {
-          if (!e.clipboardData.files.length) return
-          e.preventDefault()
-          void uploads.upload(Array.from(e.clipboardData.files))
+          const { files } = e.clipboardData
+          if (files.length) {
+            e.preventDefault()
+            void uploads.upload(Array.from(files))
+          } else if (e.target === input.current && uploads.paste(e.clipboardData.getData('text/plain')))
+            e.preventDefault()
         }}
         onDragOver={(e) => {
           if (!e.dataTransfer.types.includes('Files')) return
@@ -373,6 +503,15 @@ export function Composer({ store }: { store: Store }) {
         }}
       >
         <AttachmentList items={s.attachments} session={s} remove={uploads.remove} />
+        {store.editing && (
+          <div className="quoting">
+            <Pencil size={16} />
+            <span className="truncate">Editing your message</span>
+            <IconButton label="Cancel edit" onClick={() => store.cancelEdit?.()}>
+              <X size={16} />
+            </IconButton>
+          </div>
+        )}
         {quote && (
           <div className="quoting">
             <Reply size={16} />
@@ -398,13 +537,17 @@ export function Composer({ store }: { store: Store }) {
           aria-autocomplete="list"
           aria-expanded={!!range || !!slash}
           aria-activedescendant={range || slash ? 'suggest-' + index : undefined}
+          hidden={speech.listening}
           disabled={view}
           placeholder={
             view
               ? 'You can view this session'
-              : s.team.length === 1
-                ? 'Message ' + s.team[0].handle + ', or / to choose how…'
-                : 'Message Tandem, or / to choose how…'
+              : (!phone && prompt) ||
+                (phone
+                  ? 'Message'
+                  : 'Message ' +
+                    (s.team.length === 1 ? s.team[0].handle : 'Tandem') +
+                    ', or / to choose how…')
           }
           maxLength={25000}
           value={s.input}
@@ -442,72 +585,69 @@ export function Composer({ store }: { store: Store }) {
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault()
               setRange(null)
-              if (!uploads.busy) store.send()
+              send()
             }
           }}
         />
-        <div className="writebar">
-          <AttachmentMenu store={store} uploads={uploads} />
-          <button
-            className="target"
-            aria-label={
-              'Select models for this session' +
-              (s.team.length ? ', ' + s.team.length + ' selected' : '')
-            }
-            title={view ? 'You can view this session' : keys.join(', ')}
-            aria-haspopup="dialog"
-            aria-expanded={store.picker !== null}
-            disabled={view}
-            onClick={() => {
-              if (view) return
-              if (store.picker !== null) close()
-              else {
-                store.picker = unknown[0] || ''
-                store.refresh()
+        {speech.listening ? (
+          <Recorder
+            level={speech.level}
+            stopping={speech.stopping}
+            discard={discard}
+            stop={() => speech.stop(edit)}
+            send={send}
+          />
+        ) : (
+          <div className="writebar">
+            <AttachmentMenu store={store} uploads={uploads} />
+            <button
+              className="target"
+              aria-label={
+                'Select models for this session' +
+                (s.team.length ? ', ' + s.team.length + ' selected' : '')
               }
-            }}
-          >
-            {keys.length ? (
-              <span className="duo">
-                {keys.slice(0, 3).map((k) => (
-                  <Avatar key={k} family={member(s, k)?.family || k} />
-                ))}
-              </span>
-            ) : (
-              <UsersRound size={16} />
-            )}
-            <span className="truncate">{label}</span>
-            <ChevronDown size={14} />
-          </button>
-          <button
-            type="button"
-            className={s.web ? 'web on' : 'web'}
-            aria-pressed={!!s.web}
-            title="Search Wikipedia and show those links under each reply"
-            disabled={view}
-            onClick={() => {
-              s.web = !s.web
-              store.save()
-            }}
-          >
-            <Globe size={15} />
-            Search
-          </button>
-          {store.run ? (
-            <IconButton label="Stop responses" className="send stop" onClick={store.stop}>
-              <Square size={15} />
-            </IconButton>
-          ) : (
-            <IconButton
-              className="send"
-              label="Send message"
-              disabled={uploads.busy || (!s.input.trim() && !s.attachments?.length)}
-              onClick={store.send}
+              title={view ? 'You can view this session' : keys.join(', ')}
+              aria-haspopup="dialog"
+              aria-expanded={store.picker !== null}
+              disabled={view}
+              onClick={() => {
+                if (view) return
+                if (store.picker !== null) close()
+                else {
+                  store.picker = unknown[0] || ''
+                  store.refresh()
+                }
+              }}
             >
-              <ArrowUp size={21} />
-            </IconButton>
-          )}
-        </div>
+              {keys.length ? (
+                <span className="duo">
+                  {keys.slice(0, 3).map((k) => (
+                    <Avatar key={k} family={member({ ...s, team }, k)?.family || k} />
+                  ))}
+                  {keys.length > 3 && <small>+{keys.length - 3}</small>}
+                </span>
+              ) : (
+                <UsersRound size={16} />
+              )}
+              {label && <span className="truncate">{label}</span>}
+              <ChevronDown size={14} />
+            </button>
+            {store.run ? (
+              <IconButton label="Stop responses" className="send stop" onClick={store.stop}>
+                <Square size={15} />
+              </IconButton>
+            ) : (
+              <IconButton
+                className="send"
+                label={talk ? 'Record a message' : 'Send message'}
+                disabled={view || uploads.busy || (empty && !engine)}
+                onClick={talk ? speech.start : send}
+              >
+                {talk ? <Mic size={21} /> : <ArrowUp size={21} />}
+              </IconButton>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )

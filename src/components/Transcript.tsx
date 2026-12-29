@@ -1,19 +1,39 @@
+import { current, latestRound } from '../../core/turns.ts'
 import { safeSources } from '../../core/search.ts'
 import { feedNudge, feedPin } from '../feed.ts'
 import { inlineRuns, shapeReply, streamingParts } from '../prose.ts'
 import { accessOf, greeting } from '../session.ts'
-import { memo, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import {
+  Fragment,
+  memo,
+  type CSSProperties,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
+import { CodeBlock } from './CodeBlock.ts'
 import { Markdown } from './Markdown.ts'
 export { Markdown } from './Markdown.ts'
-import { CornerDownRight, SlidersHorizontal, BookOpen } from 'lucide-react'
-import type { Source, Turn } from '../../core/types.ts'
+import { ArrowDown, CornerDownRight, Maximize2, Minimize2, Plug, RotateCcw } from 'lucide-react'
+import type { Agent, Session, Source, Turn } from '../../core/types.ts'
+import { tokensSpent } from '../../core/types.ts'
 import type { Store } from '../store.ts'
+import { AIBadge } from './AIBadge'
+export { AIBadge } from './AIBadge'
 import { Avatar } from './Avatar'
-import { Button } from './ui/button'
+import { BrandMark } from './BrandMark'
 import { AttachmentList } from './Attachments'
+import { Compare } from './Compare'
+import { NotionCard } from './NotionCard'
 import { MessageMenu } from './MessageMenu'
-function roundSources(store: Store, turn?: Turn) {
-  const messages = store.session.messages
+import './answers.css'
+import { TurnRail } from './TurnRail'
+// A reply shows the links its own search returned. Old sessions kept links on the person's turn,
+// so a reply without its own falls back to those.
+function roundSources(store: Store, turn?: Turn, own = turn?.sources) {
+  if (own?.length) return safeSources(own)
+  const messages = current(store.session.messages)
   const start = turn ? messages.findIndex((item) => item.id === turn.id) - 1 : messages.length - 1
   for (let i = start; i >= 0; i--) {
     if (messages[i].author === 'You') return safeSources(messages[i].sources)
@@ -34,6 +54,15 @@ function Sources({ sources }: { sources: Source[] }) {
     </ul>
   )
 }
+// Everyone a reply could name: the models here now, and those that wrote earlier.
+const modelNames = ({ team, messages }: Session) =>
+  [
+    'all',
+    ...new Set([
+      ...team.flatMap((a) => [a.handle, a.family]),
+      ...messages.filter((m) => m.author !== 'You').map((m) => m.author),
+    ]),
+  ].join(' ')
 function speaker(turn: Turn, store: Store) {
   const guest = turn.author === 'You' && !!turn.byId && turn.byId !== store.db.user
   return guest ? turn.by || 'Guest' : turn.author
@@ -45,6 +74,10 @@ const Message = memo(function Message({
   label,
   timestamps,
   replies,
+  last,
+  again,
+  unasked,
+  filed,
   onJump,
 }: {
   turn: Turn
@@ -53,54 +86,57 @@ const Message = memo(function Message({
   label: string
   timestamps: boolean
   replies: Turn[]
+  last: boolean
+  // This reply can be tried again, or this message edited.
+  again: boolean
+  // Models this message names that were not asked and have not replied, joined with spaces.
+  unasked: string
+  filed?: string
   onJump: (id: string) => void
 }) {
   const mine = m.author === 'You'
-  const target = m.replyTo ? store.session.messages.find((item) => item.id === m.replyTo) : undefined
+  // The reply is text for a Notion page.
+  const card = !mine && !!m.filing && !m.error
+  const target = m.replyTo
+    ? current(store.session.messages).find((item) => item.id === m.replyTo)
+    : undefined
   const replyLabel = m.note || (target ? 'Replying to ' + speaker(target, store) : '')
+  const own = mine && label === 'You'
+  const kind = own ? 'person mine' : mine ? 'person' : 'reply'
   return (
-    <article className="message" id={'turn-' + m.id}>
-      <Avatar family={m.family || m.author} name={name} />
+    <article className={'message ' + kind + (last ? ' last' : '')} id={'turn-' + m.id}>
+      {!own && <Avatar family={m.family || m.author} name={name} />}
       <div className="message-content">
-        <div className="by">
-          <b>{label}</b>
-          {m.manual ? (
-            <button
-              className="import-badge"
-              onClick={() => {
-                store.message = m
-                store.show('importInfo')
-              }}
-            >
-              Imported
-            </button>
-          ) : (
-            !mine && (
-              <>
-                {m.role && (
-                  <button
-                    className={'role ' + m.family}
-                    onClick={() => {
-                      store.activeRole = m.author
-                      store.show('roles')
-                    }}
-                  >
-                    {m.role}
-                  </button>
-                )}
-                <span className={m.live ? 'live-badge' : 'simulated-flag'}>
-                  {m.live ? 'Live' : 'Simulated'}
-                </span>
-              </>
-            )
-          )}
-          {timestamps && (
-            <time dateTime={new Date(m.time).toISOString()}>
-              {new Date(m.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-            </time>
-          )}
-          <MessageMenu store={store} turn={m} />
-        </div>
+        {own && !m.manual ? (
+          <b className="sr-only">You</b>
+        ) : (
+          <div className="by">
+            <b>{label}</b>
+            {m.manual ? (
+              <button
+                className="import-badge"
+                onClick={() => {
+                  store.message = m
+                  store.show('importInfo')
+                }}
+              >
+                Imported
+              </button>
+            ) : (
+              !mine && (
+                <>
+                  <AIBadge />
+                  {m.role && (
+                    <button className="role" onClick={() => store.showContext(true, m.author)}>
+                      {m.role}
+                    </button>
+                  )}
+                  {!m.live && <span className="simulated-flag">Simulated</span>}
+                </>
+              )
+            )}
+          </div>
+        )}
         {replyLabel &&
           (target ? (
             <button type="button" className="note" onClick={() => onJump(target.id)}>
@@ -114,22 +150,55 @@ const Message = memo(function Message({
             </div>
           ))}
         <AttachmentList items={m.attachments} session={store.session} />
-        {m.text && (
+        {m.text && !card && (
           <div className="prose">
-            <Markdown text={shapeReply(m.text)} />
+            <Markdown text={shapeReply(m.text)} names={mine ? undefined : modelNames(store.session)} />
           </div>
         )}
-        {m.author !== 'You' && <Sources sources={roundSources(store, m)} />}
+        {card && <NotionCard store={store} turn={m} filed={filed} />}
+        {!mine && <Sources sources={roundSources(store, m)} />}
         {m.error && (
           <p className="error-turn" role="status">
             Reply failed · {m.error}
           </p>
         )}
-        {replies.length > 0 && (
-          <button type="button" className="replies" onClick={() => onJump(replies[0].id)}>
-            {replies.length === 1 ? '1 reply' : replies.length + ' replies'}
+        {m.error === tokensSpent && (
+          <button type="button" className="retry" onClick={() => store.navigate('accounts')}>
+            <Plug size={15} />
+            Connect an account
           </button>
         )}
+        {m.error && m.error !== tokensSpent && again && (
+          <button type="button" className="retry" onClick={() => store.redo(m)}>
+            <RotateCcw size={15} />
+            Try again
+          </button>
+        )}
+        {unasked && (
+          <p className="unasked">
+            {unasked.split(' ').map((name) => (
+              <span key={name}>
+                {name} was mentioned, not asked.
+                <button type="button" onClick={() => store.askToo(m, name)}>
+                  Ask {name}
+                </button>
+              </span>
+            ))}
+          </p>
+        )}
+        <div className="msg-foot">
+          <MessageMenu store={store} turn={m} again={again} />
+          {replies.length > 0 && (
+            <button type="button" className="replies" onClick={() => onJump(replies[0].id)}>
+              {replies.length === 1 ? '1 reply' : replies.length + ' replies'}
+            </button>
+          )}
+          {timestamps && (
+            <time dateTime={new Date(m.time).toISOString()}>
+              {new Date(m.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </time>
+          )}
+        </div>
       </div>
     </article>
   )
@@ -137,12 +206,9 @@ const Message = memo(function Message({
 function StreamTail({ text, code }: { text: string; code: boolean }) {
   if (!text) return null
   if (code) {
-    const body = text.replace(/^```[^\n]*\n?/, '')
-    return (
-      <pre className="stream-code">
-        <code>{body}</code>
-      </pre>
-    )
+    // The language is known once its line is complete.
+    const [, lang, body] = text.match(/^```([^\s`]*)[^\n]*\n([\s\S]*)/) || []
+    return <CodeBlock code={body || ''} lang={lang} />
   }
   const item = /^\s*(?:\d+\.|[-*])\s/.test(text)
   return (
@@ -168,8 +234,11 @@ function LiveReply({
   index: number
   follow: { current: boolean }
 }) {
-  const text = useSyncExternalStore(store.watchStream, () => store.active?.steps.get(index)?.text ?? '')
-  const agent = store.active?.steps.get(index)?.agent
+  // Each step is a new object, so a search or its links repaint the bubble before any text does.
+  const read = () => store.active?.steps.get(index)
+  const step = useSyncExternalStore(store.watchStream, read, read)
+  const text = step?.text ?? ''
+  const agent = step?.agent
   const { done, tail, code } = streamingParts(text)
   useLayoutEffect(() => {
     const el = document.getElementById('feed')
@@ -177,7 +246,7 @@ function LiveReply({
     const gap = el.scrollHeight - el.clientHeight - el.scrollTop
     const nudge = feedNudge(gap)
     if (nudge) el.scrollTop += nudge
-  }, [text, follow])
+  }, [step, follow])
   if (!agent) return null
   return (
     <article className="message streaming">
@@ -185,20 +254,38 @@ function LiveReply({
       <div className="message-content">
         <div className="by">
           <b>{agent.handle}</b>
-          <span className="live-badge">
+          <AIBadge />
+          <span className={step?.searching ? 'live-badge truncate' : 'live-badge'}>
             Live
-            <span className="typing" role="status" aria-label="Writing">
-              <i />
-              <i />
-              <i />
+            {/* One element throughout, so screen readers announce the change to "Searching: …". */}
+            <span
+              className={step?.searching ? undefined : 'typing'}
+              role="status"
+              aria-label={step?.searching ? undefined : 'Writing'}
+            >
+              {step?.searching ? (
+                ' · Searching: ' + step.searching
+              ) : (
+                <>
+                  <i />
+                  <i />
+                  <i />
+                </>
+              )}
             </span>
           </span>
         </div>
         <div className="prose" aria-live="off">
-          {done && <Markdown text={shapeReply(done)} session={store.session} />}
+          {done && (
+            <Markdown
+              text={shapeReply(done)}
+              session={store.session}
+              names={modelNames(store.session)}
+            />
+          )}
           <StreamTail text={tail} code={code} />
         </div>
-        <Sources sources={roundSources(store)} />
+        <Sources sources={roundSources(store, undefined, step?.sources)} />
       </div>
     </article>
   )
@@ -207,63 +294,127 @@ export function Transcript({ store }: { store: Store }) {
   const s = store.session,
     feed = useRef<HTMLDivElement>(null),
     follow = useRef(true)
-  const pending = [...(store.active?.steps.values() || [])]
+  const [away, setAway] = useState(false)
+  // The side-by-side answer shown at full size.
+  const [opened, setOpened] = useState('')
+  const view = accessOf(s) === 'view'
+  const messages = current(s.messages)
+  const redo = store.active?.redo
+  const pending = redo ? [] : [...(store.active?.steps.values() || [])]
+  const latest = store.active || view ? [] : latestRound(s.messages)
+  const lastAsked = messages.findLast((m) => m.author === 'You')
+  // Answers to a Parallel message share one row. Every other turn has its own.
+  const rows: { asked?: Turn; turns: Turn[]; pick?: Turn }[] = []
+  for (const m of messages) {
+    const open = rows.at(-1)
+    if (m.author !== 'You' && open?.asked) open.turns.push(m)
+    else rows.push({ turns: [m] })
+    if (m.author === 'You' && m.parallel) rows.push({ asked: m, turns: [] })
+  }
+  for (const row of rows)
+    if (row.asked) row.pick = row.turns.find((m) => m.id === s.picks?.[row.asked!.id])
+  const count = useRef(s.messages.length)
   useLayoutEffect(() => {
     const el = feed.current
+    const last = s.messages.at(-1)
+    // Sending a message always takes you to it. Replies and other people's messages never move you.
+    if (last && s.messages.length > count.current && speaker(last, store) === 'You') {
+      follow.current = true
+      setAway(false)
+    }
+    count.current = s.messages.length
     if (!el || !follow.current) return
     el.scrollTop = el.scrollHeight
-  }, [s.messages.length])
-  function jump(id: string) {
+  }, [s.messages.length, store.comparing.size, s.comparisons])
+  function jump(id: string, block: ScrollLogicalPosition = 'center') {
     const el = document.getElementById('turn-' + id)
     if (!el) return
     follow.current = false
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block })
     el.classList.remove('turn-mark')
     void el.offsetWidth
     el.classList.add('turn-mark')
   }
+  const writing = ({ agent, index }: { agent: Agent; index: number }) => (
+    <LiveReply key={agent.handle} store={store} index={index} follow={follow} />
+  )
+  const message = (m: Turn) => {
+    if (redo === m.id && store.active?.steps.size) return writing(store.active.steps.get(0)!)
+    // Messages from collaborators in a shared session carry their name.
+    const guest = m.author === 'You' && !!m.byId && m.byId !== store.db.user
+    return (
+      <Message
+        turn={m}
+        store={store}
+        name={guest ? m.by || 'Guest' : store.db.name}
+        label={guest ? m.by || 'Guest' : m.author}
+        timestamps={store.db.timestamps}
+        replies={messages.filter((item) => item.replyTo === m.id)}
+        last={m === messages.at(-1)}
+        again={latest.includes(m) && !guest && !m.manual}
+        unasked={
+          latest.includes(m) && !guest
+            ? (m.mentioned || []).filter((name) => !latest.some((r) => r.author === name)).join(' ')
+            : ''
+        }
+        filed={s.filed?.[m.id]}
+        onJump={jump}
+      />
+    )
+  }
+  const card = (m: Turn) =>
+    s.comparisons?.[m.id] ? (
+      <Compare
+        key={m.id}
+        messages={messages}
+        turn={m}
+        value={s.comparisons[m.id]}
+        onJump={jump}
+        settle={view ? undefined : store.discuss}
+        busy={!!store.run}
+      />
+    ) : (
+      store.comparing.has(m.id) && (
+        <p key={m.id} className="comparing">
+          Comparing replies…
+        </p>
+      )
+    )
+  const shown = (m: Turn) => (
+    <Fragment key={m.id}>
+      {message(m)}
+      {card(m)}
+    </Fragment>
+  )
   return (
     <>
-      {accessOf(s) !== 'view' && !!s.team.length && (
-        <div className="toolbar" id="tools">
-          <Button
-            variant="ghost"
-            onClick={() => {
-              store.activeRole = s.lead
-              store.show('roles')
-            }}
-          >
-            <SlidersHorizontal size={16} />
-            Model roles
-          </Button>
-        </div>
-      )}
       <div
         id="feed"
         ref={feed}
         onScroll={(e) => {
           const el = e.currentTarget
           follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < feedPin
+          setAway(!follow.current)
         }}
         className={s.messages.length ? '' : 'empty'}
       >
         {!s.messages.length ? (
           <div className="intro">
             <h1>
-              <img src="/assets/mark.svg?v=3" alt="" />
-              <span>{greeting(store.db.name, new Date().getHours())}</span>
-            </h1>
-            {s.context.brief && !s.input && (
-              <button
-                className="basic brief-start"
-                onClick={() => {
-                  store.input('Use the shared brief to create a ' + s.context.format.toLowerCase() + '.')
-                  store.send()
+              <span
+                className="hello-mark"
+                onPointerEnter={(e) => {
+                  const el = e.currentTarget
+                  el.classList.remove('hop')
+                  void el.offsetWidth
+                  el.classList.add('hop')
                 }}
               >
-                <BookOpen size={16} /> Start from brief
-              </button>
-            )}
+                <BrandMark />
+              </span>
+              <span>{greeting(store.db.name, new Date().getHours(), store.hello)}</span>
+            </h1>
           </div>
         ) : (
           <div className="stream">
@@ -273,29 +424,106 @@ export function Transcript({ store }: { store: Store }) {
               aria-live="polite"
               aria-relevant="additions"
             >
-              {s.messages.map((m) => {
-                // Messages from collaborators in a shared session carry their name.
-                const guest = m.author === 'You' && !!m.byId && m.byId !== store.db.user
+              {rows.map((row) => {
+                if (!row.asked) return shown(row.turns[0])
+                const { asked, turns, pick } = row
+                const live = asked === lastAsked ? pending : []
+                // In the order the models were asked, whoever finishes first.
+                const place = (name: string) => asked.recipients?.indexOf(name) ?? 0
+                const columns = [
+                  ...turns.map((m) => ({ name: m.author, view: message(m) })),
+                  ...live.map((step) => ({ name: step.agent.handle, view: writing(step) })),
+                ].sort((x, y) => place(x.name) - place(y.name))
                 return (
-                  <Message
-                    key={m.id}
-                    turn={m}
-                    store={store}
-                    name={guest ? m.by || 'Guest' : store.db.name}
-                    label={guest ? m.by || 'Guest' : m.author}
-                    timestamps={store.db.timestamps}
-                    replies={s.messages.filter((item) => item.replyTo === m.id)}
-                    onJump={jump}
-                  />
+                  <Fragment key={'answers-' + asked.id}>
+                    {pick ? (
+                      <div className="picked">
+                        {message(pick)}
+                        {!view && (
+                          <button type="button" className="retry all" onClick={() => store.pick(asked)}>
+                            Show all {turns.length} answers
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="answers" style={{ '--n': columns.length } as CSSProperties}>
+                        {columns.map(({ name, view: column }) => {
+                          const reply = turns.find((m) => m.author === name && !m.error)
+                          const card = asked.id + ' ' + name
+                          const open = opened === card
+                          const label = open ? 'Shrink' : 'Expand'
+                          return (
+                            <div key={name} className={open ? 'open' : ''}>
+                              {column}
+                              <button
+                                type="button"
+                                className="size"
+                                title={label}
+                                aria-label={label + ' ' + name + '’s answer'}
+                                aria-expanded={open}
+                                onClick={() => setOpened(open ? '' : card)}
+                              >
+                                {open ? <Minimize2 /> : <Maximize2 />}
+                              </button>
+                              {reply && !view && turns.length > 1 && !store.active && (
+                                <button
+                                  type="button"
+                                  className="retry"
+                                  title={'Continue from ' + name + '’s answer only'}
+                                  onClick={() => store.pick(asked, reply)}
+                                >
+                                  Use this one
+                                </button>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                    {!pick && turns.map(card)}
+                  </Fragment>
                 )
               })}
+              {store.active?.reading && (
+                <p className="comparing" role="status">
+                  Reading {store.active.reading}…
+                </p>
+              )}
             </div>
-            {pending.map(({ agent, index }) => (
-              <LiveReply key={agent.handle} store={store} index={index} follow={follow} />
-            ))}
+            {!lastAsked?.parallel && pending.map(writing)}
           </div>
         )}
       </div>
+      <TurnRail
+        turns={messages
+          .filter((m) => m.author === 'You')
+          .map((m) => {
+            const who = speaker(m, store)
+            const text =
+              m.text.slice(0, 160).replace(/\s+/g, ' ').trim() ||
+              m.attachments?.[0]?.name ||
+              'Attachment'
+            return { id: m.id, label: who === 'You' ? text : who + ': ' + text }
+          })}
+        onJump={(id) => jump(id, 'start')}
+      />
+      {away && !!s.messages.length && (
+        <div className="jump">
+          <button
+            type="button"
+            title="Latest message"
+            aria-label="Go to latest message"
+            onClick={() => {
+              const el = feed.current!
+              follow.current = true
+              setAway(false)
+              el.scrollTop = el.scrollHeight
+            }}
+          >
+            <ArrowDown />
+          </button>
+        </div>
+      )}
     </>
   )
 }

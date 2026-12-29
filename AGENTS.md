@@ -52,7 +52,7 @@ If agents push as the owner's account, GitHub refuses formal approve and request
 ## 5. End of every run, even if you failed
 
 1. Commit your work on your branch, even if unfinished.
-2. Builders: update `handoff/<issue>.md` on your branch (template in `templates/HANDOFF.md`). One file per issue, so branches never conflict on it.
+2. Builders: update `handoff/<issue>.md` on your branch (template in `templates/HANDOFF.md`). One file per issue, so branches never conflict on it. Never edit the old `HANDOFF.md` in the root.
 3. Comment on the issue: what changed, what is next, what is blocked.
 4. Write your progress entry where `PROGRESS.md` says your role writes it. Never append to `PROGRESS.md` itself.
 5. If the work is ready, open or update the PR and remove your `in-progress:*` label.

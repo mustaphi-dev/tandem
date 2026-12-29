@@ -8,12 +8,20 @@ export function Dialog({
   children,
   initialFocus,
   wide = false,
+  palette = false,
+  description,
+  role = 'dialog',
 }: {
   title: string
   close: () => void
   children: ReactNode
   initialFocus?: RefObject<HTMLElement | null>
   wide?: boolean
+  // The content supplies its own header, so the title is only read out.
+  palette?: boolean
+  // Read with the title when the dialog opens.
+  description?: ReactNode
+  role?: 'dialog' | 'alertdialog'
 }) {
   const opener = useRef<HTMLElement | null>(null)
   return (
@@ -26,7 +34,8 @@ export function Dialog({
       <Primitive.Portal>
         <Primitive.Overlay className="overlay" />
         <Primitive.Content
-          className={'dialog' + (wide ? ' wide' : '')}
+          className={'dialog' + (wide ? ' wide' : '') + (palette ? ' palette' : '')}
+          role={role}
           aria-describedby={undefined}
           onOpenAutoFocus={(event) => {
             if (!initialFocus?.current) return
@@ -40,14 +49,23 @@ export function Dialog({
             opener.current.focus({ preventScroll: true })
           }}
         >
-          <div className="modal-head">
-            <Primitive.Title>{title}</Primitive.Title>
-            <Primitive.Close asChild>
-              <IconButton label="Close">
-                <X size={19} />
-              </IconButton>
-            </Primitive.Close>
-          </div>
+          {palette ? (
+            <Primitive.Title className="sr-only">{title}</Primitive.Title>
+          ) : (
+            <div className="modal-head">
+              <Primitive.Title>{title}</Primitive.Title>
+              <Primitive.Close asChild>
+                <IconButton label="Close">
+                  <X size={18} />
+                </IconButton>
+              </Primitive.Close>
+            </div>
+          )}
+          {description && (
+            <div className="modal-body">
+              <Primitive.Description>{description}</Primitive.Description>
+            </div>
+          )}
           {children}
         </Primitive.Content>
       </Primitive.Portal>

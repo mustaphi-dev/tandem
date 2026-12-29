@@ -1,0 +1,244 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { sql } from 'drizzle-orm'
+import { canDelete, savedFiles, savedSyntheses } from '../core/files.ts'
+import { buildPrompt } from '../core/prompt.ts'
+import { memoryDatabase } from '../server/memory.ts'
+import { api } from '../server/api.ts'
+import { readWorkspace, writeRecord } from '../server/database.ts'
+import { appendTurns, invite, join } from '../server/sharing.ts'
+import { applyShared } from '../src/storage.ts'
+
+const [doc, photo, theirs, other] = ['a', 'b', 'c', 'd'].map((c) => c.repeat(16))
+const pixel =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+const file = (id, text = 'SECRET body') => ({ kind: 'file', id, name: 'plan.txt', text })
+const image = { kind: 'image', id: photo, name: 'me.png' }
+const turn = (id, attachments, x = {}) => ({
+  id,
+  author: 'You',
+  text: 'See ' + id,
+  time: 1,
+  attachments,
+  ...x,
+})
+
+async function setup() {
+  const db = await memoryDatabase()
+  const revision = await writeRecord(db, 'ada', 's1', {
+    revision: '',
+    metadata: {
+      title: 'Trip',
+      team: [{ handle: 'GPT', family: 'GPT' }],
+      images: { [photo]: '' },
+      draftCover: photo,
+      workingDraft: 'Intro ![me](images/' + photo + ') end',
+      summary: { text: 'They sent plan.txt', through: 't1' },
+      context: { brief: 'Porto', files: [file(doc), file(other, 'keep me')] },
+    },
+    uploads: { [photo]: pixel },
+    messages: [turn('t1', [file(doc), image]), turn('t2', [file(other, 'keep me')])],
+    versions: [
+      { number: 1, tag: 'Draft', time: 1, text: 'See ![me](images/' + photo + ').', cover: photo },
+    ],
+  })
+  await join(db, 'bea', 'Bea', await invite(db, 'ada', 's1', 'Ada'))
+  await appendTurns(db, 'ada', 's1', 'bea', 'Bea', [turn('t3', [file(theirs, 'BEA body')])])
+  const as = (owner) => ({ db, owner, display: owner, secret: 'x' })
+  const remove = (user, id, path = '/api/shared/ada/s1/files/' + id) =>
+    api.request(path, { method: 'DELETE', headers: { 'X-Tandem': '1' } }, as(user))
+  // Everything stored, as text, so nothing can hide.
+  const stored = async () => {
+    const rows = await db.atomic(
+      ['sessions', 'turns', 'versions', 'draft_images'].map(
+        (t) => sql`select * from ${sql.raw('tandem.' + t)}`,
+      ),
+    )
+    return JSON.stringify(rows)
+  }
+  return { db, revision, remove, stored, as }
+}
+
+test('deleting a file removes its contents everywhere and leaves the rest', async () => {
+  const { db, remove, stored } = await setup()
+  assert.match(await stored(), /SECRET body/)
+  assert.equal((await remove('ada', doc)).status, 200)
+  const left = await stored()
+  assert.doesNotMatch(left, /SECRET body/)
+  assert.match(left, /keep me[\s\S]*BEA body|BEA body[\s\S]*keep me/)
+  const [{ messages, metadata }] = await readWorkspace(db, 'ada')
+  assert.deepEqual(messages[0].attachments, [{ kind: 'deleted', id: doc, name: 'File deleted' }, image])
+  assert.equal(messages[0].text, 'See t1')
+  assert.deepEqual(
+    metadata.context.files.map((f) => f.id),
+    [other],
+  )
+  assert.equal(metadata.context.brief, 'Porto')
+  assert.equal(metadata.summary, undefined)
+  assert.deepEqual(metadata.gone, [doc])
+  assert.equal((await remove('ada', doc)).status, 404)
+})
+
+test('deleting a photo also clears it from drafts, saved versions and covers', async () => {
+  const { db, remove, stored } = await setup()
+  assert.equal((await remove('ada', photo)).status, 200)
+  assert.doesNotMatch(await stored(), /iVBOR|images\/b/)
+  const [{ metadata, versions }] = await readWorkspace(db, 'ada')
+  assert.equal(metadata.workingDraft, 'Intro  end')
+  assert.equal(metadata.draftCover, false)
+  assert.deepEqual(metadata.images, {})
+  assert.deepEqual([versions[0].text, versions[0].cover], ['See .', false])
+})
+
+test('a tab opened before the delete cannot put the file back', async () => {
+  const { db, revision, remove, stored } = await setup()
+  const next = (await (await remove('ada', doc)).json()).revision
+  const stale = {
+    metadata: { title: 'Trip', context: { files: [file(doc)] } },
+    messages: [turn('t1', [file(doc)])],
+    versions: [],
+  }
+  assert.equal(await writeRecord(db, 'ada', 's1', { revision, ...stale }), null)
+  assert.doesNotMatch(await stored(), /SECRET body/)
+  // The tab that deleted it carries on, and a message already saved is never written again.
+  assert.ok(
+    await writeRecord(db, 'ada', 's1', { ...stale, revision: next, metadata: { title: 'Trip' } }),
+  )
+  assert.doesNotMatch(await stored(), /SECRET body/)
+})
+
+test('a guest deletes only what they sent, and strangers delete nothing', async () => {
+  const { db, revision, remove, stored } = await setup()
+  assert.equal((await remove('bea', doc)).status, 403)
+  assert.equal((await remove('cal', doc)).status, 404)
+  assert.equal((await remove('ada', 'x')).status, 404)
+  assert.match(await stored(), /SECRET body/)
+  assert.equal((await remove('bea', theirs)).status, 200)
+  assert.doesNotMatch(await stored(), /BEA body/)
+  // The owner's open tab can still save.
+  const [record] = await readWorkspace(db, 'ada')
+  assert.equal(record.revision, revision)
+  // The owner can delete a guest's file.
+  const again = await setup()
+  assert.equal((await again.remove('ada', theirs)).status, 200)
+})
+
+test('a tab that is already open drops the file on its next check', async () => {
+  const s = {
+    messages: [turn('t1', [file(doc)])],
+    versions: [],
+    team: [],
+    roles: {},
+    context: { brief: '', files: [file(doc)] },
+  }
+  const metadata = { gone: [doc] }
+  applyShared(s, { metadata, messages: [], versions: [], members: [], role: 'owner', total: 1 })
+  assert.doesNotMatch(JSON.stringify(s), /SECRET/)
+  assert.equal(s.messages[0].attachments[0].kind, 'deleted')
+})
+
+test('a guest’s edit to Shared context keeps the owner’s files', async () => {
+  const { db, as } = await setup()
+  const context = { brief: 'Lisbon', audience: '', constraints: '', format: 'Summary' }
+  const init = { method: 'POST', headers: { 'X-Tandem': '1' }, body: JSON.stringify({ context }) }
+  assert.equal((await api.request('/api/shared/ada/s1/draft', init, as('bea'))).status, 200)
+  const [{ metadata }] = await readWorkspace(db, 'ada')
+  assert.equal(metadata.context.brief, 'Lisbon')
+  assert.equal(metadata.context.files.length, 2)
+})
+
+test('the list shows each file once, the newest first', () => {
+  const s = (id, messages, x = {}) => ({ id, title: id, updated: 1, messages, context: {}, ...x })
+  const sessions = [
+    s('one', [turn('t1', [file(doc), image]), turn('t2', [{ kind: 'deleted', id: other, name: 'x' }])]),
+    s(
+      'two',
+      [turn('t3', [file(other), { ...image, id: theirs, from: photo }], { time: 5, byId: 'bea' })],
+      {
+        guest: { owner: 'bea', name: 'Bea', role: 'view' },
+        images: { [other]: '' },
+      },
+    ),
+  ]
+  const files = savedFiles(sessions)
+  assert.deepEqual(
+    files.map((copies) => copies.map((f) => f.item.id)),
+    [
+      [doc, other],
+      [photo, theirs],
+    ],
+  )
+  assert.equal(canDelete(files[0][0], 'ada'), true)
+  assert.equal(canDelete(files[0][1], 'ada'), false)
+  assert.equal(canDelete(files[0][1], 'bea'), true)
+})
+
+test('models are told a file was deleted, and nothing about it', () => {
+  const s = {
+    messages: [turn('t1', [{ kind: 'deleted', id: doc, name: 'File deleted' }])],
+    versions: [],
+    team: [{ handle: 'GPT', family: 'GPT' }],
+    roles: {},
+    mode: 'Co-create',
+    context: { brief: '', audience: '', constraints: '', format: 'Summary' },
+  }
+  assert.match(buildPrompt(s, s.team[0]), /\[File deleted\]/)
+})
+
+test('the latest synthesis of each session is listed, and AI text stays marked after an edit', () => {
+  const v = (number, tag, text, x = {}) => ({ number, tag, text, at: 1, time: number, context: '', ...x })
+  const s = (title, versions, messages = []) => ({
+    id: title,
+    title,
+    versions,
+    messages,
+    context: { format: 'Summary' },
+  })
+  const reply = [{ author: 'GPT', text: 'Hi' }]
+  const list = savedSyntheses([
+    s('None', []),
+    s('Edited', [
+      v(1, 'Synthesis · @GPT', '# Old'),
+      v(2, 'Manual edit', '# Porto plan\n\nGo', { context: '{"format":"Action plan"}' }),
+    ]),
+    s('Mine', [v(1, 'Manual edit', 'No heading')], reply),
+    s('Takeaways', [v(1, 'Combined takeaways', '# T')], reply),
+    s('Brief only', [v(1, 'Combined takeaways', '# B', { at: 0 })]),
+  ])
+  assert.deepEqual(
+    list.map((d) => [d.name, d.format, d.version.number, d.ai]),
+    [
+      ['Porto plan', 'Action plan', 2, true],
+      ['Mine', 'Summary', 1, false],
+      ['T', 'Summary', 1, true],
+      ['B', 'Summary', 1, false],
+    ],
+  )
+})
+
+test('deleting a file clears the copies of Shared context kept with the synthesis', async () => {
+  const db = await memoryDatabase()
+  const context = { brief: 'Porto', files: [file(doc), { ...file(other, 'keep me'), name: 'other.txt' }] }
+  const copy = JSON.stringify(context)
+  const version = (number) => ({ number, tag: 'Synthesis', time: 1, at: 1, text: 'Plan', context: copy })
+  await writeRecord(db, 'ada', 's1', {
+    revision: '',
+    metadata: { title: 'Trip', context, draftBase: { at: 1, context: copy }, proposal: version(3) },
+    messages: [],
+    // Old versions may have no readable context.
+    versions: [version(1), { ...version(2), context: 'notes on ' + doc }],
+  })
+  const response = await api.request(
+    '/api/shared/ada/s1/files/' + doc,
+    { method: 'DELETE', headers: { 'X-Tandem': '1' } },
+    { db, owner: 'ada', display: 'ada', secret: 'x' },
+  )
+  assert.equal(response.status, 200)
+  const [{ metadata, versions }] = await readWorkspace(db, 'ada')
+  assert.doesNotMatch(JSON.stringify([metadata, versions]), /SECRET body|plan\.txt/)
+  const left = JSON.stringify(metadata.context)
+  assert.match(left, /keep me/)
+  // Still equal, so the synthesis is not shown as out of date.
+  for (const kept of [versions[0], metadata.draftBase, metadata.proposal]) assert.equal(kept.context, left)
+  assert.deepEqual([versions[0].text, versions[1].context], ['Plan', 'notes on ' + doc])
+})

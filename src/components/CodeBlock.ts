@@ -1,0 +1,77 @@
+import { createElement as h, useEffect, useState, type ReactElement } from 'react'
+import { Check, Copy, X } from 'lucide-react'
+import type { HLJSApi } from 'highlight.js'
+
+// Loaded the first time a reply has code. Until then, or if it fails, the code shows in one colour.
+let hljs: HLJSApi | undefined
+const load = () => import('highlight.js/lib/common').then((m) => (hljs = m.default))
+
+export function CodeBlock({ code, lang = '' }: { code: string; lang?: string }) {
+  const [, setReady] = useState(!!hljs)
+  const [copied, setCopied] = useState<boolean>()
+  useEffect(() => {
+    if (lang && !hljs)
+      load().then(
+        () => setReady(true),
+        () => {},
+      )
+  }, [lang])
+  useEffect(() => {
+    if (copied === undefined) return
+    const timer = setTimeout(() => setCopied(undefined), 2000)
+    return () => clearTimeout(timer)
+  }, [copied])
+  const known = lang ? hljs?.getLanguage(lang) : undefined
+  const className = lang ? 'language-' + lang : undefined
+  const label =
+    copied === undefined ? 'Copy code' : copied ? 'Copied' : 'Couldn’t copy. Select the code instead.'
+  return h(
+    'div',
+    { className: 'code-block' + (lang ? '' : ' plain') },
+    h(
+      'div',
+      { className: 'code-head' },
+      lang && h('span', null, known?.name?.split(',')[0] || lang),
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'iconbtn muted',
+          title: label,
+          'aria-label': label,
+          onClick: () =>
+            navigator.clipboard.writeText(code).then(
+              () => setCopied(true),
+              () => setCopied(false),
+            ),
+        },
+        h(copied === undefined ? Copy : copied ? Check : X),
+      ),
+      h('span', { className: 'sr-only', role: 'status' }, copied === undefined ? '' : label),
+    ),
+    h(
+      'pre',
+      // Long lines scroll sideways, so the keyboard has to be able to reach them.
+      lang ? { tabIndex: 0 } : null,
+      known
+        ? // highlight.js escapes the code and adds only its own <span class="hljs-…">.
+          h('code', {
+            className,
+            dangerouslySetInnerHTML: {
+              __html: hljs!.highlight(code, { language: lang, ignoreIllegals: true }).value,
+            },
+          })
+        : h('code', { className }, code),
+    ),
+  )
+}
+
+/** The `pre` that react-markdown gives for a fenced block. */
+export function Pre({ children }: { children?: unknown }) {
+  const { className, children: code } =
+    (children as ReactElement<{ className?: string; children?: unknown }>)?.props || {}
+  return h(CodeBlock, {
+    code: String(code ?? '').replace(/\n$/, ''),
+    lang: /language-(\S+)/.exec(className || '')?.[1],
+  })
+}

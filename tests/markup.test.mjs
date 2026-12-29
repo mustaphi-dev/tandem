@@ -32,3 +32,16 @@ test('fenced code and GFM tables survive preview', () => {
   assert.match(html, /language-js/)
   assert.match(html, /&lt;b&gt;/)
 })
+test('a code block names its language and has a copy button; one without a language has only the button', () => {
+  const html = render('```rust\nfn main() {}\n```\n\n```\nMaximum: 6\n```')
+  assert.match(html, /<span>rust<\/span>/)
+  assert.equal(html.match(/aria-label="Copy code"/g)?.length, 2)
+  assert.match(html, /<div class="code-block plain">/)
+})
+test('coloured code stays escaped', async () => {
+  const { default: hljs } = await import('highlight.js/lib/common')
+  for (const language of ['html', 'javascript', 'rust', 'markdown']) {
+    const { value } = hljs.highlight('<img src=x onerror=alert(1)> "</span><script>"', { language })
+    assert.doesNotMatch(value.replace(/<\/?span( class="[\w\s-]+")?>/g, ''), /</)
+  }
+})

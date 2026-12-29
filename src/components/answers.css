@@ -1,0 +1,172 @@
+/* Answers to one Parallel message: cards of one height, with the name on top and the choice below.
+   Long answers scroll inside. In a narrow conversation the cards are swiped. */
+#feed:has(.answers) {
+  container-type: inline-size;
+}
+.answers {
+  display: flex;
+  gap: 12px;
+  margin: 0 calc(var(--pad) * -1) 32px;
+  padding-inline: var(--pad);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--pad);
+  scrollbar-width: none;
+}
+.answers > div {
+  position: relative;
+  display: flex;
+  flex: 0 0 min(86%, 420px);
+  min-width: 0;
+  max-height: min(62dvh, 560px);
+  padding: 14px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-xl);
+  scroll-snap-align: start;
+}
+.answers > .open {
+  max-height: none;
+}
+.answers:has(.open) {
+  align-items: flex-start;
+}
+/* "Independent take" is what the cards already show. */
+:is(.answers, .picked) div.note {
+  display: none;
+}
+.answers .message {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.answers .message > .avatar {
+  position: absolute;
+}
+.answers .message-content {
+  display: flex;
+  flex-direction: column;
+}
+.answers .by {
+  flex: none;
+  margin-bottom: 8px;
+  padding: 0 34px;
+}
+.answers .prose {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.answers .msg-foot {
+  flex: none;
+  min-height: 32px;
+  margin-top: 10px;
+}
+.answers .msg-actions {
+  opacity: 1;
+}
+.answers .msg-foot :is(time, .replies) {
+  display: none;
+}
+.answers .size {
+  position: absolute;
+  top: 13px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+.answers .size:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+#workspace .answers .size svg {
+  width: 15px;
+  height: 15px;
+}
+.answers > div > .retry {
+  position: absolute;
+  right: 12px;
+  bottom: 14px;
+  margin: 0;
+}
+.retry.all {
+  margin: -16px 0 32px 40px;
+}
+@media (pointer: coarse) {
+  .answers .size {
+    top: 5px;
+    right: 4px;
+    width: 44px;
+    height: 44px;
+  }
+  .answers .msg-foot {
+    min-height: 44px;
+  }
+  .answers .msg-actions button {
+    width: 36px;
+  }
+}
+@container (min-width: 760px) {
+  .answers {
+    --wide: min(100cqi - var(--pad) * 2, var(--n) * 400px);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    width: max(100%, var(--wide));
+    margin-inline: min(0px, (100% - var(--wide)) / 2);
+    padding: 0;
+    overflow: visible;
+  }
+  .answers > .open {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+}
+/* Text a model prepared for Notion, waiting for a click. */
+.notion-card {
+  overflow: hidden;
+  margin-top: 12px;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+}
+.notion-card > header,
+.notion-card > footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.notion-card > header b {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notion-card > header span {
+  flex: none;
+  margin-left: auto;
+}
+.notion-card > header svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.notion-card > .prose {
+  overflow-y: auto;
+  max-height: 320px;
+  padding: 12px 14px;
+  border-block: 1px solid var(--stroke);
+}
+.notion-card:not(:has(> footer)) > .prose {
+  border-bottom: 0;
+}
+.notion-card a {
+  color: var(--link);
+}
+.notion-card > .attachment-error {
+  margin: 0 14px 12px;
+}

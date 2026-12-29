@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Privacy notice · Tandem</title>
+    <style>
+      @font-face {
+        font-family: Inter;
+        src: url('/assets/inter.woff2') format('woff2');
+        font-weight: 100 900;
+        font-display: swap;
+      }
+      :root {
+        color-scheme: light;
+        --bg: #fff;
+        --ink: #202028;
+        --muted: #5f5f6b;
+        --stroke: #e7e7ee;
+        --accent: #6846e9;
+        --focus: #947cf6;
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+        --bg: #151515;
+        --ink: #f2f2f2;
+        --muted: #a3a3a3;
+        --stroke: #373737;
+        --accent: #a895f5;
+        --focus: #a895f5;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 1rem/1.6 Inter, system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 32px 20px 64px;
+      }
+      h1,
+      h2,
+      h3 {
+        line-height: 1.25;
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+      }
+      h1 {
+        font-size: 2rem;
+        margin: 24px 0 4px;
+      }
+      h2 {
+        font-size: 1.375rem;
+        margin: 40px 0 8px;
+        padding-top: 24px;
+        border-top: 1px solid var(--stroke);
+      }
+      h3 {
+        font-size: 1.0625rem;
+        margin: 24px 0 4px;
+      }
+      p,
+      ul {
+        margin: 8px 0;
+      }
+      ul {
+        padding-left: 1.25rem;
+      }
+      li + li {
+        margin-top: 4px;
+      }
+      a {
+        color: var(--accent);
+        text-underline-offset: 3px;
+      }
+      :focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+      }
+      code {
+        font-size: 0.9em;
+        overflow-wrap: anywhere;
+      }
+      .updated {
+        color: var(--muted);
+        margin-top: 0;
+      }
+    </style>
+    <script>
+      // Light like the home page, unless the person chose otherwise in Settings.
+      try {
+        const theme = localStorage.getItem('tandem.theme')
+        if (theme === 'Dark' || (theme === 'System' && matchMedia('(prefers-color-scheme: dark)').matches))
+          document.documentElement.dataset.theme = 'dark'
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <main>
+      <a id="back" href="/">Back to Tandem</a>
+      <script>
+        // Return to the Tandem that is already open. Following the link would start the app again.
+        document.getElementById('back').onclick = (e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || !document.referrer.startsWith(location.origin + '/')) return
+          e.preventDefault()
+          if (history.length > 1) return history.back()
+          window.close() // Settings opens this page in its own tab.
+          setTimeout(() => location.assign('/'), 300) // The browser kept the tab open.
+        }
+      </script>
+      <h1>Privacy notice</h1>
+      <p class="updated">Last updated: 29 December 2026</p>
+
+      <h2 id="who">Who we are</h2>
+      <p>
+        Tandem is a workspace where several AI models work on your idea together. It is a hackathon
+        project, still in testing. Mustapha Adams runs it and is responsible for your personal data in
+        it (the “controller”). There is no company behind it.
+      </p>
+      <p>For any question, request or complaint about your data, email <a href="mailto:adams.mustapha.dev@gmail.com">adams.mustapha.dev@gmail.com</a>.</p>
+
+      <h2 id="collect">What we collect and why</h2>
+      <h3>Your account</h3>
+      <p>
+        When you create an account you give us your email address, a password and your name. The
+        sign-in service, which runs on AWS Amplify, stores your account and checks your password.
+        Your password goes only to the sign-in service, never to Tandem’s app server. We use your email to sign you in and to send
+        the password reset emails you ask for. Your name appears in your workspace and to people in
+        sessions you share or join.
+      </p>
+      <h3>What you create</h3>
+      <p>
+        To save your work and run your sessions, we store what you put into Tandem: your messages and
+        the models’ replies, files and photos you attach to a message, shared context, drafts, saved
+        versions, images you add to a draft, the models you set up and their roles, and your settings.
+        PDF and Word files are read on your device, and only their text is sent to us.
+      </p>
+      <h3>Voice</h3>
+      <p>
+        If you speak a message, your browser turns it into text. Tandem receives the text, never the
+        audio.
+      </p>
+      <h3>Locked sessions</h3>
+      <p>
+        If you lock a session, we store a scrambled form of your PIN, not the PIN itself. The lock hides
+        the session on your screen. It doesn’t encrypt it.
+      </p>
+      <h3>Sharing</h3>
+      <p>
+        When you share a session we store its invite link, the name you share under and the people
+        who join, with their names and whether they can view or edit. When you publish a public page, we
+        store a copy of what it shows. If someone reports a public page, we store the reason and
+        anything they write.
+      </p>
+      <h3>Connected AI accounts</h3>
+      <p>
+        If you connect your OpenRouter account, we store the key OpenRouter issues for Tandem,
+        encrypted. Tandem never shows it again, to you or anyone else. While you connect, we keep a
+        one-time code for up to 5 minutes to finish the connection safely.
+      </p>
+      <h3>Connected tools</h3>
+      <p>
+        If you connect Notion or GitHub, we store the access they give Tandem, encrypted, and the name
+        of your Notion workspace or GitHub account. Tandem can see only the pages and repositories you
+        choose. When you attach a repository or page, Tandem reads what it needs from it for your messages in that session, and saves text to Notion only when you click to approve it.
+        If you connect Google Drive, Tandem can read only the files you pick there. We store that access,
+        encrypted, and the list of files you picked, so you can use them again. For a repository or Notion page, your session keeps the link, not the contents, though replies can quote them. Files you pick from Google Drive become part of your session.
+      </p>
+      <h3>Usage</h3>
+      <p>
+        We count how many tokens you use each day, for the included models and for each account you
+        connect. This applies the free allowance and draws the usage chart in Settings.
+      </p>
+      <h3>Logs</h3>
+      <p>
+        When something fails, Tandem’s code records the type of error, not your messages or your email.
+        Amazon’s hosting also logs a sample of requests, with the IP address, country and browser.
+      </p>
+      <h3>Our legal reasons</h3>
+      <p>
+        We use your data to run Tandem for you, under our contract with you: your account, your
+        sessions, the models’ replies and sharing. We also use it in our legitimate interests to keep
+        Tandem secure, prevent abuse and measure the free allowance.
+      </p>
+      <p>
+        We don’t sell your data, we don’t show ads or use your data for advertising, and we don’t
+        use your content to train AI models.
+      </p>
+
+      <h2 id="recipients">Who receives your data</h2>
+      <h3>Amazon Web Services (AWS)</h3>
+      <p>
+        AWS hosts Tandem with AWS Amplify, stores our Postgres database, runs the sign-in service, and
+        runs the included free models through Amazon Bedrock. When you use an included model, Bedrock
+        receives your prompt: your message, the conversation so far, the shared context, the draft and
+        any photos you attach. Included models also write session titles, summaries and comparisons, choose which files to read in a repository, and check whether a message asks for something in Notion, even
+        in some chats that use your own connected models.
+      </p>
+      <p>
+        AWS says Bedrock doesn’t share prompts or replies with the companies that make the models and
+        doesn’t use them to train models
+        (<a href="https://aws.amazon.com/bedrock/faqs/">Amazon Bedrock FAQs</a>). AWS may keep prompts and replies
+        for a limited time to detect abuse, depending on the model
+        (<a href="https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html"
+          >Bedrock data retention</a
+        >).
+      </p>
+      <h3 id="openrouter">OpenRouter and the model provider you choose</h3>
+      <p>
+        If you connect your OpenRouter account and pick one of its models, your messages, shared
+        context and files go to OpenRouter with your own OpenRouter key, and OpenRouter passes them to
+        that model’s provider. Titles, comparisons and summaries use Tandem’s included models while you
+        have included tokens left.
+        OpenRouter says it doesn’t store prompts or replies unless you turn on logging, but keeps
+        details such as token counts
+        (<a href="https://openrouter.ai/docs/guides/privacy/data-collection">OpenRouter data
+          collection</a
+        >). Each provider has its own rules on keeping and training on data. You can choose which
+        providers OpenRouter uses in your OpenRouter privacy settings
+        (<a href="https://openrouter.ai/docs/guides/privacy/logging">OpenRouter provider logging</a>).
+      </p>
+      <h3>Web search</h3>
+      <p>
+        When a model needs current information, it writes a short search text, which can include words
+        from your messages and files. For included models the search runs inside AWS. For models you
+        connect, OpenRouter sends the search text to <a href="https://exa.ai/privacy-policy">Exa</a>.
+      </p>
+      <h3>Google and GitHub</h3>
+      <p>
+        When you attach a file by a Google Drive or GitHub link, our server downloads it from there. We
+        don’t send them your name, email or any sign-in.
+      </p>
+      <p>
+        When you connect GitHub or Google Drive, you sign in on their own page, and we ask
+        them for the files you choose.
+      </p>
+      <h3>Notion</h3>
+      <p>
+        When you connect Notion, we send it your searches there and any synthesis you save to it.
+        <a href="https://www.notion.com/privacy">Notion’s privacy policy</a> applies.
+      </p>
+      <h3>Your browser’s maker</h3>
+      <p>
+        When you speak a message, your browser may send the audio to its maker, such as Google or Apple,
+        to turn it into text. Their privacy policy applies.
+      </p>
+      <h3>People you invite</h3>
+      <p>
+        People who join a session you share see its conversation, shared context, saved versions and
+        your name. They don’t see your unsent text or the images you uploaded to the draft. If you join
+        someone else’s session, they see your name and messages, and your messages stay in their
+        session if you leave.
+      </p>
+      <h3>Anyone with a public link</h3>
+      <p>
+        A public page is off until you turn it on. Anyone with its link can read it without signing in.
+        It shows first names and the conversation or synthesis you published, but not your shared
+        context or attached files. You can turn it off at any time.
+      </p>
+
+      <h2 id="transfers">International transfers</h2>
+      <p>
+        Tandem and its database are hosted by AWS in
+        Stockholm, Sweden.
+      </p>
+      <p>
+        Some of your data goes to the United States. Prompts to the included models go to Amazon
+        Bedrock in AWS’s US East (N. Virginia) Region, and some models use Bedrock’s US cross-Region
+        inference, so AWS may process those prompts in any of its US Regions
+        (<a href="https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html"
+          >Bedrock cross-Region inference</a
+        >). If you use a connected OpenRouter account, OpenRouter says your data may go to its
+        servers in the US (<a href="https://openrouter.ai/privacy">OpenRouter privacy policy</a>),
+        and the model provider you choose may be elsewhere.
+      </p>
+      <p>
+        For data AWS handles for us, its
+        <a href="https://aws.amazon.com/service-terms/">service terms</a> include the EU’s standard
+        contractual clauses and a UK addendum for transfers. OpenRouter works through your own account
+        with them, so their policy covers what they do with your data.
+      </p>
+
+      <h2 id="retention">How long we keep it</h2>
+      <p>
+        We keep your account and what’s in it until you delete it. Inactive accounts aren’t deleted
+        automatically yet. In more detail:
+      </p>
+      <ul>
+        <li>
+          Sessions: until you delete them. Deleting a session removes its messages, drafts, versions,
+          images and invite link.
+        </li>
+        <li>Your OpenRouter key: until you disconnect, or until OpenRouter stops accepting it.</li>
+        <li>
+          Notion, GitHub and Google Drive access, and the list of files you picked in Drive: until you
+          disconnect, or until they stop accepting it.
+        </li>
+        <li>
+          Connection codes: they expire after 5 minutes, and expired codes are deleted the next time
+          anyone starts a connection.
+        </li>
+        <li>Public pages: until you turn them off or delete the session.</li>
+        <li>
+          Request logs: 7 days. Error logs, which don’t hold your messages or email, have no fixed
+          deletion date yet.
+        </li>
+      </ul>
+      <h3 id="deletion-keeps">What deletion keeps</h3>
+      <p>
+        When you delete your account:
+      </p>
+      <ul>
+        <li>
+          Messages you wrote in other people’s sessions stay in those sessions. Your name is replaced
+          with “Former member”, but what you wrote may still identify you.
+        </li>
+        <li>
+          Copies stay in our database backups for up to 1 day.
+        </li>
+        <li>
+          We keep your account’s internal ID, without your email or anything you wrote, to refuse
+          sign-ins that were still open. It stops being used after one day and is erased the next time
+          anyone deletes an account.
+        </li>
+        <li>
+          To stop repeat use of the free allowance, we may keep a small record for 12 months: a scrambled
+          code made from your email, your join and deletion dates, and how much of the allowance you
+          used. The code can’t be turned back into your email.
+        </li>
+        <li>
+          We delete our encrypted copy of your OpenRouter key, but we can’t cancel the key itself:
+          OpenRouter only allows that with a management key, which Tandem doesn’t have
+          (<a href="https://openrouter.ai/docs/api/api-reference/api-keys/delete-an-api-key"
+            >OpenRouter API docs</a
+          >). Delete it yourself at <a href="https://openrouter.ai/keys">openrouter.ai/keys</a>.
+        </li>
+      </ul>
+
+      <h2 id="storage">Cookies and browser storage</h2>
+      <p>
+        Tandem stores a few items in your browser, only to keep you signed in and remember your
+        choices, so there’s nothing to accept or refuse.
+      </p>
+      <h3>Keeping you signed in</h3>
+      <ul>
+        <li>
+          <code>tandem_token</code> cookie: a copy of your sign-in token, sent only to Tandem’s server
+          so images in your drafts can load. It lasts 15 minutes and is removed when you sign out.
+        </li>
+        <li>
+          The sign-in service keeps your session in a cookie named
+          <code>amplifygen3.session_token</code> (sometimes with a <code>__Secure-</code> or
+          <code>__Host-</code> prefix), or, if it runs on a different address from Tandem, in local
+          storage under a key ending in <code>auth-token:session</code>. It may also write
+          <code>better-auth.message</code> to local storage to tell your other Tandem tabs when you
+          sign in or out.
+        </li>
+      </ul>
+      <h3>Until you close the tab</h3>
+      <ul>
+        <li><code>tandem.active</code>: the session you have open</li>
+        <li><code>tandem.join</code>: an invite link you opened before signing in</li>
+        <li>
+          <code>tandem.pending</code>, <code>tandem.pendingMode</code> and
+          <code>tandem.pendingExtras</code>: an idea you typed on the home page before signing in, with
+          its files and models
+        </li>
+      </ul>
+      <h3>Your choices on this device</h3>
+      <ul>
+        <li><code>tandem.split.v1</code>: your panel sizes</li>
+        <li><code>tandem.sidebar</code>: how your session list is sorted</li>
+        <li><code>tandem.theme</code>: whether you chose light, dark or your device’s setting</li>
+        <li><code>tandem.motion</code>: whether you paused the home page animation</li>
+      </ul>
+
+      <h2 id="rights">Your rights</h2>
+      <p>You can ask us to:</p>
+      <ul>
+        <li>
+          give you a copy of your data. You can also download it yourself in Settings, under
+          Download workspace.
+        </li>
+        <li>correct it. You can change your name in Settings.</li>
+        <li>
+          delete it. You can delete any session from its menu, or delete your account with Delete
+          account in Settings. Deleting your account permanently deletes every session you own,
+          including sessions you shared, so the people you invited lose them too. Messages you sent
+          in other people’s sessions stay there, shown as from “Former member”. This can’t be
+          undone, so download your workspace first if you want a copy.
+        </li>
+        <li>stop or limit how we use it, or object to a use</li>
+      </ul>
+      <p>
+        Email <a href="mailto:adams.mustapha.dev@gmail.com">adams.mustapha.dev@gmail.com</a>. We’ll reply within one month. Using your rights
+        won’t change how we treat you.
+      </p>
+      <h3>Complaints</h3>
+      <p>
+        Please tell us first and we’ll try to fix it. You can also complain to a data protection
+        regulator: in the UK, the
+        <a href="https://ico.org.uk/make-a-complaint/">Information Commissioner’s Office</a>; in the
+        EU, the
+        <a href="https://www.edpb.europa.eu/about-edpb/about-edpb/members_en"
+          >authority in your country</a
+        >.
+      </p>
+
+      <h2 id="children">Children</h2>
+      <p>Tandem is for people aged 18 and over. Please don’t use it if you’re under 18.</p>
+
+      <h2 id="changes">Changes to this notice</h2>
+      <p>When we change this notice, we’ll update the date at the top of this page.</p>
+    </main>
+  </body>
+</html>

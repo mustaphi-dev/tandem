@@ -1,23 +1,41 @@
 import { referenceText } from './attachments.ts'
+import { current, setAside } from './turns.ts'
+import { notionInPlay, notionTask } from './notion.ts'
 import { safeSources, sourcesText } from './search.ts'
 import type { Session, Turn, Agent, Generation } from './types.ts'
-export const BUDGET = 24000
+import { mentionedModels } from '../src/models.ts'
+export const BUDGET = 60000
+// Tandem shows LaTeX as equations (ADR-0046). Unless told so, Claude writes maths as plain text.
+const maths =
+  ' Tandem shows LaTeX as real equations. Write every mathematical expression in LaTeX, even a short one such as $x = 3$ inside a sentence: between single dollar signs in a sentence, and between double dollar signs on its own line for a main equation. This is only for maths: write prices, dates, plain quantities and code as usual.'
 export const instruction = {
   reply:
-    'Talk in the conversation and answer the latest request. If the idea is still vague and nobody has asked yet, ask one or two questions instead of drafting a template, table, or outline. When another model has already replied, add a different point instead of repeating their questions. The Format field is the later shared draft, not the shape of this reply. The name in Role is you. Your earlier lines are labeled I. Continue as I, and never write that name or start a reply with "I:". Never write the person\'s name. Only models listed under Participants are here. When one of them has spoken, name them if you are building on or answering their point. Do not name, quote, or @ anyone else, and do not invent what another model said. To ask one of them to reply, write @Handle. That gives them a turn. A name without @ does not. If a Sources field is present, cite only those URLs as Markdown links. Do not invent a link. Put each list item on its own line, and use a nested bullet for a second point. Do not join points with a • character. End with one short line starting "Takeaway:" summarizing your recommendation.',
+    'Reply to the message shown last. That is the person\'s latest message, unless a model\'s message follows it because that model asked you with @ or you are reviewing or continuing its work. Then answer that model, treat the person\'s message as context, and do not answer it again. If it asks you something, answer it plainly in your first sentence, before anything else, and never answer a direct question with more questions. After the answer, ask at most one question of your own. If it is a greeting, thanks or other small talk, reply in one or two short sentences, without introducing yourself, and ask at most one open question about what they want. Do not assume a product, project or idea unless the Brief, the draft or the person mentions one. If the person has described an idea that is still vague, ask one or two questions instead of drafting a template, table, or outline, and do not repeat a question another model already asked. A Format field names the later shared draft, not the shape of this reply. The name in Role is you. Your earlier lines are labeled I. Continue as I, and never write that name or start a reply with "I:". Never write the person\'s name. If anyone asks whether you are a person, say you are an AI model. Only models listed under Participants are here. Name one only to answer, agree or disagree with a specific point it made, and do not recap or point back to what others said or asked, or write "building on". If another model already said what you would say, agree in one sentence instead of repeating it. Do not name, quote, or @ anyone else, and do not invent what another model said. To ask one of them to reply, write @Handle. That gives them a turn. A name without @ does not. If a Sources field is present, cite only those URLs as Markdown links. Do not invent a link. Write plain sentences in short paragraphs, and keep the reply short unless the person asks for detail or for something to be made. When they ask you to write, make, fix or rewrite something, put the finished work in this reply. If they ask where yours is, write it now without explaining the delay. Do it yourself: do not describe what you would do, ask which style they want, or leave it to another model. Base it on what the person gave you. Keep every item from their file unless they ask you to cut, and never add a fact, name, date or number about them that they did not give. Leave a gap in [brackets] instead. Never send a reply you already sent. Use a list only for three or more parallel items, without bold headings, with each item on its own line and a nested bullet for a second point. Do not join points with a • character. Only when you make a recommendation or decision, add a last line starting "Takeaway:" that states it in one short sentence. A reply with no recommendation or decision has no such line.' +
+    maths,
   synthesis:
-    'Act as the editor. Return only a complete Markdown deliverable, without outer fences or preamble. Integrate new decisions into the previous version, preserve Markdown image references and agreed details, and flag unresolved questions. Do not paste the conversation. End with a section headed exactly "## Disagreements" listing, one bullet each, points where contributors still disagree and who holds each position, or "None".',
+    'Act as the editor. Return only a complete Markdown deliverable, without outer fences or preamble. Integrate new decisions into the previous version, preserve Markdown image references and agreed details, and flag unresolved questions. Do not paste the conversation. End with a section headed exactly "## Disagreements" listing, one bullet each, points where contributors still disagree and who holds each position, or "None".' +
+    maths,
 }
-function crop(s: string, n: number) {
+export function crop(s: string, n: number) {
   if (n <= 0) return ''
   if (s.length <= n) return s
   const end = Math.floor(n * 0.25)
   return s.slice(0, n - end - 3) + ' … ' + (end ? s.slice(-end) : '')
 }
-export function buildPrompt(session: Session, agent: Agent, kind: Generation = 'reply', person = '') {
+export function buildPrompt(
+  session: Session,
+  agent: Agent,
+  kind: Generation = 'reply',
+  person = '',
+  // For a synthesis that a message asked for, that message.
+  wanted = '',
+) {
   // The name is accepted from the caller and kept out of the prompt, so a reply cannot echo it.
   void person
-  const { context, roles, mode, messages } = session,
+  const everything = current(session.messages)
+  const aside = setAside(everything, session.picks)
+  const messages = everything.filter((m) => !aside.has(m.id))
+  const { context, roles, mode } = session,
     role = roles[agent.handle] || { name: '', task: '' },
     previous = session.versions.at(-1)
   const quote = messages.find((m) => m.id === session.quoteId)
@@ -32,12 +50,48 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
         : ' (simulated)'
     return who + mark
   }
-  const turnText = (turn: Turn) => [turn.text, ...(turn.attachments || []).map(referenceText)].join('\n')
+  const turnText = (turn: Turn) =>
+    [
+      turn.text,
+      ...(turn.filing && turn.author !== 'You'
+        ? ['[For Notion, ' + (session.filed?.[turn.id] ? 'saved there' : 'not saved') + ']']
+        : []),
+      ...(turn.attachments || []).map(referenceText),
+    ].join('\n')
   const attached = [...(context.files || []), ...(request?.attachments || [])].map(referenceText)
+  const named = (request?.mentioned || []).filter((name) => name !== agent.handle)
   const cited = sourcesText(safeSources(request?.sources))
-  const range = messages
-    .slice(kind === 'synthesis' ? previous?.at || 0 : 0)
-    .filter((m) => !m.error && m !== quote && m !== request)
+  // The model turn this reply answers is shown last, after the person's message: the latest model
+  // that wrote @ and this handle (in its text or takeaway, as the runner reads it), or, with no
+  // quote, the previous speaker in Critique and Handoff.
+  const spoken = (m: Turn) => [m.text, m.takeaway].filter(Boolean).join('\n')
+  const after = request ? messages.slice(messages.indexOf(request) + 1) : []
+  const model = (m?: Turn) =>
+    !!m && !m.error && m !== quote && m.author !== 'You' && m.author !== agent.handle
+  const caller = after.findLast(
+    (m) => model(m) && mentionedModels(session, spoken(m)).includes(agent.handle),
+  )
+  const last = after.at(-1)
+  const peer =
+    caller || (!quote && (mode === 'Critique' || mode === 'Handoff') && model(last) ? last : undefined)
+  const covered = session.summary ? everything.findIndex((m) => m.id === session.summary!.through) : -1
+  const old = new Set(everything.slice(0, covered + 1).map((m) => m.id))
+  const span = kind === 'synthesis' ? current(session.messages.slice(previous?.at || 0)) : messages
+  // A draft already holds what came before it, so it needs the summary only for newer messages.
+  const summary = span.some((m) => old.has(m.id)) ? session.summary!.text : ''
+  // A summary never quotes files, so a message with one stays.
+  // A CV or notes put straight into a message, instead of attached.
+  const pasted = (m?: Turn) => !!m && !m.live && (m.text || '').split('\n').length > 5
+  const holdsFile = (m: Turn) => !!m.attachments?.some((a) => 'text' in a)
+  const range = span.filter(
+    (m) =>
+      !m.error &&
+      (!old.has(m.id) || holdsFile(m)) &&
+      !aside.has(m.id) &&
+      m !== quote &&
+      m !== request &&
+      m !== peer,
+  )
   const present = [
     ...(session.lead && session.lead !== agent.handle ? [session.lead] : []),
     ...session.team
@@ -54,8 +108,11 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
     [
       'Participants',
       kind === 'reply'
-        ? (present.join(', ') || 'none') +
-          '. These are the only other models in this conversation. Name one when you answer their point. Do not mention a model that is not listed here unless that model has a line in the transcript.'
+        ? mode === 'Parallel'
+          ? (present.join(', ') || 'none') +
+            '. Each of them got the same message and is answering it alone, right now. They cannot see your reply, so do not address them, give them tasks or wait for them.'
+          : (present.join(', ') || 'none') +
+            '. These are the only other models in this conversation. Name one when you answer their point. Do not mention a model that is not listed here unless that model has a line in the transcript.'
         : '',
       500,
     ],
@@ -66,16 +123,19 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
         ({
           Critique: 'Identify a weakness and propose a correction.',
           Handoff: 'Continue where the previous contributor left off.',
-          Parallel: 'Work independently.',
-          'Co-create': 'Build on prior contributions.',
+          Parallel: 'Work independently. Give your own complete answer to the whole request.',
+          'Co-create': 'Work with the other models toward one shared result.',
         }[mode] || ''),
       300,
     ],
     [
       'Format',
-      kind === 'reply'
-        ? 'Later shared draft: ' + context.format + '. Do not write that document unless asked.'
-        : context.format,
+      kind !== 'reply'
+        ? context.format
+        : // A default "Product brief" on an empty session made models assume a product.
+          context.brief || previous
+          ? 'Later shared draft: ' + context.format + '. Do not write that document unless asked.'
+          : '',
       180,
     ],
     ['Brief', context.brief, 3500],
@@ -83,28 +143,111 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
     ['Constraints', context.constraints, 1200],
     ['Quoted turn', quote ? label(quote) + ' — ' + turnText(quote) : '', 2300],
     ['Previous draft', previous?.text || '', kind === 'synthesis' ? 10000 : 4800],
-    ['Current request', request?.request || request?.text || '', 4500],
+    // Sized with the other fields, but written last, after the transcript (indexes 9 and 10).
+    [
+      (kind === 'synthesis' ? 'What the person asked for' : 'Latest message from the person') +
+        (request?.recipients?.length === 1 && request.recipients[0] === agent.handle
+          ? ', addressed to you'
+          : ''),
+      request?.request || request?.text || wanted,
+      4500,
+    ],
+    [
+      peer ? 'Latest message, from ' + label(peer) + (caller ? ', addressed to you' : '') : '',
+      // Takeaways are not in the transcript, so show one when only it holds the @.
+      peer
+        ? turnText(peer) +
+          (caller?.takeaway && !mentionedModels(session, caller.text).includes(agent.handle)
+            ? '\nTakeaway: ' + caller.takeaway
+            : '')
+        : '',
+      6000,
+    ],
     ...attached.map((text): [string, string, number] => [
       'Attached reference',
       text,
       Math.floor(9000 / attached.length),
     ]),
   ]
+  const notion =
+    kind === 'reply' && (request?.filing || notionInPlay(session))
+      ? '\n\nAbout Notion\n' + notionTask(request?.filing)
+      : ''
   if (cited) fields.push(['Sources', cited, 1800])
+  if (kind === 'reply')
+    fields.push([
+      'Synthesis',
+      'The synthesis is a shared document in a panel beside this chat. It is not the website Synthesia. ' +
+        (previous ? 'It exists: see Previous draft.' : 'Nothing is written in it yet.') +
+        (request?.synthesis === false
+          ? ''
+          : ' Models can write it, but not inside a reply. ' +
+            (request?.synthesis
+              ? 'The person wants it written now.'
+              : 'If the person asks what the synthesis is or what is in it, just answer: it is that document, where the useful parts of this chat are brought together. Offer to write it only when their latest message tells you to write or update the synthesis now. Then:') +
+            ' Say in one or two sentences what you will put in it, do not write the document here, and put this exact text alone on the last line: "Synthesis: write". Tandem then asks you for the document. If another model already said it is writing it, leave that line out.'),
+      1400,
+    ])
+  if (kind === 'reply')
+    fields.push([
+      'Today',
+      new Date().toLocaleDateString('en-GB', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      }) +
+        '. What you learned in training may be out of date. If you have a web search tool, use it for anything recent or likely to change, such as news, prices, versions, schedules or who holds a post, and link the pages you used. Do not search for things you know well or for writing tasks. If you have no such tool, say when your answer may be out of date.',
+      500,
+    ])
+  if (summary) fields.push(['Summary of the earlier conversation', summary, 5000])
   // Reserve a minimum for recent turns. Donate unused space to oversized source fields.
   const reserve = range.length
     ? Math.min(
-        6500,
+        16000,
         range.reduce((n, m) => n + turnText(m).length + 100, 0),
       )
     : 0
-  const room = BUDGET - instruction[kind].length - 450 - reserve
+  // Kept next to the question: told only at the top, GPT-OSS still made up results and team sizes.
+  const facts =
+    kind === 'reply' && (attached.length || range.some(holdsFile) || [...range, request].some(pasted))
+      ? '\n\nAbout what the person gave you\nAbout the person, their work and what their files or text contain, state only what those or the person say. General knowledge is fine for advice. When you write or rewrite a CV, letter or bio, every line must come from something the person gave. Before you send it, check each line and delete what they did not say. Better means clearer words and a better order, not more content, and a short text stays short. "Handle the till" can become "Operate the till", but not "with 100% accuracy", "cash reconciliation", "POS system" or "in a fast-paced cafe". Do not add a summary, a skills list, traits or results, not even as an example, because someone may be asked about every line in an interview. Keep every job, date and school. After the finished text, ask for up to three details that would make it stronger.'
+      : ''
+  // What the person points at, next to the question, so a wrong or missing author is easy to notice.
+  const about = named
+    .map((name) => {
+      const said = messages.filter((m) => m.author === name && !m.error).slice(-2)
+      const each = Math.floor(8000 / named.length / 2)
+      return (
+        '\n\nAbout ' +
+        name +
+        '\nThe person named ' +
+        name +
+        ' but asked it nothing. It will not reply to this message, so do not ask it for anything. ' +
+        (said.length
+          ? 'Its latest messages:\n' + said.map((m) => crop(turnText(m), each)).join('\n\n')
+          : 'It has written nothing in this chat.')
+      )
+    })
+    .join('')
+  const check = about
+    ? '\n\nCheck who wrote it\nPeople mix up names. Before you answer, find what the person refers to. If it is in the messages above, use it. If it is not, look through the whole transcript. When someone else wrote it, do the task with it in this same reply and open with one sentence that names the real author, such as “X wrote these, not Y.” Do not ask whether to use it. When nobody in this chat wrote it, say so and ask for it: do not do the task with examples of your own. If more than one model gave something that fits, use the one the person named and mention the other in one sentence.'
+    : ''
+  const room =
+    BUDGET -
+    instruction[kind].length -
+    450 -
+    facts.length -
+    notion.length -
+    about.length -
+    check.length -
+    reserve
   const want = fields.map(([, s, n]) => Math.min(n, s.length))
   const total = want.reduce((a, b) => a + b, 0)
   const sizes = want.map((n) => Math.floor(n * Math.min(1, room / (total || 1))))
   let extra = room - sizes.reduce((a, b) => a + b, 0)
   // Share the remaining space between files before giving it to long fields.
-  let pending = attached.map((_, i) => 10 + i).filter((i) => fields[i][1].length > sizes[i])
+  let pending = attached.map((_, i) => 11 + i).filter((i) => fields[i][1].length > sizes[i])
   while (extra && pending.length) {
     const share = Math.ceil(extra / pending.length)
     for (const i of pending) {
@@ -114,34 +257,34 @@ export function buildPrompt(session: Session, agent: Agent, kind: Generation = '
     }
     pending = pending.filter((i) => fields[i][1].length > sizes[i])
   }
-  for (const i of [9, 8, 4, 7, 6, 5]) {
+  for (const i of [10, 9, 8, 4, 7, 6, 5]) {
     const add = Math.min(extra, fields[i][1].length - sizes[i])
     sizes[i] += add
     extra -= add
   }
+  const block = (i: number) => (fields[i][1] ? [fields[i][0] + '\n' + crop(fields[i][1], sizes[i])] : [])
   const header =
-    [
-      instruction[kind],
-      ...fields.flatMap(([key, value], i) => (value ? [key + '\n' + crop(value, sizes[i])] : [])),
-    ].join('\n\n') +
-    '\n\n' +
-    (kind === 'synthesis' ? 'New turns' : 'Transcript') +
-    '\n'
+    [instruction[kind], ...fields.flatMap((_, i) => (i === 9 || i === 10 ? [] : block(i)))].join(
+      '\n\n',
+    ) + (range.length ? '\n\n' + (kind === 'synthesis' ? 'New turns' : 'Transcript') + '\n' : '')
+  const latest =
+    facts + about + check + [...block(9), ...block(10)].map((text) => '\n\n' + text).join('') + notion
   const lines: string[] = []
-  let remaining = BUDGET - header.length
+  let remaining = BUDGET - header.length - latest.length
   for (let i = range.length - 1; i >= 0 && remaining > 50; i--) {
     const m = range[i],
       prefix = crop(label(m), 70) + ' — '
     const limit = Math.min(
       remaining - prefix.length - 2,
-      lines.length < 2 ? 6000 : lines.length < 6 ? 1500 : 360,
+      // A file is still needed on later messages. Cut, models guess at the missing part.
+      holdsFile(m) ? 20000 : lines.length < 6 ? 6000 : lines.length < 20 ? 1500 : 360,
     )
     if (limit < 12) break
     const line = prefix + crop(turnText(m), limit)
     lines.unshift(line)
     remaining -= line.length + 2
   }
-  return (header + lines.join('\n\n')).slice(0, BUDGET)
+  return (header + lines.join('\n\n') + latest).slice(0, BUDGET)
 }
 export function takeaway(text: string) {
   const cleaned = text

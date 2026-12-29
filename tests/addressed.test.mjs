@@ -1,0 +1,174 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { parseReading, readPrompt } from '../src/addressed.ts'
+import { cases, unseen } from './addressed-cases.mjs'
+import { buildPrompt } from '../core/prompt.ts'
+import { Markdown } from '../src/components/Markdown.ts'
+import { Store } from '../src/store.ts'
+import { openWorkspace } from '../src/storage.ts'
+import { memoryDatabase } from '../server/memory.ts'
+import { api } from '../server/api.ts'
+
+const names = ['Gemini', 'Claude']
+const said = (asked, mentioned, synthesis = 'no') =>
+  `ASKED: ${asked}\nMENTIONED: ${mentioned}\nSYNTHESIS: ${synthesis}`
+
+test('a reading can only choose between the models named in the message', () => {
+  assert.deepEqual(parseReading(said('Gemini', 'Claude', 'yes'), names), {
+    asked: ['Gemini'],
+    synthesis: true,
+  })
+  assert.deepEqual(parseReading(said('@claude, GEMINI', 'none'), names).asked, ['Claude', 'Gemini'])
+  assert.deepEqual(parseReading('**ASKED:** Gemini\n**MENTIONED:** Claude', names).asked, ['Gemini'])
+  // Someone else is dropped, and a name it left out is still asked.
+  assert.deepEqual(parseReading(said('Grok, Gemini', 'Claude'), names).asked, ['Gemini'])
+  assert.deepEqual(parseReading(said('Gemini', 'none'), names).asked, ['Gemini', 'Claude'])
+  assert.deepEqual(parseReading(said('Grok', 'none'), names).asked, names)
+  // Nobody clearly asked: everyone named answers, and the rest of the reading still counts.
+  assert.deepEqual(parseReading(said('none', 'Gemini, Claude', 'yes'), names), {
+    asked: names,
+    synthesis: true,
+  })
+  for (const text of ['', 'I think Gemini.', '<think>ASKED: Gemini'])
+    assert.equal(parseReading(text, names), undefined)
+})
+test('the messages used to choose the reader hold the names they expect', () => {
+  for (const [text, asked] of [...cases, ...unseen])
+    for (const name of asked) assert.ok(text.includes('@' + name), text)
+  assert.ok(readPrompt('x'.repeat(9000), names).length < 4500)
+})
+test('in a reply, only a model in the chat is marked', () => {
+  const html = (names) =>
+    renderToStaticMarkup(createElement(Markdown, { text: 'Ask @Grok or @Gemini', names }))
+  assert.equal(html('all Gemini').match(/class="ping"/g).length, 1)
+  assert.match(html('all Gemini'), /Ask @Grok or <span class="ping">@Gemini/)
+  assert.equal(html().match(/class="ping"/g).length, 2)
+})
+
+const sse = (text) =>
+  new Response(
+    'data: ' + JSON.stringify({ choices: [{ delta: { content: text } }] }) + '\n\ndata: [DONE]\n\n',
+  )
+async function workspace(t, reading, reply = () => 'Done.') {
+  const db = await memoryDatabase()
+  const env = { db, owner: 'ada', display: 'Ada', secret: Buffer.alloc(32, 1).toString('base64') }
+  const fake = {
+    matchMedia: () => ({ matches: false }),
+    addEventListener() {},
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame() {},
+    location: { hash: '', origin: 'http://localhost' },
+    history: { pushState() {} },
+    document: { addEventListener() {}, hidden: false, getElementById: () => null },
+    sessionStorage: { getItem: () => null, setItem() {} },
+  }
+  for (const [key, value] of Object.entries(fake)) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+    t.after(() => (original ? Object.defineProperty(globalThis, key, original) : delete globalThis[key]))
+  }
+  const calls = { read: [], reply: [], synthesis: [] }
+  t.mock.method(globalThis, 'fetch', async (path, init) => {
+    if (path !== '/api/reply' && path !== '/api/synthesis') return api.request(path, init, env)
+    const { prompt } = JSON.parse(init.body)
+    if (path === '/api/synthesis') return (calls.synthesis.push(prompt), sse('# Draft\n\nWritten ' + calls.synthesis.length + ' times.'))
+    if (prompt.startsWith('Write a title')) return sse('Links')
+    if (prompt.startsWith('A person wrote the message below'))
+      return (
+        calls.read.push(prompt),
+        reading ? sse(reading) : Response.json({ error: 'Busy' }, { status: 503 })
+      )
+    calls.reply.push(prompt)
+    return sse(reply(calls.reply.length))
+  })
+  const store = new Store(await openWorkspace())
+  store.choose(['GPT', 'DeepSeek', 'Mistral'])
+  const say = async (text) => {
+    store.input(text)
+    store.send()
+    await idle()
+  }
+  const idle = async () => {
+    for (let i = 0, quiet = 0; i < 300 && quiet < 5; i++) {
+      quiet = store.run ? 0 : quiet + 1
+      await new Promise((r) => setTimeout(r, 4))
+    }
+  }
+  return { store, calls, say, idle }
+}
+const authors = (store) => store.session.messages.map((m) => m.author)
+
+test('a model that is only mentioned stays quiet, its words go with the question, and it can be asked', async (t) => {
+  const { store, calls, say, idle } = await workspace(t, said('GPT', 'DeepSeek'), (n) =>
+    n === 1 ? 'Here is https://example.com/a' : n === 2 ? 'As @DeepSeek said.' : 'My turn.',
+  )
+  await say('@DeepSeek find links')
+  assert.equal(calls.read.length, 0, 'one name needs no reading')
+  await say('@GPT use the links from @DeepSeek')
+  assert.deepEqual(authors(store), ['You', 'DeepSeek', 'You', 'GPT'])
+  const asked = store.session.messages[2]
+  assert.deepEqual([asked.recipients, asked.mentioned], [['GPT'], ['DeepSeek']])
+  assert.match(calls.reply[1], /About DeepSeek\n[^]*https:\/\/example\.com\/a[^]*Check who wrote it/)
+  store.askToo(asked, 'DeepSeek')
+  await idle()
+  assert.equal(authors(store).at(-1), 'DeepSeek')
+  await store.writer.flush()
+  const saved = (await openWorkspace()).db.sessions[0].messages
+  assert.deepEqual(saved.find((m) => m.id === asked.id).mentioned, ['DeepSeek'])
+})
+test('everyone named replies when the reading fails', async (t) => {
+  const { store, say } = await workspace(t, '')
+  await say('@GPT use the links from @DeepSeek')
+  assert.deepEqual(authors(store), ['You', 'GPT', 'DeepSeek'])
+  assert.equal(store.session.messages[0].mentioned, undefined)
+})
+test('a model writes the synthesis once when the message asks, and its signal is not shown', async (t) => {
+  const { store, calls, say, idle } = await workspace(
+    t,
+    said('GPT', 'DeepSeek', 'yes'),
+    () => 'I’ll add the links. Synthesis: write.',
+  )
+  await say('@GPT put the links from @DeepSeek in the synthesis')
+  assert.equal(store.session.messages[1].text, 'I’ll add the links.')
+  assert.equal(calls.synthesis.length, 1)
+  assert.match(calls.synthesis[0], /What the person asked for[^]*put the links/)
+  assert.equal(store.session.versions.length, 1)
+  assert.equal(store.right, true)
+  store.redo(store.session.messages[1])
+  await idle()
+  assert.equal(calls.synthesis.length, 1, 'trying the reply again does not write again')
+  // A second request changes an existing synthesis, so it waits for approval.
+  await say('@GPT add more from @DeepSeek to the synthesis')
+  assert.equal(calls.synthesis.length, 2)
+  assert.equal(store.session.versions.length, 1)
+  assert.match(store.session.proposal.text, /Written 2 times/)
+})
+test('a model cannot start the synthesis by itself', async (t) => {
+  const { store, calls, say } = await workspace(
+    t,
+    said('GPT', 'none', 'no'),
+    () => 'Sure.\nSynthesis: write',
+  )
+  await say('@GPT what is the synthesis?')
+  assert.equal(calls.read.length, 1)
+  assert.equal(calls.synthesis.length, 0)
+  assert.equal(store.session.versions.length, 0)
+})
+test('the prompt says what the synthesis is, and offers it only when that is still open', () => {
+  const agent = { handle: 'GPT', family: 'GPT' }
+  const session = (x) => ({
+    id: 's',
+    title: 'T',
+    team: [agent],
+    roles: {},
+    context: { brief: '', audience: '', deliverable: '', constraints: '', files: [] },
+    messages: [{ id: 'q', author: 'You', text: 'Hi', time: 1, ...x }],
+    versions: [],
+    target: 'all',
+    mode: 'Co-create',
+  })
+  assert.match(buildPrompt(session(), agent), /not the website Synthesia[^]*Synthesis: write/)
+  assert.doesNotMatch(buildPrompt(session({ synthesis: false }), agent), /Synthesis: write/)
+})

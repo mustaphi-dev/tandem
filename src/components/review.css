@@ -1,48 +1,31 @@
 .review-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  margin-bottom: 18px;
+  margin-bottom: 20px;
   color: var(--muted);
-  font-size: 0.9rem;
-}
-.review-head p {
-  margin: 0;
-  flex: 1 1 240px;
+  font-size: var(--text-sm);
+  line-height: 1.6;
 }
 .review-head strong {
   color: var(--ink);
   font-weight: 600;
 }
-.review-head div {
-  display: flex;
-  gap: 4px;
-}
-.review .unchanged {
-  opacity: 0.62;
-}
 .change {
-  margin: 14px -12px;
-  padding: 4px 12px 10px;
-  border-radius: 12px;
+  margin: 16px 0;
   border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
 }
-.change .removed,
-.change .added {
-  padding: 2px 10px;
-  margin: 6px 0;
-  border-left: 3px solid;
-  border-radius: 4px;
+.change :is(.removed, .added) {
+  padding: 12px 16px;
+  box-shadow: inset 3px 0 var(--line);
+  color: var(--ink);
 }
 .change .removed {
-  border-color: #e3a1a1;
-  background: #fdf3f3;
+  --line: var(--removed-line);
+  background: var(--removed-bg);
 }
 .change .added {
-  border-color: #8fd0a9;
-  background: #f0faf4;
+  --line: var(--added-line);
+  background: var(--added-bg);
 }
 .change.accepted .removed,
 .change.rejected .added {
@@ -51,79 +34,57 @@
 .change.accepted .added,
 .change.rejected .removed {
   background: transparent;
-  border-left-color: transparent;
-  color: inherit;
+  box-shadow: none;
 }
 .change-actions {
   display: flex;
-  gap: 6px;
-  margin-top: 6px;
+  gap: 4px;
+  padding: 6px;
+  border-top: 1px solid var(--stroke);
 }
 .change-actions button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--stroke);
-  font-size: 0.82rem;
+  height: 32px;
+  gap: 6px;
+  padding: 0 10px;
   color: var(--muted);
-  background: white;
+  font-size: var(--text-sm);
 }
 .change-actions button[aria-pressed='true'] {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--lav);
+  background: var(--active);
+  color: var(--ink);
 }
 .disagreements {
-  margin: 0 0 22px;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: #fff8ec;
-  border: 1px solid #f1dfbd;
+  margin-bottom: 28px;
+  padding: 14px 16px 8px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
 }
 .disagreements h3 {
-  margin: 0 0 6px;
-  font-size: 0.92rem;
-  font-weight: 620;
-  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 .disagreements ul {
-  margin: 0;
   padding: 0;
   list-style: none;
 }
 .disagreements li {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
-  font-size: 0.9rem;
-  line-height: 1.5;
+  padding: 8px 0 4px;
 }
 .disagreements li + li {
-  border-top: 1px solid #f1dfbd;
+  border-top: 1px solid var(--stroke);
 }
-.disagreements .prose {
-  flex: 1;
-  min-width: 0;
-  font-size: inherit;
-  line-height: inherit;
-}
-.disagreements .prose p {
-  margin: 0;
+#workspace .disagreements .prose {
+  font-size: var(--text-ui);
+  line-height: 1.55;
 }
 .disagreements .basic {
-  flex: none;
-  gap: 5px;
-  color: var(--accent);
-  font-size: 0.84rem;
-  padding-block: 2px;
-}
-@media (max-width: 600px) {
-  .disagreements li {
-    flex-direction: column;
-    gap: 4px;
-  }
+  height: 32px;
+  margin: 2px 0 0 -8px;
+  gap: 6px;
+  padding: 0 8px;
+  font-size: var(--text-sm);
 }

@@ -12,6 +12,8 @@ import Command from '@lobehub/icons-static-svg/icons/cohere-color.svg'
 import GLM from '@lobehub/icons-static-svg/icons/zai.svg'
 import MiniMax from '@lobehub/icons-static-svg/icons/minimax-color.svg'
 import Nova from '@lobehub/icons-static-svg/icons/nova-color.svg'
+import Ergo from '@lobehub/icons-static-svg/icons/bedrock-color.svg'
+import Nemotron from '@lobehub/icons-static-svg/icons/nvidia-color.svg'
 import Gemma from '@lobehub/icons-static-svg/icons/gemma-color.svg'
 import Phi from '@lobehub/icons-static-svg/icons/microsoft-color.svg'
 import Copilot from '@lobehub/icons-static-svg/icons/copilot-color.svg'
@@ -32,6 +34,8 @@ const marks: Record<string, string> = {
   GLM,
   MiniMax,
   Nova,
+  Ergo,
+  Nemotron,
   Gemma,
   Phi,
   Copilot,

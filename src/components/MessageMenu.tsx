@@ -9,7 +9,9 @@ import {
   FilePlus2,
   GitFork,
   MessageSquareMore,
+  Pencil,
   Reply,
+  RotateCcw,
 } from 'lucide-react'
 import type { Turn } from '../../core/types.ts'
 import type { Store } from '../store.ts'
@@ -24,46 +26,98 @@ const followUps = [
     icon: MessageSquareMore,
     prompt: 'Critique this suggestion and propose a practical fix.',
   },
-  { label: 'Build on this', icon: GitFork, prompt: 'Build on this suggestion with a concrete next step.' },
+  {
+    label: 'Build on this',
+    icon: GitFork,
+    prompt: 'Build on this suggestion with a concrete next step.',
+  },
 ]
 type FollowUp = (typeof followUps)[number]
-type Props = { store: Store; turn: Turn }
+type Props = { store: Store; turn: Turn; again?: boolean }
 
-export function MessageMenu({ store, turn }: Props) {
+export function MessageMenu({ store, turn, again }: Props) {
   const moveFocus = useRef(false)
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(turn.text)
+      store.toast('Copied')
+    } catch {
+      store.toast('Couldn’t copy this message. Select the text to copy it.')
+    }
+  }
   return (
     <span className="msg-actions">
-      <Menu.Root
-        modal={false}
-        onOpenChange={(open) => {
-          if (open) moveFocus.current = false
+      {turn.text && (
+        <button type="button" title="Copy" aria-label="Copy message" onClick={copy}>
+          <Copy />
+        </button>
+      )}
+      <button
+        type="button"
+        title="Reply"
+        aria-label={'Reply to ' + turn.author}
+        onClick={() => {
+          if (store.viewOnly()) return
+          store.session.quoteId = turn.id
+          store.save()
+          document.querySelector<HTMLTextAreaElement>('#input')?.focus()
         }}
       >
-        <Menu.Trigger type="button" aria-label={'Actions for ' + turn.author + ' message'}>
-          <Ellipsis size={18} />
-        </Menu.Trigger>
-        <Menu.Portal>
-          <Menu.Content
-            className="action-menu"
-            align="end"
-            sideOffset={5}
-            collisionPadding={10}
-            hideWhenDetached
-            loop
-            onCloseAutoFocus={(e) => {
-              if (moveFocus.current) e.preventDefault()
-            }}
+        <Reply />
+      </button>
+      {again && turn.author === 'You' && (
+        <button type="button" title="Edit" aria-label="Edit message" onClick={() => store.edit(turn)}>
+          <Pencil />
+        </button>
+      )}
+      {again && turn.author !== 'You' && !turn.error && (
+        <button
+          type="button"
+          title="Try again"
+          aria-label={'Ask ' + turn.author + ' to try again'}
+          onClick={() => store.redo(turn)}
+        >
+          <RotateCcw />
+        </button>
+      )}
+      {/* A failed reply has nothing to build on, so it has no menu. */}
+      {!turn.error && (
+        <Menu.Root
+          modal={false}
+          onOpenChange={(open) => {
+            if (open) moveFocus.current = false
+          }}
+        >
+          <Menu.Trigger
+            type="button"
+            title="More"
+            aria-label={'More actions for ' + turn.author + ' message'}
           >
-            <Actions
-              store={store}
-              turn={turn}
-              transferFocus={() => {
-                moveFocus.current = true
+            <Ellipsis size={18} />
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Content
+              className="action-menu"
+              align="start"
+              sideOffset={5}
+              collisionPadding={10}
+              hideWhenDetached
+              loop
+              onCloseAutoFocus={(e) => {
+                if (moveFocus.current) e.preventDefault()
               }}
-            />
-          </Menu.Content>
-        </Menu.Portal>
-      </Menu.Root>
+            >
+              <Actions
+                store={store}
+                turn={turn}
+                transferFocus={() => {
+                  moveFocus.current = true
+                }}
+              />
+            </Menu.Content>
+          </Menu.Portal>
+        </Menu.Root>
+      )}
     </span>
   )
 }
@@ -87,10 +141,9 @@ function Actions({ store, turn, transferFocus }: Props & { transferFocus: () => 
     if (action !== previous.current) focusTarget.current?.focus({ preventScroll: true })
     previous.current = action
   }, [action])
-  function reply(to?: string, task?: FollowUp) {
+  function reply(to: string, task: FollowUp) {
     session.quoteId = turn.id
-    if (to && task) store.input('@' + to + ' ' + task.prompt + ' ' + session.input)
-    else store.save()
+    store.input('@' + to + ' ' + task.prompt + ' ' + session.input)
     transferFocus()
     const input = document.querySelector<HTMLTextAreaElement>('#input')
     input?.focus()
@@ -104,14 +157,6 @@ function Actions({ store, turn, transferFocus }: Props & { transferFocus: () => 
     transferFocus()
     store.right = true
     store.save()
-  }
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(turn.text)
-      store.toast('Copied')
-    } catch {
-      store.toast('Couldn’t copy this message. Select the text to copy it.')
-    }
   }
   if (action && peers.length > 0) {
     const back = () => setAction(undefined)
@@ -152,14 +197,6 @@ function Actions({ store, turn, transferFocus }: Props & { transferFocus: () => 
   }
   return (
     <>
-      <Menu.Item disabled={view} onSelect={() => reply()}>
-        <Reply />
-        Reply
-      </Menu.Item>
-      <Menu.Item onSelect={copy} disabled={!turn.text}>
-        <Copy />
-        Copy message
-      </Menu.Item>
       <Menu.Item
         disabled={view || !!turn.error || store.active?.draft !== undefined}
         onSelect={addToDraft}

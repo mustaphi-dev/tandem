@@ -1,4 +1,5 @@
 import { marked } from 'marked'
+import { replaceMaths } from '../core/maths.ts'
 
 marked.use({ gfm: true, breaks: false })
 
@@ -17,7 +18,8 @@ export function displayMarkdown(
 }
 
 export function storedMarkdown(markdown: string, urls: Map<string, string>) {
-  let out = markdown
+  // The editor shows an equation as code holding its LaTeX. See markdownToHtml.
+  let out = markdown.replace(/`(\$\$?)([^`\n]+)\1`/g, '$1$2$1')
   for (const [src, id] of [...urls.entries()].sort((a, b) => b[0].length - a[0].length))
     out = out.split(src).join('images/' + id)
   return tidyMarkdown(out)
@@ -122,7 +124,13 @@ function repairTables(markdown: string) {
 }
 
 export function tidyMarkdown(markdown: string) {
-  const plain = markdown
+  // The cleaning below removes backslashes and splits on |, which would break an equation.
+  const maths: string[] = []
+  const held = replaceMaths(markdown, (tex, display) => {
+    const sign = display ? '$$' : '$'
+    return '\uE002' + (maths.push(sign + tex + sign) - 1) + '\uE003'
+  })
+  const plain = held
     .replace(/&lt;\s*br\s*\/?\s*&gt;/gi, '<br>')
     .replace(/<br\s*\/?>/gi, '<br>')
     .replace(/<\/(p|div|h[1-6]|li|tr)>/gi, '\n')
@@ -131,7 +139,10 @@ export function tidyMarkdown(markdown: string) {
     .replace(/<(?!br>)[^>\n]+>/gi, '')
     .replace(/\\(?=[ \t]*$)/gm, '')
     .replace(/\\([\\`*_{}[\]()#+.!\-|~])/g, '$1')
-  return softenTableBullets(breakLoose(repairTables(plain)))
+  return softenTableBullets(breakLoose(repairTables(plain))).replace(
+    /\uE002(\d+)\uE003/g,
+    (_, index) => maths[index],
+  )
 }
 
 function softenTableBullets(markdown: string) {
@@ -157,5 +168,9 @@ function breakLoose(markdown: string) {
 }
 
 export function markdownToHtml(markdown: string) {
-  return marked.parse(tidyMarkdown(markdown)) as string
+  const text = replaceMaths(tidyMarkdown(markdown), (tex, display) => {
+    const sign = display ? '$$' : '$'
+    return '`' + sign + tex + sign + '`'
+  })
+  return marked.parse(text) as string
 }

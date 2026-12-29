@@ -1,12 +1,22 @@
+/* Shown on hover or focus. The newest reply, touch screens and an open menu keep them in view. */
 .msg-actions {
   display: flex;
-  flex: none;
+  opacity: 0;
+  transition: opacity 0.12s ease-out;
+}
+.message:is(:hover, :focus-within, .last) .msg-actions,
+.msg-actions:has([data-state='open']) {
+  opacity: 1;
 }
 .msg-actions button {
-  width: 32px;
-  height: 30px;
-  margin-right: -5px;
-  color: #757482;
+  width: 28px;
+  height: 28px;
+  color: var(--muted);
+  border-radius: var(--radius-sm);
+}
+#workspace .msg-actions svg.lucide {
+  width: 15px;
+  height: 15px;
 }
 .msg-actions button[data-state='open'] {
   background: var(--hover);
@@ -14,51 +24,47 @@
 }
 .action-menu {
   z-index: 9;
-  width: min(220px, calc(100vw - 20px));
-  max-height: min(23rem, var(--radix-dropdown-menu-content-available-height));
+  width: min(232px, calc(100vw - 20px));
+  max-height: min(24rem, var(--radix-dropdown-menu-content-available-height));
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 5px;
+  padding: 6px;
   border-radius: 14px;
-  border: 1px solid var(--stroke);
-  background: white;
-  box-shadow:
-    0 4px 10px #221c4009,
-    0 10px 32px #221c4017;
+  background: var(--raised);
   color: var(--ink);
+  box-shadow: var(--shadow-menu);
   outline: none;
+  animation: fade 0.12s ease-out;
 }
-.action-menu [role='menuitem'] {
+.action-menu [role^='menuitem'] {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 10px;
   min-height: 36px;
-  font-size: 0.875rem;
-  font-weight: 480;
-  letter-spacing: -0.012em;
-  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: var(--text-ui);
+  border-radius: var(--radius-md);
   outline: none;
   cursor: pointer;
   user-select: none;
 }
 .action-menu [role='separator'] {
   height: 1px;
-  margin: 4px 6px;
+  margin: 6px 10px;
   background: var(--stroke);
 }
 .action-menu [data-highlighted] {
-  background: #f3f2f7;
+  background: var(--hover);
 }
 .action-menu [data-disabled] {
-  opacity: 0.46;
+  opacity: 0.45;
   pointer-events: none;
 }
 .action-menu svg {
   width: 16px;
   height: 16px;
-  stroke-width: 1.8;
-  color: #666572;
+  stroke-width: 1.75;
+  color: var(--muted);
   flex: none;
 }
 .action-menu .menu-end {
@@ -66,18 +72,21 @@
   display: flex;
 }
 .action-menu .avatar {
-  width: 21px;
-  height: 21px;
+  width: 22px;
+  height: 22px;
 }
 .action-menu .menu-return {
-  font-weight: 580;
+  font-weight: 500;
 }
 @media (pointer: coarse) {
-  .msg-actions button {
-    width: 36px;
-    height: 36px;
+  .msg-actions {
+    opacity: 1;
   }
-  .action-menu [role='menuitem'] {
-    min-height: 43px;
+  .msg-actions button {
+    width: 44px;
+    height: 44px;
+  }
+  .action-menu [role^='menuitem'] {
+    min-height: 44px;
   }
 }

@@ -1,0 +1,65 @@
+/* A synthesis on paper: print.ts copies it here, and everything else is left out. */
+#print {
+  display: none;
+}
+@page {
+  margin: 18mm;
+}
+@media print {
+  html:has(#print),
+  html:has(#print) body {
+    height: auto;
+    overflow: visible;
+    background: white;
+    color-scheme: light;
+  }
+  body:has(#print) > :not(#print) {
+    display: none !important;
+  }
+  #print {
+    /* The light values, whatever theme the workspace uses. */
+    --ink: black;
+    --text: black;
+    --code-keyword: black;
+    --code-string: black;
+    --code-number: black;
+    --code-title: black;
+    --paper: white;
+    --bg: whitesmoke;
+    --added-bg: honeydew;
+    --removed-bg: mistyrose;
+    --stroke: silver;
+    --stroke-strong: silver;
+    --hover: whitesmoke;
+    --muted: dimgray;
+    display: block;
+    color: black;
+    font-size: 11pt;
+    line-height: 1.55;
+  }
+  #print :is(.doc-title, .draft-cover button, .disagreements) {
+    display: none;
+  }
+  #print .cover {
+    width: 100%;
+    max-height: 60mm;
+    object-fit: cover;
+  }
+  #print .draft-image {
+    max-width: 100%;
+  }
+  #print :is(h1, h2, h3, h4) {
+    break-after: avoid;
+  }
+  #print :is(img, tr, pre, blockquote) {
+    break-inside: avoid;
+  }
+  /* Paper cannot scroll or copy. */
+  #print .code-block .iconbtn {
+    display: none;
+  }
+  #print .code-block pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
