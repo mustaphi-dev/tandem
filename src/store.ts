@@ -439,7 +439,9 @@ export class Store {
         'PUT',
       )
       const person = s.members?.find((item) => item.id === member)
+      const lowered = person?.role === 'edit' && role === 'view'
       if (person) person.role = role
+      if (lowered) this.toast(person.name + ' can now only view. Copy the new link to invite others.')
       this.refresh()
     } catch (e) {
       this.toast((e as Error).message)
@@ -454,6 +456,7 @@ export class Store {
         'DELETE',
       )
       s.members = s.members?.filter((item) => item.id !== member)
+      this.toast('Removed. The old link no longer works. Copy the new one to invite others.')
       this.refresh()
     } catch (e) {
       this.toast((e as Error).message)
