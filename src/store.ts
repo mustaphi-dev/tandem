@@ -11,7 +11,6 @@ import {
   fileRecord,
 } from './session.ts'
 import {
-  builtin,
   type Agent,
   type Session,
   type Turn,
@@ -22,7 +21,7 @@ import {
 import { current, latestRound } from '../core/turns.ts'
 import { files as filesIn, readLinks, withFiles } from './live-files.ts'
 import { runRound, synthesize, type Step } from '../core/runner.ts'
-import { buildPrompt, rate } from '../core/prompt.ts'
+import { buildPrompt } from '../core/prompt.ts'
 import { savedCover, pruneImages } from '../core/images.ts'
 import {
   canDelete,
@@ -72,15 +71,7 @@ import type { Idea } from './idea.ts'
 import { chatTurns } from './imports/chat.ts'
 export type ConnectedModel = ReturnType<typeof accountModels>[number] & { accountId: string }
 export type Setup = { agent: Agent; status: string; mention?: Range & { draft: string } }
-export type Modal = 'search' | 'history' | 'help' | 'confirm' | 'mode' | 'importInfo' | 'lock'
-export type Confirmation = {
-  action: () => void
-  kind: 'reply' | 'synthesis'
-  attachments?: string[]
-  hasPhotos?: boolean
-  shortened?: boolean
-  rows: { handle: string; account?: string; price: string; size: number }[]
-}
+export type Modal = 'search' | 'history' | 'help' | 'mode' | 'importInfo' | 'lock'
 type Bootstrap = Awaited<ReturnType<typeof openWorkspace>>
 export function download(data: unknown, name: string) {
   const a = document.createElement('a')
@@ -152,7 +143,6 @@ export class Store {
   // The half of Integrations on screen. Models first, until accounts can be linked in Tools.
   hub: 'Tools' | 'Models' = 'Tools'
   message?: Turn
-  confirmation?: Confirmation
   notice = ''
   error = ''
   timer?: ReturnType<typeof setTimeout>
@@ -638,43 +628,6 @@ export class Store {
     this.settings()
     this.toast('@' + handle + (setup ? ' added to this session' : ' added to My models'))
   }
-  confirm = (s: Session, agents: Agent[], kind: Confirmation['kind'], action: () => void) => {
-    const files = kind === 'reply' ? s.messages.at(-1)?.attachments : undefined
-    let shortened = false
-    const own = agents.filter((a) => a.accountId && a.accountId !== builtin.id)
-    const rows = own.map((a) => {
-      const prompt = buildPrompt(s, a, kind)
-      if (files?.some((item) => 'text' in item && !prompt.includes(item.text))) shortened = true
-      return {
-        handle: a.handle,
-        account: this.db.accounts.find((acc) => acc.id === a.accountId)?.name,
-        price: rate(
-          accountModels(a.accountId!).find((m) => m.modelId === a.modelId)?.pricing || a.pricing,
-        ),
-        size: prompt.length,
-      }
-    })
-    if (!rows.length) return action()
-    // Asked once for each account on this device, and again when a file does not fit.
-    const agreed = (localStorage.getItem('tandem.sends') || '').split(' ')
-    if (!shortened && own.every((a) => agreed.includes(a.accountId!))) return action()
-    this.confirmation = {
-      attachments: files?.map((item) => item.name),
-      hasPhotos: files?.some((item) => item.kind === 'image'),
-      shortened,
-      kind,
-      rows,
-      action: () => {
-        localStorage.setItem(
-          'tandem.sends',
-          [...new Set([...agreed, ...own.map((a) => a.accountId!)])].join(' ').trim(),
-        )
-        this.show(null)
-        action()
-      },
-    }
-    this.show('confirm')
-  }
   send = () => {
     const s = this.session
     if (this.viewOnly()) return
@@ -740,13 +693,15 @@ export class Store {
     if (old?.[0]?.id === this.editing?.id) (added[0] || user).replaces = old?.map((m) => m.id)
     const messages = current([...s.messages, ...added, user])
     const view = { ...s, mode: asked.mode, messages, input: '' }
-    this.confirm(view, agents, 'reply', () => {
-      if (added.length)
-        s.imports = { ...s.imports, ...Object.fromEntries(chats.map((c) => [c.id, { label: c.name }])) }
-      // With two or more names, the words between them say who is asked.
-      const names = !result.everyone && agents.length > 1 ? result.tags : []
-      void this.begin(s, view, user, agents, added, names)
-    })
+    const prompts = agents.map((a) => buildPrompt(view, a, 'reply'))
+    const long = (text: string) => prompts.some((prompt) => !prompt.includes(text))
+    if (user.attachments?.some((item) => 'text' in item && long(item.text)))
+      this.toast('Long files were shortened to fit.')
+    if (added.length)
+      s.imports = { ...s.imports, ...Object.fromEntries(chats.map((c) => [c.id, { label: c.name }])) }
+    // With two or more names, the words between them say who is asked.
+    const names = !result.everyone && agents.length > 1 ? result.tags : []
+    void this.begin(s, view, user, agents, added, names)
   }
   // Deletes every copy of a file. It cannot be undone.
   /** Keeps files that belong to no chat. Each is its own record, so two open tabs cannot overwrite each other. */
@@ -850,7 +805,7 @@ export class Store {
       quoteId: asked.replyTo,
       messages: before,
     }
-    this.confirm(view, [agent], 'reply', () => void this.again(s, view, asked, agent, turn))
+    void this.again(s, view, asked, agent, turn)
   }
   // Someone named in the latest message who was not asked: ask them now.
   askToo = (asked: Turn, name: string) => {
@@ -866,7 +821,7 @@ export class Store {
       quoteId: asked.replyTo,
       messages: current(s.messages).map((m) => (m.id === asked.id ? turn : m)),
     }
-    this.confirm(view, [agent], 'reply', () => void this.again(s, view, turn, agent))
+    void this.again(s, view, turn, agent)
   }
   private again = async (s: Session, view: Session, asked: Turn, agent: Agent, old?: Turn) => {
     if (this.run) return
@@ -1199,7 +1154,7 @@ export class Store {
     if (this.viewOnly()) return
     const s = this.session
     if (this.run || s.workingDraft !== undefined || s.proposal || !isReady(a, this.db.library)) return
-    this.confirm(s, [a], 'synthesis', () => void this.writeDraft(s, a))
+    void this.writeDraft(s, a)
   }
   writeDraft = async (s: Session, a: Agent, wanted?: string) => {
     if (this.run || !isReady(a, this.db.library)) return

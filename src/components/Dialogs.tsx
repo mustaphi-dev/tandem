@@ -1,6 +1,6 @@
 import { current } from '../../core/turns.ts'
 import { savedCover, coverSource } from '../../core/images.ts'
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState } from 'react'
 import {
   AtSign,
   BookOpen,
@@ -44,13 +44,12 @@ const titles = {
   mode: 'Collaboration mode',
   search: 'Search sessions',
   history: 'Version history',
-  confirm: 'Send to OpenRouter?',
   help: 'Help & shortcuts',
   importInfo: 'Import details',
   lock: 'Locked sessions',
 }
 export function Dialogs({ store }: { store: Store }) {
-  const { modal, session: s, message: m, confirmation: c } = store,
+  const { modal, session: s, message: m } = store,
     latest = s.versions.at(-1)
   const [query, setQuery] = useState('')
   const searchInput = useRef<HTMLInputElement>(null)
@@ -64,26 +63,6 @@ export function Dialogs({ store }: { store: Store }) {
     store.save()
     close()
   }
-  const finish = (
-    children: ReactNode,
-    label: string,
-    submit: (data: Record<string, string>) => void,
-  ) => (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        submit(Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>)
-      }}
-    >
-      <div className="modal-body">{children}</div>
-      <footer className="modal-footer">
-        <Button variant="ghost" type="button" onClick={close}>
-          Cancel
-        </Button>
-        <Button type="submit">{label}</Button>
-      </footer>
-    </form>
-  )
   function content() {
     switch (modal) {
       case 'mode':
@@ -237,47 +216,6 @@ export function Dialogs({ store }: { store: Store }) {
               </Dialog>
             )}
           </div>
-        )
-      case 'confirm':
-        return (
-          c &&
-          finish(
-            <>
-              {!!c.attachments?.length && (
-                <p className="cost-files">
-                  {c.attachments.join(' · ')}
-                  {c.shortened && (
-                    <>
-                      <br />
-                      Long files shortened to fit.
-                    </>
-                  )}
-                  {c.hasPhotos && (
-                    <>
-                      <br />
-                      Image charges may apply.
-                    </>
-                  )}
-                </p>
-              )}
-              {c.rows.map((row) => (
-                <div className="cost" key={row.handle}>
-                  <b>
-                    @{row.handle} · {row.account}
-                  </b>
-                  <p>
-                    {row.size.toLocaleString()} characters · {row.price}
-                  </p>
-                </div>
-              ))}
-              <p>
-                OpenRouter and the model’s provider get your message, the recent chat, shared context and
-                files. Tandem asks this once for each account.
-              </p>
-            </>,
-            c.kind === 'reply' ? 'Send message' : 'Write draft',
-            c.action,
-          )
         )
       case 'help': {
         const key = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'

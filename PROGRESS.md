@@ -1271,3 +1271,10 @@ Format:
 - Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
 - Next: review.
 - Problems seen (for the improver): none.
+
+## 2026-12-29 12:19 UTC | builder | issue #216 | done
+- Did: Removed the Send to OpenRouter popup. Connecting the account is the agreement.
+- Verified (command and result): test files run in two halves: 631 pass, 0 fail; `npm run typecheck` and `npm run build` exit 0. Chrome with a stand-in for OpenRouter, 1280px dark: connect, add Claude, send, no popup, no page errors.
+- Not verified: a signed-in session with real replies, a screen reader, Safari, Firefox, a real phone.
+- Next: review.
+- Problems seen (for the improver): none.

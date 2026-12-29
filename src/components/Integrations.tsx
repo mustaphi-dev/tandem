@@ -399,8 +399,8 @@ export function Integrations({ store }: { store: Store }) {
               <div className="model-paths">
                 {!holder(detail.family) && (
                   <p>
-                    {detail.family} runs on your own OpenRouter account. Your prompts go to OpenRouter
-                    and the model’s provider, and OpenRouter bills you.
+                    {detail.family} runs on your own OpenRouter account. Your messages, shared context
+                    and files go to OpenRouter and the model’s provider, and OpenRouter bills you.
                   </p>
                 )}
                 <Button onClick={() => chooseAccount(detail.family)}>
@@ -527,9 +527,9 @@ export function Integrations({ store }: { store: Store }) {
                 </div>
                 {problem}
                 <p className="account-hint">
-                  Use Claude, Gemini, Grok and more with your own OpenRouter account. Your prompts go to
-                  OpenRouter and the model’s provider, and OpenRouter bills you. We suggest a $10 limit,
-                  which you can change there before you approve.
+                  Use Claude, Gemini, Grok and more with your own OpenRouter account. Your messages,
+                  shared context and files go to OpenRouter and the model’s provider, and OpenRouter
+                  bills you. We suggest a $10 limit, which you can change there before you approve.
                 </p>
                 <p className="account-hint">
                   Titles, comparisons and summaries of these chats use your included tokens while you

@@ -1,7 +1,7 @@
-# Handoff: issue #214
+# Handoff: issue #216
 
-Branch: `agent/214-maths`
-Last updated: 2026-12-29 12:06 UTC by builder (Claude Code)
+Branch: `agent/216-no-send-popup`
+Last updated: 2026-12-29 12:19 UTC by builder (Claude Code)
 
 ## State
 
@@ -66,6 +66,7 @@ done
 - Store.startWith opens a new session with files in its message box.
 - Drive's token row also holds the IDs of the latest 20 picked files. Store.startWith was removed again.
 - core/maths.ts finds equations before Markdown is parsed. tidyMarkdown holds them aside, because it removes backslashes.
+- store.confirm is gone; send, retry and synthesis start straight away. A shortened file shows a notice.
 
 ## Next steps, in order
 
