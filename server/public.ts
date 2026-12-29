@@ -5,6 +5,7 @@ import { imageKey, imageMime } from '../core/images.ts'
 import { safeSources } from '../core/search.ts'
 import type { Comparison, PublicPage, Turn, Version } from '../core/types.ts'
 import { wellFormedJson, type Database } from './database.ts'
+import { readCapped } from './drive.ts'
 
 const firstName = (name: unknown) =>
   String(name || '')
@@ -191,7 +192,11 @@ export async function servePublic(db: Database, request: Request, token: string,
   if (!report || request.method !== 'POST') return reply({ error: 'Not found.' }, 404)
   if (request.headers.get('X-Tandem') !== '1' || Number(request.headers.get('content-length')) > 8000)
     return reply({ error: 'Unsupported report.' }, 400)
-  const input = reportFields.safeParse(await request.json().catch(() => null))
+  // The header can be missing or wrong, so the limit is applied while reading too.
+  const body = await readCapped(new Response(request.body), 8000, 'Too long.')
+    .then((data) => JSON.parse(new TextDecoder().decode(data)))
+    .catch(() => null)
+  const input = reportFields.safeParse(body)
   if (!input.success) return reply({ error: 'Unsupported report.' }, 400)
   const entry = wellFormedJson([{ ...input.data, time: Date.now() }])
   const [[page], [document]] = await db.atomic(
