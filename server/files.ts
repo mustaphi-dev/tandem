@@ -1,9 +1,9 @@
 import { sql } from 'drizzle-orm'
 import { forgetFile, withoutFile, withoutCopies, withoutVersions } from '../core/files.ts'
-import { imageKey } from '../core/images.ts'
 import type { Session, Turn } from '../core/types.ts'
 import { wellFormedJson, type Database } from './database.ts'
 import { roleOf } from './sharing.ts'
+import { imageKey } from '../core/images.ts'
 
 /**
  * Removes one file from a session for good: its row, every message, Shared context and saved
