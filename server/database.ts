@@ -136,7 +136,7 @@ export async function writeRecord(db: Database, user: string, id: string, patch:
   const added = metadata ? results.slice(results.length - patch.versions.length) : []
   return { revision: token, versions: added.map(([row]) => Number(row.number)) }
 }
-// Numbers from here on were sent by a client before the server chose them, and are not counted.
+// Numbers from here on were sent by a client before the server chose them. They are passed over, not counted.
 const highest = 1_000_000
 /**
  * Saves a version under the next free number and returns that number (ADR-0052). A version that is
@@ -151,13 +151,15 @@ export function insertVersion(
   dropped: unknown,
   guard: SQL,
 ) {
-  const used = (Array.isArray(dropped) ? dropped : []).filter((n) => Number.isInteger(n) && n < highest)
+  const used = (Array.isArray(dropped) ? dropped : []).filter((n) => Number.isInteger(n) && n > 0 && n < 2 ** 31)
   const body = wellFormedJson({ ...version, number: undefined })
   // The number goes in front as text, so the rest stays exactly as it was sent.
   // ponytail: one statement per version. Batch them if someone imports thousands.
   return sql`with sent as (select v->>'tag' as tag, v->>'text' as text, (v->>'time')::numeric::bigint as created from (select ${body}::json as v) j),
     same as (select o.number from tandem.versions o, sent where o.owner=${owner} and o.session=${session} and o.created=sent.created and (o.number=${version.number}::bigint or (o.tag=sent.tag and o.body::json->>'text'=sent.text)) order by o.number limit 1),
-    next as (select 1+greatest(${Math.max(0, ...used)}::int, coalesce(max(number),0)) as number from tandem.versions where owner=${owner} and session=${session} and number<${highest}::int),
+    taken as (select number from tandem.versions where owner=${owner} and session=${session} union select value::int from json_array_elements_text(${JSON.stringify(used)}::json)),
+    top as (select 1+coalesce(max(number) filter (where number<${highest}::int),0) as number, count(*)::int as held from taken),
+    next as (select min(n) as number from top, generate_series(top.number,top.number+top.held) n where n not in (select number from taken)),
     added as (insert into tandem.versions(owner,session,number,tag,created,body) select ${owner}::text,${session}::text,next.number,sent.tag,sent.created,'{"number":'||next.number||','||${body.slice(1)}::text from sent, next where ${guard} and not exists (select 1 from same) returning number)
     select number from same union all select number from added`
 }

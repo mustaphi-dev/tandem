@@ -253,11 +253,13 @@ function takeNumbers(
 ) {
   const waiting = s.versions.filter((v) => !sent.includes(v) && !saved.has(v.number))
   sent.forEach((v, i) => saved.add((v.number = numbers[i] ?? v.number)))
+  const same = (a: Version, b: Version) => a.number === b.number && a.time === b.time && a.text === b.text
   s.versions = s.versions.filter((v) =>
     sent.includes(v)
-      ? numbers[sent.indexOf(v)] !== null
+      ? // Sent twice when a check brought it back before a retry.
+        numbers[sent.indexOf(v)] !== null && sent.find((mine) => same(mine, v)) === v
       : // A check that ran meanwhile may have brought the same version back already.
-        !sent.some((mine) => mine.number === v.number && mine.time === v.time && mine.text === v.text),
+        !sent.some((mine) => same(mine, v)),
   )
   const sort = () => s.versions.sort((a, b) => a.number - b.number)
   sort()
