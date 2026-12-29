@@ -2,7 +2,8 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Github, Slack } from 'lucide-react'
 import microsoft from '@lobehub/icons-static-svg/icons/microsoft-color.svg'
 import { toolGroups, type Tool } from '../tool-catalogue.ts'
-import { disconnectTool, toolNames, type ToolId } from '../tools.ts'
+import type { Store } from '../store.ts'
+import { disconnectTool, pickFromDrive, toolNames, type ToolId } from '../tools.ts'
 import { DriveLogo } from './LinkImport'
 import { ConnectButton, useTask, useTools } from './ToolFiles'
 import { Button } from './ui/button'
@@ -69,9 +70,36 @@ function Connected({ id, name, done }: { id: ToolId; name: string; done: () => v
   )
 }
 
-// A tool has a button only when this site can connect it. Drive has none: its picker opens from
-// the message box, so there is nothing to connect.
-export function Tools({ search }: { search: string }) {
+/** Drive is not linked: each pick opens Google's window, and the files wait in a new session. */
+function DriveButton({ store }: { store: Store }) {
+  const { busy, error, run, stop } = useTask()
+  return (
+    <>
+      <Button
+        variant="outline"
+        aria-label={busy ? 'Cancel choosing files' : 'Choose files from Google Drive'}
+        onClick={() =>
+          busy
+            ? stop()
+            : void run('drive', async (signal) => {
+                const files = await pickFromDrive(signal)
+                if (!signal.aborted) store.startWith(files)
+              })
+        }
+      >
+        {busy ? 'Cancel' : 'Choose'}
+      </Button>
+      {error && (
+        <p className="tool-error" role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  )
+}
+
+// A tool has a button only when this site is set up for it.
+export function Tools({ store, search }: { store: Store; search: string }) {
   const { tools: status, reload } = useTools()
   const words = search.toLowerCase().trim()
   const found = toolGroups
@@ -89,6 +117,7 @@ export function Tools({ search }: { search: string }) {
           const state = tool.id && tool.id !== 'drive' && status?.[tool.id]
           return (
             <Card tool={state && state.name ? { ...tool, use: state.name } : tool} key={tool.name}>
+              {tool.id === 'drive' && status?.drive && <DriveButton store={store} />}
               {state &&
                 (state.connected ? (
                   <Connected id={tool.id!} name={state.name} done={reload} />

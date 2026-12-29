@@ -19,6 +19,7 @@ read only public Drive and GitHub links.
   is `drive.file`, which Google lists as non-sensitive. No refresh token is requested, and the access is dropped once the files
   are read. Google requires consent for every pick anyway, so keeping it would gain nothing.
 - **Waiting for a sign-in can always be cancelled.** Closing the Notion, GitHub or OpenRouter window also ends the wait. Google can report an open window as closed, so there only Cancel does. Someone who finishes after cancelling is still connected, and sees it when they return.
+- **Drive's card has Choose, not Connect.** It opens Google's picker and puts the files in a new session, because Drive access is never kept.
 - **A connected repository or page shows as a small label on the message box's top edge, not as a file.** It stays in use for later messages until the person removes it there; the session keeps when they did. At most the four newest are read per message.
 - **A repository or Notion page is attached as a link, not a copy.** For each message, Tandem reads what it needs at that moment
   and gives it to every model in the round. In a repository, Mistral Large 3 first chooses up to 6 files from the list of paths.

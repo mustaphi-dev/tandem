@@ -1,7 +1,7 @@
-# Handoff: issue #210
+# Handoff: issue #212
 
-Branch: `agent/210-cancel-connect`
-Last updated: 2026-12-29 10:33 UTC by builder (Claude Code)
+Branch: `agent/212-drive-card`
+Last updated: 2026-12-29 11:11 UTC by builder (Claude Code)
 
 ## State
 
@@ -63,6 +63,7 @@ done
 - #208 live reading: `src/live-files.ts`. Notion writing: `core/notion.ts`, `readFiling` in `src/addressed.ts`, `src/components/NotionCard.tsx`. Next: the owner allows Update content in Notion and tries it on preview, then Google Drive settings.
 - Connected repositories and pages show as pills on the message box (LinkedTools); removing one is saved in Session.unlinked.
 - signIn watches for a closed window, except Google's, which can report an open window as closed.
+- Store.startWith opens a new session with files in its message box.
 
 ## Next steps, in order
 
