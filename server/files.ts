@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { forgetFile, withoutFile, withoutCopies, withoutVersions } from '../core/files.ts'
+import { imageKey } from '../core/images.ts'
 import type { Session, Turn } from '../core/types.ts'
 import { wellFormedJson, type Database } from './database.ts'
 import { roleOf } from './sharing.ts'
@@ -96,4 +97,72 @@ export async function deleteVersion(db: Database, owner: string, session: string
     if (updated.length) return { revision }
   }
   throw new Error('Version delete lost to concurrent writes')
+}
+
+/**
+ * Clears files deleted before #224 from the copies in saved versions and drafts. Counts what it
+ * would change, and changes it only when `write` is true. Safe to run again.
+ */
+export async function clearDeletedFiles(db: Database, write = false) {
+  const found = { sessions: 0, versions: 0, drafts: 0, skipped: 0 }
+  const [sessions] = await db.atomic([
+    sql`select owner,id from tandem.sessions where metadata is not null order by owner,id`,
+  ])
+  // One session at a time, so no more than that is in memory.
+  for (const { owner, id: session } of sessions) {
+    const [[record], turns, versions] = await db.atomic([
+      sql`select metadata,revision from tandem.sessions where owner=${owner} and id=${session} and metadata is not null`,
+      sql`select body from tandem.turns where owner=${owner} and session=${session} and position('"deleted"' in body)>0`,
+      sql`select number,body from tandem.versions where owner=${owner} and session=${session}`,
+    ])
+    if (!record) continue
+    const read = String(record.metadata)
+    const metadata = JSON.parse(read) as Partial<Session>
+    const ids = new Set(metadata.gone)
+    const guests = new Set<string>()
+    for (const row of turns) {
+      const turn = JSON.parse(String(row.body)) as Turn
+      for (const file of turn.attachments || [])
+        if (file.kind === 'deleted') {
+          ids.add(file.id)
+          // A guest's delete leaves saved versions alone (ADR-0028).
+          if (turn.byId && turn.byId !== owner) guests.add(file.id)
+        }
+    }
+    // Still in Shared context, so it is in use.
+    for (const file of metadata.context?.files || []) guests.add(file.id)
+    const clear = [...ids].filter((id) => imageKey.test(id) && !guests.has(id))
+    const without = (text: string) => {
+      const old = JSON.parse(text)
+      const next = clear.filter((id) => text.includes(id)).reduce(withoutCopies, old)
+      return JSON.stringify(next) === JSON.stringify(old) ? null : wellFormedJson(next)
+    }
+    const old = versions.flatMap((row) => {
+      const body = without(String(row.body))
+      return body ? [{ number: Number(row.number), read: String(row.body), body }] : []
+    })
+    const draft = without(read)
+    if (!old.length && !draft) continue
+    if (write) {
+      // A new revision makes open tabs reload, as deleting a file does.
+      const revision = crypto.randomUUID()
+      const guard = sql`exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and revision=${revision})`
+      const [updated] = await db.atomic([
+        sql`update tandem.sessions set metadata=${draft || read}, revision=${revision} where owner=${owner} and id=${session} and revision=${String(record.revision)} and metadata=${read} returning id`,
+        ...old.map(
+          (v) =>
+            sql`update tandem.versions set body=${v.body} where owner=${owner} and session=${session} and number=${v.number}::int and body=${v.read} and ${guard}`,
+        ),
+      ])
+      if (!updated.length) {
+        // Saved by its owner at that moment. The next run takes it.
+        found.skipped++
+        continue
+      }
+    }
+    found.sessions++
+    found.versions += old.length
+    if (draft) found.drafts++
+  }
+  return found
 }
