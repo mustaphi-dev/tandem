@@ -29,6 +29,7 @@ Option 1. It replaces ADR-0034: "Answers first" is offered only when no model ha
 - With nobody to make it, a researcher checks the facts behind the first reply. The Researcher preset now asks for facts, limits and existing standards. Before, it asked for a test design, so it planned user studies.
 - A technical short form or product name is looked up first, exactly as the person wrote it. Models made up a meaning for "MCP" and the others repeated it. Each model sees which sites the others looked up, because without that they "corrected" checked facts from memory. Only site names are passed on, so text in a web address cannot act as an instruction.
 - A failed or empty search now says it proves nothing. Models had read it as "this does not exist".
+- A reviewer looks a product, tool or version up before it says that it does not exist. Told only in words, models that were sure of themselves did not search. So for included models the server makes a review begin with a choice: a web search, or "nothing to look up". A model that ignores the choice still gets its answer through. OpenRouter does not document a way to require its search, so models on the person's own accounts only get the written rule.
 - Only the last model may ask the person something, and only when the next step needs it.
 - Work that was corrected is folded into one line above the correction. The person saw two full plans and had to work out which one counts. Nothing is deleted.
 - The comparison card (ADR-0021) is made only in Parallel and shows only differences. One after another, each model has read the others and disagrees in its own reply, and the card compared a complaint with work that already answered it. Cards made before this stay saved but are not shown.
@@ -44,12 +45,14 @@ Measured on 2026-12-30 with GPT-OSS 120B, Mistral Large 3, DeepSeek V3.2 and Cla
 
 In 8 more rounds with search, no reply made up a date. In one of them the reviewer wrongly said that something the others had looked up does not exist, and the plan was changed to match.
 
+That led to the forced choice above. Four included models reviewed three correct answers about newer products, twice each. They wrongly denied a real thing in 5 of 24 reviews before, and in 2 of 24 after. They searched in 4 of 24 before and in 23 of 24 after. One of the three requests was reworded between the two runs. An invented product was still caught 8 of 8 times. On the older check, with the final wording, critics sent bad work back 47 of 53 times and left good work alone 33 of 39 times.
+
 These are small samples, and one model judged the planner results.
 
 ## Consequences
 
 - Good: the reply to a request is one finished piece of work, planned and checked, not three versions of it.
-- Bad, and accepted: a technical request uses about three searches a round. Each counts 10,000 tokens of the person's allowance and costs about $0.03 (ADR-0041). A needless correction now and then adds one reply. Sessions that already have roles can answer in a new order. The wording is tuned on four models, and others may follow it less well.
+- Bad, and accepted: a technical request uses about three searches a round, and four when a reviewer is an included model. Each counts 10,000 tokens of the person's allowance and costs about $0.03 (ADR-0041). A needless correction now and then adds one reply. Sessions that already have roles can answer in a new order. The wording is tuned on four models, and others may follow it less well.
 - Follow-up work: none.
 
 ## Security and UK compliance impact

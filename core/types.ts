@@ -188,6 +188,8 @@ export type Call = {
   prompt: string
   kind: Generation
   signal: AbortSignal
+  // This reply reviews another model's work.
+  check?: boolean
 }
 export type Stream = (request: Call) => AsyncIterable<string>
 // Saved with a failed reply, so the conversation can offer the way forward.

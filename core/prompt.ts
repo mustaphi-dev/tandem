@@ -90,7 +90,7 @@ function teamwork(session: Session, agent: Agent, asked: string[], after: Turn[]
     mine =
       'Your part is to check the work of ' +
       made.join(' and ') +
-      ' against what the person asked for. First check that its names, terms and facts are right, and look up any you are not sure of if you have a web search tool. Then look for anything it states that nobody said. If your role is to edit, polish or translate text, give the finished text and write no @. For any other role, do not write your own version.'
+      ' against what the person asked for. First check that its names, terms and facts are right. Then look for anything it states that nobody said. If your role is to edit, polish or translate text, give the finished text and write no @. For any other role, do not write your own version.'
     verdict =
       'Unless your role is to edit or translate, do not rewrite this work, not even as an example. ' +
       (new Set(replied).size < replied.length
@@ -122,6 +122,11 @@ function teamwork(session: Session, agent: Agent, asked: string[], after: Turn[]
   if (caller && mine.startsWith(caller.author))
     verdict = 
       'Give the whole corrected work, not only what changed, and begin with the work itself. Use what the others found where it changes the work, such as something that already exists or a limit.'
+  // GPT-OSS said from memory that a real integration did not exist, and the right plan was changed to match.
+  const doubt =
+    made.length && (step === 'review' || step === 'research') && !caller
+      ? 'Your memory is older than many products, tools and versions. Before you say that one of those does not exist, is not supported or has another name or version, search for its exact name in this reply, and say it only if a page you found shows it. If you have no web search tool or the search does not settle it, say that you could not check it, and do not send work back for it. This is not about the person: a detail about them or their work that they did not give is invented, and no search can settle it. '
+      : ''
   // Every model asked something of its own, so the person got three questions and no next step.
   const manner =
     (asked.some((name) => name !== me && read(name).length)
@@ -138,7 +143,7 @@ function teamwork(session: Session, agent: Agent, asked: string[], after: Turn[]
     shared,
     checks,
     // The decision comes last: with manners after it, critics found the mistake and forgot the @.
-    verdict: '\n\nBefore you reply\n' + manner + ' ' + verdict.trim(),
+    verdict: '\n\nBefore you reply\n' + manner + ' ' + doubt + verdict.trim(),
     text:
       '\n\nWorking together\nIf the message is only small talk or a simple question, there is no work to divide: answer it in a sentence or two, add nothing that was already said, check nobody and write no @. Otherwise these models do it together, in this order:\n' +
       list.join('\n') +

@@ -307,6 +307,19 @@ export class Store {
       setup: Setup[]
     }
   }
+  /** The session as its first message will find it: before any model is chosen, with the ones that
+   * message goes to. They join when it is sent, or when one gets a role. */
+  get upcoming(): Session {
+    if (this.session.team.length) return this.session
+    const next = { ...this.session }
+    this.join(next)
+    return next
+  }
+  private join(s: Session) {
+    if (s.team.length || !this.pool.team.length) return false
+    selectModels(s, this.pool, sessionNames(s, this.pool), { keepDraft: true })
+    return true
+  }
   get active() {
     return this.run?.id === this.db.active ? this.run : undefined
   }
@@ -357,7 +370,14 @@ export class Store {
     if (!this.error && this.page === 'settings') this.toast('Settings saved')
   }
   setRole = (s: Session, handle: string, role: Role) => {
+    this.join(s)
     s.roles = { ...s.roles, [handle]: role }
+    this.writer.modelsChanged(s)
+    this.save(s)
+  }
+  setLead = (s: Session, handle: string) => {
+    this.join(s)
+    s.lead = handle
     this.writer.modelsChanged(s)
     this.save(s)
   }
@@ -649,10 +669,7 @@ export class Store {
     if ((!s.input.trim() && !filesIn(s.attachments).length) || this.run) return
     if (reconcileSession(s, this.db.library)) this.save()
     this.input(s.input)
-    if (!s.team.length && this.pool.team.length) {
-      selectModels(s, this.pool, sessionNames(s, this.pool), { keepDraft: true })
-      this.writer.modelsChanged(s)
-    }
+    if (this.join(s)) this.writer.modelsChanged(s)
     const asked = readCommand(s.input.trim(), s.mode)
     if (asked.command && !asked.body && !filesIn(s.attachments).length)
       return this.toast('Add a message after /' + asked.mode + '.')

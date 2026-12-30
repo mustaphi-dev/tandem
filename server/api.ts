@@ -733,6 +733,8 @@ const completion = z.object({
     .optional(),
   // Set for chat replies only. Titles, comparisons and summaries use the same route and must not search.
   search: z.boolean().optional(),
+  // The reply reviews another model's work. Only included models can be made to look things up.
+  check: z.boolean().optional(),
 })
 // OpenRouter runs the search and bills the person's own account. Exa is the one engine that obeys max_uses
 // for every model (ADR-0041).
@@ -775,7 +777,9 @@ for (const kind of ['reply', 'synthesis', 'models']) {
           longest,
           AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(120000)]),
           (tokens) => settle(db, owner, held, tokens),
-          kind === 'reply' && request.data!.search && searchable(input.model) ? { db, owner, find: webSearch } : undefined,
+          kind === 'reply' && request.data!.search && searchable(input.model) 
+            ? { db, owner, find: webSearch, check: request.data!.check }
+            : undefined,
         ),
         {
           headers: {

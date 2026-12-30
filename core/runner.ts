@@ -53,6 +53,7 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
   const context = structuredClone(session)
   // Named by the person but not asked, so a reply that repeats the name does not call them either.
   const quiet = context.messages.findLast((m) => m.author === 'You')?.mentioned || []
+  const reviews = (name: string) => hasRole(context.roles[name]) && stepOf(context.roles[name]) === 'review'
   async function step(agent: Agent, index: number, addressedBy?: Turn) {
     if (signal.aborted) return
     const view = { ...context, messages: context.messages.slice() }
@@ -101,6 +102,12 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
             prompt: buildPrompt(view, agent, 'reply', options.person),
             kind: 'reply',
             signal,
+            check:
+              view.mode !== 'Parallel' &&
+              reviews(agent.handle) &&
+              view.messages
+                .slice(view.messages.findLastIndex((m) => m.author === 'You') + 1)
+                .some((m) => !m.error && m.author !== agent.handle),
             images: imageInputs(
               view,
               view.messages.findLast((m) => m.author === 'You'),
@@ -157,7 +164,6 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
   const called = new Set(queue.map((agent) => agent.handle))
   const from = new Map<string, Turn>()
   const turns: (Turn | undefined)[] = []
-  const reviews = (name: string) => hasRole(context.roles[name]) && stepOf(context.roles[name]) === 'review'
   let fixed = false
   for (let i = 0; i < queue.length; i++) {
     if (signal.aborted) break

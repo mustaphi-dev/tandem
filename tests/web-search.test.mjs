@@ -268,3 +268,29 @@ test('webSearch gives up after 15 seconds', { timeout: 20000 }, async () => {
   const waited = Date.now() - started
   assert.ok(waited >= 14900 && waited < 17000, String(waited))
 })
+test('a review has to choose between a search and nothing to look up before it writes', async (t) => {
+  const log = t.mock.method(console, 'error', () => {})
+  const run = async (...steps) => {
+    const env = await setup()
+    const languageModel = model(...steps)
+    const search = { ...env, find: async () => found(page(1)), check: true }
+    const list = await events(relay(languageModel, 'Review it', undefined, 100, AbortSignal.timeout(5000), async () => {}, search))
+    return { calls: languageModel.doStreamCalls, list }
+  }
+  const none = { type: 'tool-call', toolCallId: 'n', toolName: 'nothing_to_look_up', input: '{}' }
+  const poem = await run([...say('Let me see.'), none], 'A fine poem.')
+  assert.deepEqual(poem.calls.map((c) => c.toolChoice.type), ['required', 'auto'])
+  assert.equal(reply(poem.list), 'A fine poem.')
+  assert.ok(!poem.list.some((e) => e.tandem))
+  const checked = await run([call('a', 'Node.js 24')], 'It is right.')
+  assert.equal(checked.list[0].tandem.search, 'Node.js 24')
+  assert.equal(reply(checked.list), 'It is right.')
+  // Some models ignore the choice. Their answer still arrives whole, and is not printed in the logs.
+  const ignored = await run('PRIVATE review.')
+  assert.equal(reply(ignored.list), 'PRIVATE review.')
+  assert.equal(ignored.list.at(-1).choices[0].finish_reason, 'stop')
+  assert.equal(log.mock.callCount(), 0)
+  const broken = await run([...say('Half a rev'), { type: 'error', error: new Error('PRIVATE') }])
+  assert.notEqual(broken.list.at(-1).choices?.[0].finish_reason, 'stop', 'a real failure is not shown as finished')
+  assert.ok(!log.mock.calls.flatMap((c) => c.arguments).join(' ').includes('PRIVATE'))
+})

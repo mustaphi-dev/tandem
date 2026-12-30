@@ -39,7 +39,7 @@ type RowProps = {
 function Member({ store, agent, place, disabled, open, setOpen }: RowProps) {
   const s = store.session
   const { handle, family } = agent
-  const job: Role = s.roles[handle] || { name: '', task: '' }
+  const job: Role = store.upcoming.roles[handle] || { name: '', task: '' }
   const read = useRef(job.task)
   const row = useRef<HTMLButtonElement>(null)
   const popup = useRef<HTMLDivElement>(null)
@@ -305,9 +305,10 @@ export function ContextPanel({ store }: { store: Store }) {
     setOpen(handle)
   }
   // In Parallel everyone answers at once, so there is no order to show or set.
-  const ordered = s.team.length > 1 && s.mode !== 'Parallel'
-  const byRole = ordered && hasRoles(s)
-  const team = byRole ? speakers(s).flatMap((name) => member(s, name) ?? []) : s.team
+  const next = store.upcoming
+  const ordered = next.team.length > 1 && s.mode !== 'Parallel'
+  const byRole = ordered && hasRoles(next)
+  const team = byRole ? speakers(next).flatMap((name) => member(next, name) ?? []) : next.team
   return (
     <>
       <header className="doc-head">
@@ -385,7 +386,7 @@ export function ContextPanel({ store }: { store: Store }) {
               <Plus />
             </IconButton>
           </div>
-          {s.team.length ? (
+          {team.length ? (
             <ul className="members">
               {team.map((agent, i) => (
                 <Member
@@ -407,15 +408,11 @@ export function ContextPanel({ store }: { store: Store }) {
               Answers first
               <span className="select">
                 <select
-                  value={s.lead}
+                  value={next.lead}
                   disabled={view}
-                  onChange={(e) => {
-                    s.lead = e.target.value
-                    store.writer.modelsChanged(s)
-                    store.save(s)
-                  }}
+                  onChange={(e) => store.setLead(s, e.target.value)}
                 >
-                  {s.team.map(({ handle }) => (
+                  {team.map(({ handle }) => (
                     <option key={handle}>{handle}</option>
                   ))}
                 </select>

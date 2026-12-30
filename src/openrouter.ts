@@ -234,7 +234,7 @@ export async function askQuietly(
 export const supportsImages = (a: { accountId?: string; modelId?: string }) =>
   !!a.accountId && accountModels(a.accountId).some((m) => m.modelId === a.modelId && m.vision)
 
-export const complete: Stream = async function* ({ agent, kind, prompt, signal, images, onEvent }) {
+export const complete: Stream = async function* ({ agent, kind, prompt, signal, images, check, onEvent }) {
   if (!agent.accountId || !accountModels(agent.accountId).some((m) => m.modelId === agent.modelId))
     throw Error('Check this model in Integrations.')
   if (images?.length && !supportsImages(agent))
@@ -242,7 +242,7 @@ export const complete: Stream = async function* ({ agent, kind, prompt, signal, 
   const data = images?.length ? await Promise.all(images.map((src) => portable(src))) : undefined
   const response = await request(
     kind,
-    { accountId: agent.accountId, model: agent.modelId, prompt, images: data, search: kind === 'reply' },
+    { accountId: agent.accountId, model: agent.modelId, prompt, images: data, search: kind === 'reply', check },
     signal,
   )
   if (!response.body) throw Error('No stream received.')

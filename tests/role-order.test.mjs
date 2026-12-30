@@ -29,9 +29,9 @@ async function run(s, says, text = 'Write the notice') {
   const prompts = []
   const turns = await runRound(s, agents, {
     signal: new AbortController().signal,
-    live: async function* ({ agent, prompt }) {
+    live: async function* ({ agent, prompt, check }) {
       const turn = prompts.filter(([name]) => name === agent.handle).length
-      prompts.push([agent.handle, prompt])
+      prompts.push([agent.handle, prompt, check])
       const said = says[agent.handle]
       if (said instanceof Error) throw said
       yield Array.isArray(said) ? said[turn] : said
@@ -174,6 +174,16 @@ test('a review sends work back once, and the next reviewer reads the correction'
   assert.match(prompts[4][1], /Latest message, from DeepSeek\nClosed 3 to 5 March\./)
   assert.match(prompts[4][1], /already corrected once/)
 })
+test('only a model that reviews another one’s work has to look things up first', async () => {
+  const says = { GPT: 'Plan.', DeepSeek: 'Text.', Mistral: 'Good.' }
+  const { prompts } = await run(session(), says)
+  assert.deepEqual(prompts.map(([name, , check]) => [name, !!check]), [['GPT', false], ['DeepSeek', false], ['Mistral', true]])
+  assert.match(prompts[2][1], /Before you say that one of those does not exist[^]*search for its exact name[^]*Decide whether/)
+  const alone = await run(session(), { ...says, GPT: new Error('x'), DeepSeek: new Error('x') })
+  assert.equal(!!alone.prompts[2][2], false, 'there is no work to review')
+  const parallel = await run(Object.assign(session(), { mode: 'Parallel' }), says)
+  assert.ok(parallel.prompts.every(([, , check]) => !check))
+})
 test('only a review that ends with the name sends work back', async () => {
   const praise = await run(session(), { GPT: 'Plan.', DeepSeek: 'Text.', Mistral: '@DeepSeek did this well.' })
   assert.equal(praise.turns.length, 3)
@@ -242,6 +252,21 @@ async function workspace(t, read) {
   store.choose(['GPT', 'DeepSeek'])
   return { store, reads }
 }
+test('Shared context shows the model a new session starts with, and a role adds it', async (t) => {
+  const { store } = await workspace(t, () => sse('REVIEW'))
+  const s = store.session
+  store.choose([])
+  assert.deepEqual(store.upcoming.team.map((a) => a.handle), ['GPT'])
+  assert.ok(store.upcoming.roles.GPT, 'with the role it is saved with')
+  assert.deepEqual(s.team, [], 'looking adds nothing')
+  store.input('/Critique My idea')
+  assert.equal(store.upcoming.team.length, 3, 'the ones this message goes to')
+  store.input('')
+  store.setRole(s, 'GPT', role('Critic'))
+  assert.deepEqual(s.team.map((a) => a.handle), ['GPT'])
+  assert.equal(s.roles.GPT.name, 'Critic')
+  assert.equal(store.upcoming, s)
+})
 test('a custom role is read once and keeps its step; a preset or a step the person chose is not read', async (t) => {
   const { store, reads } = await workspace(t, () => sse('REVIEW'))
   const s = store.session
