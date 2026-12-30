@@ -66,6 +66,14 @@ test('the privacy notice says what deletion keeps', () => {
   assert.match(section, /internal ID, without your email or anything you wrote/)
 })
 
+// ADR-0009: the deletion record may only be kept where the notice says all of this.
+test('the privacy notice explains the deletion record and the right to object to it', () => {
+  assert.match(notice, /small record for 12 months/)
+  assert.match(notice, /longer than 12 months\s+while we look into abuse/)
+  assert.match(notice, /href="#object-record"/)
+  assert.match(notice, /<h3 id="object-record">Your right to object<\/h3>/)
+})
+
 // Owner facts from issue #19. This fails until every one is filled in.
 test('the privacy notice has no unanswered owner questions', () => {
   const open = notice.split('{{OWNER:').length - 1
