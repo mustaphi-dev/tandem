@@ -16,7 +16,7 @@ import {
   replaceMention,
   route,
 } from '../src/models.ts'
-import { add, consolidate, freshSession, manualPrompt, modes, role } from '../src/workspace.js'
+import { add, consolidate, freshSession, modes, role } from '../src/workspace.js'
 
 function team() {
   const s = pairedSession()
@@ -169,7 +169,6 @@ test('multi-model review and synthesis retain content and drop addressing instru
   const question = '@Gemini Plan the pilot'
   add(s, 'You', question, { request: route(s, question).prompt })
   const answer = (await sample(s, question))[0]
-  assert.match(manualPrompt(s, 'Gemini'), /Run two field interviews/)
   assert.doesNotMatch(answer.text, /Run two field interviews/)
   const reply = add(s, 'Gemini', answer.text, answer)
   const task = 'Critique this suggestion and propose a practical fix.'
@@ -181,9 +180,6 @@ test('multi-model review and synthesis retain content and drop addressing instru
   assert.ok(synthesis.includes(answer.takeaway))
   assert.ok(synthesis.includes(review.takeaway))
   assert.doesNotMatch(synthesis, /@Gemini|@GPT|Critique this suggestion/)
-  const prompt = manualPrompt(s, 'Claude')
-  assert.match(prompt, /Gemini \(Researcher\)/)
-  assert.match(prompt, /GPT \(Product strategist\)/)
 })
 test('mentions inside code do not invite more models', () => {
   const s = team()

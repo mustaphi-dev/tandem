@@ -1,21 +1,12 @@
-import { pairedSession } from './example-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { newSessionKeys, newSessionShortcut, searchShortcut } from '../src/shortcuts.js'
 import { guide, shortcutGroups } from '../src/panels.js'
-import { commandMode, manualPrompt } from '../src/workspace.js'
-import { catalogue, addMember } from '../src/models.ts'
+import { commandMode } from '../src/workspace.js'
 
 const icon = () => ''
-test('Each provider can hand off the current role without sending a request', () => {
-  const session = pairedSession()
-  for (const { family } of catalogue) {
-    if (!session.roles[family])
-      addMember(session, { handle: family, family }, { name: 'Editor', task: 'Review for ' + family })
-    assert.ok(manualPrompt(session, family).includes(session.roles[family].task))
-  }
-  assert.match(JSON.stringify(guide), /@all/)
-})
+test('the guide explains @all', () => assert.match(JSON.stringify(guide), /@all/))
+
 
 test('Enter sends, Shift+Enter inserts a line, and save uses the platform modifier', () => {
   for (const modifier of ['Ctrl', '⌘']) {

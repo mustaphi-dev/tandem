@@ -992,7 +992,8 @@ export class Store {
   // Runs after the round, so the person can already type the next message.
   compare = async (s: Session, asked: string, turns: (Turn | undefined)[], agents: Agent[]) => {
     const replies = comparable(turns)
-    const last = replies.at(-1)
+    // Side by side, replies are shown as they finish, which need not be the order they were asked in.
+    const last = s.messages.findLast((m) => replies.some((t) => t.id === m.id))
     const agent = agents.find((a) => a.handle === replies[0]?.author)
     if (!last || !agent) return
     this.comparing.add(last.id)

@@ -106,7 +106,7 @@ async function workspace(t, summary) {
   return { store: new Store(await openWorkspace()), asked }
 }
 const settled = async (check) => {
-  for (let i = 0; i < 100 && !check(); i++) await new Promise((r) => setTimeout(r, 10))
+  for (let i = 0; i < 1000 && !check(); i++) await new Promise((r) => setTimeout(r, 10))
 }
 
 test('a long chat gets a summary after the round, and a failed one changes nothing', async (t) => {

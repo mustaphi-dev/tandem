@@ -1,13 +1,11 @@
 import { useState, useEffect, useRef } from 'react'
-import { ChevronDown, ChevronLeft, Check, Search, Plug, Copy, X, Layers, Menu } from 'lucide-react'
+import { ChevronDown, ChevronLeft, Check, Search, Plug, X, Layers, Menu } from 'lucide-react'
 import {
   addMember,
   catalogue,
   exactName,
-  labelOf,
   nextHandle,
   offered,
-  relabel,
   removeMember,
 } from '../models.ts'
 import {
@@ -20,8 +18,8 @@ import {
   refreshAccount,
   type Variant,
 } from '../openrouter.ts'
-import { role, roles, manualPrompt } from '../workspace.js'
-import { connectedModels, manualSession, profileStatus } from '../library.js'
+import { role, roles } from '../workspace.js'
+import { connectedModels, profileStatus } from '../library.js'
 import type { Store } from '../store.ts'
 import { builtin, type Agent, type Account } from '../../core/types.ts'
 import { rate } from '../../core/prompt.ts'
@@ -185,19 +183,7 @@ export function Integrations({ store }: { store: Store }) {
           <strong>{exactName(agent)}</strong>
           {!!info.length && <small>{info.join(' · ')}</small>}
         </div>
-        {status === 'ready' ? (
-          <IconButton
-            data-act="prompt"
-            label={'Copy prompt for ' + exactName(agent)}
-            onClick={() => {
-              const s = manualSession(store.session, library, handle)
-              const prompt = manualPrompt(relabel(s), labelOf(s, handle))
-              void navigator.clipboard.writeText(prompt).then(() => store.toast('Copied prompt'))
-            }}
-          >
-            <Copy size={16} />
-          </IconButton>
-        ) : (
+        {status !== 'ready' && (
           <Button
             variant="outline"
             onClick={() => (a && status === 'signin' ? authorize(a) : browse(accountId || ''))}
@@ -334,21 +320,21 @@ export function Integrations({ store }: { store: Store }) {
                 <ChevronDown size={15} className="icon" />
               </label>
             )}
-            {models && (
-              <div className="hub-filter" role="group" aria-label="Models">
-                {['Explore', 'Accounts'].map((t) => (
-                  <button
-                    key={t}
-                    disabled={!!pending}
-                    aria-pressed={t === tab}
-                    onClick={() => change(t)}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
+          {models && (
+            <div className="hub-pages" role="group" aria-label="Models">
+              {['Explore', 'Accounts'].map((t) => (
+                <button
+                  key={t}
+                  disabled={!!pending}
+                  aria-pressed={t === tab}
+                  onClick={() => change(t)}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </header>
       <div ref={page} className="hub-scroll" key={store.hub}>

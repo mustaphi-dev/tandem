@@ -3,7 +3,7 @@ import { sample } from './round-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { arrange } from '../src/models.ts'
-import { add, snapshot, latest, dirty, consolidate, manualPrompt, modes } from '../src/workspace.js'
+import { add, snapshot, latest, dirty, consolidate, modes } from '../src/workspace.js'
 
 const user = 'Design a football app for scouting academies.'
 async function run(s, prompt = user, reply = null) {
@@ -58,19 +58,4 @@ test('Targeted review uses the quoted contribution', async () => {
   assert.equal(list[0].author, 'Claude')
   assert.match(list[0].text, /tie/)
   assert.ok(consolidate(s).includes(list[0].takeaway))
-})
-test('Manual handoff includes the selected model instructions, imported replies and the draft', () => {
-  const s = exampleData().sessions[0]
-  s.roles.GPT = { name: 'Engineer', task: 'Design a private workspace.' }
-  add(s, 'Claude', 'Check the scope.', { manual: true })
-  const prompt = manualPrompt(s, 'GPT')
-  for (const item of [
-    'Engineer',
-    'Design a private workspace.',
-    s.context.audience,
-    'Claude (imported)',
-    'Check the scope.',
-    latest(s).text,
-  ])
-    assert.ok(prompt.includes(item))
 })

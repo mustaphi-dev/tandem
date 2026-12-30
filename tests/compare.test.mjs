@@ -109,16 +109,20 @@ async function workspace(t, answer) {
   const prompts = []
   t.mock.method(globalThis, 'fetch', async (path, init) => {
     if (path !== '/api/reply') return api.request(path, init, env)
-    const { prompt } = sentBody(init)
+    const { prompt, model } = sentBody(init)
     if (prompt.startsWith('Write a title')) return sse('Trip')
-    if (!prompt.startsWith('Several AI models')) return sse(long)
+    if (!prompt.startsWith('Several AI models')) {
+      // Asked first and done last, so the card must follow what is shown.
+      if (model.includes('gpt')) await new Promise((r) => setTimeout(r, 60))
+      return sse(long)
+    }
     prompts.push(prompt)
     return answer()
   })
   return { store: new Store(await openWorkspace()), prompts }
 }
 const settled = async (check) => {
-  for (let i = 0; i < 100 && !check(); i++) await new Promise((r) => setTimeout(r, 10))
+  for (let i = 0; i < 1000 && !check(); i++) await new Promise((r) => setTimeout(r, 10))
 }
 
 test('a Parallel round gets one card, and a failed comparison leaves the round alone', async (t) => {
@@ -137,6 +141,7 @@ test('a Parallel round gets one card, and a failed comparison leaves the round a
   store.send()
   await settled(() => s.comparisons)
   const last = s.messages.at(-1)
+  assert.equal(last.author, 'GPT')
   assert.deepEqual(Object.keys(s.comparisons), [last.id])
   assert.equal(s.comparisons[last.id].differ.length, 1)
   assert.equal(prompts.length, 1)

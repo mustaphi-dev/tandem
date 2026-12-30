@@ -109,10 +109,21 @@
 .hub-top .model-search {
   max-width: 534px;
 }
-.hub-top .hub-filter {
-  flex: none;
-  flex-wrap: nowrap;
-  margin: 0 0 0 auto;
+/* The pages inside Models, on the line that closes the header. */
+.hub-pages {
+  display: flex;
+  gap: 20px;
+  margin: 12px 0 -20px;
+}
+.hub-pages button {
+  height: 40px;
+  padding: 0 2px;
+  border-radius: 0;
+  color: var(--muted);
+}
+.hub-pages button[aria-pressed='true'] {
+  box-shadow: inset 0 -2px var(--ink);
+  color: var(--ink);
 }
 /* Too short for a fixed header, such as a phone on its side. */
 @media (max-height: 480px) {
@@ -216,7 +227,6 @@
   width: 10px;
   height: 10px;
 }
-/* The pages inside Models. Quieter than the Tools and Models tabs above them. */
 .hub-filter {
   display: flex;
   flex-wrap: wrap;
@@ -459,9 +469,6 @@
   }
   .hub-top .hub-tools {
     flex-wrap: wrap;
-  }
-  .hub-top .hub-filter {
-    flex-basis: 100%;
   }
   .hub-top .model-search {
     max-width: none;

@@ -212,10 +212,3 @@ export function attachNamed(s, pool, caret) {
   selectModels(s, pool, [...memberNames(s), ...additions])
   return true
 }
-export function manualSession(s, library, handle) {
-  const copy = { ...s }
-  reconcileSession(copy, library)
-  if (member(copy, handle)) return copy
-  selectModels(copy, availableModels(copy, library), [...memberNames(copy), handle])
-  return copy
-}
