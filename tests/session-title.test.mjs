@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { Store } from '../src/store.ts'
 import { openWorkspace } from '../src/storage.ts'
 import { titleFrom } from '../src/workspace.js'
@@ -58,7 +59,7 @@ async function workspace(t, { title = () => sse('Trending agentic dev environmen
   }
   const calls = []
   t.mock.method(globalThis, 'fetch', async (path, init) => {
-    const body = init?.body ? JSON.parse(init.body) : undefined
+    const body = init?.body ? sentBody(init) : undefined
     if (path === '/api/models' && body.accountId === 'mine')
       return Response.json({ data: [{ id: own.modelId }] })
     if (path === '/api/models' && models) return Response.json({ data: models })
@@ -186,6 +187,7 @@ test('a rename made while the title call runs is kept', async (t) => {
   const { store, titles } = await workspace(t, { title: () => reply.promise })
   const { s, round } = firstMessage(store)
   await round
+  await settle()
   assert.equal(titles().length, 1)
   s.title = 'My ADE notes'
   store.save(s)

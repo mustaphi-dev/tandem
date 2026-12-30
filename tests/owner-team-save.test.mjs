@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { memoryDatabase } from '../server/memory.ts'
 import { api } from '../server/api.ts'
 import { createWriter } from '../src/storage.ts'
@@ -149,7 +150,7 @@ for (const [name, text] of Object.entries(refused)) {
 function ownerWriter(t, env, revision, session) {
   const bodies = []
   t.mock.method(globalThis, 'fetch', async (path, init) => {
-    if (path.endsWith('/records/' + session.id)) bodies.push(JSON.parse(init.body))
+    if (path.endsWith('/records/' + session.id)) bodies.push(sentBody(init))
     return api.request(path, init, env)
   })
   const writer = createWriter(

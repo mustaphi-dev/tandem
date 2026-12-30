@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { comparable, comparePrompt, parseComparison } from '../src/compare.ts'
 import { applyShared } from '../src/storage.ts'
 import { memoryDatabase } from '../server/memory.ts'
@@ -108,7 +109,7 @@ async function workspace(t, answer) {
   const prompts = []
   t.mock.method(globalThis, 'fetch', async (path, init) => {
     if (path !== '/api/reply') return api.request(path, init, env)
-    const { prompt } = JSON.parse(init.body)
+    const { prompt } = sentBody(init)
     if (prompt.startsWith('Write a title')) return sse('Trip')
     if (!prompt.startsWith('Several AI models')) return sse(long)
     prompts.push(prompt)

@@ -62,6 +62,7 @@ import {
 } from './bedrock.ts'
 import { webSearch } from './search.ts'
 import { longestReply, steady } from './steady.ts'
+import { unpack } from './unpack.ts'
 import { isDeleted, markDeleted } from './tombstone.ts'
 import { authAdmin, deleteAccount, purgeDeletionRecords } from './deletion.ts'
 import { builtin as included, steps, tokensSpent } from '../core/types.ts'
@@ -193,6 +194,10 @@ api.use('*', async (c, next) => {
   if (!deleting && await isDeleted(c.env.db, c.env.owner, Date.now())) return sessionEnded()
   if (rejectedOrigin(c.req.raw.headers, c.req.method, c.req.url))
     return c.json({ error: 'Invalid origin.' }, 403)
+  await next()
+})
+api.use('*', async (c, next) => {
+  c.req.raw = unpack(c.req.raw)
   await next()
 })
 const tooLarge = 'That’s more than 8 MB, so it can’t be saved. Remove a large file and try again.'

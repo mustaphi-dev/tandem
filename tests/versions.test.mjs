@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import test from 'node:test'
 import { nextVersion, withoutVersions } from '../core/files.ts'
 import { api } from '../server/api.ts'
@@ -82,7 +83,7 @@ test('a number is not used twice, and the next save sends only the new version',
     globalThis,
     'fetch',
     async (_, init) => (
-      sent.push(JSON.parse(init.body)),
+      sent.push(sentBody(init)),
       Response.json({ revision: 'r' + sent.length })
     ),
   )

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { BUDGET, buildPrompt } from '../core/prompt.ts'
 import { memoryDatabase } from '../server/memory.ts'
 import { api } from '../server/api.ts'
@@ -97,7 +98,7 @@ async function workspace(t, summary) {
   const asked = []
   t.mock.method(globalThis, 'fetch', async (path, init) => {
     if (path !== '/api/reply') return api.request(path, init, env)
-    const { prompt } = JSON.parse(init.body)
+    const { prompt } = sentBody(init)
     if (!prompt.startsWith('Keep a running summary')) return sse('A short reply.')
     asked.push(prompt)
     return summary()

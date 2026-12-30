@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { createServer } from 'vite'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
@@ -172,7 +173,7 @@ async function workspace(t, { records, reply = searched } = {}) {
   const paths = []
   t.mock.method(globalThis, 'fetch', async (path, init) => {
     paths.push(path)
-    const body = init?.body ? JSON.parse(init.body) : undefined
+    const body = init?.body ? sentBody(init) : undefined
     if (path === '/api/models' && body?.accountId === 'mine')
       return Response.json({ data: [{ id: 'google/gemini-pro' }] })
     if (path === '/api/workspace' && records) return Response.json({ display: 'Test', user: 'test', records })

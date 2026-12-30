@@ -8,6 +8,7 @@ import type { Agent, Comparison, PublicPage, Turn, Version } from '../core/types
 import { labels } from '../src/models.ts'
 import { wellFormedJson, type Database } from './database.ts'
 import { readCapped } from './drive.ts'
+import { unpack } from './unpack.ts'
 
 const firstName = (name: unknown) =>
   String(name || '')
@@ -224,7 +225,7 @@ export async function servePublic(db: Database, request: Request, token: string,
   if (request.headers.get('X-Tandem') !== '1' || Number(request.headers.get('content-length')) > 8000)
     return reply({ error: 'Unsupported report.' }, 400)
   // The header can be missing or wrong, so the limit is applied while reading too.
-  const body = await readCapped(new Response(request.body), 8000, 'Too long.')
+  const body = await readCapped(new Response(unpack(request).body), 8000, 'Too long.')
     .then((data) => JSON.parse(new TextDecoder().decode(data)))
     .catch(() => null)
   const input = reportFields.safeParse(body)

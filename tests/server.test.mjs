@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { memoryDatabase } from '../server/memory.ts'
 import { api } from '../server/api.ts'
 import { readWorkspace, writeRecord } from '../server/database.ts'
@@ -87,7 +88,7 @@ test('session and version writes are atomic, owner-scoped, and protected from st
 test('typing coalesces into a single write and later saves send only new rows', async (t) => {
   const requests = []
   t.mock.method(globalThis, 'fetch', async (url, options) => {
-    requests.push(JSON.parse(options.body))
+    requests.push(sentBody(options))
     return Response.json({ revision: 'saved' })
   })
   const writer = createWriter([], (message) => assert.equal(message, ''))
@@ -109,7 +110,7 @@ test('typing coalesces into a single write and later saves send only new rows', 
 test('an editor save shares a model change and clears a finished review', async (t) => {
   const bodies = []
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
-    bodies.push(JSON.parse(options.body))
+    bodies.push(sentBody(options))
     return Response.json({ saved: true })
   })
   const writer = createWriter(
@@ -210,7 +211,7 @@ test('a shared model change and a finished review reach editors, and viewers sta
 test('a guest save never uploads a restored version', async (t) => {
   const bodies = []
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
-    bodies.push(JSON.parse(options.body))
+    bodies.push(sentBody(options))
     return Response.json({ saved: true })
   })
   const writer = createWriter(

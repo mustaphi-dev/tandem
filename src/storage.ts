@@ -294,8 +294,12 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
   const modelEdits = new WeakSet<Session>()
   let timer: ReturnType<typeof setTimeout>, active: Promise<void> | undefined
   async function drain() {
+    // One session the server refuses must not hold back the others. Without a connection, all wait.
+    const failed = new Map<string, Session | Settings | null>()
+    let problem = ''
     for (const [id, value] of queue) {
       queue.delete(id)
+      failed.delete(id)
       const cursor = cursors.get(id) || {
         revision: '',
         messages: new Set<string>(),
@@ -360,9 +364,10 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
           }
           cursors.set(id, cursor)
         } catch (e) {
-          if (!queue.has(id)) queue.set(id, value)
-          report((e as Error).message)
-          return
+          failed.set(id, value)
+          problem ||= (e as Error).message
+          if (e instanceof RequestError) continue
+          break
         }
         continue
       }
@@ -406,12 +411,13 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
           }
         cursors.set(id, next)
       } catch (e) {
-        if (!queue.has(id)) queue.set(id, value)
-        report((e as Error).message)
-        return
+        failed.set(id, value)
+        problem ||= (e as Error).message
+        if (!(e instanceof RequestError)) break
       }
     }
-    report('')
+    for (const [id, value] of failed) if (!queue.has(id)) queue.set(id, value)
+    report(problem)
   }
   function flush() {
     clearTimeout(timer)

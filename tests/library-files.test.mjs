@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { savedFiles } from '../core/files.ts'
 import { fileRecord, isUntouched, newSession, preferences } from '../src/session.ts'
 import { askQuietly, refreshAccount } from '../src/openrouter.ts'
@@ -27,7 +28,7 @@ test('background calls use an included model, and the own account only once the 
   let status = 200
   const calls = []
   t.mock.method(globalThis, 'fetch', async (url, options) => {
-    const body = JSON.parse(options.body)
+    const body = sentBody(options)
     if (url.endsWith('/models')) return Response.json({ data: [{ id: 'amazon/small', name: 'Small' }] })
     calls.push(body.accountId + ' ' + body.model)
     if (body.accountId === 'tandem' && status !== 200) return Response.json({ error: 'No' }, { status })

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { api } from '../server/api.ts'
 import { memoryDatabase } from '../server/memory.ts'
 import { readWorkspace, writeRecord } from '../server/database.ts'
@@ -19,7 +20,7 @@ test('a guest’s long import is saved in parts, and a retry sends only what is 
   let fail = 0
   t.mock.method(globalThis, 'fetch', (path, init) => {
     if (path.endsWith('/turns')) {
-      const { messages } = JSON.parse(init.body)
+      const { messages } = sentBody(init)
       if (sent.push(messages.length) === fail) return Response.json({ error: 'down' }, { status: 503 })
     }
     return api.request(path, init, { db, owner: 'bea', display: 'Bea', secret: '' })

@@ -1,6 +1,7 @@
 // The host ends a request after 60 seconds, or 28 without a byte (ADR-0056).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { steady } from '../server/steady.ts'
 import { resume } from '../src/openrouter.ts'
 
@@ -34,7 +35,7 @@ async function replies(t, ...bodies) {
   const sent = []
   t.mock.method(globalThis, 'fetch', async (path, init) => {
     if (path === '/api/models') return Response.json({ data: [model] })
-    sent.push(JSON.parse(init.body))
+    sent.push(sentBody(init))
     return new Response(body(...bodies[sent.length - 1]))
   })
   const { complete, refreshAccount } = await import('../src/openrouter.ts')

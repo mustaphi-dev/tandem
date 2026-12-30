@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -69,7 +70,7 @@ test('attachments persist once, are private per session and owner, and follow de
   const runtime = { owner: 'user-a', display: 'A', db: await memoryDatabase(), secret: '' }
   const log = []
   t.mock.method(globalThis, 'fetch', async (path, init) => {
-    if (init.body) log.push(JSON.parse(init.body))
+    if (init.body) log.push(sentBody(init))
     return api.request(path, init, runtime)
   })
   const s = freshSession()

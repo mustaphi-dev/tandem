@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { start, finish } from '../server/oauth.ts'
 import { memoryDatabase } from '../server/memory.ts'
 import { api } from '../server/api.ts'
@@ -10,7 +11,7 @@ async function setup(t, answer) {
   const sent = []
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     if (url.endsWith('/auth/keys')) return Response.json({ key: 'key' })
-    sent.push(JSON.parse(options.body))
+    sent.push(sentBody(options))
     return answer(sent.at(-1))
   })
   const state = new URL(await start(db, 'alice', 'work', 'https://example.org')).searchParams.get(

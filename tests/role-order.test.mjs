@@ -1,6 +1,7 @@
 // Roles decide who answers and in what order, and what each model does (ADR-0054, issue #270).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { buildPrompt } from '../core/prompt.ts'
 import { recipients, runRound } from '../core/runner.ts'
 import { parseRoles, rolesPrompt } from '../src/addressed.ts'
@@ -237,7 +238,7 @@ async function workspace(t, read) {
   const reads = []
   t.mock.method(globalThis, 'fetch', async (path, init) => {
     if (path !== '/api/reply') return api.request(path, init, env)
-    reads.push(JSON.parse(init.body).prompt)
+    reads.push(sentBody(init).prompt)
     return read(reads.length)
   })
   const { Store } = await import('../src/store.ts')

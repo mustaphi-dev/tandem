@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { pairedSession } from './example-fixture.mjs'
 import {
   readAttachment,
@@ -184,7 +185,7 @@ test('the client only forwards photos to a vision model on its own account', asy
           { id: 'google/text' },
         ],
       })
-    requests.push(JSON.parse(options.body))
+    requests.push(sentBody(options))
     return new Response('data: [DONE]\n\n')
   })
   await refreshAccount('pictures')

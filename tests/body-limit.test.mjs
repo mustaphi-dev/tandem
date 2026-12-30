@@ -35,7 +35,7 @@ test('a save that is too large says so, and goes through once the file is remove
   const env = { db, owner: 'ada', display: 'Ada', secret: '' }
   t.mock.method(globalThis, 'fetch', (path, init) => {
     // Browsers send the length.
-    const headers = { ...init.headers, 'Content-Length': String(Buffer.byteLength(init.body)) }
+    const headers = { ...init.headers, 'Content-Length': String(init.body.byteLength) }
     return api.request(path, { ...init, headers }, env)
   })
   let error

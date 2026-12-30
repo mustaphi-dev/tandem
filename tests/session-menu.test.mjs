@@ -53,6 +53,8 @@ test('a viewer or an invited editor cannot restore a synthesis version', async (
   store.restore(s.versions[0])
   assert.equal(s.versions.length, kept)
   assert.match(store.notice, /Finish the open draft/)
+  // Its waiting save must not land in the next test's workspace.
+  await store.writer.flush()
 })
 
 test('renaming and removing another session leave the active chat selected across reloads', async (t) => {

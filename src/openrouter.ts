@@ -27,6 +27,11 @@ export class RequestError extends Error {
     this.status = status
   }
 }
+// The firewall in front of the app takes code in a message for an attack and refuses it (ADR-0057).
+// ponytail: browsers from before 2023 cannot compress, so they send plain text and can still be refused.
+const packs = typeof CompressionStream !== 'undefined'
+const pack = (text: string) =>
+  packs ? new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer() : text
 export async function request(
   path: string,
   body?: unknown,
@@ -38,11 +43,11 @@ export async function request(
     method,
     headers: {
       'X-Tandem': '1',
-      'Content-Type': 'application/json',
+      'Content-Type': body && packs ? 'application/gzip' : 'application/json',
       ...(token && { Authorization: 'Bearer ' + token }),
       ...(lockKey && { 'X-Tandem-Lock': lockKey }),
     },
-    body: body ? JSON.stringify(body) : undefined,
+    body: body ? await pack(JSON.stringify(body)) : undefined,
     signal,
     cache: 'no-store',
   })
@@ -54,7 +59,11 @@ export async function request(
     catalogues.delete(String(body.accountId))
   if (!response.ok)
     throw new RequestError(
-      (await response.json().catch(() => null))?.error || 'Unable to reach Tandem. Retry shortly.',
+      (await response.json().catch(() => null))?.error ||
+        // Tandem always says why. A bare 403 is the firewall's.
+        (response.status === 403
+          ? 'A firewall blocked this before it reached Tandem.'
+          : 'Unable to reach Tandem. Retry shortly.'),
       response.status,
     )
   return response

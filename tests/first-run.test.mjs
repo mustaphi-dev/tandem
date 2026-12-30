@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { openWorkspace } from '../src/storage.ts'
 import { greeting, isStarting, isUntouched, openingSession } from '../src/session.ts'
 import { freshSession, add, role } from '../src/workspace.js'
@@ -11,7 +12,7 @@ function freshLogin(t, models) {
   t.mock.method(globalThis, 'fetch', async (path, init) => {
     if (path === '/api/workspace') return Response.json({ display: 'Jordan Chen', records: [] })
     assert.equal(path, '/api/models')
-    assert.equal(JSON.parse(init.body).accountId, 'tandem')
+    assert.equal(sentBody(init).accountId, 'tandem')
     return models ? Response.json({ data: models }) : Response.json({ error: 'Down' }, { status: 502 })
   })
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')

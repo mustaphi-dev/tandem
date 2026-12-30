@@ -4,6 +4,7 @@ import { api } from '../server/api.ts'
 import { memoryDatabase } from '../server/memory.ts'
 import { openWorkspace } from '../src/storage.ts'
 import { Store } from '../src/store.ts'
+import { sentBody } from './sent-body.mjs'
 
 const turn = (id) => ({ id, author: 'You', text: id, time: 1 })
 const headers = { 'X-Tandem': '1', 'Content-Type': 'application/json' }
@@ -46,7 +47,7 @@ async function open(t, who) {
   const during = {}
   // Each runs once, on the first write that carries messages.
   const run = async (when, init) => {
-    if (!during[when] || !JSON.parse(init?.body || '{}').messages?.length) return
+    if (!during[when] || !init?.body || !sentBody(init).messages?.length) return
     const step = during[when]
     delete during[when]
     await step()

@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { connectedModels, keepModel } from '../src/library.js'
 import { refreshAccount } from '../src/openrouter.ts'
 
 test('the picker offers every model of every connected account, and adds one under a free name', async (t) => {
   t.mock.method(globalThis, 'fetch', async (url, options) => {
-    const { accountId } = JSON.parse(options.body)
+    const { accountId } = sentBody(options)
     const id = accountId === 'tandem' ? 'deepseek/deepseek-v3.2' : 'anthropic/claude-opus'
     return Response.json({ data: [{ id, name: 'Model' }] })
   })
