@@ -37,6 +37,7 @@ Option 2. It replaces ADR-0034: "Answers first" is gone, with or without roles.
 - Only the last model may ask the person something, and only when the next step needs it.
 - Work that was corrected is folded into one line above the correction. The person saw two full plans and had to work out which one counts. Nothing is deleted.
 - The comparison card (ADR-0021) is made only in Parallel and shows only differences. One after another, each model has read the others and disagrees in its own reply, and the card compared a complaint with work that already answered it. Cards made before this stay saved but are not shown.
+- The last model before the reviewers answers the whole question, and its role is the point of view it does that from, not the subject. Before, a researcher, an accountant and a critic each gave their own part, and nobody said how to open the cafe. If something was already made, the last one only fills what is still open.
 - Links under a reply take one line: up to three sites, each a link, and a button for the rest. The same page under two addresses or titles is listed once. AWS asks that "citations and links" are displayed, so the site names are links and not plain text. AWS does not say whether links behind a button count as displayed.
 - Models give dates only when the person asked for them or gave them. The Planner preset asked for dates, so it made them up.
 
@@ -50,6 +51,8 @@ Measured on 2026-12-30 with GPT-OSS 120B, Mistral Large 3, DeepSeek V3.2 and Cla
 In 8 more rounds with search, no reply made up a date. In one of them the reviewer wrongly said that something the others had looked up does not exist, and the plan was changed to match.
 
 That led to the forced choice above. Four included models reviewed three correct answers about newer products, twice each. They wrongly denied a real thing in 5 of 24 reviews before, and in 2 of 24 after. They searched in 4 of 24 before and in 23 of 24 after. One of the three requests was reworded between the two runs. An invented product was still caught 8 of 8 times. On the older check, with the final wording, critics sent bad work back 51 of 53 times and left good work alone 36 of 39 times.
+
+Five questions to teams of specialists only, three rounds each: the last reply before the reviewer covered 28 of 60 listed needs before it was told to answer the whole question, and 45 of 60 after. The weakest was the accountant on the repair cafe, 3 of 15 before and 5 of 15 after. Teams that had a planner or a writer covered 23 of 24 before and 22 of 24 after. A model judged against the list. A first judge without a list passed every reply, so its result was dropped.
 
 These are small samples, and one model judged the planner results.
 

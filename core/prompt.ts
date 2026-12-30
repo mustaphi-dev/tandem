@@ -123,6 +123,17 @@ function teamwork(session: Session, agent: Agent, asked: string[], after: Turn[]
       ' If the request turns on a technical short form, protocol or product name, your first search is what that name is today, with the name written exactly as the person wrote it and no meaning added. These are often newer than what you learned, so do not spell one out from memory' +
       (made.length ? ', and do not trust how ' + made.at(-1) + ' spelled it out' : '') +
       '. Without a web search tool, say you could not check it.'
+  // A researcher, an accountant and a critic each did their part, and nobody answered the question.
+  const last = !caller && others.length > 1 && others.at(-1) === me
+  const finishes = last && !made.length
+  if (finishes) {
+    mine =
+      'Your part is the complete answer to the person, in this reply. The others gave only their own parts, and nobody answers after you. Build in what they found where it changes the answer. Only the person can confirm something about themselves or their work.'
+    verdict +=
+      ' Unless it is small talk, now answer the whole of the latest message, not only what your role covers. If it asks how to do something, go through everything it takes, from the first step to the last, and say what to do at each. If it asks for a decision, give it with the reasons. If it asks for a text, write all of it. Your role is the eye you do this with: let it decide what you stress and warn about, in no more than a third of the reply. This reply may be as long as that takes.'
+  } else if (last)
+    verdict +=
+      ' Nobody adds to this after you. If the replies so far leave part of what the person asked without an answer, give that answer first, and then what your role covers.'
   if (caller && mine.startsWith(caller.author))
     verdict = 
       'Give the whole corrected work, not only what changed, and begin with the work itself. Use what the others found where it changes the work, such as something that already exists or a limit.'
@@ -146,6 +157,7 @@ function teamwork(session: Session, agent: Agent, asked: string[], after: Turn[]
   return {
     shared,
     checks,
+    finishes,
     // The decision comes last: with manners after it, critics found the mistake and forgot the @.
     verdict: '\n\nBefore you reply\n' + manner + ' ' + doubt + verdict.trim(),
     text:
@@ -246,7 +258,11 @@ export function buildPrompt(
     [
       'Role',
       [agent.handle, role.name, role.task].filter(Boolean).join(' · ') +
-        (kind === 'reply' ? ' Apply this only as far as the conversation has gone.' : ''),
+        (kind !== 'reply'
+          ? ''
+          : team?.finishes
+            ? ' This is the eye you answer with, not the subject of your answer.'
+            : ' Apply this only as far as the conversation has gone.'),
       1100,
     ],
     [

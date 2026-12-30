@@ -61,11 +61,25 @@ test('with nobody to make it, the planner builds on the researcher and only the 
   assert.match(plan, /Before you reply\n[^]*your first search is what that name is today/)
   assert.match(facts, /Qwen builds on it after you[^]*Qwen writes that next/)
   assert.doesNotMatch(facts, /begin with “For Qwen/)
-  assert.match(plan, /Your part is to make the finished work/)
+  assert.match(plan, /Your part is the complete answer to the person/)
   assert.match(review, /check the work of Qwen/)
   assert.match(review, /First check that its names, terms and facts are right/)
   for (const prompt of [plan, facts]) assert.match(prompt, /Do not ask the person anything/)
   assert.doesNotMatch(review, /Do not ask the person anything/)
+})
+test('the last one before the reviewer answers the whole question, and its role is only its point of view', async () => {
+  const eye = /This is the eye you answer with/
+  const s = session({ GPT: role('Researcher'), DeepSeek: own('Accountant', 'prepare', 'Costs.'), Mistral: role('Critic') })
+  const { prompts } = await run(s, { GPT: 'The rules.', DeepSeek: 'The answer.', Mistral: 'Right.' }, 'How do I open a cafe?')
+  const [facts, answer, review] = prompts.map(([, prompt]) => prompt)
+  assert.match(answer, eye)
+  assert.match(answer, /now answer the whole of the latest message/)
+  for (const prompt of [facts, review]) assert.doesNotMatch(prompt, eye)
+
+  const made = session({ DeepSeek: role('Copywriter'), GPT: own('Lawyer', 'make', 'Law.') })
+  const [, law] = (await run(made, { DeepSeek: 'The notice.', GPT: 'Fine.' })).prompts
+  assert.doesNotMatch(law[1], eye, 'work that was made is not made again')
+  assert.match(law[1], /leave part of what the person asked without an answer/)
 })
 test('a model sees which sites another one looked up, and is told they outrank its memory', () => {
   const s = session({ Qwen: role('Planner'), GPT: role('Critic') })
@@ -97,7 +111,7 @@ test('each model is told who does what, and only the maker is told to finish the
   assert.match(plan, /DeepSeek makes the finished work after you, so do not write any of it/)
   // The rule that keeps a planner from doing the work comes after the request.
   assert.match(plan, /Latest message from the person\nWrite the notice\n\nBefore you reply\n[^]*begin with “For DeepSeek:”/)
-  assert.match(make, /1\. GPT \(has replied\)[^]*Your part is to make the finished work/)
+  assert.match(make, /1\. GPT \(has replied\)[^]*Your part is the complete answer to the person/)
   for (const prompt of [plan, review]) assert.doesNotMatch(prompt, /leave it to another model/)
   assert.match(make, /leave it to another model/)
   // The work comes after the request, and the decision after the work.
