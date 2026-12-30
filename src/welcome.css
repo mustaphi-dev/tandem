@@ -25,7 +25,12 @@
   color: var(--accent);
 }
 .wordmark {
-  font-size: 1.56rem;
+  font-size: 1.2rem;
+  gap: 8px;
+}
+.wordmark .brand-mark {
+  width: 26px;
+  height: 26px;
 }
 #welcome,
 .auth-page {
@@ -74,9 +79,9 @@
   margin-right: auto;
 }
 .welcome-nav button {
-  padding: 0 20px;
-  min-height: 42px;
-  font-size: 0.93rem;
+  padding: 0 15px;
+  min-height: 34px;
+  font-size: 0.82rem;
   font-weight: 555;
   border-radius: 24px;
 }
@@ -185,18 +190,9 @@
   .auth-page {
     --margin: 19px;
   }
-  .wordmark {
-    font-size: 1.25rem;
-    gap: 6px;
-  }
-  .wordmark .brand-mark {
-    width: 29px;
-    height: 29px;
-  }
   .welcome-nav button {
     padding: 0 14px;
     min-height: 38px;
-    font-size: 0.87rem;
   }
   .welcome-nav .welcome-login {
     margin-right: 2px;
@@ -247,19 +243,6 @@
   }
   .welcome-nav {
     padding: 10px 18px 0;
-  }
-  .wordmark {
-    font-size: 1.2rem;
-    gap: 6px;
-  }
-  .wordmark .brand-mark {
-    width: 28px;
-    height: 28px;
-  }
-  .welcome-nav button {
-    min-height: 34px;
-    padding: 0 14px;
-    font-size: 0.8rem;
   }
   .welcome-copy {
     width: min(60%, 31rem);

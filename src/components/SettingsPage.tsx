@@ -146,11 +146,6 @@ export function SettingsPage({ store }: { store: Store }) {
           <h1>Settings</h1>
         </div>
         <Profile store={store} email={email} />
-        <Row label="Files">
-          <button className="bordered" onClick={() => store.navigate('files')}>
-            View all
-          </button>
-        </Row>
         <section>
           <h2>Reading</h2>
           <Row label="Appearance">

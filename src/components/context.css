@@ -88,7 +88,7 @@
 }
 .context-panel .member-task {
   margin: 2px 0 8px;
-  padding: 0 34px 0 42px;
+  padding: 0 34px 0 40px;
   border: 0;
   background: none;
   color: var(--muted);
@@ -110,16 +110,6 @@
 /* Without a description beside it, a role's name was cut short with room to spare. */
 .role-picker .pick-name {
   flex: 1;
-}
-.member-place {
-  width: 1ch;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-.member:has(.member-place) ~ .member-task {
-  padding-left: calc(52px + 1ch);
 }
 .members {
   display: flex;

@@ -63,7 +63,6 @@ function Member({ store, agent, place, grip, disabled, open, setOpen }: RowProps
           setOpen(!open)
         }}
       >
-        {place && <span className="member-place">{place}</span>}
         <Avatar family={family} />
         <span className="truncate" title={name}>
           {name}
@@ -422,7 +421,7 @@ export function ContextPanel({ store }: { store: Store }) {
           ) : (
             <p>Choose models to give them roles.</p>
           )}
-          {ordered && !view && <p>They answer from top to bottom. Drag to change the order.</p>}
+          {ordered && !view && <p>They answer from top to bottom. A role decides what each one does.</p>}
         </section>
         <section aria-labelledby="context-files">
           <div className="context-title">
