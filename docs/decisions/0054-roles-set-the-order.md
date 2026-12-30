@@ -34,8 +34,8 @@ Option 1. It replaces ADR-0034: "Answers first" is offered only when no model ha
 Measured on 2026-12-30 with GPT-OSS 120B, Mistral Large 3, DeepSeek V3.2 and Claude Haiku 4.5, on made-up requests:
 
 - Mistral Large 3 read the right step for 54 of 56 custom roles (28 roles, twice, in nine languages), in about a second.
-- A planner or researcher left the work to the maker 58 of 60 times.
-- A critic sent back broken, incomplete or invented work 48 of 51 times. It left good work alone 36 of 39 times.
+- A planner or researcher left the work to the maker 54 of 60 times.
+- A critic sent back broken, incomplete or invented work 47 of 50 times. It left good work alone 36 of 39 times.
 - Asked to plan an MCP, a planner, a researcher and a devil's advocate named the real standard in 8 of 8 rounds, against 0 of 8 before. They asked the person nothing, against about five questions a round.
 
 These are small samples, and one model judged the planner results.
