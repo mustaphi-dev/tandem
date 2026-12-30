@@ -1,12 +1,14 @@
 import { createHash } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { current, setAside } from '../core/turns.ts'
+import { corrected, current, setAside } from '../core/turns.ts'
 import { imageKey, imageMime } from '../core/images.ts'
 import { safeSources } from '../core/search.ts'
-import type { Comparison, PublicPage, Turn, Version } from '../core/types.ts'
+import type { Agent, Comparison, PublicPage, Turn, Version } from '../core/types.ts'
+import { labels } from '../src/models.ts'
 import { wellFormedJson, type Database } from './database.ts'
 import { readCapped } from './drive.ts'
+import { unpack } from './unpack.ts'
 
 const firstName = (name: unknown) =>
   String(name || '')
@@ -18,6 +20,7 @@ type Metadata = {
   title?: string
   picks?: Record<string, string>
   comparisons?: Record<string, Comparison>
+  team?: Agent[]
 }
 /** Everything the public page shows. Fields are listed one by one, so a new private field stays private. */
 export function publicPage(
@@ -31,6 +34,10 @@ export function publicPage(
   const shown = everything.filter((m) => !aside.has(m.id) && !m.error)
   // Positions replace the saved ids, which nobody outside the session needs.
   const place = new Map(shown.map((m, i) => [m.id, i]))
+  const redone = corrected(shown)
+  // The names people see in the session.
+  const names = labels({ team: Array.isArray(metadata.team) ? metadata.team : [], roles: {}, messages: everything })
+  const name = (handle: string) => names.get(handle) || handle
   const messages = shown.map((m) => {
     const person = m.author === 'You'
     return {
@@ -39,10 +46,11 @@ export function publicPage(
         ? m.byId && m.byId !== owner.id
           ? firstName(m.by) || 'Guest'
           : owner.name
-        : String(m.author).slice(0, 80),
+        : String(m.manual ? m.author : name(m.author)).slice(0, 80),
       ...(!person && m.family ? { family: String(m.family) } : {}),
       ...(!person && !m.live && !m.manual ? { simulated: true } : {}),
       ...(m.manual ? { imported: true } : {}),
+      ...(redone.has(m.id) ? { earlier: true } : {}),
       text: String(m.text || ''),
       // Files stay private. Only how many there were is shown.
       ...(m.attachments?.length ? { files: m.attachments.length } : {}),
@@ -61,8 +69,12 @@ export function publicPage(
         everything.findIndex((m) => m.id === id),
       )
       .findLast((m) => m.author === 'You')
-    if (at !== undefined && !(asked && metadata.picks?.[asked.id]))
-      comparisons[at] = { agree: value.agree, differ: value.differ }
+    // Cards for other rounds were made before they were limited to Parallel.
+    if (at !== undefined && asked?.parallel && value.differ.length && !metadata.picks?.[asked.id])
+      comparisons[at] = {
+        agree: value.agree,
+        differ: value.differ.map((d) => ({ ...d, views: d.views.map((v) => ({ ...v, name: name(v.name) })) })),
+      }
   }
   return {
     title: String(metadata.title || 'Session').slice(0, 200),
@@ -213,7 +225,7 @@ export async function servePublic(db: Database, request: Request, token: string,
   if (request.headers.get('X-Tandem') !== '1' || Number(request.headers.get('content-length')) > 8000)
     return reply({ error: 'Unsupported report.' }, 400)
   // The header can be missing or wrong, so the limit is applied while reading too.
-  const body = await readCapped(new Response(request.body), 8000, 'Too long.')
+  const body = await readCapped(new Response(unpack(request).body), 8000, 'Too long.')
     .then((data) => JSON.parse(new TextDecoder().decode(data)))
     .catch(() => null)
   const input = reportFields.safeParse(body)

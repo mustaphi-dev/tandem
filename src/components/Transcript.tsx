@@ -1,4 +1,4 @@
-import { current, latestRound } from '../../core/turns.ts'
+import { corrected, current, latestRound } from '../../core/turns.ts'
 import { safeSources } from '../../core/search.ts'
 import { feedNudge, feedPin } from '../feed.ts'
 import { inlineRuns, shapeReply, streamingParts } from '../prose.ts'
@@ -18,6 +18,7 @@ export { Markdown } from './Markdown.ts'
 import { ArrowDown, CornerDownRight, Maximize2, Minimize2, Plug, RotateCcw } from 'lucide-react'
 import type { Agent, Session, Source, Turn } from '../../core/types.ts'
 import { tokensSpent } from '../../core/types.ts'
+import { labelOf, labels } from '../models.ts'
 import type { Store } from '../store.ts'
 import { AIBadge } from './AIBadge'
 export { AIBadge } from './AIBadge'
@@ -29,6 +30,7 @@ import { NotionCard } from './NotionCard'
 import { MessageMenu } from './MessageMenu'
 import './answers.css'
 import { TurnRail } from './TurnRail'
+import { Sources } from './Sources'
 // A reply shows the links its own search returned. Old sessions kept links on the person's turn,
 // so a reply without its own falls back to those.
 function roundSources(store: Store, turn?: Turn, own = turn?.sources) {
@@ -40,38 +42,20 @@ function roundSources(store: Store, turn?: Turn, own = turn?.sources) {
   }
   return []
 }
-function Sources({ sources }: { sources: Source[] }) {
-  if (!sources.length) return null
-  return (
-    <ul className="sources">
-      {sources.map((item) => (
-        <li key={item.url}>
-          <a href={item.url} target="_blank" rel="noreferrer noopener" title={item.snippet}>
-            {item.title}
-          </a>
-        </li>
-      ))}
-    </ul>
-  )
-}
-// Everyone a reply could name: the models here now, and those that wrote earlier.
-const modelNames = ({ team, messages }: Session) =>
-  [
-    'all',
-    ...new Set([
-      ...team.flatMap((a) => [a.handle, a.family]),
-      ...messages.filter((m) => m.author !== 'You').map((m) => m.author),
-    ]),
-  ].join(' ')
+// Everyone a message could name: the models here now, and those that wrote earlier. Older messages use
+// the numbered handles, such as "GPT-2".
+const modelNames = (s: Session) =>
+  ['all', ...new Set([...labels(s)].flat()), ...new Set(s.team.map((a) => a.family))].join('\n')
 function speaker(turn: Turn, store: Store) {
   const guest = turn.author === 'You' && !!turn.byId && turn.byId !== store.db.user
-  return guest ? turn.by || 'Guest' : turn.author
+  return guest ? turn.by || 'Guest' : labelOf(store.session, turn.author)
 }
 const Message = memo(function Message({
   turn: m,
   store,
   name,
   label,
+  names,
   timestamps,
   replies,
   last,
@@ -84,6 +68,7 @@ const Message = memo(function Message({
   store: Store
   name: string
   label: string
+  names: string
   timestamps: boolean
   replies: Turn[]
   last: boolean
@@ -100,7 +85,9 @@ const Message = memo(function Message({
   const target = m.replyTo
     ? current(store.session.messages).find((item) => item.id === m.replyTo)
     : undefined
-  const replyLabel = m.note || (target ? 'Replying to ' + speaker(target, store) : '')
+  // A note keeps the handle, so it follows a name that changes.
+  const replyLabel =
+    (target ? m.note?.replace(target.author, speaker(target, store)) : m.note) || (target ? 'Replying to ' + speaker(target, store) : '')
   const own = mine && label === 'You'
   const kind = own ? 'person mine' : mine ? 'person' : 'reply'
   return (
@@ -111,7 +98,19 @@ const Message = memo(function Message({
           <b className="sr-only">You</b>
         ) : (
           <div className="by">
-            <b>{label}</b>
+            {!mine && m.originalModel && m.originalModel !== label ? (
+              // On a phone there is nothing to hover over, so a tap says which model it is.
+              <button
+                type="button"
+                className="who"
+                title={m.originalModel}
+                onClick={() => store.toast(m.originalModel!)}
+              >
+                {label}
+              </button>
+            ) : (
+              <b>{label}</b>
+            )}
             {m.manual ? (
               <button
                 className="import-badge"
@@ -152,7 +151,7 @@ const Message = memo(function Message({
         <AttachmentList items={m.attachments} session={store.session} />
         {m.text && !card && (
           <div className="prose">
-            <Markdown text={shapeReply(m.text)} names={mine ? undefined : modelNames(store.session)} />
+            <Markdown text={shapeReply(m.text)} names={names} person={mine} />
           </div>
         )}
         {card && <NotionCard store={store} turn={m} filed={filed} />}
@@ -178,9 +177,9 @@ const Message = memo(function Message({
           <p className="unasked">
             {unasked.split(' ').map((name) => (
               <span key={name}>
-                {name} was mentioned, not asked.
+                {labelOf(store.session, name)} was mentioned, not asked.
                 <button type="button" onClick={() => store.askToo(m, name)}>
-                  Ask {name}
+                  Ask {labelOf(store.session, name)}
                 </button>
               </span>
             ))}
@@ -225,6 +224,13 @@ function StreamTail({ text, code }: { text: string; code: boolean }) {
     </span>
   )
 }
+// 'glide' while the feed is on its way to the end, so passing older messages does not count as leaving it.
+type Follow = { current: boolean | 'glide' }
+const motion = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
+function glide(el: HTMLElement, follow: Follow) {
+  follow.current = 'glide'
+  el.scrollTo({ top: el.scrollHeight, behavior: motion() })
+}
 function LiveReply({
   store,
   index,
@@ -232,7 +238,7 @@ function LiveReply({
 }: {
   store: Store
   index: number
-  follow: { current: boolean }
+  follow: Follow
 }) {
   // Each step is a new object, so a search or its links repaint the bubble before any text does.
   const read = () => store.active?.steps.get(index)
@@ -243,6 +249,8 @@ function LiveReply({
   useLayoutEffect(() => {
     const el = document.getElementById('feed')
     if (!el || !follow.current) return
+    // The end moved while the feed was on its way there.
+    if (follow.current === 'glide') return glide(el, follow)
     const gap = el.scrollHeight - el.clientHeight - el.scrollTop
     const nudge = feedNudge(gap)
     if (nudge) el.scrollTop += nudge
@@ -253,7 +261,7 @@ function LiveReply({
       <Avatar family={agent.family} />
       <div className="message-content">
         <div className="by">
-          <b>{agent.handle}</b>
+          <b title={agent.name}>{labelOf(store.session, agent.handle)}</b>
           <AIBadge />
           <span className={step?.searching ? 'live-badge truncate' : 'live-badge'}>
             Live
@@ -293,7 +301,7 @@ function LiveReply({
 export function Transcript({ store }: { store: Store }) {
   const s = store.session,
     feed = useRef<HTMLDivElement>(null),
-    follow = useRef(true)
+    follow = useRef<boolean | 'glide'>(true)
   const [away, setAway] = useState(false)
   // The side-by-side answer shown at full size.
   const [opened, setOpened] = useState('')
@@ -302,6 +310,9 @@ export function Transcript({ store }: { store: Store }) {
   const redo = store.active?.redo
   const pending = redo ? [] : [...(store.active?.steps.values() || [])]
   const latest = store.active || view ? [] : latestRound(s.messages)
+  const names = modelNames(s)
+  const shown = labels(s)
+  const label = (handle: string) => shown.get(handle) || handle
   const lastAsked = messages.findLast((m) => m.author === 'You')
   // Answers to a Parallel message share one row. Every other turn has its own.
   const rows: { asked?: Turn; turns: Turn[]; pick?: Turn }[] = []
@@ -319,19 +330,28 @@ export function Transcript({ store }: { store: Store }) {
     const last = s.messages.at(-1)
     // Sending a message always takes you to it. Replies and other people's messages never move you.
     if (last && s.messages.length > count.current && speaker(last, store) === 'You') {
-      follow.current = true
+      follow.current = 'glide'
       setAway(false)
     }
     count.current = s.messages.length
     if (!el || !follow.current) return
-    el.scrollTop = el.scrollHeight
+    if (follow.current === 'glide') glide(el, follow)
+    // Opening a session starts at the end.
+    else el.scrollTop = el.scrollHeight
   }, [s.messages.length, store.comparing.size, s.comparisons])
+  // The reader takes over on the way to the end.
+  const stay = () => {
+    const el = feed.current
+    if (el && follow.current === 'glide')
+      follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < feedPin
+  }
   function jump(id: string, block: ScrollLogicalPosition = 'center') {
     const el = document.getElementById('turn-' + id)
     if (!el) return
     follow.current = false
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-    el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block })
+    const folded = el.closest('details')
+    if (folded) folded.open = true
+    el.scrollIntoView({ behavior: motion(), block })
     el.classList.remove('turn-mark')
     void el.offsetWidth
     el.classList.add('turn-mark')
@@ -348,7 +368,8 @@ export function Transcript({ store }: { store: Store }) {
         turn={m}
         store={store}
         name={guest ? m.by || 'Guest' : store.db.name}
-        label={guest ? m.by || 'Guest' : m.author}
+        label={guest ? m.by || 'Guest' : m.manual ? m.author : label(m.author)}
+        names={names}
         timestamps={store.db.timestamps}
         replies={messages.filter((item) => item.replyTo === m.id)}
         last={m === messages.at(-1)}
@@ -364,13 +385,14 @@ export function Transcript({ store }: { store: Store }) {
     )
   }
   const card = (m: Turn) =>
-    s.comparisons?.[m.id] ? (
+    s.comparisons?.[m.id]?.differ.length ? (
       <Compare
         key={m.id}
         messages={messages}
         turn={m}
         value={s.comparisons[m.id]}
         onJump={jump}
+        label={label}
         settle={view ? undefined : store.discuss}
         busy={!!store.run}
       />
@@ -381,12 +403,16 @@ export function Transcript({ store }: { store: Store }) {
         </p>
       )
     )
-  const shown = (m: Turn) => (
-    <Fragment key={m.id}>
-      {message(m)}
-      {card(m)}
-    </Fragment>
-  )
+  const redone = corrected(messages)
+  const single = (m: Turn) =>
+    redone.has(m.id) ? (
+      <details key={m.id} className="earlier">
+        <summary>{label(m.author)}’s first version, corrected below</summary>
+        {message(m)}
+      </details>
+    ) : (
+      <Fragment key={m.id}>{message(m)}</Fragment>
+    )
   return (
     <>
       <div
@@ -394,9 +420,15 @@ export function Transcript({ store }: { store: Store }) {
         ref={feed}
         onScroll={(e) => {
           const el = e.currentTarget
-          follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < feedPin
-          setAway(!follow.current)
+          const end = el.scrollHeight - el.scrollTop - el.clientHeight < feedPin
+          if (follow.current === 'glide' && !end) return
+          follow.current = end
+          setAway(!end)
         }}
+        onWheel={stay}
+        onTouchMove={stay}
+        onPointerDown={stay}
+        onKeyDown={stay}
         className={s.messages.length ? '' : 'empty'}
       >
         {!s.messages.length ? (
@@ -424,9 +456,9 @@ export function Transcript({ store }: { store: Store }) {
               aria-live="polite"
               aria-relevant="additions"
             >
-              {rows.map((row) => {
-                if (!row.asked) return shown(row.turns[0])
-                const { asked, turns, pick } = row
+              {rows.map((entry) => {
+                if (!entry.asked) return single(entry.turns[0])
+                const { asked, turns, pick } = entry
                 const live = asked === lastAsked ? pending : []
                 // In the order the models were asked, whoever finishes first.
                 const place = (name: string) => asked.recipients?.indexOf(name) ?? 0
@@ -451,15 +483,15 @@ export function Transcript({ store }: { store: Store }) {
                           const reply = turns.find((m) => m.author === name && !m.error)
                           const card = asked.id + ' ' + name
                           const open = opened === card
-                          const label = open ? 'Shrink' : 'Expand'
+                          const size = open ? 'Shrink' : 'Expand'
                           return (
                             <div key={name} className={open ? 'open' : ''}>
                               {column}
                               <button
                                 type="button"
                                 className="size"
-                                title={label}
-                                aria-label={label + ' ' + name + '’s answer'}
+                                title={size}
+                                aria-label={size + ' ' + label(name) + '’s answer'}
                                 aria-expanded={open}
                                 onClick={() => setOpened(open ? '' : card)}
                               >
@@ -469,7 +501,7 @@ export function Transcript({ store }: { store: Store }) {
                                 <button
                                   type="button"
                                   className="retry"
-                                  title={'Continue from ' + name + '’s answer only'}
+                                  title={'Continue from ' + label(name) + '’s answer only'}
                                   onClick={() => store.pick(asked, reply)}
                                 >
                                   Use this one
@@ -514,10 +546,8 @@ export function Transcript({ store }: { store: Store }) {
             title="Latest message"
             aria-label="Go to latest message"
             onClick={() => {
-              const el = feed.current!
-              follow.current = true
               setAway(false)
-              el.scrollTop = el.scrollHeight
+              glide(feed.current!, follow)
             }}
           >
             <ArrowDown />

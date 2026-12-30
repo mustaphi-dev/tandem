@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { current, latestRound, setAside } from '../core/turns.ts'
 import { buildPrompt } from '../core/prompt.ts'
 import { Store } from '../src/store.ts'
@@ -64,7 +65,7 @@ async function workspace(t, answer) {
   const prompts = []
   t.mock.method(globalThis, 'fetch', async (path, init) => {
     if (path !== '/api/reply') return api.request(path, init, env)
-    const { prompt } = JSON.parse(init.body)
+    const { prompt } = sentBody(init)
     if (prompt.startsWith('Write a title')) return sse('Trip')
     prompts.push(prompt)
     return answer(prompts.length)

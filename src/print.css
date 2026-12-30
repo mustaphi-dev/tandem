@@ -55,7 +55,7 @@
     break-inside: avoid;
   }
   /* Paper cannot scroll or copy. */
-  #print .code-block .iconbtn {
+  #print .code-block :is(.iconbtn, .drawn) {
     display: none;
   }
   #print .code-block pre {

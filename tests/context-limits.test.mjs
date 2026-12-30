@@ -79,6 +79,9 @@ test('the Context fields stop at the /draft limits', async (t) => {
         store: {
           activeRole: '',
           session: { id: 's1', title: 'Plan', messages: [], roles: {}, team: [], ...session },
+          get upcoming() {
+            return this.session
+          },
         },
       }),
     )

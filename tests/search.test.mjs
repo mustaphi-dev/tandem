@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildPrompt } from '../core/prompt.ts'
-import { safeSources } from '../core/search.ts'
+import { distinctPages, safeSources } from '../core/search.ts'
 import { freshSession } from '../src/workspace.js'
 
 test('only https links with a title and no username or password can be cited', () => {
@@ -43,4 +43,27 @@ test('shared files and pages on an old session’s turn are part of the reply pr
   assert.match(prompt, /https:\/\/en\.wikipedia\.org\/wiki\/Marketplace/)
   assert.match(prompt, /cite only those URLs/)
   assert.doesNotMatch(prompt, /example\.com/)
+})
+test('one page is listed once, whatever its address or title looks like', () => {
+  const page = (title, url) => ({ title, url, snippet: '' })
+  const pages = distinctPages([
+    page('What is MCP?', 'https://modelcontextprotocol.io/introduction'),
+    page('What is MCP? - Model Context Protocol', 'https://modelcontextprotocol.io/docs/intro'),
+    page('Something else', 'https://www.modelcontextprotocol.io/introduction/?utm_source=openai'),
+    page('Tools - Model Context Protocol', 'https://modelcontextprotocol.io/docs/tools'),
+    page('What is MCP?', 'https://cloud.google.com/mcp'),
+    // Included models give the site as the title, so the address tells the pages apart.
+    page('a.example', 'https://a.example/x?id=1'),
+    page('a.example', 'https://a.example/x?id=2'),
+  ])
+  assert.deepEqual(
+    pages.map((p) => [p.site, p.title]),
+    [
+      ['modelcontextprotocol.io', 'What is MCP?'],
+      ['modelcontextprotocol.io', 'Tools - Model Context Protocol'],
+      ['cloud.google.com', 'What is MCP?'],
+      ['a.example', 'a.example/x?id=1'],
+      ['a.example', 'a.example/x?id=2'],
+    ],
+  )
 })

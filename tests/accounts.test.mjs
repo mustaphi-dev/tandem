@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { BUDGET } from '../core/prompt.ts'
 import { createHash } from 'node:crypto'
 import { authorization, start, finish, loadKey } from '../server/oauth.ts'
@@ -47,7 +48,7 @@ async function setup(t, status = 200) {
   const env = { db, owner: 'alice', secret, display: 'Alice' }
   const calls = []
   t.mock.method(globalThis, 'fetch', async (url, options) => {
-    const body = options.body && JSON.parse(options.body)
+    const body = options.body && sentBody(options)
     if (url.endsWith('/auth/keys')) {
       assert.equal(body.code_challenge_method, 'S256')
       assert.ok(body.code_verifier.length > 43)

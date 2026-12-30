@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { goneFrom, withoutCopies, withoutFile } from '../core/files.ts'
-import type { Attachment } from '../core/types.ts'
+import type { Attachment, Role } from '../core/types.ts'
 import { insertVersion, wellFormedJson, type Database } from './database.ts'
 import { notDeleted } from './tombstone.ts'
 
@@ -168,14 +168,10 @@ type DraftAgent = {
 }
 // Keep only the fields the picker understands. An editor can change the shared
 // selection; they cannot attach arbitrary metadata to a model.
-function cleanTeam(
-  team: DraftAgent[],
-  roles: Record<string, { name: string; task: string }> | undefined,
-  lead = '',
-) {
+function cleanTeam(team: DraftAgent[], roles: Record<string, Role> | undefined, lead = '') {
   const seen = new Set<string>()
   const agents = []
-  const jobs: Record<string, { name: string; task: string }> = {}
+  const jobs: Record<string, Role> = {}
   for (const agent of team) {
     const key = agent.handle.toLowerCase()
     if (seen.has(key)) continue
@@ -197,7 +193,12 @@ function cleanTeam(
         : {}),
     })
     const job = roles && Object.hasOwn(roles, agent.handle) ? roles[agent.handle] : undefined
-    jobs[agent.handle] = { name: job?.name || '', task: job?.task || '' }
+    jobs[agent.handle] = {
+      name: job?.name || '',
+      task: job?.task || '',
+      ...(job?.step ? { step: job.step } : {}),
+      ...(job?.chosen ? { chosen: true } : {}),
+    }
   }
   return {
     team: agents,
@@ -221,7 +222,7 @@ export async function saveDraft(
     decisions?: unknown
     versions?: { number: number; tag: string; time: number; text: string }[]
     team?: DraftAgent[]
-    roles?: Record<string, { name: string; task: string }>
+    roles?: Record<string, Role>
     lead?: string
   },
 ) {

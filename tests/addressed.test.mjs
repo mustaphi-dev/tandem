@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { parseReading, readPrompt } from '../src/addressed.ts'
@@ -42,8 +43,8 @@ test('the messages used to choose the reader hold the names they expect', () => 
 test('in a reply, only a model in the chat is marked', () => {
   const html = (names) =>
     renderToStaticMarkup(createElement(Markdown, { text: 'Ask @Grok or @Gemini', names }))
-  assert.equal(html('all Gemini').match(/class="ping"/g).length, 1)
-  assert.match(html('all Gemini'), /Ask @Grok or <span class="ping">@Gemini/)
+  assert.equal(html('all\nGemini').match(/class="ping"/g).length, 1)
+  assert.match(html('all\nGemini'), /Ask @Grok or <span class="ping">@Gemini/)
   assert.equal(html().match(/class="ping"/g).length, 2)
 })
 
@@ -72,7 +73,7 @@ async function workspace(t, reading, reply = () => 'Done.') {
   const calls = { read: [], reply: [], synthesis: [] }
   t.mock.method(globalThis, 'fetch', async (path, init) => {
     if (path !== '/api/reply' && path !== '/api/synthesis') return api.request(path, init, env)
-    const { prompt } = JSON.parse(init.body)
+    const { prompt } = sentBody(init)
     if (path === '/api/synthesis') return (calls.synthesis.push(prompt), sse('# Draft\n\nWritten ' + calls.synthesis.length + ' times.'))
     if (prompt.startsWith('Write a title')) return sse('Links')
     if (prompt.startsWith('A person wrote the message below'))

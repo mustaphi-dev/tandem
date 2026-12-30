@@ -81,7 +81,7 @@ export const guide = [
   [
     'BookOpen',
     'Give every model the same background',
-    'Open Shared context to add a note and files, or to give a model a role.',
+    'Open Shared context to add a note and files, or to give a model a role. Roles decide who answers first.',
   ],
   [
     'FilePenLine',

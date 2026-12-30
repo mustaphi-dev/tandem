@@ -9,6 +9,7 @@ import { Avatar } from './Avatar'
 import { BrandMark } from './BrandMark'
 import { Compare } from './Compare'
 import { Markdown } from './Markdown.ts'
+import { Sources } from './Sources'
 import { Button } from './ui/button'
 import { Dialog } from './ui/dialog'
 import './public-page.css'
@@ -129,7 +130,9 @@ export function PublicPage({ token }: { token: string }) {
             {!(page.document && /^\s*# /.test(page.synthesis || '')) && <h1>{page.title}</h1>}
             <p className="public-by">
               {page.document ? 'Published' : 'Shared'} by {page.by} ·{' '}
-              {new Date(page.created).toLocaleDateString(undefined, { dateStyle: 'long' })}
+              {new Date(page.created).toLocaleDateString(undefined, {
+                dateStyle: 'long',
+              })}
               {page.document?.ai && (
                 <>
                   {' '}
@@ -160,8 +163,8 @@ export function PublicPage({ token }: { token: string }) {
                     <Markdown text={page.synthesis} />
                   </article>
                 ) : (
-                  page.messages.map((m, i) => (
-                    <div key={i} id={'said-' + i}>
+                  page.messages.map((m, i) => {
+                    const said = (
                       <article className={'message ' + (m.person ? 'person' : 'reply')}>
                         <Avatar family={m.person ? 'You' : m.family || m.author} name={m.author} />
                         <div className="message-content">
@@ -181,29 +184,31 @@ export function PublicPage({ token }: { token: string }) {
                               {m.files === 1 ? '1 file, not shared' : m.files + ' files, not shared'}
                             </p>
                           )}
-                          {!!m.sources?.length && (
-                            <ul className="sources">
-                              {m.sources.map((item) => (
-                                <li key={item.url}>
-                                  <a href={item.url} target="_blank" rel="noreferrer noopener">
-                                    {item.title}
-                                  </a>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
+                          <Sources sources={m.sources || []} />
                         </div>
                       </article>
-                      {page.comparisons[i] && (
-                        <Compare
-                          messages={turns}
-                          turn={turns[i]}
-                          value={page.comparisons[i]}
-                          onJump={jump}
-                        />
-                      )}
-                    </div>
-                  ))
+                    )
+                    return (
+                      <div key={i} id={'said-' + i}>
+                        {m.earlier ? (
+                          <details className="earlier">
+                            <summary>{m.author}’s first version, corrected below</summary>
+                            {said}
+                          </details>
+                        ) : (
+                          said
+                        )}
+                        {page.comparisons[i] && (
+                          <Compare
+                            messages={turns}
+                            turn={turns[i]}
+                            value={page.comparisons[i]}
+                            onJump={jump}
+                          />
+                        )}
+                      </div>
+                    )
+                  })
                 )}
               </>
             )}

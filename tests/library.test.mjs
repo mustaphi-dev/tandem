@@ -3,13 +3,12 @@ import { recipients } from '../core/runner.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { addMember, memberNames, removeMember, route, candidates } from '../src/models.ts'
-import { add, freshSession, role, manualPrompt } from '../src/workspace.js'
+import { add, freshSession, role } from '../src/workspace.js'
 import {
   prepareWorkspace,
   availableModels,
   attachNamed,
   selectModels,
-  manualSession,
   isReady,
   reconcileSession,
   selectConfigured,
@@ -160,11 +159,6 @@ test('separate account handles support autocomplete and explicit opt-in', async 
   assert.equal(fresh.input, '@GPT-home brief')
 })
 
-test('copying a manual prompt never attaches its model', () => {
-  const { fresh, library } = fixture()
-  assert.match(manualPrompt(manualSession(fresh, library, 'Gemini'), 'Gemini'), /Researcher/)
-  assert.deepEqual(fresh.team, [])
-})
 
 test('shortcuts toggle the correct panels, including a partially collapsed workspace', () => {
   assert.deepEqual(panelState('left', true, true), { left: false, right: true })
@@ -230,7 +224,6 @@ test('catalogue entries are setup actions only, including partial queries and pa
   assert.deepEqual(candidates(pool, 'perplexity'), [])
   assert.throws(() => selectModels(fresh, pool, ['Claude', 'Grok']), /unavailable/)
   assert.deepEqual(fresh.team, [])
-  assert.throws(() => manualSession(fresh, library, 'Grok'), /unavailable/)
   fresh.input = '@Grok @Perplexity @all review'
   assert.equal(attachNamed(fresh, pool), false)
   addMember(library, profile('Grok'), role('Critic'))

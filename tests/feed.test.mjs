@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { currentTurn, feedNudge, feedPin, railLines, railStart } from '../src/feed.ts'
 
@@ -28,4 +29,9 @@ test('a long chat draws a window of lines that always holds the current message'
     const start = railStart(200, i)
     assert.ok(start <= i && i < start + railLines)
   }
+})
+
+test('hidden labels in the chat stay inside its scroll area, so a jump cannot scroll the page', () => {
+  const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8')
+  assert.match(css, /#feed,\n#doc-body \{[^}]*position: relative;/)
 })

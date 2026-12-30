@@ -61,9 +61,11 @@ import {
   usageHistory,
 } from './bedrock.ts'
 import { webSearch } from './search.ts'
+import { longestReply, steady } from './steady.ts'
+import { unpack } from './unpack.ts'
 import { isDeleted, markDeleted } from './tombstone.ts'
 import { authAdmin, deleteAccount, purgeDeletionRecords } from './deletion.ts'
-import { builtin as included, tokensSpent } from '../core/types.ts'
+import { builtin as included, steps, tokensSpent } from '../core/types.ts'
 // Replies on the included account run on this deployment's Bedrock access within a one-time allowance.
 const builtin = included.id
 export type Runtime = {
@@ -192,6 +194,10 @@ api.use('*', async (c, next) => {
   if (!deleting && await isDeleted(c.env.db, c.env.owner, Date.now())) return sessionEnded()
   if (rejectedOrigin(c.req.raw.headers, c.req.method, c.req.url))
     return c.json({ error: 'Invalid origin.' }, 403)
+  await next()
+})
+api.use('*', async (c, next) => {
+  c.req.raw = unpack(c.req.raw)
   await next()
 })
 const tooLarge = 'That’s more than 8 MB, so it can’t be saved. Remove a large file and try again.'
@@ -596,7 +602,15 @@ const draftFields = z.object({
   decisions: z.array(z.boolean().nullable()).max(500).optional(),
   team: z.array(sharedAgent).max(24).optional(),
   roles: z
-    .record(z.string().max(40), z.object({ name: z.string().max(80), task: z.string().max(800) }))
+    .record(
+      z.string().max(40),
+      z.object({
+        name: z.string().max(80),
+        task: z.string().max(800),
+        step: lenient(z.enum(steps)),
+        chosen: lenient(z.boolean()),
+      }),
+    )
     .optional(),
   lead: z.string().max(40).optional(),
   versions: z
@@ -725,6 +739,8 @@ const completion = z.object({
     .optional(),
   // Set for chat replies only. Titles, comparisons and summaries use the same route and must not search.
   search: z.boolean().optional(),
+  // The reply reviews another model's work. Only included models can be made to look things up.
+  check: z.boolean().optional(),
 })
 // OpenRouter runs the search and bills the person's own account. Exa is the one engine that obeys max_uses
 // for every model (ADR-0041).
@@ -760,14 +776,19 @@ for (const kind of ['reply', 'synthesis', 'models']) {
       c.header('Cache-Control', 'no-cache, no-store, no-transform')
       c.header('X-Accel-Buffering', 'no')
       return new Response(
-        relay(
-          languageModel,
-          prompt,
-          images,
-          longest,
-          AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(120000)]),
-          (tokens) => settle(db, owner, held, tokens),
-          kind === 'reply' && request.data!.search && searchable(input.model) ? { db, owner, find: webSearch } : undefined,
+        steady(
+          relay(
+            languageModel,
+            prompt,
+            images,
+            longest,
+            AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(longestReply)]),
+            (tokens) => settle(db, owner, held, tokens),
+            kind === 'reply' && request.data!.search && searchable(input.model)
+              ? { db, owner, find: webSearch, check: request.data!.check }
+              : undefined,
+          ),
+          input.model,
         ),
         {
           headers: {
@@ -781,6 +802,8 @@ for (const kind of ['reply', 'synthesis', 'models']) {
     }
     const key = await loadKey(db, owner, input.accountId, secret)
     if (!key) return c.json({ error: 'Sign in to OpenRouter.' }, 401)
+    // One limit for both tries.
+    const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(models ? 20000 : longestReply)])
     const ask = (search: boolean) =>
       fetch(
         'https://openrouter.ai/api/v1/' + (models ? 'models/user' : 'chat/completions'),
@@ -788,7 +811,7 @@ for (const kind of ['reply', 'synthesis', 'models']) {
           method: models ? 'GET' : 'POST',
           redirect: 'error',
           headers: { Authorization: 'Bearer ' + key.value, 'Content-Type': 'application/json' },
-          signal: AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(models ? 20000 : 120000)]),
+          signal,
           body: models
             ? undefined
             : JSON.stringify({
@@ -842,7 +865,10 @@ for (const kind of ['reply', 'synthesis', 'models']) {
     }
     const body = models
       ? result.body
-      : countTokens(result.body, (tokens) => recordAccount(db, owner, input.accountId, tokens))
+      : steady(
+          countTokens(result.body, (tokens) => recordAccount(db, owner, input.accountId, tokens)),
+          input.model,
+        )
     return new Response(body, {
       headers: {
         'Content-Type': models ? 'application/json' : 'text/event-stream',

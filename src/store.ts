@@ -12,6 +12,7 @@ import {
 } from './session.ts'
 import {
   type Agent,
+  type Role,
   type Session,
   type Turn,
   type Workspace,
@@ -35,7 +36,7 @@ import {
 import { readCommand, snapshot, titleFrom } from './workspace.js'
 import { suggestTitle } from './title.ts'
 import { comparable, compareReplies } from './compare.ts'
-import { readFiling, readMessage } from './addressed.ts'
+import { readFiling, readMessage, readRoles } from './addressed.ts'
 import { summarise, unsummarised } from './summary.ts'
 import { combineTakeaways } from './editor.ts'
 import { apply, changes, compare } from '../core/review.ts'
@@ -49,7 +50,18 @@ import {
   selectModels,
   sessionNames,
 } from './library.js'
-import { member, route, type Range, memberNames } from './models.ts'
+import {
+  arrange,
+  hasRole,
+  labelOf,
+  labels,
+  member,
+  memberNames,
+  needsReading,
+  relabel,
+  route,
+  type Range,
+} from './models.ts'
 import {
   accountModels,
   complete,
@@ -304,7 +316,23 @@ export class Store {
       team: Agent[]
       roles: Workspace['library']['roles']
       setup: Setup[]
+      labels: Map<string, string>
     }
+  }
+  /** The session as its first message will find it: before any model is chosen, with the ones that
+   * message goes to. They join when it is sent, or when one gets a role. */
+  get upcoming(): Session {
+    if (this.session.team.length) return this.session
+    const next = { ...this.session }
+    this.join(next)
+    return next
+  }
+  private join(s: Session) {
+    if (s.team.length || !this.pool.team.length) return false
+    selectModels(s, this.pool, sessionNames(s, this.pool), { keepDraft: true })
+    // The models come from the last session. What they did there does not.
+    for (const handle of Object.keys(s.roles)) s.roles[handle] = { name: '', task: '' }
+    return true
   }
   get active() {
     return this.run?.id === this.db.active ? this.run : undefined
@@ -354,6 +382,55 @@ export class Store {
     this.refresh()
     await this.writer.flush()
     if (!this.error && this.page === 'settings') this.toast('Settings saved')
+  }
+  /** New sessions begin with the models chosen last. Someone else's session changes nothing here. */
+  private remember(s: Session) {
+    const start = memberNames(s)
+    if (s.guest || start.join() === (this.db.library.start || []).join()) return
+    this.db.library.start = start
+    this.writer.settings(this.db)
+  }
+  setRole = (s: Session, handle: string, role: Role) => {
+    this.join(s)
+    const old = s.roles[handle]
+    const { name, task } = role
+    // A role that changed has to be read again.
+    const step = old?.name === name && old.task === task ? old.step : undefined
+    s.roles = {
+      ...s.roles,
+      [handle]: { name, task, ...(step && { step }), ...(old?.chosen && { chosen: true }) },
+    }
+    this.writer.modelsChanged(s)
+    this.save(s)
+  }
+  /** The person's own order. It stays until they change it. */
+  move = (s: Session, handles: string[]) => {
+    if (this.viewOnly()) return
+    this.join(s)
+    arrange(s, handles)
+    s.roles = Object.fromEntries(
+      memberNames(s).map((name) => [name, { ...(s.roles[name] || { name: '', task: '' }), chosen: true }]),
+    )
+    this.writer.modelsChanged(s)
+    this.remember(s)
+    this.save(s)
+  }
+  /** Reads what the roles do, and puts the models in an order that suits them unless the person set one. */
+  placeRoles = async (s: Session) => {
+    if (!needsReading(s) || accessOf(s) === 'view') return
+    const now = () =>
+      JSON.stringify(s.team.map(({ handle: h }) => [h, s.roles[h]?.name, s.roles[h]?.task]).sort())
+    const before = now()
+    const names = memberNames(s)
+    const read = await readRoles(names.map((name) => s.roles[name]), s.team[0])
+    // A role can change, or a model leave, while they are read.
+    if (!read || before !== now()) return
+    s.roles = Object.fromEntries(
+      names.map((name, i) => [name, { ...s.roles[name], ...(hasRole(s.roles[name]) && { step: read.steps[i] }) }]),
+    )
+    if (!names.some((name) => s.roles[name].chosen)) arrange(s, read.order.map((i) => names[i]))
+    this.writer.modelsChanged(s)
+    this.save(s)
   }
   /** Shared context takes the synthesis panel's place. `role` opens one model's role in it. */
   showContext = (open: boolean, role = '') => {
@@ -515,6 +592,8 @@ export class Store {
       s = newSession(this.db.defaults)
       this.db.sessions.unshift(s)
     }
+    // Models ticked in it long ago give way to the ones chosen last.
+    else if (s !== this.session && !Object.values(s.roles).some(hasRole)) selectModels(s, this.pool, [])
     if (mode) applyDefaults(s, { ...this.db.defaults, mode })
     this.use(s)
     const ready = handles.filter((name) => member(this.pool, name))
@@ -594,7 +673,11 @@ export class Store {
     s.input = text
     if (text.includes('@')) {
       try {
-        if (attachNamed(s, this.pool, caret)) this.writer.modelsChanged(s)
+        if (attachNamed(s, this.pool, caret)) {
+          this.writer.modelsChanged(s)
+          this.remember(s)
+          void this.placeRoles(s)
+        }
       } catch (e) {
         this.toast((e as Error).message)
       }
@@ -602,12 +685,16 @@ export class Store {
     this.save()
   }
   choose = (handles: string[]) => {
+    const s = this.session
     if (this.viewOnly()) return
-    selectModels(this.session, this.pool, handles)
-    this.writer.modelsChanged(this.session)
+    if (handles.length) this.join(s)
+    selectModels(s, this.pool, handles)
+    this.writer.modelsChanged(s)
+    this.remember(s)
     this.save()
+    void this.placeRoles(s)
   }
-  /** Chosen in the model picker: saved to My models and added to this session in one step. */
+  /** Chosen in the model picker: saved to the person's models and added to this session in one step. */
   addModel = (model: ConnectedModel) => {
     if (this.viewOnly()) return
     const names = sessionNames(this.session, this.pool)
@@ -620,11 +707,12 @@ export class Store {
       if (this.viewOnly()) return
       selectConfigured(this.session, this.db.library, { handle, mention: setup.mention })
       this.writer.modelsChanged(this.session)
+      this.remember(this.session)
       this.save()
       this.use(this.session)
     }
     this.settings()
-    this.toast('@' + handle + (setup ? ' added to this session' : ' added to My models'))
+    this.toast(labelOf(this.pool, handle) + (setup ? ' added to this session' : ' added'))
   }
   send = () => {
     const s = this.session
@@ -632,13 +720,11 @@ export class Store {
     if ((!s.input.trim() && !filesIn(s.attachments).length) || this.run) return
     if (reconcileSession(s, this.db.library)) this.save()
     this.input(s.input)
-    if (!s.team.length && this.pool.team.length) {
-      selectModels(s, this.pool, sessionNames(s, this.pool), { keepDraft: true })
-      this.writer.modelsChanged(s)
-    }
+    if (this.join(s)) this.writer.modelsChanged(s)
     const asked = readCommand(s.input.trim(), s.mode)
     if (asked.command && !asked.body && !filesIn(s.attachments).length)
       return this.toast('Add a message after /' + asked.mode + '.')
+    const shown = (list: Agent[]) => list.map((a) => labelOf(s, a.handle)).join(', ')
     const result = route({ ...s, setup: this.pool.setup }, asked.command ? asked.body : s.input)
     if (result.unknown.length || !result.keys.length) {
       this.picker = result.unknown[0] || ''
@@ -657,7 +743,7 @@ export class Store {
       agents = agents.filter((a) => supportsImages(a))
       if (!agents.length) {
         this.toast(
-          skipped.map((a) => '@' + a.handle).join(', ') + ' can’t read photos. Choose another model.',
+          shown(skipped) + ' can’t read photos. Choose another model.',
         )
         this.picker = ''
         this.refresh()
@@ -665,8 +751,7 @@ export class Store {
       }
       if (skipped.length)
         this.toast(
-          skipped.map((a) => '@' + a.handle).join(', ') +
-            ' can’t read photos, so they skip this message.',
+          shown(skipped) + ' can’t read photos, so they skip this message.',
         )
     }
     const chats = (s.attachments || []).filter((item) => item.kind === 'chat')
@@ -804,7 +889,7 @@ export class Store {
     if (this.viewOnly() || this.run) return
     const agent = member(s, turn.author)
     if (!agent || !isReady(agent, this.db.library))
-      return this.toast('Add ' + turn.author + ' to this session to try again.')
+      return this.toast('Add ' + labelOf(s, turn.author) + ' to this session to try again.')
     const messages = current(s.messages)
     const before = messages.slice(0, messages.indexOf(turn))
     const asked = before.findLast((m) => m.author === 'You')
@@ -823,7 +908,7 @@ export class Store {
     if (this.viewOnly() || this.run) return
     const agent = member(s, name)
     if (!agent || !isReady(agent, this.db.library))
-      return this.toast('Add ' + name + ' to this session to ask it.')
+      return this.toast('Add ' + labelOf(s, name) + ' to this session to ask it.')
     const turn = { ...asked, recipients: [name], mentioned: undefined }
     const view = {
       ...s,
@@ -871,7 +956,8 @@ export class Store {
     for (const m of round) delete s.comparisons?.[m.id]
     if (old && s.picks?.[asked.id] === old.id) s.picks = { ...s.picks, [asked.id]: done.id }
     this.save(s)
-    void this.compare(s, asked.request || asked.text, latestRound(s.messages).slice(1), s.team)
+    if (asked.parallel)
+      void this.compare(s, asked.request || asked.text, latestRound(s.messages).slice(1), s.team)
     if (done.synthesis) void this.writeAsked(s, asked, [done])
   }
   private readLinks = async (run: NonNullable<Store['run']>, view: Session, agent: Agent) => {
@@ -906,12 +992,17 @@ export class Store {
   // Runs after the round, so the person can already type the next message.
   compare = async (s: Session, asked: string, turns: (Turn | undefined)[], agents: Agent[]) => {
     const replies = comparable(turns)
-    const last = replies.at(-1)
+    // Side by side, replies are shown as they finish, which need not be the order they were asked in.
+    const last = s.messages.findLast((m) => replies.some((t) => t.id === m.id))
     const agent = agents.find((a) => a.handle === replies[0]?.author)
     if (!last || !agent) return
     this.comparing.add(last.id)
     this.refresh()
-    const found = await compareReplies(asked, replies, agent)
+    const shown = labels(s)
+    const found = await compareReplies(asked, replies.map((t) => ({ ...t, author: labelOf(s, t.author) })), agent)
+    // Saved by handle, so a card follows a name that changes.
+    for (const { views } of found?.differ || [])
+      for (const view of views) view.name = [...shown].find(([, label]) => label === view.name)?.[0] || view.name
     this.comparing.delete(last.id)
     if (!found || accessOf(s) === 'view' || !this.db.sessions.includes(s)) return this.refresh()
     // ponytail: the whole map is saved with the session's settings, so only the latest 40 rounds keep a card.
@@ -954,12 +1045,12 @@ export class Store {
     this.refresh()
     if (names.length > 1) {
       // A saved message never changes, so this one is shown now and saved once it is read.
-      const reading = await readMessage(user.text, names, agents[0])
+      const reading = await readMessage(user.text, names.map((name) => labelOf(s, name)), agents[0])
       const chosen = (reading?.asked || []).flatMap(
-        (name) => agents.find((a) => a.handle === name) ?? [],
+        (label) => agents.find((a) => labelOf(s, a.handle) === label) ?? [],
       )
       if (reading && chosen.length) {
-        const mentioned = names.filter((name) => !reading.asked.includes(name))
+        const mentioned = names.filter((name) => !chosen.some((a) => a.handle === name))
         agents = run.agents = chosen
         Object.assign(user, {
           recipients: chosen.map((a) => a.handle),
@@ -967,6 +1058,16 @@ export class Store {
           parallel: (user.parallel && chosen.length > 1) || undefined,
           ...(mentioned.length && { mentioned }),
         })
+      }
+    }
+    if (agents.length > 1 && !user.parallel && needsReading(s)) {
+      await this.placeRoles(s)
+      Object.assign(view, { team: s.team, roles: s.roles, lead: s.lead })
+      // Named models keep the order the message gives them.
+      if (!names.length) {
+        const place = (a: Agent) => memberNames(s).indexOf(a.handle)
+        agents = run.agents = agents.slice().sort((a, b) => place(a) - place(b))
+        user.recipients = agents.map((a) => a.handle)
       }
     }
     const items = await linked
@@ -1005,7 +1106,8 @@ export class Store {
       this.finish(run)
     }
     if (run.controller.signal.aborted) return
-    void this.compare(s, user.request || user.text, turns, view.team)
+    // One after another, each model has read the others and can disagree itself.
+    if (user.parallel) void this.compare(s, user.request || user.text, turns, view.team)
     void this.summarise(s, view.team)
     void this.writeAsked(s, user, turns)
   }
@@ -1019,7 +1121,7 @@ export class Store {
     if (this.written.has(asked.id) || s.versions.some((v) => v.time > asked.time)) return
     // The model's word is not enough: the message itself is read before anything is written.
     const wanted =
-      asked.synthesis || (await readMessage(asked.text, [agent.handle], agent))?.synthesis === true
+      asked.synthesis || (await readMessage(asked.text, [labelOf(s, agent.handle)], agent))?.synthesis === true
     if (!wanted || this.run) return this.toast('Open Synthesis to have it written.')
     if (s.workingDraft !== undefined || s.proposal)
       return this.toast('Finish the open draft first, then press Update synthesis.')
@@ -1033,7 +1135,7 @@ export class Store {
   private summarising = new Set<string>()
   // Also runs after the round. Until it is done, models get the older messages cut short, as before.
   summarise = async (s: Session, agents: Agent[]) => {
-    const turns = unsummarised(s)
+    const turns = unsummarised(relabel(s))
     const agent = agents.find((a) => a.accountId)
     if (!turns.length || !agent || this.summarising.has(s.id)) return
     const before = s.summary

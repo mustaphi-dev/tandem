@@ -22,6 +22,8 @@ import {
   mentionRange,
   type Range,
   definition,
+  exactName,
+  labelOf,
 } from '../models.ts'
 import type { ConnectedModel, Setup } from '../store.ts'
 import { connectedModels, sessionNames } from '../library.js'
@@ -65,11 +67,15 @@ function Picker({ store, close }: { store: ComposerStore; close: () => void }) {
     const { family, handle, accountId } = agent,
       checked = names.includes(handle)
     const action = setup?.status === 'signin' ? 'Sign in' : 'Configure'
-    // A model that is ready shows only which version it is. One that needs setup also says why.
+    // A model that is ready says whose account it uses. One that needs setup also says why it can't be used.
+    const name = accountId ? exactName(agent) : family
+    const from = accountId === builtin.id ? 'Included' : account(agent)
     const info = !setup
-      ? agent.name
+      ? name === agent.name
+        ? from
+        : agent.name
       : (accountId
-          ? [setup.status === 'signin' ? 'Offline' : 'Unavailable', account(agent), agent.name]
+          ? [setup.status === 'signin' ? 'Offline' : 'Unavailable', account(agent)]
           : [definition(family)?.provider]
         )
           .filter(Boolean)
@@ -79,9 +85,9 @@ function Picker({ store, close }: { store: ComposerStore; close: () => void }) {
         <button
           type="button"
           role={setup ? 'button' : 'checkbox'}
-          aria-label={(setup ? action + ' ' : '') + handle}
+          aria-label={(setup ? action + ' ' : '') + name}
           aria-checked={setup ? undefined : checked}
-          title={info}
+          title={[name, info].filter(Boolean).join(' · ')}
           onClick={() => {
             if (setup) {
               const mention = store.pendingMention
@@ -94,7 +100,7 @@ function Picker({ store, close }: { store: ComposerStore; close: () => void }) {
         >
           <Avatar family={family} />
           <span className="pick-name">
-            <b className="truncate">{handle}</b>
+            <b className="truncate">{name}</b>
             <small className="truncate">{info}</small>
           </span>
           {setup ? (
@@ -108,7 +114,7 @@ function Picker({ store, close }: { store: ComposerStore; close: () => void }) {
         {!setup && !(checked && names.length === 1) && (
           <button
             className="pick-only"
-            aria-label={'Select only ' + handle}
+            aria-label={'Select only ' + name}
             onClick={() => {
               store.choose([handle])
               close()
@@ -340,14 +346,15 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
         .sort((a, b) => Number(joins(a.handle)) - Number(joins(b.handle)))
     : []
   const team = s.team.length ? s.team : pool.team.filter((a) => starting.includes(a.handle))
-  const { keys, unknown } = route({ ...s, team, setup: pool.setup }, s.input)
+  const asked = { ...s, team, setup: pool.setup }
+  const { keys, unknown } = route(asked, s.input)
   const label =
     unknown.length && !range
       ? 'Check mention'
       : !keys.length
         ? 'Models'
         : keys.length === 1
-          ? keys[0]
+          ? labelOf(asked, keys[0])
           : '' // The icons say it.
   const composer = useRef<HTMLDivElement>(null)
   const menuOpen = store.picker !== null || !!range || !!slash
@@ -395,7 +402,7 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
       return
     }
     setSlash(null)
-    const token = mentionRange(el.value, el.selectionStart)
+    const token = mentionRange(el.value, el.selectionStart, pool.labels.values())
     setRange(collapsed ? token : null)
     setIndex(0)
   }
@@ -420,7 +427,7 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
       store.refresh()
       return
     }
-    const { value, caret } = replaceMention(s.input, range, items[i].handle)
+    const { value, caret } = replaceMention(s.input, range, items[i].label)
     store.input(value, caret)
     requestAnimationFrame(() => {
       input.current?.focus()
@@ -461,7 +468,7 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
                   onClick={() => choose(i)}
                 >
                   {a ? <Avatar family={a.family} /> : <UsersRound size={18} />}
-                  <strong>@{item.handle}</strong>
+                  <strong>@{item.label}</strong>
                   <span className="truncate">
                     {!a ? 'Session models' : joins(a.handle) ? 'Add to session' : a.name}
                   </span>
@@ -515,7 +522,7 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
         {quote && (
           <div className="quoting">
             <Reply size={16} />
-            <span className="truncate">Replying to {quote.author}</span>
+            <span className="truncate">Replying to {labelOf(s, quote.author)}</span>
             <IconButton
               label="Cancel reply"
               onClick={() => {
@@ -546,7 +553,7 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
                 (phone
                   ? 'Message'
                   : 'Message ' +
-                    (s.team.length === 1 ? s.team[0].handle : 'Tandem') +
+                    (s.team.length === 1 ? labelOf(s, s.team[0].handle) : 'Tandem') +
                     ', or / to choose how…')
           }
           maxLength={25000}

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { openWorkspace } from '../src/storage.ts'
 import { greeting, isStarting, isUntouched, openingSession } from '../src/session.ts'
 import { freshSession, add, role } from '../src/workspace.js'
@@ -11,7 +12,7 @@ function freshLogin(t, models) {
   t.mock.method(globalThis, 'fetch', async (path, init) => {
     if (path === '/api/workspace') return Response.json({ display: 'Jordan Chen', records: [] })
     assert.equal(path, '/api/models')
-    assert.equal(JSON.parse(init.body).accountId, 'tandem')
+    assert.equal(sentBody(init).accountId, 'tandem')
     return models ? Response.json({ data: models }) : Response.json({ error: 'Down' }, { status: 502 })
   })
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
@@ -80,18 +81,22 @@ test('blank sessions stay out of history until there is something to return to',
   }
 })
 test('welcome uses a first name when available and skips placeholders', () => {
-  assert.equal(greeting('Ada Okafor', 8, 1), 'Good morning, Ada')
-  assert.equal(greeting('Renée Smith', 12, 1), 'Good afternoon, Renée')
-  assert.equal(greeting('李', 19, 1), 'Good evening, 李')
+  assert.equal(greeting('Ada Okafor', 8), 'Good morning, Ada')
+  assert.equal(greeting('Renée Smith', 12), 'Good afternoon, Renée')
+  assert.equal(greeting('李', 19), 'Good evening, 李')
+  assert.equal(greeting('Ada Okafor', 2), 'Good evening, Ada')
   for (const label of ['My workspace', 'Local workspace', '', 'a@b.test'])
-    assert.equal(greeting(label, 13), 'What’s on your mind?')
+    assert.equal(greeting(label, 13), 'Good afternoon')
 })
 test('the greeting changes from one session to the next, with or without a name', () => {
-  for (const name of ['Ada Okafor', ''])
-    for (let turn = 0; turn < 20; turn++) {
-      assert.notEqual(greeting(name, 9, turn), greeting(name, 9, turn + 1))
-      assert.doesNotMatch(greeting(name, 9, turn), /undefined|, [?]|,$/)
-    }
+  for (const name of ['Mustapha Okafor', ''])
+    for (const hour of [2, 9, 13, 19, 23])
+      for (let turn = 0; turn < 20; turn++) {
+        const line = greeting(name, hour, turn)
+        assert.notEqual(line, greeting(name, hour, turn + 1))
+        assert.doesNotMatch(line, /undefined|, [?]|,$/)
+        assert.ok(line.length <= 30, line)
+      }
 })
 
 test('a missing team field never creates a default pair', () => {

@@ -4,6 +4,7 @@
 - Date: 2026-12-26
 - Deciders: owner, builder (Claude Code)
 - Issue: #137
+- Changed by ADR-0054: the card is made only in Parallel and shows only differences
 
 ## Context
 

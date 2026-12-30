@@ -3,7 +3,7 @@ import { builtin, type Agent, type Session, type Workspace } from '../core/types
 import type { Setup, Store } from './store.ts'
 import { newSession, preferences } from './session.ts'
 import { availableModels, keepModel, sessionNames, starterTeam } from './library.js'
-import { member, memberNames, namedModels } from './models.ts'
+import { labels, member, memberNames, namedModels } from './models.ts'
 import { readCommand } from './workspace.js'
 import type { Idea } from './idea.ts'
 
@@ -81,7 +81,7 @@ export class HomeDraft implements ComposerStore {
   }
   get pool(): Store['pool'] {
     const { store } = this.options
-    if (!store) return { team: starterTeam, roles: {}, setup: [] }
+    if (!store) return { team: starterTeam, roles: {}, setup: [], labels: labels({ team: starterTeam, roles: {} }) }
     return availableModels(this.session, store.db.library) as Store['pool']
   }
   getSnapshot = () => this.version

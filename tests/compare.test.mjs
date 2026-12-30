@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { comparable, comparePrompt, parseComparison } from '../src/compare.ts'
 import { applyShared } from '../src/storage.ts'
 import { memoryDatabase } from '../server/memory.ts'
@@ -32,7 +33,7 @@ test('the prompt holds the request and every answer, each cut to a limit', () =>
 
 test('a comparison keeps only plain points and models that replied', () => {
   assert.deepEqual(parseComparison(lines, ['GPT', 'DeepSeek']), {
-    agree: [{ point: 'Ask for blockers first.', names: ['GPT', 'DeepSeek'] }],
+    agree: [],
     differ: [
       {
         point: 'Is an account needed?',
@@ -61,9 +62,8 @@ test('a comparison keeps only plain points and models that replied', () => {
   for (const text of [
     '',
     'NONE',
-    'AGREE: none',
-    'AGREE: Only one says so | GPT',
-    'AGREE: Nobody named',
+    'DIFFER: Only one answers | GPT: Yes',
+    'AGREE: Both say so | GPT, DeepSeek',
     'Here is a comparison.',
   ])
     assert.equal(parseComparison(text, ['GPT', 'DeepSeek']), undefined)
@@ -77,8 +77,8 @@ test('a comparison keeps only plain points and models that replied', () => {
     ['GPT', 'Mistral', 'DeepSeek'],
   )
   assert.equal(
-    parseComparison(Array(9).fill('AGREE: Same point | GPT, Mistral').join('\n'), ['GPT', 'Mistral'])
-      .agree.length,
+    parseComparison(Array(9).fill('DIFFER: Q? | GPT: Yes | Mistral: No').join('\n'), ['GPT', 'Mistral'])
+      .differ.length,
     3,
   )
 })
@@ -109,34 +109,44 @@ async function workspace(t, answer) {
   const prompts = []
   t.mock.method(globalThis, 'fetch', async (path, init) => {
     if (path !== '/api/reply') return api.request(path, init, env)
-    const { prompt } = JSON.parse(init.body)
+    const { prompt, model } = sentBody(init)
     if (prompt.startsWith('Write a title')) return sse('Trip')
-    if (!prompt.startsWith('Several AI models')) return sse(long)
+    if (!prompt.startsWith('Several AI models')) {
+      // Asked first and done last, so the card must follow what is shown.
+      if (model.includes('gpt')) await new Promise((r) => setTimeout(r, 60))
+      return sse(long)
+    }
     prompts.push(prompt)
     return answer()
   })
   return { store: new Store(await openWorkspace()), prompts }
 }
 const settled = async (check) => {
-  for (let i = 0; i < 100 && !check(); i++) await new Promise((r) => setTimeout(r, 10))
+  for (let i = 0; i < 1000 && !check(); i++) await new Promise((r) => setTimeout(r, 10))
 }
 
-test('a round gets one card, and a failed comparison leaves the round alone', async (t) => {
+test('a Parallel round gets one card, and a failed comparison leaves the round alone', async (t) => {
   let ok = true
   const { store, prompts } = await workspace(t, () =>
     ok ? sse(lines) : Response.json({ error: 'x' }, { status: 429 }),
   )
   const s = store.session
   store.choose(['GPT', 'DeepSeek'])
-  store.input('Plan a trip for ten friends')
+  store.input('Suggest a trip for ten friends')
+  store.send()
+  await settled(() => s.messages.length === 3 && !store.run)
+  assert.equal(s.messages.length, 3)
+  assert.equal(prompts.length, 0, 'one after another, no card is made')
+  store.input('/Parallel Plan a trip for ten friends')
   store.send()
   await settled(() => s.comparisons)
   const last = s.messages.at(-1)
+  assert.equal(last.author, 'GPT')
   assert.deepEqual(Object.keys(s.comparisons), [last.id])
   assert.equal(s.comparisons[last.id].differ.length, 1)
   assert.equal(prompts.length, 1)
   ok = false
-  store.input('And the budget?')
+  store.input('/Parallel And the budget?')
   store.send()
   await settled(() => prompts.length === 2 && !store.comparing.size)
   assert.equal(Object.keys(s.comparisons).length, 1)

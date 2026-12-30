@@ -1,11 +1,12 @@
-import type { Agent, Team, Role } from '../core/types.ts'
-type Pool = Team & { setup?: { agent: Agent }[]; attachments?: unknown[] }
+import { steps, type Agent, type Session, type Team, type Turn, type Role, type Step } from '../core/types.ts'
 type Model = {
   id: string
   name?: string
   pricing?: Agent['pricing']
   architecture?: { output_modalities?: string[]; input_modalities?: string[] }
 }
+type Named = Team & { messages?: Turn[]; labels?: Map<string, string> }
+type Pool = Named & { setup?: { agent: Agent }[]; attachments?: unknown[] }
 export type Range = { start: number; end: number; query: string }
 // The catalogue lists families. Only a connected account can supply usable variants.
 export const catalogue = [
@@ -38,6 +39,96 @@ export const all = 'all'
 export const memberNames = (s: Team) => s.team.map((item) => item.handle)
 export const member = (s: Team, handle?: string) => s.team.find((item) => item.handle === handle)
 
+export const hasRole = (role?: Role) => !!(role?.name || role?.task)
+const known = (role?: Role) => !!role?.step && steps.includes(role.step)
+/** A role nobody has read yet, or could not read, makes something. */
+export const stepOf = (role?: Role): Step => (known(role) ? role!.step! : 'make')
+/** Several models work together and one of their roles has not been read yet. */
+export const needsReading = (s: Team) =>
+  s.team.length > 1 && s.team.some(({ handle }) => hasRole(s.roles?.[handle]) && !known(s.roles[handle]))
+/** Puts the models in this order. Any it leaves out follow, in the order they had. */
+export function arrange(s: Team, handles: string[]) {
+  const place = (name: string) => (handles.indexOf(name) + 1 || Infinity)
+  s.team = s.team.slice().sort((a, b) => place(a.handle) - place(b.handle) || 0)
+  s.lead = s.team[0]?.handle || ''
+}
+
+// A handle Tandem made up: the family, with a number when it was taken. It is never shown.
+const automatic = ({ handle, family }: Agent) =>
+  handle.toLowerCase() === family.toLowerCase() ||
+  (handle.toLowerCase().startsWith(family.slice(0, 21).toLowerCase() + '-') && /-\d+$/.test(handle))
+const version = /^[a-z]?\d/i
+/** What a model can be called, shortest first: "Claude", "Claude Opus", "Claude Opus 5.6". */
+function callings(agent: Agent): string[] {
+  const { family, handle } = agent
+  if (!automatic(agent)) return [handle]
+  // The name comes from the provider, and is matched after an @ and shown to other models.
+  const full = (agent.name || '').replace(/[^\p{L}\p{N} ._+-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40)
+  if (!full) return [family]
+  const named = full.toLowerCase().includes(family.toLowerCase())
+  const words = full.split(' ')
+  const line = words.filter((word) => !version.test(word)).join(' ')
+  return [
+    ...(named ? [family] : []),
+    ...(line && line.toLowerCase() !== family.toLowerCase() ? [line] : []),
+    full,
+  ]
+}
+/** Everyone who can be named here: the models in the session and those that wrote in it earlier. */
+const everyone = ({ team, messages = [] }: Named) => {
+  const agents = new Map<string, Agent>()
+  for (const m of messages)
+    if (m.author !== 'You' && !m.manual && m.family)
+      agents.set(m.author, { handle: m.author, family: m.family, name: m.originalModel })
+  // ponytail: a handle given to another model later names both. Keep the model with each turn if that shows.
+  for (const agent of team) agents.set(agent.handle, agent)
+  return [...agents.values()]
+}
+/** By handle, the shortest name that tells each model from the others in this session. */
+export function labels(s: Named): Map<string, string> {
+  if (s.labels) return s.labels
+  const list = everyone(s).map((agent) => ({ handle: agent.handle, names: callings(agent) }))
+  for (;;) {
+    const count = new Map<string, number>()
+    for (const { names } of list) count.set(names[0].toLowerCase(), (count.get(names[0].toLowerCase()) || 0) + 1)
+    const same = list.filter(({ names }) => names.length > 1 && count.get(names[0].toLowerCase())! > 1)
+    if (!same.length) break
+    for (const item of same) item.names.shift()
+  }
+  const used = new Set<string>()
+  return new Map(
+    list.map(({ handle, names: [name] }) => {
+      // The same model twice, such as from two accounts.
+      let label = name
+      for (let i = 2; used.has(label.toLowerCase()); i++) label = name + ' ' + i
+      used.add(label.toLowerCase())
+      return [handle, label]
+    }),
+  )
+}
+export const labelOf = (s: Named, handle: string) => labels(s).get(handle) || handle
+/** The exact model, for the places where one is chosen. A name the person gave it comes first. */
+export const exactName = (agent: Agent) => (automatic(agent) && agent.name) || agent.handle
+/** The session as the models read it: every handle replaced by the name the person sees. */
+export function relabel<T extends Session>(s: T): T {
+  const names = labels(s)
+  const name = (handle: string) => names.get(handle) || handle
+  const turn = (m: Turn): Turn => ({
+    ...m,
+    author: m.author === 'You' || m.manual ? m.author : name(m.author),
+    ...(m.recipients && { recipients: m.recipients.map(name) }),
+    ...(m.mentioned && { mentioned: m.mentioned.map(name) }),
+  })
+  return {
+    ...s,
+    team: s.team.map((agent) => ({ ...agent, handle: name(agent.handle) })),
+    roles: Object.fromEntries(Object.entries(s.roles || {}).map(([handle, job]) => [name(handle), job])),
+    lead: name(s.lead),
+    messages: s.messages.map(turn),
+    labels: new Map([...names.values()].map((label) => [label, label])),
+  }
+}
+
 export function migrate(s: Team) {
   // Legacy sessions identified their speakers by role. prepareWorkspace also
   // checks these names against this user's explicitly configured profiles.
@@ -45,7 +136,8 @@ export function migrate(s: Team) {
     s.team = catalogue
       .filter(({ family }) => Object.hasOwn(s.roles || {}, family))
       .map(({ family }) => ({ family, handle: family }))
-  if (!member(s, s.lead)) s.lead = s.team[0]?.handle || ''
+  // The order is the list's. Older sessions kept who answers first apart from it.
+  arrange(s, s.lead ? [s.lead] : [])
   if (!member(s, s.target)) s.target = all
   return s
 }
@@ -119,10 +211,35 @@ export function liveModels(data: Model[]) {
     })
 }
 
-const tagPattern = /(^|[\s([{,;:])@([a-z0-9_][\w-]*)(?![\w-])/gi
-function resolve(s: Pool, tag: string) {
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** Finds each @name in a text. Names can hold spaces and dots, so the known ones are tried first, longest first. */
+export const tagPattern = (names: Iterable<string>) =>
+  new RegExp(
+    '(^|[\\s([{,;:*])@(' +
+      [...new Set(names)]
+        .filter(Boolean)
+        .sort((a, b) => b.length - a.length)
+        .map((name) => escaped(name) + '|')
+        .join('') +
+      '[a-z0-9_][\\w-]*)(?![\\w-])',
+    'gi',
+  )
+/** Every way to name a model here, and whom it means. A name that fits two of them means neither. */
+function aliases(s: Named) {
+  const found = new Map<string, string | undefined>()
+  for (const agent of s.team)
+    for (const name of callings(agent)) {
+      const key = name.toLowerCase()
+      found.set(key, found.has(key) && found.get(key) !== agent.handle ? undefined : agent.handle)
+    }
+  const shown = labels(s)
+  for (const { handle } of s.team) found.set(labelOf({ ...s, labels: shown }, handle).toLowerCase(), handle)
+  return found
+}
+function resolve(s: Pool, tag: string, names: Map<string, string | undefined>) {
   const k = tag.toLowerCase()
   if (k === all) return all
+  if (names.has(k)) return names.get(k)
   const exact = s.team.find((x) => x.handle.toLowerCase() === k)
   if (exact) return exact.handle
   // An offline exact handle cannot fall through to a different account.
@@ -137,13 +254,15 @@ function scanMentions(
   text: string,
   visit: (handle: string | undefined, tag: string, at: number) => boolean | void,
 ) {
+  if (!text.includes('@')) return text
   const code = [...text.matchAll(codeSample)]
+  const names = aliases(s)
   let i = 0
-  return text.replace(tagPattern, (value, space, tag, index) => {
+  return text.replace(tagPattern(names.keys()), (value, space, tag, index) => {
     const at = index + space.length
     while (i < code.length && at >= code[i].index + code[i][0].length) i++
     if (i < code.length && at >= code[i].index) return value
-    return visit(resolve(s, tag), tag, at) ? space : value
+    return visit(resolve(s, tag, names), tag, at) ? space : value
   })
 }
 // ponytail: English greetings, thanks and goodbyes only. Small talk in other languages still reaches every model; add words here if that matters.
@@ -162,16 +281,17 @@ export function route(s: Pool, text: string) {
   })
     .replace(/^[\s,:;]+/, '')
     .trim()
-  // No @ reaches every selected model, lead first, including follow-ups.
+  // No @ reaches every selected model, in the order of the list, including follow-ups.
   // A target that names one model narrows that message. @name and @all still choose.
-  // Small talk without @ or attachments goes to the lead only, so "hello" gets one reply, not three.
+  // Small talk without @ or attachments goes to the first only, so "hello" gets one reply, not three.
   const everyone = tags.has(all)
-  const session = [s.lead, ...memberNames(s).filter((n) => n !== s.lead)].filter((x): x is string => !!x)
+  const session = memberNames(s)
+  const inOrder = session.filter((name) => tags.has(name))
   const addressed = member(s, s.target)
   const keys = everyone
     ? session
     : tags.size
-      ? [...tags]
+      ? inOrder
       : addressed
         ? [addressed.handle]
         : !s.attachments?.length && smallTalk.test(text.trim())
@@ -180,7 +300,7 @@ export function route(s: Pool, text: string) {
   return {
     keys,
     unknown: [...unknown],
-    tags: [...tags],
+    tags: everyone ? [all, ...inOrder] : inOrder,
     prompt: tags.size ? prompt : text.trim(),
     everyone,
   }
@@ -191,26 +311,26 @@ function inCode(text: string, at: number) {
   while (i < code.length && at >= code[i].index! + code[i][0].length) i++
   return i < code.length && at >= code[i].index!
 }
-// @Handle in a model's reply, in the order written. @all means the session.
-// A bare name, a person's name, and an @ inside code do not count.
+/** Each @name in a model's reply, and where it ends. An @ inside code does not count. */
+export function mentions(s: Pool, text: string) {
+  if (!text.includes('@')) return []
+  const names = aliases(s)
+  return [...text.matchAll(tagPattern(names.keys()))].flatMap((match) => {
+    const at = match.index! + match[1].length
+    const handle = inCode(text, at) ? undefined : resolve(s, match[2], names)
+    return handle ? [{ handle, end: at + 1 + match[2].length }] : []
+  })
+}
+// Who a model's reply calls, in the order written. @all means the session.
+// A bare name and a person's name do not count.
 // This does not choose the recipients of a person's message.
 export function mentionedModels(s: Pool, text: string) {
-  const seen = new Set<string>()
-  const ordered: string[] = []
-  for (const match of text.matchAll(tagPattern)) {
-    const at = match.index! + match[1].length
-    if (inCode(text, at)) continue
-    const handle = resolve(s, match[2])
-    if (handle === all) return memberNames(s)
-    if (!handle || seen.has(handle)) continue
-    seen.add(handle)
-    ordered.push(handle)
-  }
-  return ordered
+  const called = mentions(s, text).map(({ handle }) => handle)
+  return called.includes(all) ? memberNames(s) : [...new Set(called)]
 }
 export function namedModels(pool: Pool, text: string, caret?: number) {
   const handles = new Set<string>()
-  const editing = caret == null ? null : mentionRange(text, caret)
+  const editing = caret == null ? null : mentionRange(text, caret, labels(pool).values())
   scanMentions(pool, text, (handle, tag, at) => {
     if (handle && handle !== all && at !== editing?.start) handles.add(handle)
   })
@@ -220,27 +340,32 @@ export function withoutMentions(s: Pool, text: string, removed: Set<string>) {
   const result = scanMentions(s, text, (handle) => !!handle && removed.has(handle))
   return result === text ? text : result.replace(/^[ ,;:]+/, '')
 }
-export function mentionRange(text: string, caret: number) {
-  const match = /(^|[\s([{,;:])@([\w-]*)$/.exec(text.slice(0, caret))
+/** The @name being typed. It goes on past a space only while a known name still fits. */
+export function mentionRange(text: string, caret: number, names: Iterable<string> = []) {
+  const match = /(^|[\s([{,;:*])@([^@\n]*)$/.exec(text.slice(0, caret))
   if (!match) return null
+  const typed = match[2].toLowerCase()
+  const known = [...names].map((name) => name.toLowerCase())
+  // "@Claude " is finished, though "Claude Opus" also begins that way.
+  if (!/^[\w-]*$/.test(typed) && (known.includes(typed.trim()) || !known.some((name) => name.startsWith(typed))))
+    return null
   return {
     start: caret - match[2].length - 1,
     end: caret + text.slice(caret).match(/^[\w-]*/)![0].length,
-    query: match[2].toLowerCase(),
+    query: typed,
   }
 }
-export function candidates(s: Team, query: string) {
-  return [
-    { handle: all, title: 'All models', family: '' },
-    ...s.team.map((x) => ({ ...x, title: s.roles[x.handle].name })),
-  ].filter((x) =>
-    [x.handle, x.family, definition(x.family)?.alias].some((value) =>
-      value?.toLowerCase().startsWith(query),
-    ),
-  )
+export function candidates(s: Pool, query: string) {
+  return [{ handle: all, family: '' } as Agent, ...s.team]
+    .map((agent) => ({ ...agent, label: labelOf(s, agent.handle) }))
+    .filter((x) =>
+      [x.label, x.name, x.family, definition(x.family)?.alias].some((value) =>
+        (' ' + value?.toLowerCase()).includes(' ' + query),
+      ),
+    )
 }
-export function replaceMention(text: string, range: Range, handle: string) {
-  const token = '@' + handle + ' '
+export function replaceMention(text: string, range: Range, label: string) {
+  const token = '@' + label + ' '
   return {
     value: text.slice(0, range.start) + token + text.slice(range.end).replace(/^ /, ''),
     caret: range.start + token.length,

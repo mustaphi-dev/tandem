@@ -25,8 +25,8 @@ async function setup() {
       accountId: 'SECRET-ACCOUNT',
       picks: { q2: 'r3' },
       comparisons: {
-        r2: { agree: [{ point: 'Go in May', names: ['GPT', 'Mistral'] }], differ: [] },
-        r3: { agree: [{ point: 'HIDDEN-COMPARISON', names: ['GPT', 'Mistral'] }], differ: [] },
+        r2: { agree: [], differ: [{ point: 'Go in May?', views: [] }] },
+        r3: { agree: [], differ: [{ point: 'HIDDEN-COMPARISON', views: [] }] },
       },
     },
     messages: [
@@ -37,6 +37,7 @@ async function setup() {
         text: 'When?',
         time: 1,
         replaces: ['old'],
+        parallel: true,
         attachments: [{ kind: 'file', id: 'f', name: 'SECRET-CV.pdf', text: 'SECRET-CV-TEXT' }],
       },
       {
@@ -108,7 +109,7 @@ test('a public page shows the chat and the saved synthesis, and nothing private'
     ],
   )
   assert.equal(page.messages[0].files, 1)
-  assert.equal(page.comparisons[2].agree[0].point, 'Go in May')
+  assert.equal(page.comparisons[2].differ[0].point, 'Go in May?')
 })
 test('later messages stay private until the owner updates the page', async () => {
   const { db, open, publish } = await setup()

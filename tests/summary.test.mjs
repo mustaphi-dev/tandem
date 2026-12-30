@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { BUDGET, buildPrompt } from '../core/prompt.ts'
 import { memoryDatabase } from '../server/memory.ts'
 import { api } from '../server/api.ts'
@@ -97,7 +98,7 @@ async function workspace(t, summary) {
   const asked = []
   t.mock.method(globalThis, 'fetch', async (path, init) => {
     if (path !== '/api/reply') return api.request(path, init, env)
-    const { prompt } = JSON.parse(init.body)
+    const { prompt } = sentBody(init)
     if (!prompt.startsWith('Keep a running summary')) return sse('A short reply.')
     asked.push(prompt)
     return summary()
@@ -105,7 +106,7 @@ async function workspace(t, summary) {
   return { store: new Store(await openWorkspace()), asked }
 }
 const settled = async (check) => {
-  for (let i = 0; i < 100 && !check(); i++) await new Promise((r) => setTimeout(r, 10))
+  for (let i = 0; i < 1000 && !check(); i++) await new Promise((r) => setTimeout(r, 10))
 }
 
 test('a long chat gets a summary after the round, and a failed one changes nothing', async (t) => {

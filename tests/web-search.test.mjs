@@ -147,7 +147,7 @@ test('a failed search is logged without the query, counted, and the reply goes o
     relay(languageModel, 'Go', undefined, 100, new AbortController().signal, async () => {}, { ...env, find }),
   )
   assert.equal(reply(list), 'Answered anyway.')
-  assert.deepEqual(toolResults(languageModel, 1), ['Search failed. Answer without it.'])
+  assert.match(toolResults(languageModel, 1)[0], /^Search failed\. This is no sign that the thing does not exist/)
   assert.deepEqual(logged, ['Web search failed: AccessDeniedException 403'])
   assert.ok(!list.some((e) => e.tandem?.sources))
   assert.equal((await usage(env.db, env.owner)).used, SEARCH_TOKENS)
@@ -255,7 +255,7 @@ test('an answer with no page behind it is not passed on as a search result', asy
       find: async () => ({ text: 'From memory.', sources: [] }),
     }),
   )
-  assert.deepEqual(toolResults(languageModel, 1), ['No results.'])
+  assert.match(toolResults(languageModel, 1)[0], /^No results\. This is no sign that the thing does not exist/)
 })
 
 test('webSearch gives up after 15 seconds', { timeout: 20000 }, async () => {
@@ -267,4 +267,30 @@ test('webSearch gives up after 15 seconds', { timeout: 20000 }, async () => {
   await assert.rejects(webSearch('slow', new AbortController().signal, client), { name: 'TimeoutError' })
   const waited = Date.now() - started
   assert.ok(waited >= 14900 && waited < 17000, String(waited))
+})
+test('a review has to choose between a search and nothing to look up before it writes', async (t) => {
+  const log = t.mock.method(console, 'error', () => {})
+  const run = async (...steps) => {
+    const env = await setup()
+    const languageModel = model(...steps)
+    const search = { ...env, find: async () => found(page(1)), check: true }
+    const list = await events(relay(languageModel, 'Review it', undefined, 100, AbortSignal.timeout(5000), async () => {}, search))
+    return { calls: languageModel.doStreamCalls, list }
+  }
+  const none = { type: 'tool-call', toolCallId: 'n', toolName: 'nothing_to_look_up', input: '{}' }
+  const poem = await run([...say('Let me see.'), none], 'A fine poem.')
+  assert.deepEqual(poem.calls.map((c) => c.toolChoice.type), ['required', 'auto'])
+  assert.equal(reply(poem.list), 'A fine poem.')
+  assert.ok(!poem.list.some((e) => e.tandem))
+  const checked = await run([call('a', 'Node.js 24')], 'It is right.')
+  assert.equal(checked.list[0].tandem.search, 'Node.js 24')
+  assert.equal(reply(checked.list), 'It is right.')
+  // Some models ignore the choice. Their answer still arrives whole, and is not printed in the logs.
+  const ignored = await run('PRIVATE review.')
+  assert.equal(reply(ignored.list), 'PRIVATE review.')
+  assert.equal(ignored.list.at(-1).choices[0].finish_reason, 'stop')
+  assert.equal(log.mock.callCount(), 0)
+  const broken = await run([...say('Half a rev'), { type: 'error', error: new Error('PRIVATE') }])
+  assert.notEqual(broken.list.at(-1).choices?.[0].finish_reason, 'stop', 'a real failure is not shown as finished')
+  assert.ok(!log.mock.calls.flatMap((c) => c.arguments).join(' ').includes('PRIVATE'))
 })

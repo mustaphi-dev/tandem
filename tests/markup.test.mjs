@@ -38,6 +38,28 @@ test('a code block names its language and has a copy button; one without a langu
   assert.equal(html.match(/aria-label="Copy code"/g)?.length, 2)
   assert.match(html, /<div class="code-block plain">/)
 })
+test('a complete SVG is shown as a picture, only ever in an img; anything else stays code', () => {
+  const shown = (code, lang = 'svg') => render('```' + lang + '\n' + code + '\n```')
+  const svg = '<svg viewBox="0 0 9 9"><title>A unicorn</title><script>alert(1)</script></svg>'
+  for (const lang of ['svg', 'xml', 'html', '']) {
+    const html = shown('<?xml version="1.0"?>\n<!-- drawn -->\n' + svg, lang)
+    assert.match(html, /<img class="drawing" src="data:image\/svg\+xml,[^"<]+" alt="A unicorn"/)
+    assert.match(html, /Show code/)
+    assert.match(html, /aria-label="Copy code"/)
+    assert.doesNotMatch(html, /<script|<pre/)
+  }
+  // The white behind a drawing has the drawing's shape. A box that makes no sense is left alone.
+  assert.match(shown('<svg viewBox="0 0 200 100"></svg>'), /style="aspect-ratio:2;width:min\(100%, 840px\)"/)
+  for (const box of ['0 0 0 0', '0 0 9', 'a b c d', '0 0 9 0'])
+    assert.doesNotMatch(shown(`<svg viewBox="${box}"></svg>`), /style=/)
+  // An image needs the namespace, and only once.
+  const address = (code) => decodeURIComponent(/src="data:image\/svg\+xml,([^"]+)"/.exec(shown(code))[1])
+  assert.match(address(svg), /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox/)
+  assert.equal(address('<svg xmlns="http://www.w3.org/2000/svg"></svg>').match(/xmlns/g).length, 1)
+  assert.match(shown('<svg>\ud83e</svg>'), /class="drawing"/)
+  for (const code of [svg.slice(0, 40), '<p>Hi</p>' + svg, svg + '\nconst a = 1', '<svgx></svg>'])
+    assert.doesNotMatch(shown(code), /<img/)
+})
 test('coloured code stays escaped', async () => {
   const { default: hljs } = await import('highlight.js/lib/common')
   for (const language of ['html', 'javascript', 'rust', 'markdown']) {

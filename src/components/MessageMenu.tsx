@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import type { Turn } from '../../core/types.ts'
 import type { Store } from '../store.ts'
+import { labelOf } from '../models.ts'
 import { accessOf } from '../session.ts'
 import { beginEdit } from '../editor.ts'
 import { Avatar } from './Avatar'
@@ -37,6 +38,7 @@ type Props = { store: Store; turn: Turn; again?: boolean }
 
 export function MessageMenu({ store, turn, again }: Props) {
   const moveFocus = useRef(false)
+  const name = labelOf(store.session, turn.author)
   async function copy() {
     try {
       await navigator.clipboard.writeText(turn.text)
@@ -55,7 +57,7 @@ export function MessageMenu({ store, turn, again }: Props) {
       <button
         type="button"
         title="Reply"
-        aria-label={'Reply to ' + turn.author}
+        aria-label={'Reply to ' + name}
         onClick={() => {
           if (store.viewOnly()) return
           store.session.quoteId = turn.id
@@ -74,7 +76,7 @@ export function MessageMenu({ store, turn, again }: Props) {
         <button
           type="button"
           title="Try again"
-          aria-label={'Ask ' + turn.author + ' to try again'}
+          aria-label={'Ask ' + name + ' to try again'}
           onClick={() => store.redo(turn)}
         >
           <RotateCcw />
@@ -91,7 +93,7 @@ export function MessageMenu({ store, turn, again }: Props) {
           <Menu.Trigger
             type="button"
             title="More"
-            aria-label={'More actions for ' + turn.author + ' message'}
+            aria-label={'More actions for ' + name + ' message'}
           >
             <Ellipsis size={18} />
           </Menu.Trigger>
@@ -143,7 +145,7 @@ function Actions({ store, turn, transferFocus }: Props & { transferFocus: () => 
   }, [action])
   function reply(to: string, task: FollowUp) {
     session.quoteId = turn.id
-    store.input('@' + to + ' ' + task.prompt + ' ' + session.input)
+    store.input('@' + labelOf(session, to) + ' ' + task.prompt + ' ' + session.input)
     transferFocus()
     const input = document.querySelector<HTMLTextAreaElement>('#input')
     input?.focus()
@@ -185,11 +187,11 @@ function Actions({ store, turn, transferFocus }: Props & { transferFocus: () => 
           <Menu.Item
             ref={i === 0 ? focusTarget : undefined}
             key={peer.handle}
-            textValue={peer.handle}
+            textValue={labelOf(session, peer.handle)}
             onSelect={() => reply(peer.handle, action)}
           >
             <Avatar family={peer.family} />
-            <span className="truncate">{peer.handle}</span>
+            <span className="truncate">{labelOf(session, peer.handle)}</span>
           </Menu.Item>
         ))}
       </Menu.Group>
@@ -215,7 +217,7 @@ function Actions({ store, turn, transferFocus }: Props & { transferFocus: () => 
                 key={task.label}
                 ref={previous.current === task ? focusTarget : undefined}
                 disabled={view}
-                aria-label={single ? task.label + ' · ' + single.handle : task.label}
+                aria-label={single ? task.label + ' · ' + labelOf(session, single.handle) : task.label}
                 onSelect={(e) => {
                   if (single) return reply(single.handle, task)
                   e.preventDefault()
@@ -225,7 +227,7 @@ function Actions({ store, turn, transferFocus }: Props & { transferFocus: () => 
                 <Icon />
                 {task.label}
                 {single ? (
-                  <span className="menu-end" title={single.handle}>
+                  <span className="menu-end" title={labelOf(session, single.handle)}>
                     <Avatar family={single.family} />
                   </span>
                 ) : (

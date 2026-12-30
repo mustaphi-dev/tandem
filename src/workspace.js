@@ -61,13 +61,13 @@ export function commandChoices(query) {
 }
 export const roles = {
   Tutor: 'Explain step by step, check understanding and adjust the level.',
-  Planner: 'Turn ideas into a simple plan with steps, dates and what to decide next.',
+  Planner: 'Turn ideas into a simple plan: the steps in order and what to decide next.',
   'Devil’s advocate': 'Argue the other side and point out what everyone is missing.',
   Storyteller: 'Bring ideas to life with characters, scenes and vivid detail.',
   'Product strategist': 'Prioritise features, set the scope and define success.',
   'UX designer': 'Design the user journey and remove friction.',
   Engineer: 'Plan the architecture and identify technical trade-offs.',
-  Researcher: 'Identify assumptions and design a test to validate them.',
+  Researcher: 'Find the facts, limits and existing standards the work depends on, and say what is not certain.',
   Critic: 'Find weak points and suggest a practical fix.',
   Copywriter: 'Write concise, audience-specific copy with a clear action.',
   'Project manager': 'Break work into milestones, owners and deadlines.',
@@ -536,43 +536,4 @@ export function consolidate(s) {
     }
   }
   return items.join('\n\n')
-}
-export function manualPrompt(s, m, participants = memberNames(s)) {
-  const label = (x) => (s.roles[x]?.name ? x + ' (' + s.roles[x].name + ')' : x)
-  const peers = participants.filter((x) => x !== m).map(label)
-  const job = s.roles[m] || { name: '', task: '' }
-  return [
-    'You are ' +
-      label(m) +
-      ' in a ' +
-      s.mode.toLowerCase() +
-      ' session' +
-      (peers.length ? ' with ' + peers.join(', ') : '') +
-      (job.task ? '. ' + job.task : '.'),
-    modes[s.mode][1],
-    ...Object.entries(s.context)
-      .filter(([, v]) => v)
-      .map(([k, v]) => k + ' — ' + v),
-    ...current(s.messages).map(
-      (item) =>
-        item.author +
-        (item.manual
-          ? item.simulated
-            ? ' (imported simulation)'
-            : ' (imported)'
-          : item.author === 'You' || item.live
-            ? ''
-            : ' (simulated)') +
-        ' — ' +
-        item.text,
-    ),
-    s.quoteId &&
-      'Respond specifically to this contribution — ' +
-        (s.messages.find((r) => r.id === s.quoteId)?.text || ''),
-    latest(s) && 'Draft\n' + latest(s).text,
-    s.input && 'Next request\n' + s.input,
-    'Return your contribution. Separate assumptions from evidence.',
-  ]
-    .filter(Boolean)
-    .join('\n\n')
 }

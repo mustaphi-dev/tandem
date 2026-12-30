@@ -10,6 +10,7 @@ import {
 } from '../core/types.ts'
 import { preferences, openingSession, isUntouched, applyDefaults } from './session.ts'
 import { prepareWorkspace, seedLibrary } from './library.js'
+import { arrange } from './models.ts'
 
 export type LockState = { pin: boolean; count: number }
 export type RecordData = {
@@ -65,11 +66,10 @@ function sharedTeam(metadata: Partial<Session>) {
   )
   const roles = metadata.roles && typeof metadata.roles === 'object' ? metadata.roles : {}
   const lead = typeof metadata.lead === 'string' ? metadata.lead : ''
-  return {
-    team,
-    roles,
-    lead: team.some((agent) => agent.handle === lead) ? lead : team[0]?.handle || '',
-  }
+  const models = { team, roles, lead }
+  // A tab with an older version can still say who answers first apart from the list.
+  arrange(models, [lead])
+  return models
 }
 // `pending` means this tab has a save in flight, so a review or draft must stay as the
 // person left it. `keepModels` means they are the ones changing the selection.
@@ -294,8 +294,12 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
   const modelEdits = new WeakSet<Session>()
   let timer: ReturnType<typeof setTimeout>, active: Promise<void> | undefined
   async function drain() {
+    // One session the server refuses must not hold back the others. Without a connection, all wait.
+    const failed = new Map<string, Session | Settings | null>()
+    let problem = ''
     for (const [id, value] of queue) {
       queue.delete(id)
+      failed.delete(id)
       const cursor = cursors.get(id) || {
         revision: '',
         messages: new Set<string>(),
@@ -360,9 +364,10 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
           }
           cursors.set(id, cursor)
         } catch (e) {
-          if (!queue.has(id)) queue.set(id, value)
-          report((e as Error).message)
-          return
+          failed.set(id, value)
+          problem ||= (e as Error).message
+          if (e instanceof RequestError) continue
+          break
         }
         continue
       }
@@ -406,12 +411,13 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
           }
         cursors.set(id, next)
       } catch (e) {
-        if (!queue.has(id)) queue.set(id, value)
-        report((e as Error).message)
-        return
+        failed.set(id, value)
+        problem ||= (e as Error).message
+        if (!(e instanceof RequestError)) break
       }
     }
-    report('')
+    for (const [id, value] of failed) if (!queue.has(id)) queue.set(id, value)
+    report(problem)
   }
   function flush() {
     clearTimeout(timer)

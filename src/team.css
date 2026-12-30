@@ -128,7 +128,7 @@
 }
 .pick-name b {
   flex: none;
-  max-width: 60%;
+  max-width: 100%;
   font-weight: 500;
 }
 .pick-name small {

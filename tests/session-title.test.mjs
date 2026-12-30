@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sentBody } from './sent-body.mjs'
 import { Store } from '../src/store.ts'
 import { openWorkspace } from '../src/storage.ts'
 import { titleFrom } from '../src/workspace.js'
@@ -29,9 +30,9 @@ function deferred() {
   const promise = new Promise((r) => (resolve = r))
   return { promise, resolve }
 }
-// Background work settles over a few event-loop turns. No timers.
-const settle = async () => {
-  for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r))
+// Waits for what the test expects. With nothing to wait for, long enough for a request to have left.
+const settle = async (done) => {
+  for (let i = 0; i < (done ? 1000 : 20) && !done?.(); i++) await new Promise((r) => setTimeout(r, 5))
 }
 
 // A signed-in workspace backed by the in-memory server. Replies and title calls are stubbed.
@@ -58,7 +59,7 @@ async function workspace(t, { title = () => sse('Trending agentic dev environmen
   }
   const calls = []
   t.mock.method(globalThis, 'fetch', async (path, init) => {
-    const body = init?.body ? JSON.parse(init.body) : undefined
+    const body = init?.body ? sentBody(init) : undefined
     if (path === '/api/models' && body.accountId === 'mine')
       return Response.json({ data: [{ id: own.modelId }] })
     if (path === '/api/models' && models) return Response.json({ data: models })
@@ -173,7 +174,7 @@ test('a new session gets the model title after its first reply and is saved', as
   // The reply's own save is written first, so only the title's save can store the new title.
   await store.writer.flush()
   reply.resolve(sse('Trending agentic dev environments'))
-  await settle()
+  await settle(() => s.title.startsWith('Trending'))
   assert.equal(titles().length, 1)
   assert.equal(s.title, 'Trending agentic dev environments')
   await store.writer.flush()
@@ -186,6 +187,7 @@ test('a rename made while the title call runs is kept', async (t) => {
   const { store, titles } = await workspace(t, { title: () => reply.promise })
   const { s, round } = firstMessage(store)
   await round
+  await settle(() => titles().length)
   assert.equal(titles().length, 1)
   s.title = 'My ADE notes'
   store.save(s)
@@ -218,6 +220,7 @@ test('a failed or empty title call keeps the word-trimmed title', async (t) => {
       const { store, titles } = await workspace(t, { title })
       const { s, round } = firstMessage(store)
       await round
+      await settle(() => titles().length)
       await settle()
       assert.equal(titles().length, 1)
       assert.equal(s.title, titleFrom(question))
@@ -236,7 +239,7 @@ test('a first reply from the user’s own account is titled by an included model
   const { store, titles } = await workspace(t)
   const { round } = firstMessage(store, own)
   await round
-  await settle()
+  await settle(() => titles().length)
   assert.deepEqual(
     titles().map(({ accountId, model }) => ({ accountId, model })),
     [{ accountId: 'tandem', model: 'amazon/nova-2-lite' }],
@@ -249,7 +252,7 @@ test('an included reply is titled by Nova 2 Lite, or by the model that replied w
       models: [{ id: 'deepseek/deepseek-v3.2' }, { id: 'amazon/nova-2-lite' }],
     })
     await firstMessage(store).round
-    await settle()
+    await settle(() => titles().length)
     assert.deepEqual(
       titles().map(({ accountId, model }) => ({ accountId, model })),
       [{ accountId: 'tandem', model: 'amazon/nova-2-lite' }],
@@ -258,7 +261,7 @@ test('an included reply is titled by Nova 2 Lite, or by the model that replied w
   await t.test('Nova not included', async (t) => {
     const { store, titles } = await workspace(t, { models: [{ id: 'deepseek/deepseek-v3.2' }] })
     await firstMessage(store).round
-    await settle()
+    await settle(() => titles().length)
     assert.deepEqual(
       titles().map(({ accountId, model }) => ({ accountId, model })),
       [{ accountId: 'tandem', model: 'deepseek/deepseek-v3.2' }],
@@ -278,7 +281,7 @@ test('a session is titled once: two replies in the first round and a second roun
   const { store, titles, calls } = await workspace(t)
   const { s, round } = firstMessage(store, [included, own])
   await round
-  await settle()
+  await settle(() => s.title.startsWith('Trending'))
   await firstMessage(store, included, 'and which are free?').round
   await settle()
   assert.equal(calls.length - titles().length, 3)

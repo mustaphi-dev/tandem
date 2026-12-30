@@ -1,6 +1,7 @@
 import { current } from '../core/turns.ts'
 import { turnMarkdown } from '../core/attachments.ts'
 import type { Attachment, Session, SessionDefaults, Preferences } from '../core/types.ts'
+import { relabel } from './models.ts'
 import { formats, modes, freshSession } from './workspace.js'
 
 export const textSizes = ['Small', 'Default', 'Large'] as const
@@ -114,7 +115,7 @@ export function isUntouched(s: Session) {
   )
 }
 
-// `turn` moves through the lines, so each new session opens differently.
+// Short lines that fit the time of day. `turn` moves through them, so each new session opens differently.
 export function greeting(display: string, hour: number, turn = 0) {
   const name = display.trim()
   const first = name.split(/\s+/)[0]
@@ -123,21 +124,23 @@ export function greeting(display: string, hour: number, turn = 0) {
     !/^(local workspace|my workspace|you|guest|user)$/i.test(name) &&
     /^[\p{L}][\p{L}\p{M}'’-]{0,23}$/u.test(first)
   const who = known ? ', ' + first : ''
-  const time = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'
+  const late = hour < 5 || hour >= 22
   const lines = [
-    'What’s on your mind' + who + '?',
-    'Good ' + time + who,
-    'Where should we start' + who + '?',
-    'What are we working on?',
-    'Ready when you are' + who,
-    'What’s next' + who + '?',
-    'What should we figure out?',
-    'What are you curious about' + who + '?',
+    'Good ' + (late || hour >= 18 ? 'evening' : hour < 12 ? 'morning' : 'afternoon') + who,
+    ...(late
+      ? ['Up late' + who + '?', 'Hello, night owl', 'Quiet night, big ideas']
+      : hour < 12
+        ? ['What’s brewing' + who + '?', 'Fresh morning, fresh ideas', 'Rise and think' + who]
+        : hour < 18
+          ? ['Second wind' + who + '?', 'A bright idea this afternoon?', 'Onwards' + who]
+          : ['One more idea' + who + '?', 'The evening is young', 'What a day' + who]),
+    'Let’s think in tandem',
   ]
   return lines[turn % lines.length]
 }
 
-export function sessionMarkdown(s: Session) {
+export function sessionMarkdown(session: Session) {
+  const s = relabel(session)
   return [
     '# ' + s.title,
     '## Shared context',

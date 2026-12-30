@@ -6,7 +6,12 @@ export type Agent = {
   name?: string
   pricing?: { prompt?: string | number; completion?: string | number }
 }
-export type Role = { name: string; task: string }
+// What a role does for the others' work. A model reads it from the role, and nobody has to see it (ADR-0054).
+export const steps = ['prepare', 'make', 'check'] as const
+export type Step = (typeof steps)[number]
+// `chosen` means the person moved the models themselves, so Tandem no longer sorts them.
+export type Role = { name: string; task: string; step?: Step; chosen?: boolean }
+// Models answer in the order of `team`. `lead` is the first one, kept for tabs with an older version.
 export type Team = { team: Agent[]; roles: Record<string, Role>; lead?: string; target?: string }
 export type Source = { title: string; url: string; snippet: string }
 export type Context = {
@@ -80,6 +85,8 @@ export type PublicPage = {
     family?: string
     simulated?: boolean
     imported?: boolean
+    // Its author corrected it later in the round.
+    earlier?: boolean
     text: string
     files?: number
     sources?: { title: string; url: string }[]
@@ -162,7 +169,8 @@ export type Preferences = {
   helpSeen: boolean
 }
 export type Settings = Preferences & {
-  library: Team & { retired?: { agent: Agent; job: Role }[]; seeded?: boolean }
+  // `start` holds the models chosen last, by handle. A new session begins with them, without their roles.
+  library: Team & { retired?: { agent: Agent; job: Role }[]; seeded?: boolean; start?: string[] }
   accounts: Account[]
   name: string
 }
@@ -175,13 +183,17 @@ export type Workspace = Settings & {
 export type Generation = 'reply' | 'synthesis'
 // Sent by the server when an included model searches (ADR 0010).
 export type SearchEvent = { search: string } | { sources: Source[] }
+// A reply that was cut off goes on from this text, which replaces what came before (ADR-0056).
+export type StreamEvent = SearchEvent | { text: string }
 export type Call = {
   images?: string[]
-  onEvent?: (event: SearchEvent) => void
+  onEvent?: (event: StreamEvent) => void
   agent: Agent
   prompt: string
   kind: Generation
   signal: AbortSignal
+  // This reply reviews another model's work.
+  check?: boolean
 }
 export type Stream = (request: Call) => AsyncIterable<string>
 // Saved with a failed reply, so the conversation can offer the way forward.

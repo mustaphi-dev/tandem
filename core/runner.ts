@@ -3,7 +3,7 @@ import { nextVersion } from './files.ts'
 import { splitDisagreements } from './review.ts'
 import { buildPrompt, takeaway } from './prompt.ts'
 import type { Agent, Session, Source, Stream, Turn, Version } from './types.ts'
-import { member, mentionedModels, route } from '../src/models.ts'
+import { hasRole, labelOf, member, mentionedModels, mentions, route, stepOf } from '../src/models.ts'
 // searching: the query a model is searching for, until its next text arrives.
 export type Step = {
   agent: Agent
@@ -53,6 +53,7 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
   const context = structuredClone(session)
   // Named by the person but not asked, so a reply that repeats the name does not call them either.
   const quiet = context.messages.findLast((m) => m.author === 'You')?.mentioned || []
+  const reviews = (name: string) => hasRole(context.roles[name]) && stepOf(context.roles[name]) === 'check'
   async function step(agent: Agent, index: number, addressedBy?: Turn) {
     if (signal.aborted) return
     const view = { ...context, messages: context.messages.slice() }
@@ -101,13 +102,20 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
             prompt: buildPrompt(view, agent, 'reply', options.person),
             kind: 'reply',
             signal,
+            check:
+              view.mode !== 'Parallel' &&
+              reviews(agent.handle) &&
+              view.messages
+                .slice(view.messages.findLastIndex((m) => m.author === 'You') + 1)
+                .some((m) => !m.error && m.author !== agent.handle),
             images: imageInputs(
               view,
               view.messages.findLast((m) => m.author === 'You'),
             ),
             onEvent: (event) => {
               if (signal.aborted) return
-              if ('search' in event) searching = event.search
+              if ('text' in event) text = event.text
+              else if ('search' in event) searching = event.search
               else {
                 // A new array each time, so every step keeps the links it was sent with.
                 sources = sources.slice()
@@ -156,7 +164,8 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
   const queue = agents.slice()
   const called = new Set(queue.map((agent) => agent.handle))
   const from = new Map<string, Turn>()
-  const turns = []
+  const turns: (Turn | undefined)[] = []
+  let fixed = false
   for (let i = 0; i < queue.length; i++) {
     if (signal.aborted) break
     const turn = await step(queue[i], i, from.get(queue[i].handle))
@@ -165,9 +174,27 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
     if (!turn?.text || turn.error || options.solo) continue
     const spoken = [turn.text, turn.takeaway].filter(Boolean).join('\n')
     for (const name of mentionedModels(context, spoken)) {
-      if (called.has(name) || quiet.includes(name)) continue
       const extra = member(context, name)
-      if (!extra) continue
+      if (!extra || quiet.includes(name)) continue
+      // A review can send work back to the model that wrote it, once for each message. The correction
+      // comes next, so a second reviewer reads it and not the first attempt.
+      if (called.has(name)) {
+        const wrote = turns.some((t) => t && !t.error && t.author === name)
+        // The @ has to end the review: “@GPT did this well” sends nothing back. Links may follow it.
+        const at = mentions(context, turn.text).findLast(({ handle }) => handle === name)
+        const back =
+          !!at &&
+          !turn.text
+            .slice(at.end)
+            .replace(/\bsources?\b[*_]*:[\s\S]*/i, '')
+            .replace(/\[[^\]]*\](?:\([^)]*\))?|https:\/\/\S+/g, '')
+            .replace(/[\s*_.!:()-]/g, '')
+        if (fixed || !wrote || !back || !reviews(turn.author) || reviews(name)) continue
+        fixed = true
+        from.set(name, turn)
+        queue.splice(i + 1, 0, extra)
+        continue
+      }
       called.add(name)
       from.set(name, turn)
       queue.push(extra)
@@ -196,6 +223,9 @@ export async function synthesize(
     agent,
     prompt: buildPrompt(session, agent, 'synthesis', '', wanted),
     signal,
+    onEvent: (event) => {
+      if ('text' in event) text = event.text
+    },
   })) {
     signal.throwIfAborted()
     text += chunk
@@ -213,6 +243,6 @@ export async function synthesize(
     text: body,
     disagreements,
     time: Date.now(),
-    tag: 'Synthesis · @' + agent.handle + (agent.accountId ? '' : ' · Simulated'),
+    tag: 'Synthesis · ' + labelOf(session, agent.handle) + (agent.accountId ? '' : ' · Simulated'),
   }
 }

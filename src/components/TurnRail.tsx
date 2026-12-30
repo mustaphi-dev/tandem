@@ -36,7 +36,8 @@ export function TurnRail({
     const passive = { signal: abort.signal, passive: true }
     read()
     feed.addEventListener('scroll', read, passive)
-    for (const type of ['wheel', 'pointerdown', 'keydown']) feed.addEventListener(type, release, passive)
+    // Anywhere, because the arrow to the latest message is outside the feed.
+    for (const type of ['wheel', 'pointerdown', 'keydown']) addEventListener(type, release, passive)
     return () => abort.abort()
   }, [ids])
   useEffect(() => {

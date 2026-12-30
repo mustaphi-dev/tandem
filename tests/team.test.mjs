@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   addMember,
+  arrange,
   candidates,
   catalogue,
   memberNames,
@@ -15,20 +16,20 @@ import {
   replaceMention,
   route,
 } from '../src/models.ts'
-import { add, consolidate, freshSession, manualPrompt, modes, role } from '../src/workspace.js'
+import { add, consolidate, freshSession, modes, role } from '../src/workspace.js'
 
 function team() {
   const s = pairedSession()
   addMember(s, { family: 'Gemini', handle: 'Gemini' }, role('Researcher'))
-  s.lead = 'Gemini'
+  arrange(s, ['GPT', 'Gemini'])
   return s
 }
 const authors = (messages) => messages.map((m) => m.author)
 
-test('a message with no @ reaches every selected model, lead first, on the first turn and the next', () => {
+test('a message with no @ reaches every selected model, in the order of the list, on the first turn and the next', () => {
   const s = freshSession()
   s.team = ['DeepSeek', 'GPT', 'Mistral'].map((handle) => ({ handle, family: handle }))
-  s.lead = 'GPT'
+  arrange(s, ['GPT'])
   const text = 'hello, i wanna discuss a problem idea'
   assert.deepEqual(route(s, text).keys, ['GPT', 'DeepSeek', 'Mistral'])
   add(s, 'You', text)
@@ -48,6 +49,8 @@ test('an existing two-model session retains its roles, lead and history', () => 
   s.roles.GPT.task = 'Plan a study'
   s.lead = 'Claude'
   migrate(s)
+  assert.equal(s.lead, 'Claude')
+  // Whoever was set to answer first is now first in the list (ADR-0055).
   assert.deepEqual(route(s, 'Begin').keys, ['Claude', 'GPT'])
   assert.equal(s.roles.GPT.task, 'Plan a study')
   assert.equal(s.messages[0], before)
@@ -62,7 +65,7 @@ test('one turn can have one, several or all recipients without changing the next
   const turn = route(s, '@GPT, @Gemini @gpt compare')
   assert.deepEqual(turn.keys, ['GPT', 'Gemini'])
   assert.equal(turn.prompt, 'compare')
-  assert.deepEqual(route(s, '@GPT @ALL check').keys, ['Gemini', 'GPT', 'Claude'])
+  assert.deepEqual(route(s, '@GPT @ALL check').keys, ['GPT', 'Gemini', 'Claude'])
   assert.deepEqual(route(s, 'Follow up with team@example.org').keys, ['Claude'])
   assert.deepEqual(route(s, '@chatgpt, what do you think?').keys, ['GPT'])
   assert.deepEqual(route(s, '@Gemni test').unknown, ['Gemni'])
@@ -95,8 +98,8 @@ test('unique handles keep accounts and models distinct', () => {
   }
   assert.equal(nextHandle(s, 'Gemini', 'Office'), 'Gemini-Office-2')
   assert.deepEqual(route(s, '@Gemini-personal @Gemini-office Test').keys, [
-    'Gemini-Personal',
     'Gemini-Office',
+    'Gemini-Personal',
   ])
   assert.deepEqual(route(s, '@Gemini Test').keys, ['Gemini'])
   removeMember(s, 'Gemini')
@@ -138,10 +141,10 @@ for (const mode of Object.keys(modes)) {
     const s = team()
     s.mode = mode
     addMember(s, { family: 'Grok', handle: 'Grok' }, role('Critic'))
-    assert.deepEqual(authors(await sample(s, '@claude @gemini plan')), ['Claude', 'Gemini'])
+    assert.deepEqual(authors(await sample(s, '@claude @gemini plan')), ['Gemini', 'Claude'])
     assert.deepEqual(authors(await sample(s, '@Grok plan')), ['Grok'])
     const all = await sample(s, '@all plan a group trip')
-    assert.deepEqual(authors(all), ['Gemini', 'GPT', 'Claude', 'Grok'])
+    assert.deepEqual(authors(all), ['GPT', 'Gemini', 'Claude', 'Grok'])
     if (mode === 'Handoff') assert.match(all.at(-1).note, /Claude/)
     if (mode === 'Critique') assert.match(all.at(-1).note, /Reviewing Claude/)
     if (mode === 'Parallel') assert.ok(all.slice(1).every((m) => m.note === 'Independent take'))
@@ -154,8 +157,9 @@ test('the complete directory can collaborate without GPT or Claude', async () =>
     addMember(s, { family, handle: family }, role(job))
   removeMember(s, 'GPT')
   removeMember(s, 'Claude')
-  assert.deepEqual(authors(await sample(s, '@all Outline a product')), memberNames(s))
-  assert.deepEqual(route(s, '@Sonar @Grok review').keys, ['Sonar', 'Grok'])
+  const replied = authors(await sample(s, '@all Outline a product'))
+  assert.deepEqual(replied, memberNames(s))
+  assert.deepEqual(route(s, '@Sonar @Grok review').keys, ['Grok', 'Sonar'])
   assert.deepEqual(route(s, '@claude review').unknown, ['claude'])
 })
 
@@ -165,7 +169,6 @@ test('multi-model review and synthesis retain content and drop addressing instru
   const question = '@Gemini Plan the pilot'
   add(s, 'You', question, { request: route(s, question).prompt })
   const answer = (await sample(s, question))[0]
-  assert.match(manualPrompt(s, 'Gemini'), /Run two field interviews/)
   assert.doesNotMatch(answer.text, /Run two field interviews/)
   const reply = add(s, 'Gemini', answer.text, answer)
   const task = 'Critique this suggestion and propose a practical fix.'
@@ -177,9 +180,6 @@ test('multi-model review and synthesis retain content and drop addressing instru
   assert.ok(synthesis.includes(answer.takeaway))
   assert.ok(synthesis.includes(review.takeaway))
   assert.doesNotMatch(synthesis, /@Gemini|@GPT|Critique this suggestion/)
-  const prompt = manualPrompt(s, 'Claude')
-  assert.match(prompt, /Gemini \(Researcher\)/)
-  assert.match(prompt, /GPT \(Product strategist\)/)
 })
 test('mentions inside code do not invite more models', () => {
   const s = team()
