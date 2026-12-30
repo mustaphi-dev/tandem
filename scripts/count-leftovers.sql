@@ -21,6 +21,7 @@ owned as (
   union all select 'public_pages', owner from tandem.public_pages
   union all select 'public_documents', owner from tandem.public_documents
   union all select 'locks', owner from tandem.locks
+  union all select 'last_visit', owner from tandem.last_visit
 ),
 -- Who wrote each message in a shared session.
 authors as (

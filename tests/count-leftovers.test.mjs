@@ -93,6 +93,7 @@ test('every table with an owner is counted, except the deletion marks', async ()
     sql`insert into tandem.usage(owner,day) values ('ada','2026-12-19')`,
     sql`insert into tandem.account_usage(owner,account,day) values ('ada','openrouter','2026-12-19')`,
     sql`insert into tandem.locks(owner,salt,hash) values ('ada','','')`,
+    sql`insert into tandem.last_visit(owner,day) values ('ada','2026-12-19')`,
   ])
   await forget(db, 'ada')
   const [tables] = await db.atomic([
