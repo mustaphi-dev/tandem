@@ -89,12 +89,14 @@ test('welcome uses a first name when available and skips placeholders', () => {
     assert.equal(greeting(label, 13), 'Good afternoon')
 })
 test('the greeting changes from one session to the next, with or without a name', () => {
-  for (const name of ['Ada Okafor', ''])
-    for (let turn = 0; turn < 20; turn++) {
-      assert.notEqual(greeting(name, 9, turn), greeting(name, 9, turn + 1))
-      assert.match(greeting(name, 9, turn), /morning/)
-      assert.doesNotMatch(greeting(name, 9, turn), /undefined|, [?]|,$/)
-    }
+  for (const name of ['Mustapha Okafor', ''])
+    for (const hour of [2, 9, 13, 19, 23])
+      for (let turn = 0; turn < 20; turn++) {
+        const line = greeting(name, hour, turn)
+        assert.notEqual(line, greeting(name, hour, turn + 1))
+        assert.doesNotMatch(line, /undefined|, [?]|,$/)
+        assert.ok(line.length <= 30, line)
+      }
 })
 
 test('a missing team field never creates a default pair', () => {

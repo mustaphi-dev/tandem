@@ -115,7 +115,7 @@ export function isUntouched(s: Session) {
   )
 }
 
-// Every line names the time of day. `turn` moves through them, so each new session opens differently.
+// Short lines that fit the time of day. `turn` moves through them, so each new session opens differently.
 export function greeting(display: string, hour: number, turn = 0) {
   const name = display.trim()
   const first = name.split(/\s+/)[0]
@@ -124,12 +124,17 @@ export function greeting(display: string, hour: number, turn = 0) {
     !/^(local workspace|my workspace|you|guest|user)$/i.test(name) &&
     /^[\p{L}][\p{L}\p{M}'’-]{0,23}$/u.test(first)
   const who = known ? ', ' + first : ''
-  const time = hour < 5 || hour >= 18 ? 'evening' : hour < 12 ? 'morning' : 'afternoon'
+  const late = hour < 5 || hour >= 22
   const lines = [
-    'Good ' + time + who,
-    'What’s on your mind this ' + time + who + '?',
-    'Where should we start this ' + time + who + '?',
-    'What are we working on this ' + time + who + '?',
+    'Good ' + (late || hour >= 18 ? 'evening' : hour < 12 ? 'morning' : 'afternoon') + who,
+    ...(late
+      ? ['Up late' + who + '?', 'Hello, night owl', 'Quiet night, big ideas']
+      : hour < 12
+        ? ['What’s brewing' + who + '?', 'Fresh morning, fresh ideas', 'Rise and think' + who]
+        : hour < 18
+          ? ['Second wind' + who + '?', 'A bright idea this afternoon?', 'Onwards' + who]
+          : ['One more idea' + who + '?', 'The evening is young', 'What a day' + who]),
+    'Let’s think in tandem',
   ]
   return lines[turn % lines.length]
 }

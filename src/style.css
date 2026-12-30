@@ -749,6 +749,8 @@ main,
 }
 #feed,
 #doc-body {
+  /* Holds the hidden labels inside. Without it they made the page itself taller, and a jump scrolled it. */
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
