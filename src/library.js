@@ -94,7 +94,7 @@ export const connectedModels = (accounts) =>
     .filter((a) => connected(a.id))
     .flatMap((a) => accountModels(a.id).map((m) => ({ ...m, accountId: a.id })))
 
-/** Saves a model to My models under a free name, with no role. Returns the name. */
+/** Saves a model to the person's models under a free name, with no role. Returns the name. */
 export function keepModel(library, s, { family, accountId, modelId, name, pricing }) {
   const handle = nextHandle({ team: [...library.team, ...s.team] }, family)
   addMember(library, { handle, family, accountId, modelId, name, pricing }, blank)

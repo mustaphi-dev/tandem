@@ -694,7 +694,7 @@ export class Store {
     this.save()
     void this.placeRoles(s)
   }
-  /** Chosen in the model picker: saved to My models and added to this session in one step. */
+  /** Chosen in the model picker: saved to the person's models and added to this session in one step. */
   addModel = (model: ConnectedModel) => {
     if (this.viewOnly()) return
     const names = sessionNames(this.session, this.pool)
@@ -712,7 +712,7 @@ export class Store {
       this.use(this.session)
     }
     this.settings()
-    this.toast(labelOf(this.pool, handle) + (setup ? ' added to this session' : ' added to My models'))
+    this.toast(labelOf(this.pool, handle) + (setup ? ' added to this session' : ' added'))
   }
   send = () => {
     const s = this.session

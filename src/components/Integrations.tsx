@@ -5,7 +5,6 @@ import {
   catalogue,
   exactName,
   labelOf,
-  memberNames,
   nextHandle,
   offered,
   relabel,
@@ -72,7 +71,7 @@ export function Integrations({ store }: { store: Store }) {
     [error, setError] = useState('')
   const [left, setLeft] = useState(false)
   const [selecting, setSelecting] = useState(!!setup)
-  // Adding a model that is already in My models, under a second name.
+  // Adding a model that is already added, under a second name.
   const [again, setAgain] = useState(false)
   const account = (id?: string) => accounts.find((a) => a.id === id)
   // Empty shows the models of every connected account.
@@ -82,7 +81,22 @@ export function Integrations({ store }: { store: Store }) {
     [label(a), a.family, a.provider, 'modelId' in a && a.modelId].some(
       (x) => x && x.toLowerCase().includes(search.toLowerCase().trim()),
     )
-  const filtered = choices.filter(found)
+  const matches = (m: Model) =>
+    library.team.filter(
+      (a) =>
+        a.family === m.family &&
+        ('modelId' in m ? a.accountId === m.accountId && a.modelId === m.modelId : !a.accountId),
+    )
+  const added = (m: Model) => matches(m).some((a) => profileStatus(a) === 'ready')
+  // What is added comes first, so it is found without a list of its own.
+  const filtered = choices.filter(found).sort((a, b) => Number(added(b)) - Number(added(a)))
+  // Added models that no connected account offers now have no card, so they get a row.
+  const broken = library.team.filter(
+    (a) =>
+      profileStatus(a) !== 'ready' &&
+      (!active || a.accountId === active) &&
+      [a.handle, a.name, a.family].some((x) => x?.toLowerCase().includes(search.toLowerCase().trim())),
+  )
   // Which connected account has a model family. The rest need an account of the person's own.
   const holder = (family: string) =>
     online.find((a) => accountModels(a.id).some((m) => m.family === family))
@@ -90,16 +104,7 @@ export function Integrations({ store }: { store: Store }) {
   const others = own.some((a) => connected(a.id))
     ? []
     : offered.filter((m) => !holder(m.family) && found(m))
-  const matches = (m: Model) =>
-    library.team.filter(
-      (a) =>
-        a.family === m.family &&
-        ('modelId' in m ? a.accountId === m.accountId && a.modelId === m.modelId : !a.accountId),
-    )
-  const mine = library.team.filter((a) =>
-    [a.handle, a.name, a.family].some((x) => x?.toLowerCase().includes(search.toLowerCase().trim())),
-  )
-  const placeholder = !models ? 'Search tools' : tab === 'team' ? 'Search my models' : 'Search models'
+  const placeholder = models ? 'Search models' : 'Search tools'
   const page = useRef<HTMLDivElement>(null)
   function change(t: string) {
     setTab(t)
@@ -181,19 +186,17 @@ export function Integrations({ store }: { store: Store }) {
           {!!info.length && <small>{info.join(' · ')}</small>}
         </div>
         {status === 'ready' ? (
-          !onModelPage && (
-            <IconButton
-              data-act="prompt"
-              label={'Copy prompt for ' + exactName(agent)}
-              onClick={() => {
-                const s = manualSession(store.session, library, handle)
-                const prompt = manualPrompt(relabel(s), labelOf(s, handle))
-                void navigator.clipboard.writeText(prompt).then(() => store.toast('Copied prompt'))
-              }}
-            >
-              <Copy size={16} />
-            </IconButton>
-          )
+          <IconButton
+            data-act="prompt"
+            label={'Copy prompt for ' + exactName(agent)}
+            onClick={() => {
+              const s = manualSession(store.session, library, handle)
+              const prompt = manualPrompt(relabel(s), labelOf(s, handle))
+              void navigator.clipboard.writeText(prompt).then(() => store.toast('Copied prompt'))
+            }}
+          >
+            <Copy size={16} />
+          </IconButton>
         ) : (
           <Button
             variant="outline"
@@ -204,7 +207,7 @@ export function Integrations({ store }: { store: Store }) {
         )}
         <IconButton
           data-hub="remove"
-          label={'Remove ' + exactName(agent) + ' from My models'}
+          label={'Remove ' + exactName(agent)}
           disabled={!!store.run}
           onClick={() => {
             removeMember(library, handle)
@@ -235,7 +238,7 @@ export function Integrations({ store }: { store: Store }) {
             'modelId' in m &&
             ' · ' + (m.accountId === builtin.id ? 'Included' : account(m.accountId)?.name)}
         </span>
-        {matches(m).some((a) => profileStatus(a) === 'ready') && (
+        {added(m) && (
           <span className="model-added">
             <Check size={15} /> Added
           </span>
@@ -259,7 +262,7 @@ export function Integrations({ store }: { store: Store }) {
     try {
       addMember(library, agent, role(String(fields.get('role') || '')))
       store.configured(handle, selecting ? setup : undefined)
-      if (!selecting) change('team')
+      if (!selecting) change('Explore')
     } catch (e) {
       setError((e as Error).message)
     }
@@ -333,20 +336,14 @@ export function Integrations({ store }: { store: Store }) {
             )}
             {models && (
               <div className="hub-filter" role="group" aria-label="Models">
-                {['Explore', 'team', 'Accounts'].map((t) => (
+                {['Explore', 'Accounts'].map((t) => (
                   <button
                     key={t}
                     disabled={!!pending}
                     aria-pressed={t === tab}
                     onClick={() => change(t)}
                   >
-                    {t === 'team' ? (
-                      <>
-                        My models {library.team.length > 0 && <span>{memberNames(library).length}</span>}
-                      </>
-                    ) : (
-                      t
-                    )}
+                    {t}
                   </button>
                 ))}
               </div>
@@ -364,8 +361,9 @@ export function Integrations({ store }: { store: Store }) {
       <>
         {tab === 'Explore' && !detail && (
           <>
+            {!!broken.length && <div className="hub-section">{broken.map((agent) => row(agent))}</div>}
             <div className="catalog-grid">{filtered.slice(0, limit).map(card)}</div>
-            {!filtered.length && !others.length && <p className="catalog-empty">No matching models</p>}
+            {!filtered.length && !others.length && !broken.length && <p className="catalog-empty">No matching models</p>}
             {filtered.length > limit && (
               <Button className="more-models" variant="outline" onClick={() => setLimit(limit + 36)}>
                 Show more models
@@ -452,18 +450,9 @@ export function Integrations({ store }: { store: Store }) {
                     <ChevronDown size={16} />
                   </span>
                 </label>
-                <Button type="submit">{selecting ? 'Save and select' : 'Add to My models'}</Button>
+                <Button type="submit">{selecting ? 'Save and select' : 'Add model'}</Button>
               </form>
             )}
-          </div>
-        )}
-        {tab === 'team' && (
-          <div className="hub-section">
-            {mine.map((agent) => row(agent))}
-            {!mine.length && !!search && <p className="catalog-empty">No matching models</p>}
-            <Button variant="ghost" className="add-another accent" onClick={() => change('Explore')}>
-              Add models
-            </Button>
           </div>
         )}
         {tab === 'Accounts' && (
@@ -478,13 +467,11 @@ export function Integrations({ store }: { store: Store }) {
                     {connected(a.id) && <KeyLimit id={a.id} />}
                   </small>
                 </div>
-                <Button
-                  disabled={!!pending}
-                  variant="outline"
-                  onClick={() => (connected(a.id) ? browse(a.id) : authorize(a))}
-                >
-                  {connected(a.id) ? 'Browse' : 'Sign in'}
-                </Button>
+                {!connected(a.id) && (
+                  <Button disabled={!!pending} variant="outline" onClick={() => authorize(a)}>
+                    Sign in
+                  </Button>
+                )}
                 <Button
                   disabled={!!store.run || !!pending}
                   variant="ghost"
@@ -496,7 +483,7 @@ export function Integrations({ store }: { store: Store }) {
                         setLeft(true)
                       } else {
                         if (library.team.some((m) => m.accountId === a.id))
-                          return setError('Remove this account’s saved models first.')
+                          return setError('Remove this account’s models in Explore first.')
                         await disconnect(a.id)
                         db.accounts = accounts.filter((m) => m !== a)
                       }

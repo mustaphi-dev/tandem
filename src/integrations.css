@@ -233,10 +233,6 @@
   background: var(--active);
   color: var(--ink);
 }
-.hub-filter span {
-  color: var(--muted);
-  font-weight: 400;
-}
 .hub-tools {
   display: flex;
   align-items: center;
@@ -330,9 +326,12 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  color: var(--muted);
+  color: var(--connected);
   font-size: var(--text-sm);
   font-weight: 400;
+}
+.hub-section + .catalog-grid {
+  margin-top: 20px;
 }
 .catalog-heading {
   margin: 32px 0 12px;
