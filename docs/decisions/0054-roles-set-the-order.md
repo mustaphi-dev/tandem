@@ -26,18 +26,24 @@ Option 1. It replaces ADR-0034: "Answers first" is offered only when no model ha
 - A Review model can send work back by ending its reply with @ and the maker's name. Code allows this once for each message. The limit is for waiting time and loops, not tokens.
 - What each part must not do is said last, after the message it is about. Said only above it, planners wrote the work themselves and critics rewrote it.
 
+- With nobody to make it, a researcher checks the facts behind the first reply. The Researcher preset now asks for facts, limits and existing standards. Before, it asked for a test design, so it planned user studies.
+- A technical short form or product name is looked up first, exactly as the person wrote it. Models made up a meaning for "MCP" and the others repeated it. Each model sees which sites the others looked up, because without that they "corrected" checked facts from memory. Only site names are passed on, so text in a web address cannot act as an instruction.
+- A failed or empty search now says it proves nothing. Models had read it as "this does not exist".
+- Only the last model may ask the person something, and only when the next step needs it.
+
 Measured on 2026-12-30 with GPT-OSS 120B, Mistral Large 3, DeepSeek V3.2 and Claude Haiku 4.5, on made-up requests:
 
 - Mistral Large 3 read the right step for 54 of 56 custom roles (28 roles, twice, in nine languages), in about a second.
-- A planner or researcher left the work to the maker 58 of 59 times.
-- A critic sent back broken, incomplete or invented work 38 of 38 times. It left good work alone 31 of 39 times. Most of the needless ones were DeepSeek asking for other wording.
+- A planner or researcher left the work to the maker 58 of 60 times.
+- A critic sent back broken, incomplete or invented work 48 of 51 times. It left good work alone 36 of 39 times.
+- Asked to plan an MCP, a planner, a researcher and a devil's advocate named the real standard in 8 of 8 rounds, against 0 of 8 before. They asked the person nothing, against about five questions a round.
 
 These are small samples, and one model judged the planner results.
 
 ## Consequences
 
 - Good: the reply to a request is one finished piece of work, planned and checked, not three versions of it.
-- Bad, and accepted: a needless correction now and then adds one reply. Sessions that already have roles can answer in a new order. The wording is tuned on four models, and others may follow it less well.
+- Bad, and accepted: a technical request uses about three searches a round. Each counts 10,000 tokens of the person's allowance and costs about $0.03 (ADR-0041). A needless correction now and then adds one reply. Sessions that already have roles can answer in a new order. The wording is tuned on four models, and others may follow it less well.
 - Follow-up work: none.
 
 ## Security and UK compliance impact

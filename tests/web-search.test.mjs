@@ -147,7 +147,7 @@ test('a failed search is logged without the query, counted, and the reply goes o
     relay(languageModel, 'Go', undefined, 100, new AbortController().signal, async () => {}, { ...env, find }),
   )
   assert.equal(reply(list), 'Answered anyway.')
-  assert.deepEqual(toolResults(languageModel, 1), ['Search failed. Answer without it.'])
+  assert.match(toolResults(languageModel, 1)[0], /^Search failed\. This is no sign that the thing does not exist/)
   assert.deepEqual(logged, ['Web search failed: AccessDeniedException 403'])
   assert.ok(!list.some((e) => e.tandem?.sources))
   assert.equal((await usage(env.db, env.owner)).used, SEARCH_TOKENS)
@@ -255,7 +255,7 @@ test('an answer with no page behind it is not passed on as a search result', asy
       find: async () => ({ text: 'From memory.', sources: [] }),
     }),
   )
-  assert.deepEqual(toolResults(languageModel, 1), ['No results.'])
+  assert.match(toolResults(languageModel, 1)[0], /^No results\. This is no sign that the thing does not exist/)
 })
 
 test('webSearch gives up after 15 seconds', { timeout: 20000 }, async () => {

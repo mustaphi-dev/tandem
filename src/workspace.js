@@ -67,7 +67,7 @@ export const roles = {
   'Product strategist': 'Prioritise features, set the scope and define success.',
   'UX designer': 'Design the user journey and remove friction.',
   Engineer: 'Plan the architecture and identify technical trade-offs.',
-  Researcher: 'Identify assumptions and design a test to validate them.',
+  Researcher: 'Find the facts, limits and existing standards the work depends on, and say what is not certain.',
   Critic: 'Find weak points and suggest a practical fix.',
   Copywriter: 'Write concise, audience-specific copy with a clear action.',
   'Project manager': 'Break work into milestones, owners and deadlines.',

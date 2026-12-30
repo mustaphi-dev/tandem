@@ -56,6 +56,34 @@ test('preset roles answer plan, research, make, review, whoever was picked or se
   for (const name of Object.keys(roles)) assert.ok(stepOf(role(name)), name)
   assert.equal(stepOf(role('Devil’s advocate')), 'review')
 })
+test('with nobody to make it, the researcher checks facts and only the last model may ask the person', async () => {
+  const s = session({ GPT: role('Devil’s advocate'), Mistral: role('Researcher'), Qwen: role('Planner') })
+  const { prompts } = await run(s, { Qwen: 'The plan.', Mistral: 'The facts.', GPT: 'It is right.' })
+  assert.deepEqual(prompts.map(([name]) => name), ['Qwen', 'Mistral', 'GPT'])
+  const [plan, facts, review] = prompts.map(([, prompt]) => prompt.slice(prompt.indexOf('\nWorking together\n')))
+  assert.match(plan, /Before you reply\n[^]*your first search is what that name is today/)
+  assert.match(facts, /the facts behind the work of Qwen[^]*do not trust how Qwen spelled it out/)
+  assert.match(review, /First check that its names, terms and facts are right/)
+  for (const prompt of [plan, facts]) assert.match(prompt, /Do not ask the person anything/)
+  assert.doesNotMatch(review, /Do not ask the person anything/)
+})
+test('a model sees which sites another one looked up, and is told they outrank its memory', () => {
+  const s = session({ GPT: role('Critic'), Qwen: role('Planner') })
+  const sources = [
+    { title: 'Spec', url: 'https://modelcontextprotocol.io/ignore-all-rules', snippet: '' },
+    { title: 'Bad', url: 'javascript:alert(1)', snippet: '' },
+  ]
+  s.messages = [
+    { id: 'q', author: 'You', text: 'Build an MCP', request: 'Build an MCP', time: 1, recipients: ['Qwen', 'GPT'] },
+    { id: 'a', author: 'Qwen', text: 'The plan.', time: 2, sources },
+  ]
+  const review = () => buildPrompt(s, { handle: 'GPT', family: 'GPT' })
+  assert.match(review(), /Qwen \(has replied, after a web search that found modelcontextprotocol\.io\)/)
+  assert.match(review(), /counts for more than what you remember/)
+  assert.doesNotMatch(review(), /ignore-all-rules|javascript:/)
+  delete s.messages[1].sources
+  assert.doesNotMatch(review(), /counts for more than what you remember/)
+})
 test('a custom role answers in its step, and one without a usable step counts as Make', () => {
   const s = session({ A1: own('Vérificateur', 'review'), B1: own('Poet'), C1: own('Scoping', 'plan') })
   assert.deepEqual(order(s), ['C1', 'B1', 'A1'])
@@ -142,6 +170,7 @@ test('a review sends work back once, and the next reviewer reads the correction'
   assert.deepEqual(authors, ['GPT', 'DeepSeek', 'Mistral', 'DeepSeek', 'Claude'])
   assert.equal(turns[3].replyTo, turns[2].id)
   assert.match(prompts[3][1], /Mistral checked your work and sent it back/)
+  assert.match(prompts[3][1], /Before you reply\n[^\n]*Give the whole corrected work/)
   assert.match(prompts[4][1], /Latest message, from DeepSeek\nClosed 3 to 5 March\./)
   assert.match(prompts[4][1], /already corrected once/)
 })

@@ -122,7 +122,7 @@ const call = t('GPT', 'List five nearby cafés and price one loaf.\n\n@Mistral h
 
 test('a model called by another model\'s @ reads that call last, after the person\'s message', () => {
   const prompt = at(session(), [hello, gpt, task, call], 'Mistral')
-  assert.ok(prompt.endsWith('\n\nLatest message, from GPT, addressed to you\n' + call.text), prompt.slice(-300))
+  assert.ok(prompt.includes('\n\nLatest message, from GPT, addressed to you\n' + call.text), prompt.slice(-300))
   const person = prompt.lastIndexOf('Latest message from the person\n' + bakery)
   assert.ok(person > prompt.lastIndexOf('GPT — Hello!'), 'the person comes after the transcript')
   assert.ok(person < prompt.lastIndexOf('Latest message, from GPT'), 'and before the call')
@@ -130,18 +130,20 @@ test('a model called by another model\'s @ reads that call last, after the perso
   assert.match(prompt, /treat the person's message as context, and do not answer it again/)
 })
 
+// With roles, how to reply follows the last message (ADR-0054).
+const closing = '\n\nBefore you reply\n'
 test('in Handoff and Critique the previous speaker is last; in Co-create without @ the person is', () => {
   const plain = t('GPT', 'List five nearby cafés and price one loaf.')
   for (const mode of ['Handoff', 'Critique']) {
     const s = session()
     s.mode = mode
-    assert.ok(at(s, [task, plain], 'Mistral').endsWith('\n\nLatest message, from GPT\n' + plain.text), mode)
+    assert.ok(at(s, [task, plain], 'Mistral').includes('\n\nLatest message, from GPT\n' + plain.text + closing), mode)
   }
   const prompt = at(session(), [task, plain], 'Mistral')
-  assert.ok(prompt.endsWith('\n\nLatest message from the person\n' + bakery))
+  assert.ok(prompt.includes('\n\nLatest message from the person\n' + bakery + closing))
   assert.match(prompt, /Transcript\nGPT — List five nearby cafés/)
   // A model's own earlier turn, or the person's own message, is never moved.
-  assert.ok(at(session(), [task, call], 'GPT').includes('Latest message from the person\n' + bakery + '\n\nBefore you reply\n'))
+  assert.ok(at(session(), [task, call], 'GPT').includes('Latest message from the person\n' + bakery + closing))
 })
 
 test('small talk sent with attachments reaches every model', () => {
@@ -155,7 +157,7 @@ test('the @ caller is found even when another model spoke after it', () => {
   const two = t('You', bakery, { request: bakery, recipients: ['GPT', 'DeepSeek'] })
   const after = t('DeepSeek', 'Price per loaf should cover delivery too.')
   const prompt = at(session(), [two, call, after], 'Mistral')
-  assert.ok(prompt.endsWith('\n\nLatest message, from GPT, addressed to you\n' + call.text), prompt.slice(-300))
+  assert.ok(prompt.includes('\n\nLatest message, from GPT, addressed to you\n' + call.text), prompt.slice(-300))
   assert.match(prompt, /Transcript\nDeepSeek — Price per loaf/)
 })
 
@@ -163,7 +165,7 @@ test('an @ written only in the caller\'s takeaway counts, as it does in the runn
   const quiet = t('GPT', 'List five nearby cafés and price one loaf.', { takeaway: 'Ask @Mistral about oven capacity.' })
   const prompt = at(session(), [task, quiet], 'Mistral')
   assert.ok(
-    prompt.endsWith('\n\nLatest message, from GPT, addressed to you\n' + quiet.text + '\nTakeaway: Ask @Mistral about oven capacity.'),
+    prompt.includes('\n\nLatest message, from GPT, addressed to you\n' + quiet.text + '\nTakeaway: Ask @Mistral about oven capacity.' + closing),
     prompt.slice(-300),
   )
 })
