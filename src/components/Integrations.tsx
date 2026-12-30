@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { ChevronDown, ChevronLeft, Check, Search, Plug, X, Layers, Menu } from 'lucide-react'
+import { ChevronDown, ChevronLeft, Search, Plug, X, Layers, Menu } from 'lucide-react'
 import {
   addMember,
   catalogue,
@@ -224,11 +224,6 @@ export function Integrations({ store }: { store: Store }) {
             'modelId' in m &&
             ' · ' + (m.accountId === builtin.id ? 'Included' : account(m.accountId)?.name)}
         </span>
-        {added(m) && (
-          <span className="model-added">
-            <Check size={15} /> Added
-          </span>
-        )}
       </button>
     )
   }
@@ -348,7 +343,19 @@ export function Integrations({ store }: { store: Store }) {
         {tab === 'Explore' && !detail && (
           <>
             {!!broken.length && <div className="hub-section">{broken.map((agent) => row(agent))}</div>}
-            <div className="catalog-grid">{filtered.slice(0, limit).map(card)}</div>
+            {[true, false].map((mine) => {
+              const group = filtered.slice(0, limit).filter((m) => added(m) === mine)
+              return (
+                !!group.length && (
+                  <section key={String(mine)}>
+                    {filtered.some(added) && (
+                      <h2 className="catalog-heading">{mine ? 'Added' : 'More models'}</h2>
+                    )}
+                    <div className="catalog-grid">{group.map(card)}</div>
+                  </section>
+                )
+              )
+            })}
             {!filtered.length && !others.length && !broken.length && <p className="catalog-empty">No matching models</p>}
             {filtered.length > limit && (
               <Button className="more-models" variant="outline" onClick={() => setLimit(limit + 36)}>

@@ -115,7 +115,7 @@ export function isUntouched(s: Session) {
   )
 }
 
-// `turn` moves through the lines, so each new session opens differently.
+// Every line names the time of day. `turn` moves through them, so each new session opens differently.
 export function greeting(display: string, hour: number, turn = 0) {
   const name = display.trim()
   const first = name.split(/\s+/)[0]
@@ -124,16 +124,12 @@ export function greeting(display: string, hour: number, turn = 0) {
     !/^(local workspace|my workspace|you|guest|user)$/i.test(name) &&
     /^[\p{L}][\p{L}\p{M}'’-]{0,23}$/u.test(first)
   const who = known ? ', ' + first : ''
-  const time = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'
+  const time = hour < 5 || hour >= 18 ? 'evening' : hour < 12 ? 'morning' : 'afternoon'
   const lines = [
-    'What’s on your mind' + who + '?',
     'Good ' + time + who,
-    'Where should we start' + who + '?',
-    'What are we working on?',
-    'Ready when you are' + who,
-    'What’s next' + who + '?',
-    'What should we figure out?',
-    'What are you curious about' + who + '?',
+    'What’s on your mind this ' + time + who + '?',
+    'Where should we start this ' + time + who + '?',
+    'What are we working on this ' + time + who + '?',
   ]
   return lines[turn % lines.length]
 }

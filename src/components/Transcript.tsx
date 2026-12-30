@@ -224,6 +224,13 @@ function StreamTail({ text, code }: { text: string; code: boolean }) {
     </span>
   )
 }
+// 'glide' while the feed is on its way to the end, so passing older messages does not count as leaving it.
+type Follow = { current: boolean | 'glide' }
+const motion = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
+function glide(el: HTMLElement, follow: Follow) {
+  follow.current = 'glide'
+  el.scrollTo({ top: el.scrollHeight, behavior: motion() })
+}
 function LiveReply({
   store,
   index,
@@ -231,7 +238,7 @@ function LiveReply({
 }: {
   store: Store
   index: number
-  follow: { current: boolean }
+  follow: Follow
 }) {
   // Each step is a new object, so a search or its links repaint the bubble before any text does.
   const read = () => store.active?.steps.get(index)
@@ -242,6 +249,8 @@ function LiveReply({
   useLayoutEffect(() => {
     const el = document.getElementById('feed')
     if (!el || !follow.current) return
+    // The end moved while the feed was on its way there.
+    if (follow.current === 'glide') return glide(el, follow)
     const gap = el.scrollHeight - el.clientHeight - el.scrollTop
     const nudge = feedNudge(gap)
     if (nudge) el.scrollTop += nudge
@@ -292,7 +301,7 @@ function LiveReply({
 export function Transcript({ store }: { store: Store }) {
   const s = store.session,
     feed = useRef<HTMLDivElement>(null),
-    follow = useRef(true)
+    follow = useRef<boolean | 'glide'>(true)
   const [away, setAway] = useState(false)
   // The side-by-side answer shown at full size.
   const [opened, setOpened] = useState('')
@@ -321,21 +330,28 @@ export function Transcript({ store }: { store: Store }) {
     const last = s.messages.at(-1)
     // Sending a message always takes you to it. Replies and other people's messages never move you.
     if (last && s.messages.length > count.current && speaker(last, store) === 'You') {
-      follow.current = true
+      follow.current = 'glide'
       setAway(false)
     }
     count.current = s.messages.length
     if (!el || !follow.current) return
-    el.scrollTop = el.scrollHeight
+    if (follow.current === 'glide') glide(el, follow)
+    // Opening a session starts at the end.
+    else el.scrollTop = el.scrollHeight
   }, [s.messages.length, store.comparing.size, s.comparisons])
+  // The reader takes over on the way to the end.
+  const stay = () => {
+    const el = feed.current
+    if (el && follow.current === 'glide')
+      follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < feedPin
+  }
   function jump(id: string, block: ScrollLogicalPosition = 'center') {
     const el = document.getElementById('turn-' + id)
     if (!el) return
     follow.current = false
     const folded = el.closest('details')
     if (folded) folded.open = true
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-    el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block })
+    el.scrollIntoView({ behavior: motion(), block })
     el.classList.remove('turn-mark')
     void el.offsetWidth
     el.classList.add('turn-mark')
@@ -404,9 +420,15 @@ export function Transcript({ store }: { store: Store }) {
         ref={feed}
         onScroll={(e) => {
           const el = e.currentTarget
-          follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < feedPin
-          setAway(!follow.current)
+          const end = el.scrollHeight - el.scrollTop - el.clientHeight < feedPin
+          if (follow.current === 'glide' && !end) return
+          follow.current = end
+          setAway(!end)
         }}
+        onWheel={stay}
+        onTouchMove={stay}
+        onPointerDown={stay}
+        onKeyDown={stay}
         className={s.messages.length ? '' : 'empty'}
       >
         {!s.messages.length ? (
@@ -524,10 +546,8 @@ export function Transcript({ store }: { store: Store }) {
             title="Latest message"
             aria-label="Go to latest message"
             onClick={() => {
-              const el = feed.current!
-              follow.current = true
               setAway(false)
-              el.scrollTop = el.scrollHeight
+              glide(feed.current!, follow)
             }}
           >
             <ArrowDown />

@@ -1100,6 +1100,7 @@ button.note {
   width: 10px;
   display: flex;
   align-items: center;
+  transition: width 0.25s ease-out;
 }
 .rail-lines span::before {
   content: '';
@@ -1107,6 +1108,7 @@ button.note {
   height: 2px;
   border-radius: 1px;
   background: var(--field-line);
+  transition: background 0.25s ease-out;
 }
 .rail-lines .on {
   width: 16px;
