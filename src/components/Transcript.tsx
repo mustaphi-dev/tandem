@@ -1,4 +1,4 @@
-import { current, latestRound } from '../../core/turns.ts'
+import { corrected, current, latestRound } from '../../core/turns.ts'
 import { safeSources } from '../../core/search.ts'
 import { feedNudge, feedPin } from '../feed.ts'
 import { inlineRuns, shapeReply, streamingParts } from '../prose.ts'
@@ -29,6 +29,7 @@ import { NotionCard } from './NotionCard'
 import { MessageMenu } from './MessageMenu'
 import './answers.css'
 import { TurnRail } from './TurnRail'
+import { Sources } from './Sources'
 // A reply shows the links its own search returned. Old sessions kept links on the person's turn,
 // so a reply without its own falls back to those.
 function roundSources(store: Store, turn?: Turn, own = turn?.sources) {
@@ -39,20 +40,6 @@ function roundSources(store: Store, turn?: Turn, own = turn?.sources) {
     if (messages[i].author === 'You') return safeSources(messages[i].sources)
   }
   return []
-}
-function Sources({ sources }: { sources: Source[] }) {
-  if (!sources.length) return null
-  return (
-    <ul className="sources">
-      {sources.map((item) => (
-        <li key={item.url}>
-          <a href={item.url} target="_blank" rel="noreferrer noopener" title={item.snippet}>
-            {item.title}
-          </a>
-        </li>
-      ))}
-    </ul>
-  )
 }
 // Everyone a reply could name: the models here now, and those that wrote earlier.
 const modelNames = ({ team, messages }: Session) =>
@@ -330,6 +317,8 @@ export function Transcript({ store }: { store: Store }) {
     const el = document.getElementById('turn-' + id)
     if (!el) return
     follow.current = false
+    const folded = el.closest('details')
+    if (folded) folded.open = true
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches
     el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block })
     el.classList.remove('turn-mark')
@@ -364,7 +353,7 @@ export function Transcript({ store }: { store: Store }) {
     )
   }
   const card = (m: Turn) =>
-    s.comparisons?.[m.id] ? (
+    s.comparisons?.[m.id]?.differ.length ? (
       <Compare
         key={m.id}
         messages={messages}
@@ -381,12 +370,16 @@ export function Transcript({ store }: { store: Store }) {
         </p>
       )
     )
-  const shown = (m: Turn) => (
-    <Fragment key={m.id}>
-      {message(m)}
-      {card(m)}
-    </Fragment>
-  )
+  const redone = corrected(messages)
+  const shown = (m: Turn) =>
+    redone.has(m.id) ? (
+      <details key={m.id} className="earlier">
+        <summary>{m.author}’s first version, corrected below</summary>
+        {message(m)}
+      </details>
+    ) : (
+      <Fragment key={m.id}>{message(m)}</Fragment>
+    )
   return (
     <>
       <div

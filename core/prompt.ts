@@ -120,12 +120,14 @@ function teamwork(session: Session, agent: Agent, asked: string[], after: Turn[]
       (made.length ? ', and do not trust how ' + made.at(-1) + ' spelled it out' : '') +
       '. Without a web search tool, say you could not check it.'
   if (caller && mine.startsWith(caller.author))
-    verdict = 'Give the whole corrected work, not only what changed.'
+    verdict = 
+      'Give the whole corrected work, not only what changed, and begin with the work itself. Use what the others found where it changes the work, such as something that already exists or a limit.'
   // Every model asked something of its own, so the person got three questions and no next step.
   const manner =
     (asked.some((name) => name !== me && read(name).length)
       ? 'What another model found in a web search counts for more than what you remember: call it wrong only if a page you found says so. '
       : '') +
+    'Do not make up dates or deadlines: give them only if the person asked for them or gave them. ' +
     'Write to the person as “you”' +
     (checks ? ', and call the work ' + checks.author + '’s: the person did not write it' : '') +
     '. ' +

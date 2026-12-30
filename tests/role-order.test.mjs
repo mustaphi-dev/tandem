@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { buildPrompt } from '../core/prompt.ts'
 import { recipients, runRound } from '../core/runner.ts'
 import { parseStep, stepPrompt } from '../src/addressed.ts'
-import { comparable } from '../src/compare.ts'
+import { corrected } from '../core/turns.ts'
 import { route, speakers, stepOf } from '../src/models.ts'
 import { freshSession, role, roles } from '../src/workspace.js'
 import { memoryDatabase } from '../server/memory.ts'
@@ -180,14 +180,28 @@ test('only a review that ends with the name sends work back', async () => {
   const maker = await run(session(), { GPT: 'Plan.', DeepSeek: 'Text. Is the plan right? @GPT', Mistral: 'Good.' })
   assert.deepEqual(maker.authors, ['GPT', 'DeepSeek', 'Mistral'], 'a maker cannot send the plan back')
 })
-test('a corrected reply is compared, not the first attempt', () => {
-  const long = (text) => text.padEnd(200, '.')
-  const turns = [
-    { author: 'GPT', text: long('First') },
-    { author: 'Mistral', text: long('Review') },
-    { author: 'GPT', text: long('Second') },
+test('the @ sends work back in bold and with links after it', async () => {
+  for (const end of [
+    '**@DeepSeek**',
+    '@DeepSeek [1]',
+    '@DeepSeek:',
+    '@DeepSeek\n\n**Sources:**\n- [a](https://a.example/x)',
+    '@DeepSeek ([a.example](https://a.example/x))',
+  ]) {
+    const says = { GPT: 'Plan.', DeepSeek: ['Text.', 'Better.'], Mistral: 'The date is wrong.\n\n' + end }
+    const { authors } = await run(session(), says)
+    assert.deepEqual(authors, ['GPT', 'DeepSeek', 'Mistral', 'DeepSeek'], end)
+  }
+})
+test('only the first attempt at corrected work is folded', () => {
+  const turn = (id, author, replyTo, x) => ({ id, author, replyTo, ...x })
+  const folded = (...more) => [
+    ...corrected([turn('q', 'You'), turn('a', 'GPT'), turn('b', 'Mistral'), ...more]),
   ]
-  assert.deepEqual(comparable(turns).map((t) => t.text.slice(0, 6)), ['Review', 'Second'])
+  assert.deepEqual(folded(turn('c', 'GPT', 'b')), ['a'])
+  assert.deepEqual(folded(turn('c', 'GPT', 'b', { error: 'x' })), [], 'a failed correction hides nothing')
+  assert.deepEqual(folded(turn('q2', 'You'), turn('c', 'GPT', 'b')), [], 'a later message is new work')
+  assert.deepEqual(folded(turn('c', 'GPT')), [], 'imported replies in a row all stay')
 })
 
 test('reading a custom role accepts one of four words and nothing else', () => {

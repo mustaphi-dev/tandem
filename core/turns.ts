@@ -50,3 +50,15 @@ export function setAside(messages: Turn[], picks: Record<string, string> = {}) {
   close(asked)
   return out
 }
+// Replies whose author wrote them again in the same round, after a review sent them back.
+export function corrected(messages: Pick<Turn, 'id' | 'author' | 'replyTo' | 'error'>[]) {
+  const out = new Set<string>()
+  let round: typeof messages = []
+  for (const m of messages) {
+    if (m.author === 'You') round = []
+    const review = m.error ? -1 : round.findIndex((r) => r.id === m.replyTo && r.author !== m.author)
+    for (const r of round.slice(0, Math.max(0, review))) if (r.author === m.author && !r.error) out.add(r.id)
+    if (m.author !== 'You') round.push(m)
+  }
+  return out
+}

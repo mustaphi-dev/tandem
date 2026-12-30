@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { current, setAside } from '../core/turns.ts'
+import { corrected, current, setAside } from '../core/turns.ts'
 import { imageKey, imageMime } from '../core/images.ts'
 import { safeSources } from '../core/search.ts'
 import type { Comparison, PublicPage, Turn, Version } from '../core/types.ts'
@@ -31,6 +31,7 @@ export function publicPage(
   const shown = everything.filter((m) => !aside.has(m.id) && !m.error)
   // Positions replace the saved ids, which nobody outside the session needs.
   const place = new Map(shown.map((m, i) => [m.id, i]))
+  const redone = corrected(shown)
   const messages = shown.map((m) => {
     const person = m.author === 'You'
     return {
@@ -43,6 +44,7 @@ export function publicPage(
       ...(!person && m.family ? { family: String(m.family) } : {}),
       ...(!person && !m.live && !m.manual ? { simulated: true } : {}),
       ...(m.manual ? { imported: true } : {}),
+      ...(redone.has(m.id) ? { earlier: true } : {}),
       text: String(m.text || ''),
       // Files stay private. Only how many there were is shown.
       ...(m.attachments?.length ? { files: m.attachments.length } : {}),
@@ -61,7 +63,8 @@ export function publicPage(
         everything.findIndex((m) => m.id === id),
       )
       .findLast((m) => m.author === 'You')
-    if (at !== undefined && !(asked && metadata.picks?.[asked.id]))
+    // Cards for other rounds were made before they were limited to Parallel.
+    if (at !== undefined && asked?.parallel && value.differ.length && !metadata.picks?.[asked.id])
       comparisons[at] = { agree: value.agree, differ: value.differ }
   }
   return {

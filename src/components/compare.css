@@ -20,9 +20,6 @@
   font-size: var(--text-sm);
   font-weight: 500;
 }
-.compare details ~ h3 {
-  margin-top: 18px;
-}
 .compare ul {
   margin: 0;
   padding: 0;
@@ -42,10 +39,10 @@
 .compare summary::-webkit-details-marker {
   display: none;
 }
-.compare :is(summary, .agree li) > span:not(.faces, .sr-only) {
+.compare summary > span:not(.faces) {
   min-width: 0;
 }
-.compare :is(summary, .agree) svg {
+.compare summary svg {
   flex: none;
   margin-top: 3px;
   color: var(--muted);
@@ -101,13 +98,6 @@
 }
 .compare .settle:hover:not(:disabled) {
   background: var(--hover);
-}
-.compare .agree li {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-left: -4px;
-  padding: 3px 0;
 }
 .compare .avatar {
   width: 18px;

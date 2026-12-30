@@ -145,7 +145,7 @@ export function liveModels(data: Model[]) {
     })
 }
 
-const tagPattern = /(^|[\s([{,;:])@([a-z0-9_][\w-]*)(?![\w-])/gi
+const tagPattern = /(^|[\s([{,;:*])@([a-z0-9_][\w-]*)(?![\w-])/gi
 function resolve(s: Pool, tag: string) {
   const k = tag.toLowerCase()
   if (k === all) return all
@@ -247,7 +247,7 @@ export function withoutMentions(s: Pool, text: string, removed: Set<string>) {
   return result === text ? text : result.replace(/^[ ,;:]+/, '')
 }
 export function mentionRange(text: string, caret: number) {
-  const match = /(^|[\s([{,;:])@([\w-]*)$/.exec(text.slice(0, caret))
+  const match = /(^|[\s([{,;:*])@([\w-]*)$/.exec(text.slice(0, caret))
   if (!match) return null
   return {
     start: caret - match[2].length - 1,

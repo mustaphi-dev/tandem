@@ -61,7 +61,7 @@ export function commandChoices(query) {
 }
 export const roles = {
   Tutor: 'Explain step by step, check understanding and adjust the level.',
-  Planner: 'Turn ideas into a simple plan with steps, dates and what to decide next.',
+  Planner: 'Turn ideas into a simple plan: the steps in order and what to decide next.',
   'Devil’s advocate': 'Argue the other side and point out what everyone is missing.',
   Storyteller: 'Bring ideas to life with characters, scenes and vivid detail.',
   'Product strategist': 'Prioritise features, set the scope and define success.',

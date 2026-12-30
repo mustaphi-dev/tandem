@@ -1003,26 +1003,55 @@ button.note {
 .sources {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: 12px 0 0;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.sources :is(a, button) {
+  color: var(--muted);
+  font-size: inherit;
+  text-decoration: none;
+}
+.sources :is(a, button):hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.sources ul {
+  flex-basis: 100%;
+  margin: 4px 0 0;
   padding: 0;
   list-style: none;
 }
-.sources a {
-  display: block;
-  max-width: 260px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-xs);
-  text-decoration: none;
-  border-radius: 999px;
-  padding: 5px 11px;
-  background: var(--hover);
+.sources li {
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+.sources li a {
   color: var(--text);
 }
-.sources a:hover {
-  background: var(--active);
+@media (pointer: coarse) {
+  .sources :is(a, button) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+/* Work that was corrected later in the same round. */
+.earlier {
+  margin: 0 0 32px 40px;
+}
+.earlier > summary {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.earlier > summary:hover {
+  color: var(--ink);
+}
+.earlier > .message {
+  margin: 16px 0 0 -40px;
 }
 .jump {
   position: relative;

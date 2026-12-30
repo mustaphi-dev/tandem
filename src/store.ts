@@ -51,14 +51,7 @@ import {
   sessionNames,
 } from './library.js'
 import { hasRole, member, route, type Range, memberNames } from './models.ts'
-import {
-  accountModels,
-  complete,
-  holdLockKey,
-  request,
-  RequestError,
-  supportsImages,
-} from './openrouter.ts'
+import { accountModels, complete, holdLockKey, request, RequestError, supportsImages } from './openrouter.ts'
 import {
   applyShared,
   createWriter,
@@ -590,10 +583,7 @@ export class Store {
     if (!v) return
     try {
       // Loaded only when someone downloads a Word document.
-      const [{ wordFile }, { cover, pictures }] = await Promise.all([
-        import('./word.ts'),
-        pngPictures(s, v),
-      ])
+      const [{ wordFile }, { cover, pictures }] = await Promise.all([import('./word.ts'), pngPictures(s, v)])
       const ai = s.versions.some((version) => version.tag.startsWith('Synthesis'))
       download(await wordFile(v.text, { title: s.title, cover, pictures, ai }), s.title + '.docx')
     } catch (e) {
@@ -682,8 +672,7 @@ export class Store {
       }
       if (skipped.length)
         this.toast(
-          skipped.map((a) => '@' + a.handle).join(', ') +
-            ' can’t read photos, so they skip this message.',
+          skipped.map((a) => '@' + a.handle).join(', ') + ' can’t read photos, so they skip this message.',
         )
     }
     const chats = (s.attachments || []).filter((item) => item.kind === 'chat')
@@ -787,8 +776,7 @@ export class Store {
     this.session.picks = picks
     // A summary that covers these answers was written before the choice, so it starts again.
     const ids = current(this.session.messages).map((m) => m.id)
-    if (ids.indexOf(asked.id) <= ids.indexOf(this.session.summary?.through || ''))
-      delete this.session.summary
+    if (ids.indexOf(asked.id) <= ids.indexOf(this.session.summary?.through || '')) delete this.session.summary
     this.save()
   }
   // The message being edited, and what was in the box before.
@@ -888,7 +876,8 @@ export class Store {
     for (const m of round) delete s.comparisons?.[m.id]
     if (old && s.picks?.[asked.id] === old.id) s.picks = { ...s.picks, [asked.id]: done.id }
     this.save(s)
-    void this.compare(s, asked.request || asked.text, latestRound(s.messages).slice(1), s.team)
+    if (asked.parallel)
+      void this.compare(s, asked.request || asked.text, latestRound(s.messages).slice(1), s.team)
     if (done.synthesis) void this.writeAsked(s, asked, [done])
   }
   private readLinks = async (run: NonNullable<Store['run']>, view: Session, agent: Agent) => {
@@ -932,9 +921,7 @@ export class Store {
     this.comparing.delete(last.id)
     if (!found || accessOf(s) === 'view' || !this.db.sessions.includes(s)) return this.refresh()
     // ponytail: the whole map is saved with the session's settings, so only the latest 40 rounds keep a card.
-    s.comparisons = Object.fromEntries(
-      [...Object.entries(s.comparisons || {}), [last.id, found]].slice(-40),
-    )
+    s.comparisons = Object.fromEntries([...Object.entries(s.comparisons || {}), [last.id, found]].slice(-40))
     this.save(s)
   }
   begin = async (
@@ -972,9 +959,7 @@ export class Store {
     if (names.length > 1) {
       // A saved message never changes, so this one is shown now and saved once it is read.
       const reading = await readMessage(user.text, names, agents[0])
-      const chosen = (reading?.asked || []).flatMap(
-        (name) => agents.find((a) => a.handle === name) ?? [],
-      )
+      const chosen = (reading?.asked || []).flatMap((name) => agents.find((a) => a.handle === name) ?? [])
       if (reading && chosen.length) {
         const mentioned = names.filter((name) => !reading.asked.includes(name))
         agents = run.agents = chosen
@@ -1022,7 +1007,8 @@ export class Store {
       this.finish(run)
     }
     if (run.controller.signal.aborted) return
-    void this.compare(s, user.request || user.text, turns, view.team)
+    // One after another, each model has read the others and can disagree itself.
+    if (user.parallel) void this.compare(s, user.request || user.text, turns, view.team)
     void this.summarise(s, view.team)
     void this.writeAsked(s, user, turns)
   }
@@ -1111,8 +1097,7 @@ export class Store {
     this.toast('v' + version.number + ' deleted')
   }
   publish = (s: Session, version: Version) => {
-    if (accessOf(s) === 'view')
-      return this.toast('You can view this session. Ask the owner for edit access.')
+    if (accessOf(s) === 'view') return this.toast('You can view this session. Ask the owner for edit access.')
     // Numbered now: someone else's version may have arrived while this one was written or reviewed.
     s.versions.push({ ...version, number: nextVersion(s) })
     s.updated = version.time

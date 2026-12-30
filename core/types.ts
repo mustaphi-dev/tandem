@@ -84,6 +84,8 @@ export type PublicPage = {
     family?: string
     simulated?: boolean
     imported?: boolean
+    // Its author corrected it later in the round.
+    earlier?: boolean
     text: string
     files?: number
     sources?: { title: string; url: string }[]

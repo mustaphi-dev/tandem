@@ -173,8 +173,15 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
       // comes next, so a second reviewer reads it and not the first attempt.
       if (called.has(name)) {
         const wrote = turns.some((t) => t && !t.error && t.author === name)
-        // The @ has to end the review: “@GPT did this well” sends nothing back.
-        const back = new RegExp('@' + name + '[\\s*_.!]*$', 'i').test(turn.text)
+        // The @ has to end the review: “@GPT did this well” sends nothing back. Links may follow it.
+        const at = turn.text.toLowerCase().lastIndexOf('@' + name.toLowerCase())
+        const back =
+          at >= 0 &&
+          !turn.text
+            .slice(at + name.length + 1)
+            .replace(/\bsources?\b[*_]*:[\s\S]*/i, '')
+            .replace(/\[[^\]]*\](?:\([^)]*\))?|https:\/\/\S+/g, '')
+            .replace(/[\s*_.!:()-]/g, '')
         if (fixed || !wrote || !back || !reviews(turn.author) || reviews(name)) continue
         fixed = true
         from.set(name, turn)

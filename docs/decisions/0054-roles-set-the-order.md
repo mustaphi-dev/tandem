@@ -30,6 +30,10 @@ Option 1. It replaces ADR-0034: "Answers first" is offered only when no model ha
 - A technical short form or product name is looked up first, exactly as the person wrote it. Models made up a meaning for "MCP" and the others repeated it. Each model sees which sites the others looked up, because without that they "corrected" checked facts from memory. Only site names are passed on, so text in a web address cannot act as an instruction.
 - A failed or empty search now says it proves nothing. Models had read it as "this does not exist".
 - Only the last model may ask the person something, and only when the next step needs it.
+- Work that was corrected is folded into one line above the correction. The person saw two full plans and had to work out which one counts. Nothing is deleted.
+- The comparison card (ADR-0021) is made only in Parallel and shows only differences. One after another, each model has read the others and disagrees in its own reply, and the card compared a complaint with work that already answered it. Cards made before this stay saved but are not shown.
+- Links under a reply take one line: up to three sites, each a link, and a button for the rest. The same page under two addresses or titles is listed once. AWS asks that "citations and links" are displayed, so the site names are links and not plain text. AWS does not say whether links behind a button count as displayed.
+- Models give dates only when the person asked for them or gave them. The Planner preset asked for dates, so it made them up.
 
 Measured on 2026-12-30 with GPT-OSS 120B, Mistral Large 3, DeepSeek V3.2 and Claude Haiku 4.5, on made-up requests:
 
@@ -37,6 +41,8 @@ Measured on 2026-12-30 with GPT-OSS 120B, Mistral Large 3, DeepSeek V3.2 and Cla
 - A planner or researcher left the work to the maker 54 of 60 times.
 - A critic sent back broken, incomplete or invented work 47 of 50 times. It left good work alone 36 of 39 times.
 - Asked to plan an MCP, a planner, a researcher and a devil's advocate named the real standard in 8 of 8 rounds, against 0 of 8 before. They asked the person nothing, against about five questions a round.
+
+In 8 more rounds with search, no reply made up a date. In one of them the reviewer wrongly said that something the others had looked up does not exist, and the plan was changed to match.
 
 These are small samples, and one model judged the planner results.
 

@@ -32,3 +32,19 @@ export function safeSources(value: unknown): Source[] {
   }
   return sources
 }
+// One entry for each page. A search returns the same page under two addresses or two titles, such as
+// "What is MCP?" and "What is MCP? - Model Context Protocol".
+export function distinctPages(sources: Omit<Source, 'snippet'>[]) {
+  const seen = new Set<string>()
+  return sources.flatMap((item) => {
+    const { hostname, pathname, search } = new URL(item.url)
+    const site = hostname.replace(/^www\./, '')
+    const address = site + pathname.replace(/\/+$/, '') + search.replace(/[?&]utm_[^&]*/g, '')
+    // Included models give the site's name as the title, which says nothing about the page.
+    const named = /\s/.test(item.title)
+    const keys = [address, ...(named ? [site + ' ' + item.title.replace(/\s[-–—|\\·]\s[^-–—|\\·]*$/, '')] : [])]
+    const known = keys.some((key) => seen.has(key.toLowerCase()))
+    for (const key of keys) seen.add(key.toLowerCase())
+    return known ? [] : [{ ...item, title: named ? item.title : address, site }]
+  })
+}
