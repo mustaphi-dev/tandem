@@ -1,6 +1,7 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { Check, ChevronUp, ListChecks } from 'lucide-react'
 import { isReady } from '../library.js'
+import { member, speakers } from '../models.ts'
 import { defaultFormats } from '../session.ts'
 import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
@@ -59,10 +60,10 @@ export function SynthesisAction({ store, state, combine }: Props) {
   const s = store.session
   const current = state === 'current'
   const empty = state === 'empty'
-  // The lead model edits by default. Combining takeaways locally stays available without a model.
-  const editors = s.team
+  // The model that answers first edits by default. Combining takeaways locally stays available without a model.
+  const editors = speakers(s)
+    .flatMap((name) => member(s, name) ?? [])
     .filter((agent) => isReady(agent, store.db.library))
-    .sort((a, b) => Number(b.handle === s.lead) - Number(a.handle === s.lead))
   const writer = editors[0]
   const more = editors.length > 0 && !empty
   const title = current

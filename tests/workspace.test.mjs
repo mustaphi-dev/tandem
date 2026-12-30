@@ -18,6 +18,7 @@ for (const mode in modes)
       const s = pairedSession()
       s.mode = mode
       s.lead = lead
+      s.roles = {} // With roles, they set the order (tests/role-order.test.mjs).
       s.context.audience = 'Coaches'
       const list = await run(s)
       assert.deepEqual(

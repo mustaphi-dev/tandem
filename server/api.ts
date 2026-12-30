@@ -63,7 +63,7 @@ import {
 import { webSearch } from './search.ts'
 import { isDeleted, markDeleted } from './tombstone.ts'
 import { authAdmin, deleteAccount, purgeDeletionRecords } from './deletion.ts'
-import { builtin as included, tokensSpent } from '../core/types.ts'
+import { builtin as included, steps, tokensSpent } from '../core/types.ts'
 // Replies on the included account run on this deployment's Bedrock access within a one-time allowance.
 const builtin = included.id
 export type Runtime = {
@@ -596,7 +596,15 @@ const draftFields = z.object({
   decisions: z.array(z.boolean().nullable()).max(500).optional(),
   team: z.array(sharedAgent).max(24).optional(),
   roles: z
-    .record(z.string().max(40), z.object({ name: z.string().max(80), task: z.string().max(800) }))
+    .record(
+      z.string().max(40),
+      z.object({
+        name: z.string().max(80),
+        task: z.string().max(800),
+        step: lenient(z.enum(steps)),
+        chosen: lenient(z.boolean()),
+      }),
+    )
     .optional(),
   lead: z.string().max(40).optional(),
   versions: z

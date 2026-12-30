@@ -3,18 +3,115 @@ import { current, setAside } from './turns.ts'
 import { notionInPlay, notionTask } from './notion.ts'
 import { safeSources, sourcesText } from './search.ts'
 import type { Session, Turn, Agent, Generation } from './types.ts'
-import { mentionedModels } from '../src/models.ts'
+import { hasRole, mentionedModels, stepOf } from '../src/models.ts'
 export const BUDGET = 60000
 // Tandem shows LaTeX as equations (ADR-0046). Unless told so, Claude writes maths as plain text.
 const maths =
   ' Tandem shows LaTeX as real equations. Write every mathematical expression in LaTeX, even a short one such as $x = 3$ inside a sentence: between single dollar signs in a sentence, and between double dollar signs on its own line for a main equation. This is only for maths: write prices, dates, plain quantities and code as usual.'
+// For a model that does the whole job. One that plans, researches or reviews for another model gets `part`.
+const whole =
+  'When they ask you to write, make, fix or rewrite something, put the finished work in this reply. If they ask where yours is, write it now without explaining the delay. Do it yourself: do not describe what you would do, ask which style they want, or leave it to another model.'
+const part =
+  'When they ask for something to be written, made, fixed or rewritten, do your own part of it, as set out under Working together, and put it in this reply. Do not ask which style they want.'
 export const instruction = {
   reply:
-    'Reply to the message shown last. That is the person\'s latest message, unless a model\'s message follows it because that model asked you with @ or you are reviewing or continuing its work. Then answer that model, treat the person\'s message as context, and do not answer it again. If it asks you something, answer it plainly in your first sentence, before anything else, and never answer a direct question with more questions. After the answer, ask at most one question of your own. If it is a greeting, thanks or other small talk, reply in one or two short sentences, without introducing yourself, and ask at most one open question about what they want. Do not assume a product, project or idea unless the Brief, the draft or the person mentions one. If the person has described an idea that is still vague, ask one or two questions instead of drafting a template, table, or outline, and do not repeat a question another model already asked. A Format field names the later shared draft, not the shape of this reply. The name in Role is you. Your earlier lines are labeled I. Continue as I, and never write that name or start a reply with "I:". Never write the person\'s name. If anyone asks whether you are a person, say you are an AI model. Only models listed under Participants are here. Name one only to answer, agree or disagree with a specific point it made, and do not recap or point back to what others said or asked, or write "building on". If another model already said what you would say, agree in one sentence instead of repeating it. Do not name, quote, or @ anyone else, and do not invent what another model said. To ask one of them to reply, write @Handle. That gives them a turn. A name without @ does not. If a Sources field is present, cite only those URLs as Markdown links. Do not invent a link. Write plain sentences in short paragraphs, and keep the reply short unless the person asks for detail or for something to be made. When they ask you to write, make, fix or rewrite something, put the finished work in this reply. If they ask where yours is, write it now without explaining the delay. Do it yourself: do not describe what you would do, ask which style they want, or leave it to another model. Base it on what the person gave you. Keep every item from their file unless they ask you to cut, and never add a fact, name, date or number about them that they did not give. Leave a gap in [brackets] instead. Never send a reply you already sent. Use a list only for three or more parallel items, without bold headings, with each item on its own line and a nested bullet for a second point. Do not join points with a • character. Only when you make a recommendation or decision, add a last line starting "Takeaway:" that states it in one short sentence. A reply with no recommendation or decision has no such line.' +
+    'Reply to the message shown last. That is the person\'s latest message, unless a model\'s message follows it because that model asked you with @ or you are reviewing or continuing its work. Then answer that model, treat the person\'s message as context, and do not answer it again. If it asks you something, answer it plainly in your first sentence, before anything else, and never answer a direct question with more questions. After the answer, ask at most one question of your own. If it is a greeting, thanks or other small talk, reply in one or two short sentences, without introducing yourself, and ask at most one open question about what they want. Do not assume a product, project or idea unless the Brief, the draft or the person mentions one. If the person has described an idea that is still vague, ask one or two questions instead of drafting a template, table, or outline, and do not repeat a question another model already asked. A Format field names the later shared draft, not the shape of this reply. The name in Role is you. Your earlier lines are labeled I. Continue as I, and never write that name or start a reply with "I:". Never write the person\'s name. If anyone asks whether you are a person, say you are an AI model. Only models listed under Participants are here. Name one only to answer, agree or disagree with a specific point it made, and do not recap or point back to what others said or asked, or write "building on". If another model already said what you would say, agree in one sentence instead of repeating it. Do not name, quote, or @ anyone else, and do not invent what another model said. To ask one of them to reply, write @Handle. That gives them a turn. A name without @ does not. If a Sources field is present, cite only those URLs as Markdown links. Do not invent a link. Write plain sentences in short paragraphs, and keep the reply short unless the person asks for detail or for something to be made. ' +
+    whole +
+    ' Base it on what the person gave you. Keep every item from their file unless they ask you to cut, and never add a fact, name, date or number about them that they did not give. Leave a gap in [brackets] instead. Never send a reply you already sent. Use a list only for three or more parallel items, without bold headings, with each item on its own line and a nested bullet for a second point. Do not join points with a • character. Only when you make a recommendation or decision, add a last line starting "Takeaway:" that states it in one short sentence. A reply with no recommendation or decision has no such line.' +
     maths,
   synthesis:
     'Act as the editor. Return only a complete Markdown deliverable, without outer fences or preamble. Integrate new decisions into the previous version, preserve Markdown image references and agreed details, and flag unresolved questions. Do not paste the conversation. End with a section headed exactly "## Disagreements" listing, one bullet each, points where contributors still disagree and who holds each position, or "None".' +
     maths,
+}
+/** What each model asked for this message does, and what this one's part is (ADR-0054). Without roles, or
+ * for a model asked alone, there is nothing to divide. */
+function teamwork(session: Session, agent: Agent, asked: string[], after: Turn[], caller?: Turn) {
+  const { roles, mode } = session
+  const me = agent.handle
+  if (mode === 'Parallel' || asked.length < 2 || !asked.includes(me)) return
+  if (!asked.some((name) => hasRole(roles[name]))) return
+  const replied = after.filter((m) => m.author !== 'You' && !m.error).map((m) => m.author)
+  const step = stepOf(roles[me])
+  // With nobody to make it, the first one asked does the whole job.
+  const making = asked.filter((name) => stepOf(roles[name]) === 'make')
+  const makers = making.length ? making : asked.slice(0, 1)
+  const at = asked.indexOf(me)
+  const next = makers.find((name) => asked.indexOf(name) > at && !replied.includes(name))
+  const made = makers.filter((name) => name !== me && replied.includes(name))
+  const list = asked.map((name, i) => {
+    const { name: title, task } = roles[name] || { name: '', task: '' }
+    const state =
+      name === me
+        ? 'this is you'
+        : replied.includes(name)
+          ? 'has replied'
+          : i < at
+            ? 'could not reply, so go on without it'
+            : 'comes after you'
+    const part = [name + ' (' + state + ')', title, task && crop(task, 200)].filter(Boolean)
+    return i + 1 + '. ' + part.join(' · ')
+  })
+  let mine = ''
+  let shared = false
+  let checks: Turn | undefined
+  // Written after the message it is about. Told only above it, planners and critics did the work themselves.
+  let verdict = ''
+  if (caller && replied.includes(me) && stepOf(roles[caller.author]) === 'review')
+    mine =
+      caller.author +
+      ' checked your work and sent it back. Correct what it names and give the complete corrected work, not only the changes. If a point is wrong, leave it out and say why in one sentence.'
+  else if ((step === 'plan' || step === 'research') && next) {
+    shared = true
+    mine =
+      (step === 'plan'
+        ? 'Your part is the plan: what to make, what goes in it and in what order.'
+        : 'Your part is what the work needs to be right: what is known, what is not certain, and what that means for it.') +
+      ' ' +
+      next +
+      ' makes the finished work after you, so do not write any of it. Use at most five short points, with nothing about dates, deadlines or how to send it unless the person asked. ' +
+      next +
+      ' cannot answer for the person, so ask it nothing: name what is open and what to do about it.'
+    verdict =
+      '\n\nBefore you reply\nIf this asks for something to be made, however short, ' +
+      next +
+      ' makes it and your reply is a note to it: begin with “For ' +
+      next +
+      ':” and list only the points it needs, with no draft, code or example of the result. If it is a question or small talk, just answer it.'
+  } else if (step === 'review' && made.length) {
+    shared = true
+    checks = after.findLast((m) => m.author === made.at(-1) && !m.error)
+    const author = made.at(-1)
+    mine =
+      'Your part is to check the work of ' +
+      made.join(' and ') +
+      ' against what the person asked for, including anything it states that nobody said. If your role is to edit, polish or translate text, give the finished text and write no @. For any other role, do not write your own version.'
+    verdict =
+      '\n\nBefore you reply\nUnless your role is to edit or translate, do not rewrite this work, not even as an example. ' +
+      (new Set(replied).size < replied.length
+        ? 'It was already corrected once. Say in one or two sentences whether it is right now, and write no @.'
+        : 'Decide whether it has a real mistake: something false, broken, invented, or asked for and missing. If it has, name each change in one line and put @' +
+          author +
+          ' alone on the last line, so that ' +
+          author +
+          ' corrects it. If it has none, say what you think of it in one or two sentences and write no @. Something you would word differently or add is not a mistake.')
+  } else if (made.length)
+    mine =
+      made.join(' and ') +
+      ' already made something. Add what your role covers to it, and do not make the same thing again.'
+  else
+    mine =
+      'Your part is to make the finished work, in this reply. Use what the others worked out, without repeating it. Only the person can confirm something: leave what they did not say in [brackets].'
+  return {
+    shared,
+    checks,
+    verdict,
+    text:
+      '\n\nWorking together\nIf the message is only small talk or a simple question, there is no work to divide: answer it in a sentence or two, add nothing that was already said, check nobody and write no @. Otherwise these models do it together, in this order:\n' +
+      list.join('\n') +
+      '\n' +
+      mine +
+      (next || step !== 'review' ? ' Those after you get their turn without an @.' : ''),
+  }
 }
 export function crop(s: string, n: number) {
   if (n <= 0) return ''
@@ -72,8 +169,14 @@ export function buildPrompt(
     (m) => model(m) && mentionedModels(session, spoken(m)).includes(agent.handle),
   )
   const last = after.at(-1)
+  const team =
+    kind === 'reply' ? teamwork(session, agent, request?.recipients || [], after, caller) : undefined
+  // Work to review is shown last too. Below the request, a reviewer checks it; above, it wrote its own.
   const peer =
-    caller || (!quote && (mode === 'Critique' || mode === 'Handoff') && model(last) ? last : undefined)
+    caller ||
+    (!quote && team?.checks) ||
+    (!quote && (mode === 'Critique' || mode === 'Handoff') && model(last) ? last : undefined)
+  const rules = team?.shared ? instruction.reply.replace(whole, part) : instruction[kind]
   const covered = session.summary ? everything.findIndex((m) => m.id === session.summary!.through) : -1
   const old = new Set(everything.slice(0, covered + 1).map((m) => m.id))
   const span = kind === 'synthesis' ? current(session.messages.slice(previous?.at || 0)) : messages
@@ -235,7 +338,8 @@ export function buildPrompt(
     : ''
   const room =
     BUDGET -
-    instruction[kind].length -
+    rules.length -
+    (team ? team.text.length + team.verdict.length : 0) -
     450 -
     facts.length -
     notion.length -
@@ -264,11 +368,17 @@ export function buildPrompt(
   }
   const block = (i: number) => (fields[i][1] ? [fields[i][0] + '\n' + crop(fields[i][1], sizes[i])] : [])
   const header =
-    [instruction[kind], ...fields.flatMap((_, i) => (i === 9 || i === 10 ? [] : block(i)))].join(
+    [rules, ...fields.flatMap((_, i) => (i === 9 || i === 10 ? [] : block(i)))].join(
       '\n\n',
     ) + (range.length ? '\n\n' + (kind === 'synthesis' ? 'New turns' : 'Transcript') + '\n' : '')
   const latest =
-    facts + about + check + [...block(9), ...block(10)].map((text) => '\n\n' + text).join('') + notion
+    facts +
+    about +
+    check +
+    (team?.text || '') +
+    [...block(9), ...block(10)].map((text) => '\n\n' + text).join('') +
+    (team?.verdict || '') +
+    notion
   const lines: string[] = []
   let remaining = BUDGET - header.length - latest.length
   for (let i = range.length - 1; i >= 0 && remaining > 50; i--) {

@@ -5,7 +5,11 @@ const most = 3 // points of each kind
 // Greetings and one-line answers have nothing to compare, so they cost no model call.
 const substantial = 120
 export function comparable(turns: (Turn | undefined)[]) {
-  const replies = turns.filter((t): t is Turn => !!t && !t.error && t.text.length >= substantial)
+  const done = turns.filter((t): t is Turn => !!t && !t.error)
+  // A model that corrected its work after a review counts once, with the correction.
+  const replies = done.filter(
+    (t, i) => t.text.length >= substantial && !done.slice(i + 1).some((next) => next.author === t.author),
+  )
   return new Set(replies.map((t) => t.author)).size > 1 ? replies.slice(0, 6) : []
 }
 

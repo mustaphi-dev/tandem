@@ -6,7 +6,11 @@ export type Agent = {
   name?: string
   pricing?: { prompt?: string | number; completion?: string | number }
 }
-export type Role = { name: string; task: string }
+// Which part of the work a role does. Models answer in this order (ADR-0054).
+export const steps = ['plan', 'research', 'make', 'review'] as const
+export type Step = (typeof steps)[number]
+// `step` is read from a role the person typed. `chosen` means the person set it, so it is not read again.
+export type Role = { name: string; task: string; step?: Step; chosen?: boolean }
 export type Team = { team: Agent[]; roles: Record<string, Role>; lead?: string; target?: string }
 export type Source = { title: string; url: string; snippet: string }
 export type Context = {

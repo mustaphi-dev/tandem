@@ -106,6 +106,36 @@
   flex: none;
   color: var(--muted);
 }
+/* Without a description beside it, a role's name was cut short with room to spare. */
+.role-picker .pick-name {
+  flex: 1;
+}
+.member-place {
+  width: 1ch;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.member:has(.member-place) ~ .member-task {
+  padding-left: calc(52px + 1ch);
+}
+.role-step {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 8px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.role-step .select {
+  width: auto;
+  margin: 0;
+}
+.role-step select {
+  border-color: transparent;
+  background: none;
+}
 .context-first {
   display: flex;
   align-items: center;

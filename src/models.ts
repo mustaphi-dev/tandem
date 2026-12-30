@@ -1,4 +1,4 @@
-import type { Agent, Team, Role } from '../core/types.ts'
+import { steps, type Agent, type Team, type Role, type Step } from '../core/types.ts'
 type Pool = Team & { setup?: { agent: Agent }[]; attachments?: unknown[] }
 type Model = {
   id: string
@@ -37,6 +37,32 @@ export const definition = (family: string) => definitions.get(family)
 export const all = 'all'
 export const memberNames = (s: Team) => s.team.map((item) => item.handle)
 export const member = (s: Team, handle?: string) => s.team.find((item) => item.handle === handle)
+
+// The steps of the preset roles. Those left out make something.
+const presetSteps = new Map<string, Step>([
+  ['Planner', 'plan'],
+  ['Project manager', 'plan'],
+  ['Product strategist', 'plan'],
+  ['Researcher', 'research'],
+  ['Critic', 'review'],
+  ['Devil’s advocate', 'review'],
+  ['Editor', 'review'],
+])
+export const stepOf = (role?: Role): Step =>
+  role?.step && steps.includes(role.step) ? role.step : presetSteps.get(role?.name || '') || 'make'
+export const hasRole = (role?: Role) => !!(role?.name || role?.task)
+export const hasRoles = (s: Team) => s.team.some((agent) => hasRole(s.roles?.[agent.handle]))
+// Names in the order their roles work. Those in the same step keep the order they came in.
+const byStep = (s: Team, names: string[]) => {
+  const place = (name: string) => steps.indexOf(stepOf(s.roles?.[name]))
+  return names.slice().sort((a, b) => place(a) - place(b))
+}
+/** Everyone in the session, in the order they answer: by role, or with no roles, the one set to answer first. */
+export const speakers = (s: Team) =>
+  byStep(s, [
+    ...(member(s, s.lead) ? [s.lead!] : []),
+    ...memberNames(s).filter((name) => name !== s.lead),
+  ])
 
 export function migrate(s: Team) {
   // Legacy sessions identified their speakers by role. prepareWorkspace also
@@ -162,16 +188,16 @@ export function route(s: Pool, text: string) {
   })
     .replace(/^[\s,:;]+/, '')
     .trim()
-  // No @ reaches every selected model, lead first, including follow-ups.
+  // No @ reaches every selected model, in the order of their roles, including follow-ups.
   // A target that names one model narrows that message. @name and @all still choose.
-  // Small talk without @ or attachments goes to the lead only, so "hello" gets one reply, not three.
+  // Small talk without @ or attachments goes to the first only, so "hello" gets one reply, not three.
   const everyone = tags.has(all)
-  const session = [s.lead, ...memberNames(s).filter((n) => n !== s.lead)].filter((x): x is string => !!x)
+  const session = speakers(s)
   const addressed = member(s, s.target)
   const keys = everyone
     ? session
     : tags.size
-      ? [...tags]
+      ? byStep(s, [...tags])
       : addressed
         ? [addressed.handle]
         : !s.attachments?.length && smallTalk.test(text.trim())
@@ -180,7 +206,7 @@ export function route(s: Pool, text: string) {
   return {
     keys,
     unknown: [...unknown],
-    tags: [...tags],
+    tags: byStep(s, [...tags]),
     prompt: tags.size ? prompt : text.trim(),
     everyone,
   }

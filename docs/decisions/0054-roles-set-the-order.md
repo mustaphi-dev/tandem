@@ -1,0 +1,49 @@
+# ADR-0054: Roles set who answers, in what order, and who does what
+
+- Status: accepted
+- Date: 2026-12-30
+- Deciders: owner (asked for roles to set the order, approved the plan), builder (Claude Code)
+- Issue: #270
+
+## Context
+
+Models answered in the order "Answers first" and the model picker gave, whatever their roles. Each knew its own role but not the others', was told to finish the whole job itself, and got one turn. In test rounds on `main` with a planner, a maker and a critic, all three wrote the same email and the same function.
+
+## Options considered
+
+1. **A step for each role: Plan, Research, Make, Review.** Presets have a fixed step. A small model reads the step of a role the person typed, once. Predictable, visible and easy to correct.
+2. **A small model orders the models for each message.** It fits the task better, but adds a wait to every message, and the order can change from one message to the next without a visible reason.
+3. **The person drags the models into order.** No guessing, but the owner wants the role to decide.
+4. **A list of words to place custom roles.** The owner rejected word lists in ADR-0035: they miss other wording and languages.
+5. **Do nothing.**
+
+## Decision
+
+Option 1. It replaces ADR-0034: "Answers first" is offered only when no model has a role.
+
+- No role counts as Make, and so does a custom role whose reading fails. Models in one step keep the order they had. A step the person sets is never read again.
+- When several models are asked and one has a role, each is told who does what and does its own part. With nobody to make it, the first one does the whole job. A model asked alone, and Parallel, work as before.
+- A Review model can send work back by ending its reply with @ and the maker's name. Code allows this once for each message. The limit is for waiting time and loops, not tokens.
+- What each part must not do is said last, after the message it is about. Said only above it, planners wrote the work themselves and critics rewrote it.
+
+Measured on 2026-12-30 with GPT-OSS 120B, Mistral Large 3, DeepSeek V3.2 and Claude Haiku 4.5, on made-up requests:
+
+- Mistral Large 3 read the right step for 54 of 56 custom roles (28 roles, twice, in nine languages), in about a second.
+- A planner or researcher left the work to the maker 58 of 59 times.
+- A critic sent back broken, incomplete or invented work 38 of 38 times. It left good work alone 31 of 39 times. Most of the needless ones were DeepSeek asking for other wording.
+
+These are small samples, and one model judged the planner results.
+
+## Consequences
+
+- Good: the reply to a request is one finished piece of work, planned and checked, not three versions of it.
+- Bad, and accepted: a needless correction now and then adds one reply. Sessions that already have roles can answer in a new order. The wording is tuned on four models, and others may follow it less well.
+- Follow-up work: none.
+
+## Security and UK compliance impact
+
+The name and description of a role the person types go to an included model on Amazon Bedrock, also in a session that uses only the person's own accounts, as titles and summaries already do. The privacy notice says so. The answer is untrusted: it can only be one of four words. The server accepts only those four from an invited editor. EU AI Act: no new category, see ADR-0011. No decision about a person is made, and every reply keeps its AI label (Art 50).
+
+## How we will know it was right
+
+People rarely change the step of a role. Revisit if they often do, or if corrections often change nothing that matters.

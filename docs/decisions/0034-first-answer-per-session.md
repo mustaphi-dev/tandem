@@ -1,6 +1,6 @@
 # ADR-0034: Who answers first is set in each session only
 
-- Status: accepted
+- Status: superseded by ADR-0054
 - Date: 2026-12-27
 - Deciders: owner (asked to remove it if it cannot follow the session), builder (Claude Code)
 - Issue: #172

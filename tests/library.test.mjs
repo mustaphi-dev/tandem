@@ -100,8 +100,8 @@ test('typed names attach independently of the default audience, @all stays local
     recipients(fresh, fresh.input).map((r) => r.handle),
     ['GPT'],
   )
-  assert.deepEqual(route(fresh, '@all answer').keys, ['Claude', 'Gemini', 'GPT'])
-  assert.deepEqual(route(fresh, 'again').keys, ['Claude', 'Gemini', 'GPT'])
+  assert.deepEqual(route(fresh, '@all answer').keys, ['Gemini', 'Claude', 'GPT'])
+  assert.deepEqual(route(fresh, 'again').keys, ['Gemini', 'Claude', 'GPT'])
   assert.deepEqual(memberNames(library), ['GPT', 'Claude', 'Gemini'])
 })
 

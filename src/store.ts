@@ -12,6 +12,7 @@ import {
 } from './session.ts'
 import {
   type Agent,
+  type Role,
   type Session,
   type Turn,
   type Workspace,
@@ -32,10 +33,10 @@ import {
   withoutVersions,
   type Saved,
 } from '../core/files.ts'
-import { readCommand, snapshot, titleFrom } from './workspace.js'
+import { readCommand, roles, snapshot, titleFrom } from './workspace.js'
 import { suggestTitle } from './title.ts'
 import { comparable, compareReplies } from './compare.ts'
-import { readFiling, readMessage } from './addressed.ts'
+import { readFiling, readMessage, readStep } from './addressed.ts'
 import { summarise, unsummarised } from './summary.ts'
 import { combineTakeaways } from './editor.ts'
 import { apply, changes, compare } from '../core/review.ts'
@@ -49,7 +50,7 @@ import {
   selectModels,
   sessionNames,
 } from './library.js'
-import { member, route, type Range, memberNames } from './models.ts'
+import { hasRole, member, route, type Range, memberNames } from './models.ts'
 import {
   accountModels,
   complete,
@@ -354,6 +355,22 @@ export class Store {
     this.refresh()
     await this.writer.flush()
     if (!this.error && this.page === 'settings') this.toast('Settings saved')
+  }
+  setRole = (s: Session, handle: string, role: Role) => {
+    s.roles = { ...s.roles, [handle]: role }
+    this.writer.modelsChanged(s)
+    this.save(s)
+  }
+  /** Finds the step of a role the person typed. The presets have one, and a step the person chose stays. */
+  placeRole = async (s: Session, handle: string) => {
+    const role = s.roles[handle]
+    const agent = member(s, handle)
+    if (!agent || !hasRole(role) || role.chosen || Object.hasOwn(roles, role.name)) return
+    const step = await readStep(role, agent)
+    // The role can change, or the model leave, while it is read.
+    const now = s.roles[handle]
+    if (!step || !now || now.chosen || now.step === step || accessOf(s) === 'view') return
+    if (now.name === role.name && now.task === role.task) this.setRole(s, handle, { ...now, step })
   }
   /** Shared context takes the synthesis panel's place. `role` opens one model's role in it. */
   showContext = (open: boolean, role = '') => {

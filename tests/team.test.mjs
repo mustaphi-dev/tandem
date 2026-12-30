@@ -14,6 +14,7 @@ import {
   removeMember,
   replaceMention,
   route,
+  speakers,
 } from '../src/models.ts'
 import { add, consolidate, freshSession, manualPrompt, modes, role } from '../src/workspace.js'
 
@@ -48,7 +49,9 @@ test('an existing two-model session retains its roles, lead and history', () => 
   s.roles.GPT.task = 'Plan a study'
   s.lead = 'Claude'
   migrate(s)
-  assert.deepEqual(route(s, 'Begin').keys, ['Claude', 'GPT'])
+  assert.equal(s.lead, 'Claude')
+  // The strategist plans before the designer makes, whoever was set to answer first (ADR-0054).
+  assert.deepEqual(route(s, 'Begin').keys, ['GPT', 'Claude'])
   assert.equal(s.roles.GPT.task, 'Plan a study')
   assert.equal(s.messages[0], before)
   s.target = 'Claude'
@@ -62,7 +65,7 @@ test('one turn can have one, several or all recipients without changing the next
   const turn = route(s, '@GPT, @Gemini @gpt compare')
   assert.deepEqual(turn.keys, ['GPT', 'Gemini'])
   assert.equal(turn.prompt, 'compare')
-  assert.deepEqual(route(s, '@GPT @ALL check').keys, ['Gemini', 'GPT', 'Claude'])
+  assert.deepEqual(route(s, '@GPT @ALL check').keys, ['GPT', 'Gemini', 'Claude'])
   assert.deepEqual(route(s, 'Follow up with team@example.org').keys, ['Claude'])
   assert.deepEqual(route(s, '@chatgpt, what do you think?').keys, ['GPT'])
   assert.deepEqual(route(s, '@Gemni test').unknown, ['Gemni'])
@@ -138,10 +141,10 @@ for (const mode of Object.keys(modes)) {
     const s = team()
     s.mode = mode
     addMember(s, { family: 'Grok', handle: 'Grok' }, role('Critic'))
-    assert.deepEqual(authors(await sample(s, '@claude @gemini plan')), ['Claude', 'Gemini'])
+    assert.deepEqual(authors(await sample(s, '@claude @gemini plan')), ['Gemini', 'Claude'])
     assert.deepEqual(authors(await sample(s, '@Grok plan')), ['Grok'])
     const all = await sample(s, '@all plan a group trip')
-    assert.deepEqual(authors(all), ['Gemini', 'GPT', 'Claude', 'Grok'])
+    assert.deepEqual(authors(all), ['GPT', 'Gemini', 'Claude', 'Grok'])
     if (mode === 'Handoff') assert.match(all.at(-1).note, /Claude/)
     if (mode === 'Critique') assert.match(all.at(-1).note, /Reviewing Claude/)
     if (mode === 'Parallel') assert.ok(all.slice(1).every((m) => m.note === 'Independent take'))
@@ -154,7 +157,9 @@ test('the complete directory can collaborate without GPT or Claude', async () =>
     addMember(s, { family, handle: family }, role(job))
   removeMember(s, 'GPT')
   removeMember(s, 'Claude')
-  assert.deepEqual(authors(await sample(s, '@all Outline a product')), memberNames(s))
+  const replied = authors(await sample(s, '@all Outline a product'))
+  assert.deepEqual(replied, speakers(s))
+  assert.deepEqual(replied.slice().sort(), memberNames(s).slice().sort())
   assert.deepEqual(route(s, '@Sonar @Grok review').keys, ['Sonar', 'Grok'])
   assert.deepEqual(route(s, '@claude review').unknown, ['claude'])
 })

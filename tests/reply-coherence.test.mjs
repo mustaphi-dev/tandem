@@ -41,7 +41,8 @@ test('a question addressed to one model is the last thing it reads, labelled as 
   assert.ok(asked.indexOf('Mistral — - What stage') < asked.lastIndexOf('what is B2B?'))
   assert.doesNotMatch(asked, /Current request/)
   // A message sent to every model is not labelled as addressed to one of them.
-  assert.ok(turn1.endsWith('\n\nLatest message from the person\nhello'), turn1.slice(-200))
+  // GPT plans for the two engineers, so what to leave to them follows the message (ADR-0054).
+  assert.match(turn1, /\n\nLatest message from the person\nhello\n\nBefore you reply\n[^\n]+$/)
 })
 
 test('the reply rules answer first and drop the "building on" pressure', () => {
@@ -93,10 +94,14 @@ test('the latest message survives an oversized history and brief', () => {
   assert.ok(prompt.endsWith('addressed to you\nwhat is B2B?'))
 })
 
-test('small talk without @ goes to the lead only, or the first model with no lead', () => {
+test('small talk without @ goes to the first model only: by role, else the lead, else the first picked', () => {
   const s = session()
   for (const text of ['hello', 'hi!', 'thanks', 'good morning', 'Hey, how are you?'])
     assert.deepEqual(route(s, text).keys, ['GPT'], text)
+  s.lead = 'Mistral'
+  assert.deepEqual(route(s, 'hello').keys, ['GPT'], 'the strategist’s role comes first')
+  s.roles = {}
+  assert.deepEqual(route(s, 'hello').keys, ['Mistral'])
   s.lead = ''
   assert.deepEqual(route(s, 'hello').keys, ['GPT'])
   s.team.reverse()
@@ -136,7 +141,7 @@ test('in Handoff and Critique the previous speaker is last; in Co-create without
   assert.ok(prompt.endsWith('\n\nLatest message from the person\n' + bakery))
   assert.match(prompt, /Transcript\nGPT — List five nearby cafés/)
   // A model's own earlier turn, or the person's own message, is never moved.
-  assert.ok(at(session(), [task, call], 'GPT').endsWith('Latest message from the person\n' + bakery))
+  assert.ok(at(session(), [task, call], 'GPT').includes('Latest message from the person\n' + bakery + '\n\nBefore you reply\n'))
 })
 
 test('small talk sent with attachments reaches every model', () => {

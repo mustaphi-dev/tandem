@@ -1,9 +1,17 @@
 import { linkAttachment } from '../../core/attachments.ts'
-import type { Agent, Attachment, Context as Shared, Role } from '../../core/types.ts'
+import {
+  steps,
+  type Agent,
+  type Attachment,
+  type Context as Shared,
+  type Role,
+  type Step,
+} from '../../core/types.ts'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Check, ChevronDown, FileText, Link2, Plus, Search, X } from 'lucide-react'
 import type { Store } from '../store.ts'
 import { accessOf } from '../session.ts'
+import { hasRole, hasRoles, member, speakers, stepOf } from '../models.ts'
 import { roles, titleFrom } from '../workspace.js'
 import { imageSource } from '../../core/images.ts'
 import { readFile } from '../documents.ts'
@@ -16,26 +24,34 @@ import './context.css'
 const maxFiles = 4
 // The maxLength values match the guest /draft limits in draftFields (server/api.ts).
 
-type RowProps = { store: Store; agent: Agent; open: boolean; setOpen: (open: boolean) => void }
+const stepNames: Record<Step, string> = { plan: 'Plan', research: 'Research', make: 'Make', review: 'Review' }
+
+type RowProps = {
+  store: Store
+  agent: Agent
+  // Its place in the answering order, when roles set one.
+  place?: number
+  disabled: boolean
+  open: boolean
+  setOpen: (open: boolean) => void
+}
 // One model and the part it plays, chosen in a popup like the model picker's.
-function Member({ store, agent, open, setOpen }: RowProps) {
+function Member({ store, agent, place, disabled, open, setOpen }: RowProps) {
   const s = store.session
   const { handle, family } = agent
-  const job = s.roles[handle] || { name: '', task: '' }
+  const job: Role = s.roles[handle] || { name: '', task: '' }
+  const read = useRef(job.task)
   const row = useRef<HTMLButtonElement>(null)
   const popup = useRef<HTMLDivElement>(null)
   const id = useId()
   useAnchor(popup, row, open, true, true)
-  function patch(next: Role) {
-    s.roles = { ...s.roles, [handle]: next }
-    store.writer.modelsChanged(s)
-    store.save(s)
-  }
+  const patch = (next: Role) => store.setRole(s, handle, next)
   return (
     <li>
       <button
         ref={row}
         className="member"
+        disabled={disabled}
         aria-haspopup="dialog"
         aria-expanded={open}
         popoverTarget={id}
@@ -44,12 +60,16 @@ function Member({ store, agent, open, setOpen }: RowProps) {
           setOpen(!open)
         }}
       >
+        {place && <span className="member-place">{place}</span>}
         <Avatar family={family} />
         <span className="truncate">{handle}</span>
-        <small className="truncate">{job.name || 'No role'}</small>
+        <small className="truncate">
+          {job.name || 'No role'}
+          {hasRole(job) && ' · ' + stepNames[stepOf(job)]}
+        </small>
         <ChevronDown />
       </button>
-      {(job.name || job.task) && (
+      {hasRole(job) && (
         <textarea
           className="member-task"
           aria-label={'What ' + handle + ' should do'}
@@ -57,7 +77,13 @@ function Member({ store, agent, open, setOpen }: RowProps) {
           rows={1}
           maxLength={750}
           value={job.task}
+          disabled={disabled}
           onChange={(e) => patch({ ...job, task: e.target.value })}
+          onBlur={() => {
+            if (job.task === read.current && job.step) return
+            read.current = job.task
+            void store.placeRole(s, handle)
+          }}
         />
       )}
       {open && (
@@ -73,9 +99,13 @@ function Member({ store, agent, open, setOpen }: RowProps) {
           }}
         >
           <RolePicker
-            current={job.name}
+            job={job}
             choose={(next) => {
-              if (next) patch(next)
+              if (next) {
+                patch(next)
+                read.current = next.task
+                void store.placeRole(s, handle)
+              }
               setOpen(false)
               row.current?.focus()
             }}
@@ -87,7 +117,8 @@ function Member({ store, agent, open, setOpen }: RowProps) {
 }
 
 // Any name works as a role. The presets also bring a description. `choose()` closes without a change.
-function RolePicker({ current, choose }: { current: string; choose: (next?: Role) => void }) {
+function RolePicker({ job, choose }: { job: Role; choose: (next?: Role) => void }) {
+  const current = job.name
   const [query, setQuery] = useState('')
   const list = useRef<HTMLDivElement>(null)
   // autoFocus would run while the popup is still hidden, and do nothing.
@@ -160,8 +191,24 @@ function RolePicker({ current, choose }: { current: string; choose: (next?: Role
           </div>
         )}
       </div>
-      {current && (
+      {hasRole(job) && (
         <div className="pick-foot">
+          <label className="role-step">
+            Step
+            <span className="select">
+              <select
+                value={stepOf(job)}
+                onChange={(e) => choose({ ...job, step: e.target.value as Step, chosen: true })}
+              >
+                {steps.map((step) => (
+                  <option key={step} value={step}>
+                    {stepNames[step]}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={15} />
+            </span>
+          </label>
           <button data-pick="clear" onClick={() => choose({ name: '', task: '' })}>
             Remove role
           </button>
@@ -257,6 +304,10 @@ export function ContextPanel({ store }: { store: Store }) {
     store.activeRole = handle
     setOpen(handle)
   }
+  // In Parallel everyone answers at once, so there is no order to show or set.
+  const ordered = s.team.length > 1 && s.mode !== 'Parallel'
+  const byRole = ordered && hasRoles(s)
+  const team = byRole ? speakers(s).flatMap((name) => member(s, name) ?? []) : s.team
   return (
     <>
       <header className="doc-head">
@@ -336,11 +387,13 @@ export function ContextPanel({ store }: { store: Store }) {
           </div>
           {s.team.length ? (
             <ul className="members">
-              {s.team.map((agent) => (
+              {team.map((agent, i) => (
                 <Member
                   key={agent.handle}
                   store={store}
                   agent={agent}
+                  place={byRole ? i + 1 : undefined}
+                  disabled={view}
                   open={open === agent.handle}
                   setOpen={(next) => show(next ? agent.handle : '')}
                 />
@@ -349,12 +402,13 @@ export function ContextPanel({ store }: { store: Store }) {
           ) : (
             <p>Choose models to give them roles.</p>
           )}
-          {s.team.length > 1 && (
+          {ordered && !byRole && (
             <label className="context-first">
               Answers first
               <span className="select">
                 <select
                   value={s.lead}
+                  disabled={view}
                   onChange={(e) => {
                     s.lead = e.target.value
                     store.writer.modelsChanged(s)
