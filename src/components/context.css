@@ -120,36 +120,36 @@
 .member:has(.member-place) ~ .member-task {
   padding-left: calc(52px + 1ch);
 }
-.role-step {
+.members {
   display: flex;
-  align-items: center;
-  gap: 4px;
-  padding-left: 8px;
+  flex-direction: column;
+}
+.members li {
+  position: relative;
+}
+.members + p {
+  margin-top: 8px;
+}
+.members:has(.member-grip) .member,
+.members:has(.member-grip) .member-task {
+  margin-left: 18px;
+  width: calc(100% - 18px);
+}
+.member-grip {
+  position: absolute;
+  left: 0;
+  z-index: 1;
+  width: 24px;
+  height: 44px;
+  padding: 0;
   color: var(--muted);
-  font-size: var(--text-sm);
+  cursor: grab;
+  touch-action: none;
 }
-.role-step .select {
-  width: auto;
-  margin: 0;
-}
-.role-step select {
-  border-color: transparent;
-  background: none;
-}
-.context-first {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 4px;
-}
-.context-first .select {
-  width: auto;
-  margin: 0;
-}
-.context-first select {
-  border-color: transparent;
-  background: none;
-  color: var(--muted);
+.moving,
+.moving .member-grip {
+  cursor: grabbing;
+  user-select: none;
 }
 .context-files li {
   display: flex;

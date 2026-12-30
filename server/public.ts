@@ -4,7 +4,8 @@ import { z } from 'zod'
 import { corrected, current, setAside } from '../core/turns.ts'
 import { imageKey, imageMime } from '../core/images.ts'
 import { safeSources } from '../core/search.ts'
-import type { Comparison, PublicPage, Turn, Version } from '../core/types.ts'
+import type { Agent, Comparison, PublicPage, Turn, Version } from '../core/types.ts'
+import { labels } from '../src/models.ts'
 import { wellFormedJson, type Database } from './database.ts'
 import { readCapped } from './drive.ts'
 
@@ -18,6 +19,7 @@ type Metadata = {
   title?: string
   picks?: Record<string, string>
   comparisons?: Record<string, Comparison>
+  team?: Agent[]
 }
 /** Everything the public page shows. Fields are listed one by one, so a new private field stays private. */
 export function publicPage(
@@ -32,6 +34,9 @@ export function publicPage(
   // Positions replace the saved ids, which nobody outside the session needs.
   const place = new Map(shown.map((m, i) => [m.id, i]))
   const redone = corrected(shown)
+  // The names people see in the session.
+  const names = labels({ team: Array.isArray(metadata.team) ? metadata.team : [], roles: {}, messages: everything })
+  const name = (handle: string) => names.get(handle) || handle
   const messages = shown.map((m) => {
     const person = m.author === 'You'
     return {
@@ -40,7 +45,7 @@ export function publicPage(
         ? m.byId && m.byId !== owner.id
           ? firstName(m.by) || 'Guest'
           : owner.name
-        : String(m.author).slice(0, 80),
+        : String(m.manual ? m.author : name(m.author)).slice(0, 80),
       ...(!person && m.family ? { family: String(m.family) } : {}),
       ...(!person && !m.live && !m.manual ? { simulated: true } : {}),
       ...(m.manual ? { imported: true } : {}),
@@ -65,7 +70,10 @@ export function publicPage(
       .findLast((m) => m.author === 'You')
     // Cards for other rounds were made before they were limited to Parallel.
     if (at !== undefined && asked?.parallel && value.differ.length && !metadata.picks?.[asked.id])
-      comparisons[at] = { agree: value.agree, differ: value.differ }
+      comparisons[at] = {
+        agree: value.agree,
+        differ: value.differ.map((d) => ({ ...d, views: d.views.map((v) => ({ ...v, name: name(v.name) })) })),
+      }
   }
   return {
     title: String(metadata.title || 'Session').slice(0, 200),

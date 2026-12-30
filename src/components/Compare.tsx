@@ -13,6 +13,8 @@ type Props = {
   // Left out where nobody can send a message.
   settle?: (point: string) => void
   busy?: boolean
+  // The name shown for a model. A published page already holds those.
+  label?: (name: string) => string
 }
 
 // Models that hold the same view stand together on one side.
@@ -22,7 +24,7 @@ function sides(views: Comparison['differ'][number]['views']) {
   return [...groups]
 }
 
-export function Compare({ messages, turn, value: { differ }, onJump, settle, busy }: Props) {
+export function Compare({ messages, turn, value: { differ }, onJump, settle, busy, label = (name) => name }: Props) {
   const round = messages.slice(0, messages.indexOf(turn) + 1)
   const reply = (name: string) => round.findLast((m) => m.author === name)
   const faces = (names: string[]) => (
@@ -53,14 +55,14 @@ export function Compare({ messages, turn, value: { differ }, onJump, settle, bus
                     <button
                       key={name}
                       type="button"
-                      title={'Go to ' + name + '’s reply'}
+                      title={'Go to ' + label(name) + '’s reply'}
                       onClick={() => {
                         const found = reply(name)
                         if (found) onJump(found.id)
                       }}
                     >
                       <Avatar family={reply(name)?.family || name} />
-                      {name}
+                      {label(name)}
                     </button>
                   ))}
                 </div>

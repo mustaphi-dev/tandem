@@ -1,6 +1,7 @@
 import { current } from '../core/turns.ts'
 import { turnMarkdown } from '../core/attachments.ts'
 import type { Attachment, Session, SessionDefaults, Preferences } from '../core/types.ts'
+import { relabel } from './models.ts'
 import { formats, modes, freshSession } from './workspace.js'
 
 export const textSizes = ['Small', 'Default', 'Large'] as const
@@ -137,7 +138,8 @@ export function greeting(display: string, hour: number, turn = 0) {
   return lines[turn % lines.length]
 }
 
-export function sessionMarkdown(s: Session) {
+export function sessionMarkdown(session: Session) {
+  const s = relabel(session)
   return [
     '# ' + s.title,
     '## Shared context',

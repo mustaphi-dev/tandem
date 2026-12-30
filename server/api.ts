@@ -61,6 +61,7 @@ import {
   usageHistory,
 } from './bedrock.ts'
 import { webSearch } from './search.ts'
+import { longestReply, steady } from './steady.ts'
 import { isDeleted, markDeleted } from './tombstone.ts'
 import { authAdmin, deleteAccount, purgeDeletionRecords } from './deletion.ts'
 import { builtin as included, steps, tokensSpent } from '../core/types.ts'
@@ -770,16 +771,19 @@ for (const kind of ['reply', 'synthesis', 'models']) {
       c.header('Cache-Control', 'no-cache, no-store, no-transform')
       c.header('X-Accel-Buffering', 'no')
       return new Response(
-        relay(
-          languageModel,
-          prompt,
-          images,
-          longest,
-          AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(120000)]),
-          (tokens) => settle(db, owner, held, tokens),
-          kind === 'reply' && request.data!.search && searchable(input.model) 
-            ? { db, owner, find: webSearch, check: request.data!.check }
-            : undefined,
+        steady(
+          relay(
+            languageModel,
+            prompt,
+            images,
+            longest,
+            AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(longestReply)]),
+            (tokens) => settle(db, owner, held, tokens),
+            kind === 'reply' && request.data!.search && searchable(input.model)
+              ? { db, owner, find: webSearch, check: request.data!.check }
+              : undefined,
+          ),
+          input.model,
         ),
         {
           headers: {
@@ -793,6 +797,8 @@ for (const kind of ['reply', 'synthesis', 'models']) {
     }
     const key = await loadKey(db, owner, input.accountId, secret)
     if (!key) return c.json({ error: 'Sign in to OpenRouter.' }, 401)
+    // One limit for both tries.
+    const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(models ? 20000 : longestReply)])
     const ask = (search: boolean) =>
       fetch(
         'https://openrouter.ai/api/v1/' + (models ? 'models/user' : 'chat/completions'),
@@ -800,7 +806,7 @@ for (const kind of ['reply', 'synthesis', 'models']) {
           method: models ? 'GET' : 'POST',
           redirect: 'error',
           headers: { Authorization: 'Bearer ' + key.value, 'Content-Type': 'application/json' },
-          signal: AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(models ? 20000 : 120000)]),
+          signal,
           body: models
             ? undefined
             : JSON.stringify({
@@ -854,7 +860,10 @@ for (const kind of ['reply', 'synthesis', 'models']) {
     }
     const body = models
       ? result.body
-      : countTokens(result.body, (tokens) => recordAccount(db, owner, input.accountId, tokens))
+      : steady(
+          countTokens(result.body, (tokens) => recordAccount(db, owner, input.accountId, tokens)),
+          input.model,
+        )
     return new Response(body, {
       headers: {
         'Content-Type': models ? 'application/json' : 'text/event-stream',

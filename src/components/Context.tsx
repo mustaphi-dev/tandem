@@ -1,17 +1,10 @@
 import { linkAttachment } from '../../core/attachments.ts'
-import {
-  steps,
-  type Agent,
-  type Attachment,
-  type Context as Shared,
-  type Role,
-  type Step,
-} from '../../core/types.ts'
-import { useEffect, useId, useRef, useState } from 'react'
-import { Check, ChevronDown, FileText, Link2, Plus, Search, X } from 'lucide-react'
+import type { Agent, Attachment, Context as Shared, Role } from '../../core/types.ts'
+import { useEffect, useId, useRef, useState, type HTMLAttributes } from 'react'
+import { Check, ChevronDown, FileText, GripVertical, Link2, Plus, Search, X } from 'lucide-react'
 import type { Store } from '../store.ts'
 import { accessOf } from '../session.ts'
-import { hasRole, hasRoles, member, speakers, stepOf } from '../models.ts'
+import { exactName, hasRole, member, memberNames } from '../models.ts'
 import { roles, titleFrom } from '../workspace.js'
 import { imageSource } from '../../core/images.ts'
 import { readFile } from '../documents.ts'
@@ -24,30 +17,40 @@ import './context.css'
 const maxFiles = 4
 // The maxLength values match the guest /draft limits in draftFields (server/api.ts).
 
-const stepNames: Record<Step, string> = { plan: 'Plan', research: 'Research', make: 'Make', review: 'Review' }
-
 type RowProps = {
   store: Store
   agent: Agent
-  // Its place in the answering order, when roles set one.
+  // Its place in the answering order, and what moves it. Left out when there is no order.
   place?: number
+  grip?: HTMLAttributes<HTMLButtonElement>
   disabled: boolean
   open: boolean
   setOpen: (open: boolean) => void
 }
 // One model and the part it plays, chosen in a popup like the model picker's.
-function Member({ store, agent, place, disabled, open, setOpen }: RowProps) {
+function Member({ store, agent, place, grip, disabled, open, setOpen }: RowProps) {
   const s = store.session
   const { handle, family } = agent
+  const name = exactName(agent)
   const job: Role = store.upcoming.roles[handle] || { name: '', task: '' }
-  const read = useRef(job.task)
   const row = useRef<HTMLButtonElement>(null)
   const popup = useRef<HTMLDivElement>(null)
   const id = useId()
   useAnchor(popup, row, open, true, true)
   const patch = (next: Role) => store.setRole(s, handle, next)
   return (
-    <li>
+    <li style={{ order: place }}>
+      {place && !disabled && (
+        <button
+          type="button"
+          className="member-grip"
+          title="Drag to change who answers when"
+          aria-label={'Move ' + name + ', answers ' + place + '. Use the up and down arrow keys.'}
+          {...grip}
+        >
+          <GripVertical size={14} />
+        </button>
+      )}
       <button
         ref={row}
         className="member"
@@ -62,28 +65,23 @@ function Member({ store, agent, place, disabled, open, setOpen }: RowProps) {
       >
         {place && <span className="member-place">{place}</span>}
         <Avatar family={family} />
-        <span className="truncate">{handle}</span>
-        <small className="truncate">
-          {job.name || 'No role'}
-          {hasRole(job) && ' · ' + stepNames[stepOf(job)]}
-        </small>
+        <span className="truncate" title={name}>
+          {name}
+        </span>
+        <small className="truncate">{job.name || 'No role'}</small>
         <ChevronDown />
       </button>
       {hasRole(job) && (
         <textarea
           className="member-task"
-          aria-label={'What ' + handle + ' should do'}
+          aria-label={'What ' + name + ' should do'}
           placeholder="Add what it should do"
           rows={1}
           maxLength={750}
           value={job.task}
           disabled={disabled}
           onChange={(e) => patch({ ...job, task: e.target.value })}
-          onBlur={() => {
-            if (job.task === read.current && job.step) return
-            read.current = job.task
-            void store.placeRole(s, handle)
-          }}
+          onBlur={() => void store.placeRoles(s)}
         />
       )}
       {open && (
@@ -92,7 +90,7 @@ function Member({ store, agent, place, disabled, open, setOpen }: RowProps) {
           id={id}
           ref={popup}
           role="dialog"
-          aria-label={'Role for ' + handle}
+          aria-label={'Role for ' + name}
           className="attachment-flyout role-picker"
           onToggle={(e) => {
             if (e.newState === 'closed') setOpen(false)
@@ -103,8 +101,7 @@ function Member({ store, agent, place, disabled, open, setOpen }: RowProps) {
             choose={(next) => {
               if (next) {
                 patch(next)
-                read.current = next.task
-                void store.placeRole(s, handle)
+                void store.placeRoles(s)
               }
               setOpen(false)
               row.current?.focus()
@@ -193,22 +190,6 @@ function RolePicker({ job, choose }: { job: Role; choose: (next?: Role) => void 
       </div>
       {hasRole(job) && (
         <div className="pick-foot">
-          <label className="role-step">
-            Step
-            <span className="select">
-              <select
-                value={stepOf(job)}
-                onChange={(e) => choose({ ...job, step: e.target.value as Step, chosen: true })}
-              >
-                {steps.map((step) => (
-                  <option key={step} value={step}>
-                    {stepNames[step]}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={15} />
-            </span>
-          </label>
           <button data-pick="clear" onClick={() => choose({ name: '', task: '' })}>
             Remove role
           </button>
@@ -307,8 +288,45 @@ export function ContextPanel({ store }: { store: Store }) {
   // In Parallel everyone answers at once, so there is no order to show or set.
   const next = store.upcoming
   const ordered = next.team.length > 1 && s.mode !== 'Parallel'
-  const byRole = ordered && hasRoles(next)
-  const team = byRole ? speakers(next).flatMap((name) => member(next, name) ?? []) : next.team
+  const { team } = next
+  // The order while a row is dragged. The rows are only drawn in it: moving them would end the drag.
+  const [moving, setMoving] = useState<{ handle: string; order: string[] }>()
+  const order: string[] = moving?.order ?? memberNames(next)
+  const list = useRef<HTMLUListElement>(null)
+  const placed = (handle: string, at: number) => {
+    const rest = order.filter((name) => name !== handle)
+    return [...rest.slice(0, at), handle, ...rest.slice(at)]
+  }
+  const grip = (handle: string): HTMLAttributes<HTMLButtonElement> => ({
+    onPointerDown: (e) => {
+      if (e.button) return
+      e.currentTarget.setPointerCapture(e.pointerId)
+      setMoving({ handle, order })
+    },
+    onPointerMove: (e) => {
+      if (moving?.handle !== handle) return
+      const above = [...list.current!.children].filter((row, i) => {
+        const { top, height } = row.getBoundingClientRect()
+        return team[i].handle !== handle && top + height / 2 < e.clientY
+      })
+      setMoving({ handle, order: placed(handle, above.length) })
+    },
+    onPointerUp: () => {
+      if (moving && order.join() !== memberNames(next).join()) store.move(s, order)
+      setMoving(undefined)
+    },
+    onPointerCancel: () => setMoving(undefined),
+    onKeyDown: (e) => {
+      const step = { ArrowUp: -1, ArrowDown: 1 }[e.key]
+      if (!step) return
+      e.preventDefault()
+      const at = order.indexOf(handle) + step
+      if (at < 0 || at >= order.length) return
+      const button = e.currentTarget
+      store.move(s, placed(handle, at))
+      requestAnimationFrame(() => button.focus())
+    },
+  })
   return (
     <>
       <header className="doc-head">
@@ -387,13 +405,14 @@ export function ContextPanel({ store }: { store: Store }) {
             </IconButton>
           </div>
           {team.length ? (
-            <ul className="members">
-              {team.map((agent, i) => (
+            <ul className={'members' + (moving ? ' moving' : '')} ref={list}>
+              {team.map((agent) => (
                 <Member
                   key={agent.handle}
                   store={store}
                   agent={agent}
-                  place={byRole ? i + 1 : undefined}
+                  place={ordered ? order.indexOf(agent.handle) + 1 : undefined}
+                  grip={grip(agent.handle)}
                   disabled={view}
                   open={open === agent.handle}
                   setOpen={(next) => show(next ? agent.handle : '')}
@@ -403,23 +422,7 @@ export function ContextPanel({ store }: { store: Store }) {
           ) : (
             <p>Choose models to give them roles.</p>
           )}
-          {ordered && !byRole && (
-            <label className="context-first">
-              Answers first
-              <span className="select">
-                <select
-                  value={next.lead}
-                  disabled={view}
-                  onChange={(e) => store.setLead(s, e.target.value)}
-                >
-                  {team.map(({ handle }) => (
-                    <option key={handle}>{handle}</option>
-                  ))}
-                </select>
-                <ChevronDown size={15} />
-              </span>
-            </label>
-          )}
+          {ordered && !view && <p>They answer from top to bottom. Drag to change the order.</p>}
         </section>
         <section aria-labelledby="context-files">
           <div className="context-title">

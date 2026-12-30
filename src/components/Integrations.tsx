@@ -1,6 +1,16 @@
 import { useState, useEffect, useRef } from 'react'
 import { ChevronDown, ChevronLeft, Check, Search, Plug, Copy, X, Layers, Menu } from 'lucide-react'
-import { catalogue, offered, memberNames, nextHandle, addMember, removeMember } from '../models.ts'
+import {
+  addMember,
+  catalogue,
+  exactName,
+  labelOf,
+  memberNames,
+  nextHandle,
+  offered,
+  relabel,
+  removeMember,
+} from '../models.ts'
 import {
   accountModels,
   accountName,
@@ -158,8 +168,8 @@ export function Integrations({ store }: { store: Store }) {
       status = profileStatus(agent)
     const a = account(accountId)
     const info = [
-      !(onModelPage && status === 'ready') && (agent.name || family),
-      accountId !== builtin.id && a?.name,
+      exactName(agent) !== agent.name && (agent.name || family),
+      accountId === builtin.id ? 'Included' : a?.name,
       status !== 'ready' && (status === 'signin' ? 'Offline' : 'Unavailable'),
       library.roles[handle]?.name,
     ].filter(Boolean)
@@ -167,16 +177,17 @@ export function Integrations({ store }: { store: Store }) {
       <div className="team-entry" key={handle}>
         {!onModelPage && <Avatar family={family} />}
         <div className="team-text">
-          <strong>@{handle}</strong>
+          <strong>{exactName(agent)}</strong>
           {!!info.length && <small>{info.join(' · ')}</small>}
         </div>
         {status === 'ready' ? (
           !onModelPage && (
             <IconButton
               data-act="prompt"
-              label={'Copy prompt for ' + handle}
+              label={'Copy prompt for ' + exactName(agent)}
               onClick={() => {
-                const prompt = manualPrompt(manualSession(store.session, library, handle), handle)
+                const s = manualSession(store.session, library, handle)
+                const prompt = manualPrompt(relabel(s), labelOf(s, handle))
                 void navigator.clipboard.writeText(prompt).then(() => store.toast('Copied prompt'))
               }}
             >
@@ -193,7 +204,7 @@ export function Integrations({ store }: { store: Store }) {
         )}
         <IconButton
           data-hub="remove"
-          label={'Remove ' + handle + ' from My models'}
+          label={'Remove ' + exactName(agent) + ' from My models'}
           disabled={!!store.run}
           onClick={() => {
             removeMember(library, handle)
@@ -234,7 +245,7 @@ export function Integrations({ store }: { store: Store }) {
   }
   function save(fields: FormData) {
     if (!detail || !('modelId' in detail)) return
-    const handle = String(fields.get('handle')).trim()
+    const handle = String(fields.get('handle')).trim() || nextHandle(library, detail.family)
     if (!accountModels(detail.accountId).some((m) => m.modelId === detail.modelId))
       return setError('Sign in to this account again.')
     const agent: Agent = {
@@ -246,7 +257,7 @@ export function Integrations({ store }: { store: Store }) {
       pricing: detail.pricing,
     }
     try {
-      addMember(library, agent, role(String(fields.get('role'))))
+      addMember(library, agent, role(String(fields.get('role') || '')))
       store.configured(handle, selecting ? setup : undefined)
       if (!selecting) change('team')
     } catch (e) {
@@ -423,21 +434,17 @@ export function Integrations({ store }: { store: Store }) {
                 }}
               >
                 <label>
-                  Mention name
+                  Your own name for it (optional)
                   <div className="handle-field">
                     <span>@</span>
-                    <input
-                      name="handle"
-                      maxLength={24}
-                      required
-                      defaultValue={nextHandle(library, detail.family)}
-                    />
+                    <input name="handle" maxLength={24} placeholder={detail.family} />
                   </div>
                 </label>
                 <label>
                   Role
                   <span className="select">
-                    <select name="role" defaultValue={detail.role}>
+                    <select name="role" defaultValue="">
+                      <option value="">No role</option>
                       {Object.keys(roles).map((r) => (
                         <option key={r}>{r}</option>
                       ))}

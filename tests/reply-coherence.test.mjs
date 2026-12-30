@@ -7,9 +7,9 @@ import { freshSession, role, snapshot } from '../src/workspace.js'
 import { route } from '../src/models.ts'
 
 const agents = [
-  ['GPT', 'openai', 'Product strategist'],
-  ['DeepSeek', 'deepseek', 'Engineer'],
-  ['Mistral', 'mistralai', 'Engineer'],
+  ['GPT', 'GPT', 'Product strategist'],
+  ['DeepSeek', 'DeepSeek', 'Engineer'],
+  ['Mistral', 'Mistral', 'Engineer'],
 ]
 function session() {
   const s = freshSession()
@@ -94,16 +94,10 @@ test('the latest message survives an oversized history and brief', () => {
   assert.ok(prompt.endsWith('addressed to you\nwhat is B2B?'))
 })
 
-test('small talk without @ goes to the first model only: by role, else the lead, else the first picked', () => {
+test('small talk without @ goes to the first model in the list only', () => {
   const s = session()
   for (const text of ['hello', 'hi!', 'thanks', 'good morning', 'Hey, how are you?'])
     assert.deepEqual(route(s, text).keys, ['GPT'], text)
-  s.lead = 'Mistral'
-  assert.deepEqual(route(s, 'hello').keys, ['GPT'], 'the strategist’s role comes first')
-  s.roles = {}
-  assert.deepEqual(route(s, 'hello').keys, ['Mistral'])
-  s.lead = ''
-  assert.deepEqual(route(s, 'hello').keys, ['GPT'])
   s.team.reverse()
   assert.deepEqual(route(s, 'thanks').keys, ['Mistral'])
 })

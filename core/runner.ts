@@ -3,7 +3,7 @@ import { nextVersion } from './files.ts'
 import { splitDisagreements } from './review.ts'
 import { buildPrompt, takeaway } from './prompt.ts'
 import type { Agent, Session, Source, Stream, Turn, Version } from './types.ts'
-import { hasRole, member, mentionedModels, route, stepOf } from '../src/models.ts'
+import { hasRole, labelOf, member, mentionedModels, mentions, route, stepOf } from '../src/models.ts'
 // searching: the query a model is searching for, until its next text arrives.
 export type Step = {
   agent: Agent
@@ -53,7 +53,7 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
   const context = structuredClone(session)
   // Named by the person but not asked, so a reply that repeats the name does not call them either.
   const quiet = context.messages.findLast((m) => m.author === 'You')?.mentioned || []
-  const reviews = (name: string) => hasRole(context.roles[name]) && stepOf(context.roles[name]) === 'review'
+  const reviews = (name: string) => hasRole(context.roles[name]) && stepOf(context.roles[name]) === 'check'
   async function step(agent: Agent, index: number, addressedBy?: Turn) {
     if (signal.aborted) return
     const view = { ...context, messages: context.messages.slice() }
@@ -114,7 +114,8 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
             ),
             onEvent: (event) => {
               if (signal.aborted) return
-              if ('search' in event) searching = event.search
+              if ('text' in event) text = event.text
+              else if ('search' in event) searching = event.search
               else {
                 // A new array each time, so every step keeps the links it was sent with.
                 sources = sources.slice()
@@ -180,11 +181,11 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
       if (called.has(name)) {
         const wrote = turns.some((t) => t && !t.error && t.author === name)
         // The @ has to end the review: “@GPT did this well” sends nothing back. Links may follow it.
-        const at = turn.text.toLowerCase().lastIndexOf('@' + name.toLowerCase())
+        const at = mentions(context, turn.text).findLast(({ handle }) => handle === name)
         const back =
-          at >= 0 &&
+          !!at &&
           !turn.text
-            .slice(at + name.length + 1)
+            .slice(at.end)
             .replace(/\bsources?\b[*_]*:[\s\S]*/i, '')
             .replace(/\[[^\]]*\](?:\([^)]*\))?|https:\/\/\S+/g, '')
             .replace(/[\s*_.!:()-]/g, '')
@@ -222,6 +223,9 @@ export async function synthesize(
     agent,
     prompt: buildPrompt(session, agent, 'synthesis', '', wanted),
     signal,
+    onEvent: (event) => {
+      if ('text' in event) text = event.text
+    },
   })) {
     signal.throwIfAborted()
     text += chunk
@@ -239,6 +243,6 @@ export async function synthesize(
     text: body,
     disagreements,
     time: Date.now(),
-    tag: 'Synthesis · @' + agent.handle + (agent.accountId ? '' : ' · Simulated'),
+    tag: 'Synthesis · ' + labelOf(session, agent.handle) + (agent.accountId ? '' : ' · Simulated'),
   }
 }

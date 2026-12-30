@@ -793,7 +793,13 @@ main,
   margin-bottom: 4px;
   font-size: var(--text-sm);
 }
-.by b {
+.by .who {
+  padding: 0;
+  min-height: 0;
+  height: auto;
+  text-align: left;
+}
+.by :is(b, .who) {
   font-size: var(--text-ui);
   font-weight: 600;
   overflow-wrap: anywhere;

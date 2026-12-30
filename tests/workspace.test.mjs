@@ -2,6 +2,7 @@ import { exampleData, pairedSession, models } from './example-fixture.mjs'
 import { sample } from './round-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { arrange } from '../src/models.ts'
 import { add, snapshot, latest, dirty, consolidate, manualPrompt, modes } from '../src/workspace.js'
 
 const user = 'Design a football app for scouting academies.'
@@ -17,8 +18,7 @@ for (const mode in modes)
     test(mode + ' led by ' + lead, async () => {
       const s = pairedSession()
       s.mode = mode
-      s.lead = lead
-      s.roles = {} // With roles, they set the order (tests/role-order.test.mjs).
+      arrange(s, [lead])
       s.context.audience = 'Coaches'
       const list = await run(s)
       assert.deepEqual(

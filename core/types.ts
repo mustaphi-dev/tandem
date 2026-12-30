@@ -6,11 +6,12 @@ export type Agent = {
   name?: string
   pricing?: { prompt?: string | number; completion?: string | number }
 }
-// Which part of the work a role does. Models answer in this order (ADR-0054).
-export const steps = ['plan', 'research', 'make', 'review'] as const
+// What a role does for the others' work. A model reads it from the role, and nobody has to see it (ADR-0054).
+export const steps = ['prepare', 'make', 'check'] as const
 export type Step = (typeof steps)[number]
-// `step` is read from a role the person typed. `chosen` means the person set it, so it is not read again.
+// `chosen` means the person moved the models themselves, so Tandem no longer sorts them.
 export type Role = { name: string; task: string; step?: Step; chosen?: boolean }
+// Models answer in the order of `team`. `lead` is the first one, kept for tabs with an older version.
 export type Team = { team: Agent[]; roles: Record<string, Role>; lead?: string; target?: string }
 export type Source = { title: string; url: string; snippet: string }
 export type Context = {
@@ -168,7 +169,8 @@ export type Preferences = {
   helpSeen: boolean
 }
 export type Settings = Preferences & {
-  library: Team & { retired?: { agent: Agent; job: Role }[]; seeded?: boolean }
+  // `start` holds the models chosen last, by handle. A new session begins with them, without their roles.
+  library: Team & { retired?: { agent: Agent; job: Role }[]; seeded?: boolean; start?: string[] }
   accounts: Account[]
   name: string
 }
@@ -181,9 +183,11 @@ export type Workspace = Settings & {
 export type Generation = 'reply' | 'synthesis'
 // Sent by the server when an included model searches (ADR 0010).
 export type SearchEvent = { search: string } | { sources: Source[] }
+// A reply that was cut off goes on from this text, which replaces what came before (ADR-0056).
+export type StreamEvent = SearchEvent | { text: string }
 export type Call = {
   images?: string[]
-  onEvent?: (event: SearchEvent) => void
+  onEvent?: (event: StreamEvent) => void
   agent: Agent
   prompt: string
   kind: Generation

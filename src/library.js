@@ -1,6 +1,7 @@
 import {
   addMember,
   all,
+  labels,
   offered,
   removeMember,
   member,
@@ -102,7 +103,7 @@ export function keepModel(library, s, { family, accountId, modelId, name, pricin
 
 // Never turn a historic participant or catalogue entry into a selectable profile.
 export function availableModels(session, library) {
-  const pool = { team: [], roles: {}, setup: [] }
+  const pool = { team: [], roles: {}, setup: [], labels: new Map(), start: library.start || [] }
   const active = new Set()
   for (const agent of session.team) {
     if (!isReady(agent, library)) continue
@@ -120,6 +121,10 @@ export function availableModels(session, library) {
     pool.team.push(agent)
     pool.roles[agent.handle] = library.roles[agent.handle]
   }
+  // Names in this session stay as they are shown there. A saved model that is not in it gets one that
+  // tells it from the rest, so choosing it in the @ list says which one joins.
+  const saved = pool.setup.map(({ agent }) => agent)
+  pool.labels = new Map([...labels({ team: [...pool.team, ...saved] }), ...labels(session)])
   const configured = new Set(library.team.filter((a) => a.accountId).map((a) => a.family))
   for (const { family } of offered) {
     if (!configured.has(family))
@@ -172,28 +177,34 @@ export function selectModels(s, pool, handles, { keepDraft = false } = {}) {
     inactive[agent.handle] = { agent, job: s.roles[agent.handle] }
   }
   if (!keepDraft && removed.size) s.input = withoutMentions(s, s.input, removed)
-  const lead = chosen.has(s.lead) ? s.lead : team[0]?.handle || ''
-  Object.assign(s, { team, roles, inactive, lead, target: all })
+  // Those already here keep their places, and new ones join at the end.
+  const place = ({ handle }) => memberNames(s).indexOf(handle) + 1 || Infinity
+  team.sort((a, b) => place(a) - place(b) || 0)
+  Object.assign(s, { team, roles, inactive, lead: team[0]?.handle || '', target: all })
 }
 
 export function selectConfigured(s, library, { handle, mention }) {
   selectModels(s, availableModels(s, library), [...memberNames(s), handle])
-  if (mention && s.input === mention.draft) s.input = replaceMention(s.input, mention, handle).value
+  if (mention && s.input === mention.draft)
+    s.input = replaceMention(s.input, mention, labels(s).get(handle)).value
 }
 
 /**
- * The session's models or, before any is chosen, the ones its first message goes to. That is one
- * model, or up to three when the message asks everyone or picks a way of working that needs several.
+ * The session's models or, before any is chosen, the ones its first message goes to. Those are the
+ * models chosen last, in any session, or the first saved one. A message that asks everyone or picks a way
+ * of working that needs several gets up to three.
  */
 export function sessionNames(s, pool) {
   if (s.team.length) return memberNames(s)
   const { mode, command, body } = readCommand(s.input, s.mode)
   const several =
     command || mode !== 'Co-create' || route({ ...s, team: pool.team, setup: pool.setup }, body).everyone
-  if (several) return memberNames(pool).slice(0, 3)
+  const names = (pool.start || []).filter((name) => member(pool, name))
+  if (several) return names.length > 1 ? names : [...new Set([...names, ...memberNames(pool)])].slice(0, 3)
   const photo = s.attachments?.some((item) => item.kind === 'image')
-  const first = (photo && pool.team.find(supportsImages)) || pool.team[0]
-  return first ? [first.handle] : []
+  const reader = photo && !names.some((name) => supportsImages(member(pool, name))) && pool.team.find(supportsImages)
+  if (reader) return [reader.handle]
+  return names.length ? names : memberNames(pool).slice(0, 1)
 }
 export function attachNamed(s, pool, caret) {
   const additions = namedModels(pool, s.input, caret).filter((name) => !member(s, name))

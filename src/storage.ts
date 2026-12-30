@@ -10,6 +10,7 @@ import {
 } from '../core/types.ts'
 import { preferences, openingSession, isUntouched, applyDefaults } from './session.ts'
 import { prepareWorkspace, seedLibrary } from './library.js'
+import { arrange } from './models.ts'
 
 export type LockState = { pin: boolean; count: number }
 export type RecordData = {
@@ -65,11 +66,10 @@ function sharedTeam(metadata: Partial<Session>) {
   )
   const roles = metadata.roles && typeof metadata.roles === 'object' ? metadata.roles : {}
   const lead = typeof metadata.lead === 'string' ? metadata.lead : ''
-  return {
-    team,
-    roles,
-    lead: team.some((agent) => agent.handle === lead) ? lead : team[0]?.handle || '',
-  }
+  const models = { team, roles, lead }
+  // A tab with an older version can still say who answers first apart from the list.
+  arrange(models, [lead])
+  return models
 }
 // `pending` means this tab has a save in flight, so a review or draft must stay as the
 // person left it. `keepModels` means they are the ones changing the selection.

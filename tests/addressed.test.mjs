@@ -42,8 +42,8 @@ test('the messages used to choose the reader hold the names they expect', () => 
 test('in a reply, only a model in the chat is marked', () => {
   const html = (names) =>
     renderToStaticMarkup(createElement(Markdown, { text: 'Ask @Grok or @Gemini', names }))
-  assert.equal(html('all Gemini').match(/class="ping"/g).length, 1)
-  assert.match(html('all Gemini'), /Ask @Grok or <span class="ping">@Gemini/)
+  assert.equal(html('all\nGemini').match(/class="ping"/g).length, 1)
+  assert.match(html('all\nGemini'), /Ask @Grok or <span class="ping">@Gemini/)
   assert.equal(html().match(/class="ping"/g).length, 2)
 })
 

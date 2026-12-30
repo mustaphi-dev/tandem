@@ -1,7 +1,7 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { Check, ChevronUp, ListChecks } from 'lucide-react'
 import { isReady } from '../library.js'
-import { member, speakers } from '../models.ts'
+import { labelOf } from '../models.ts'
 import { defaultFormats } from '../session.ts'
 import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
@@ -61,9 +61,7 @@ export function SynthesisAction({ store, state, combine }: Props) {
   const current = state === 'current'
   const empty = state === 'empty'
   // The model that answers first edits by default. Combining takeaways locally stays available without a model.
-  const editors = speakers(s)
-    .flatMap((name) => member(s, name) ?? [])
-    .filter((agent) => isReady(agent, store.db.library))
+  const editors = s.team.filter((agent) => isReady(agent, store.db.library))
   const writer = editors[0]
   const more = editors.length > 0 && !empty
   const title = current
@@ -71,8 +69,7 @@ export function SynthesisAction({ store, state, combine }: Props) {
     : empty
       ? 'Send a message first'
       : writer
-        ? '@' +
-          writer.handle +
+        ? labelOf(s, writer.handle) +
           (state === 'create' ? ' writes the first draft' : ' proposes changes for you to review')
         : state === 'create'
           ? 'Combine takeaways without a model call'
@@ -125,7 +122,7 @@ export function SynthesisAction({ store, state, combine }: Props) {
                   {editors.map((agent) => (
                     <Menu.Item key={agent.handle} onSelect={() => store.synthesize(agent)}>
                       <Avatar family={agent.family} />
-                      <span className="truncate">{agent.handle}</span>
+                      <span className="truncate">{labelOf(s, agent.handle)}</span>
                       <small>{agent.name}</small>
                     </Menu.Item>
                   ))}

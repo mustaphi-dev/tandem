@@ -10,14 +10,22 @@ import { commandMode } from '../workspace.js'
 import { Pre } from './CodeBlock.ts'
 import { Maths } from './Maths.ts'
 
-const token = /(^|[\s([{,;:])((@[A-Za-z0-9_][\w-]*)|(\/([A-Za-z][\w-]*)))(?![\w-])/g
+// Names can hold spaces and dots, so the known ones are tried first, longest first.
+const token = (known: string[] = []) =>
+  new RegExp(
+    '(^|[\\s([{,;:])((@(?:' +
+      known.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '|').join('') +
+      '[a-z0-9_][\\w-]*))|(\\/([a-z][\\w-]*)))(?![\\w-])',
+    'gi',
+  )
 // In a reply, `known` holds the models in this chat. A name that is not one of them called nobody, so it stays plain.
-function mark(text: string, known?: string[]): ReactNode {
+function mark(text: string, known?: string[], person?: boolean): ReactNode {
+  if (!/[@/]/.test(text)) return text
   const parts: ReactNode[] = []
   let last = 0
-  for (const match of text.matchAll(token)) {
+  for (const match of text.matchAll(token(known))) {
     if (match[5] && !commandMode(match[5])) continue
-    if (match[3] && known && !known.includes(match[3].slice(1).toLowerCase())) continue
+    if (match[3] && known && !person && !known.includes(match[3].slice(1).toLowerCase())) continue
     const start = match.index + match[1].length
     if (start > last) parts.push(text.slice(last, start))
     parts.push(
@@ -29,12 +37,12 @@ function mark(text: string, known?: string[]): ReactNode {
   if (last < text.length) parts.push(text.slice(last))
   return parts
 }
-function markChildren(children: ReactNode, known?: string[]) {
-  return Children.map(children, (child) => (typeof child === 'string' ? mark(child, known) : child))
+function markChildren(children: ReactNode, known?: string[], person?: boolean) {
+  return Children.map(children, (child) => (typeof child === 'string' ? mark(child, known, person) : child))
 }
-const text = (tag: string, known?: string[]) =>
+const text = (tag: string, known?: string[], person?: boolean) =>
   function Text({ children }: { children?: ReactNode }) {
-    return createElement(tag, null, markChildren(children, known))
+    return createElement(tag, null, markChildren(children, known, person))
   }
 
 export const Markdown = memo(function Markdown({
@@ -42,27 +50,33 @@ export const Markdown = memo(function Markdown({
   session,
   images,
   names,
+  person,
 }: {
   text: string
   session?: Session
   // On a published page: where its images are served from.
   images?: string
-  // Models a reply can name, joined with spaces so that an unchanged list does not redraw it.
+  // Models that can be named, one a line, so that an unchanged list does not redraw it.
   names?: string
+  // Written by a person, whose @ is marked even when that model has left.
+  person?: boolean
 }) {
-  const known = names?.toLowerCase().split(' ')
+  const known = names
+    ?.toLowerCase()
+    .split('\n')
+    .sort((a, b) => b.length - a.length)
   const components: Components = {
-    p: text('p', known),
-    li: text('li', known),
-    blockquote: text('blockquote', known),
-    td: text('td', known),
-    th: text('th', known),
-    h1: text('h1', known),
-    h2: text('h2', known),
-    h3: text('h3', known),
-    h4: text('h4', known),
-    strong: text('strong', known),
-    em: text('em', known),
+    p: text('p', known, person),
+    li: text('li', known, person),
+    blockquote: text('blockquote', known, person),
+    td: text('td', known, person),
+    th: text('th', known, person),
+    h1: text('h1', known, person),
+    h2: text('h2', known, person),
+    h3: text('h3', known, person),
+    h4: text('h4', known, person),
+    strong: text('strong', known, person),
+    em: text('em', known, person),
     pre: Pre as Components['pre'],
     code: ({ className, children }) => {
       const maths = typeof children === 'string' && codeMaths(children)
@@ -72,7 +86,7 @@ export const Markdown = memo(function Markdown({
       createElement(
         'a',
         { href, target: '_blank', rel: 'noopener noreferrer' },
-        markChildren(children, known),
+        markChildren(children, known, person),
       ),
     // Only render attachments belonging to the current draft. A pasted or
     // generated remote image must never trigger a third-party request.

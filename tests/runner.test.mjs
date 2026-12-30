@@ -54,7 +54,7 @@ test('a bare message reaches every selected model and the prompt keeps the perso
   const prompt = buildPrompt(s, s.team[0], 'reply', 'Ada')
   assert.match(prompt, /Your earlier lines are labeled I/)
   assert.match(prompt, /Name one only to answer, agree or disagree with a specific point it made/)
-  assert.match(prompt, /write @Handle/)
+  assert.match(prompt, /write @ and its name exactly as under Participants/)
   assert.match(prompt, /Participants\nClaude, Gemini/)
   assert.match(prompt, /I —/)
   assert.doesNotMatch(prompt, /The person is Ada/)
@@ -283,7 +283,7 @@ test('synthesis sees the earlier version, brief and new turns only and returns a
   assert.equal(v.number, 2)
   assert.equal(v.at, 2)
   assert.equal(v.text, streamed)
-  assert.equal(v.tag, 'Synthesis · @GPT')
+  assert.equal(v.tag, 'Synthesis · GPT')
   assert.deepEqual(s.versions, [initial])
   await assert.rejects(
     synthesize(
