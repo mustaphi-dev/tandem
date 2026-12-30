@@ -1,6 +1,6 @@
 # ADR-0005: Record each user's last visit as one date, written at most once a day
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-19
 - Deciders: owner (to accept), builder agent (proposed)
 - Issue: #28
@@ -55,8 +55,8 @@ successful `identify` and `connect`. The day is the UTC date (`YYYY-MM-DD`).
 
 The migration gives every user who already holds data the UTC date at migration time as their
 last visit.
-"Holds data" means an owner in `tandem.sessions`, `tandem.accounts` or `tandem.usage`, or a
-member in `tandem.members`. Issue #28 named `sessions` only. The other tables are added so that
+"Holds data" means an owner in `tandem.sessions`, `tandem.accounts`, `tandem.usage` or
+`tandem.account_usage`, or a member in `tandem.members`. Issue #28 named `sessions` only. The other tables are added so that
 people with only a connected account, usage or a shared-session membership also get a row: the
 sweep (#29) only selects owners from `tandem.last_visit`, so without a row their data would never
 expire. Everyone gets a full 3 months from this release; nobody is deletable on the day it ships.
@@ -78,10 +78,9 @@ else reads the table until #29 merges. After #29 merges, roll back #29 first.
     earlier. The sweep (#29) should therefore keep a small grace margin past 3 months.
   - The day is UTC, so a visit late in the evening in the US counts as the next day.
 - Follow-up work:
-  - #24 adds `tandem.last_visit` to account deletion.
   - #29 (sweep) and #30 (schedule).
-  - The privacy notice (#20) must list "the date of your last visit, kept to apply the
-    3-month deletion rule".
+  - An account that signed up and never stored anything has no row until its next visit. #29 must
+    find those another way.
 
 ## Security and UK compliance impact
 
@@ -100,3 +99,10 @@ next day, an older day, a retry after failure, the runtime wiring, signed-out re
 or stalled write, and the backfill. Revisit if the database shows write pressure from
 `last_visit`, or if Tandem moves to many short-lived instances (then move the cache to a shared
 store or compare in SQL only).
+
+## Amendment, 2026-12-30: brought up to date before merging
+
+- The migration has a new timestamp, `20261230090000`. The first one was older than migrations that have already run in production.
+- `deleteAccount` removes the date with the rest of the account's data (ADR-0004). A visit is not recorded once the account has its deletion mark (ADR-0007), so a write that is still running cannot bring the row back. A write that starts in the same instant as the mark can still store one row, as ADR-0007 accepts for other writes. `scripts/count-leftovers.sql` counts such rows.
+- The privacy notice lists the date and what it is for. It also says that accounts are not deleted automatically yet.
+- Until the sweep (#29) and its schedule (#30) exist, nothing reads the date. It is collected first because the 3 months can only be counted from recorded visits.

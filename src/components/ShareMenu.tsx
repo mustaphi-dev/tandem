@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link2, Users } from 'lucide-react'
+import { Globe, Link2, Users } from 'lucide-react'
 import { request } from '../openrouter.ts'
 import { accessOf } from '../session.ts'
 import type { Store } from '../store.ts'
+import { Button } from './ui/button'
 import './session-menu.css'
 
 function initials(name: string) {
@@ -16,12 +17,113 @@ function initials(name: string) {
   )
 }
 
+type Published = { token: string | null; created?: number }
+type PublicLinkProps = { store: Store; page: Published | null; setPage: (page: Published) => void }
+const publicPath = (id: string) => 'sessions/' + encodeURIComponent(id) + '/public'
+/** Makes a read-only copy of the session that anyone with the link can open. */
+function PublicLink({ store, page, setPage }: PublicLinkProps) {
+  const s = store.session
+  const path = publicPath(s.id)
+  const [busy, setBusy] = useState(false)
+  async function run(task: () => Promise<void>) {
+    setBusy(true)
+    try {
+      await task()
+    } catch (e) {
+      store.toast((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function copy(token: string) {
+    const link = location.origin + '/#read=' + token
+    try {
+      await navigator.clipboard.writeText(link)
+      store.toast('Public link copied.')
+    } catch {
+      store.toast('Link: ' + link)
+    }
+  }
+  const publish = (first: boolean) =>
+    run(async () => {
+      await store.writer.flush()
+      const next = await (await request(path, { name: store.db.name })).json()
+      setPage(next)
+      if (first) await copy(next.token)
+      else store.toast('Public page updated.')
+    })
+  if (!page || !s.messages.length) return null
+  return (
+    <section className="public-link">
+      <h2>Public link</h2>
+      {page.token ? (
+        <>
+          <p>
+            Anyone can read the chat as it was on{' '}
+            {new Date(page.created!).toLocaleString(undefined, {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+            })}
+            .
+          </p>
+          <div>
+            <Button variant="outline" disabled={busy} onClick={() => void copy(page.token!)}>
+              <Link2 size={16} /> Copy
+            </Button>
+            <Button variant="outline" disabled={busy || !!store.run} onClick={() => void publish(false)}>
+              Update
+            </Button>
+            <button
+              className="stop-sharing"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  await request(path, undefined, undefined, 'DELETE')
+                  setPage({ token: null })
+                  store.toast('The public link no longer works.')
+                })
+              }
+            >
+              Turn off
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p>
+            Anyone can read this chat and its saved synthesis without an account, with first names only.
+            Shared context, files and later messages stay private.
+          </p>
+          <Button variant="outline" disabled={busy || !!store.run} onClick={() => void publish(true)}>
+            <Globe size={16} /> Create public link
+          </Button>
+        </>
+      )}
+    </section>
+  )
+}
+
 export function ShareMenu({ store }: { store: Store }) {
   const s = store.session
   const access = accessOf(s)
   const [open, setOpen] = useState(false)
   const [linkRole, setLinkRole] = useState<'view' | 'edit'>('view')
+  const [page, setPage] = useState<Published | null>(null)
   const panel = useRef<HTMLDivElement>(null)
+  // The button says whether the session is public, so this is read before the panel opens.
+  const saved = access === 'owner' && s.messages.length > 0
+  useEffect(() => {
+    setPage(null)
+    if (!saved) return
+    let live = true
+    void request(publicPath(s.id))
+      .then((response) => response.json())
+      .then((next) => live && setPage(next))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [s.id, saved])
   useEffect(() => {
     if (!open) return
     void store.poll()
@@ -48,13 +150,24 @@ export function ShareMenu({ store }: { store: Store }) {
           .slice(0, 3)
           .map((person) => person.name)
           .join(', ')
-      : 'Share'
+      : page?.token
+        ? 'Public'
+        : s.shared
+          ? 'Shared'
+          : 'Share'
+  // Sharing goes on until it is turned off, so the button keeps a mark for as long as it does.
+  const on =
+    !s.guest && [s.shared && 'invite link', page?.token && 'public link'].filter(Boolean).join(' and ')
+  const ShareIcon = page?.token ? Globe : Users
   return (
     <div className="share" ref={panel}>
       <button
         className="context"
         aria-expanded={open}
-        aria-label={people.length ? 'Sharing, ' + label : 'Sharing'}
+        aria-label={[people.length ? 'Sharing, ' + label : 'Sharing', on && on + ' on']
+          .filter(Boolean)
+          .join(', ')}
+        title={on ? on[0].toUpperCase() + on.slice(1) + ' on' : undefined}
         onClick={() => setOpen((value) => !value)}
       >
         {people.length ? (
@@ -67,14 +180,17 @@ export function ShareMenu({ store }: { store: Store }) {
             {people.length > 3 && <span className="share-face more">+{people.length - 3}</span>}
           </span>
         ) : (
-          <Users size={16} />
+          <ShareIcon size={16} />
         )}
         {!people.length && <span>{label}</span>}
+        {on && <i className="share-on" aria-hidden="true" />}
       </button>
       {open && (
         <div className="share-panel" role="dialog" aria-label="Sharing">
           {access === 'owner' ? (
             <>
+              <h2>Share session</h2>
+              <p>People with the link sign in to join.</p>
               <div className="share-roles" role="group" aria-label="Link access">
                 {(['view', 'edit'] as const).map((role) => (
                   <button
@@ -90,9 +206,9 @@ export function ShareMenu({ store }: { store: Store }) {
                   </button>
                 ))}
               </div>
-              <button onClick={() => void store.share(s, linkRole, true)}>
+              <Button onClick={() => void store.share(s, linkRole, true)}>
                 <Link2 size={16} /> Copy link
-              </button>
+              </Button>
               {!!s.members?.length && (
                 <ul>
                   {s.members.map((person) => (
@@ -125,6 +241,7 @@ export function ShareMenu({ store }: { store: Store }) {
                   Stop sharing
                 </button>
               )}
+              <PublicLink key={s.id} store={store} page={page} setPage={setPage} />
             </>
           ) : (
             <p>{access === 'edit' ? 'You can edit.' : 'You can view.'}</p>

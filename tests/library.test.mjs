@@ -13,10 +13,11 @@ import {
   isReady,
   reconcileSession,
   selectConfigured,
+  sessionNames,
 } from '../src/library.js'
 import { refreshAccount, disconnect } from '../src/openrouter.ts'
 import { panelShortcut, panelKeys, panelState } from '../src/shortcuts.js'
-import { helpRows } from '../src/panels.js'
+import { shortcutGroups } from '../src/panels.js'
 
 // Exercise real account and variant checks against a test-only provider catalogue.
 const accountId = 'fixture'
@@ -181,7 +182,7 @@ test('shortcuts are discoverable and work with Command or Control, including shi
     ['⌘', 'metaKey'],
     ['Ctrl', 'ctrlKey'],
   ]) {
-    const { keys } = helpRows(modifier)
+    const keys = shortcutGroups(modifier).flatMap(([, rows]) => rows)
     for (const { label, digit, panel } of panelKeys) {
       const event = { [prop]: true, shiftKey: true, code: 'Digit' + digit }
       assert.equal(panelShortcut(event), panel)
@@ -214,6 +215,13 @@ test('an unconfigured example retains its history without auto-enabling models',
   s.input = '@ChatGPT @Claude review'
   assert.equal(attachNamed(s, pool), false)
   assert.throws(() => recipients(s, s.input), /Choose a model/)
+})
+
+test('Copilot is not offered for setup: no account can supply it', () => {
+  const { fresh, library } = fixture()
+  const families = availableModels(fresh, library).setup.map((x) => x.agent.family)
+  assert.ok(families.includes('Grok'))
+  assert.ok(!families.includes('Copilot'))
 })
 
 test('catalogue entries are setup actions only, including partial queries and pasted tags', () => {
@@ -307,4 +315,15 @@ test('setup from a partial mention completes that token and respects intervening
   fresh.input = 'Do not overwrite me'
   selectConfigured(fresh, library, { handle: 'GPT', mention })
   assert.equal(fresh.input, 'Do not overwrite me')
+})
+test('a new session starts with one model, and with several only when the message asks for them', () => {
+  const team = ['GPT', 'DeepSeek', 'Mistral', 'Claude'].map((handle) => ({ handle, family: handle }))
+  const pool = { team, roles: {}, setup: [] }
+  const names = (input, extra) => sessionNames({ ...freshSession(), input, ...extra }, pool)
+  assert.deepEqual(names('Plan a trip'), ['GPT'])
+  for (const text of ['@all plan a trip', '/parallel plan a trip', '/critique this'])
+    assert.deepEqual(names(text), ['GPT', 'DeepSeek', 'Mistral'], text)
+  assert.deepEqual(names('Plan a trip', { mode: 'Handoff' }).length, 3)
+  assert.deepEqual(names('@all plan', { team: [team[3]] }), ['Claude'], 'chosen models stay')
+  assert.deepEqual(sessionNames(freshSession(), { team: [], roles: {}, setup: [] }), [])
 })

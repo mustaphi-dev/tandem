@@ -1,6 +1,7 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
-import { Check, ChevronUp, ListChecks, Sparkles } from 'lucide-react'
+import { Check, ChevronUp, ListChecks } from 'lucide-react'
 import { isReady } from '../library.js'
+import { defaultFormats } from '../session.ts'
 import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
 import { Button } from './ui/button'
@@ -8,39 +9,89 @@ import './message-menu.css'
 
 type Props = {
   store: Store
-  state: 'create' | 'update' | 'current'
+  state: 'empty' | 'create' | 'update' | 'current'
   combine: () => void
+}
+
+// What this session's synthesis is written as. Every session has its own.
+export function FormatPicker({ store }: { store: Store }) {
+  const s = store.session
+  const { format } = s.context
+  return (
+    <Menu.Root modal={false}>
+      <Menu.Trigger className="format-picker" disabled={!!store.run} aria-label={'Format: ' + format}>
+        <span className="truncate">{format}</span>
+        <ChevronUp size={16} />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content
+          className="action-menu"
+          aria-label="Synthesis format"
+          side="top"
+          align="start"
+          sideOffset={8}
+          collisionPadding={10}
+          loop
+        >
+          <Menu.RadioGroup
+            value={format}
+            onValueChange={(next) => {
+              s.context = { ...s.context, format: next }
+              store.save(s)
+            }}
+          >
+            {[...new Set([...defaultFormats, format])].filter(Boolean).map((name) => (
+              <Menu.RadioItem key={name} value={name}>
+                <span className="truncate">{name}</span>
+                <Menu.ItemIndicator className="menu-end">
+                  <Check />
+                </Menu.ItemIndicator>
+              </Menu.RadioItem>
+            ))}
+          </Menu.RadioGroup>
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
+  )
 }
 
 export function SynthesisAction({ store, state, combine }: Props) {
   const s = store.session
   const current = state === 'current'
+  const empty = state === 'empty'
   // The lead model edits by default. Combining takeaways locally stays available without a model.
   const editors = s.team
     .filter((agent) => isReady(agent, store.db.library))
     .sort((a, b) => Number(b.handle === s.lead) - Number(a.handle === s.lead))
   const writer = editors[0]
-  const more = editors.length > 0
+  const more = editors.length > 0 && !empty
   const title = current
     ? 'No new messages or changes to shared context'
-    : writer
-      ? '@' +
-        writer.handle +
-        (state === 'create' ? ' writes the first draft' : ' proposes changes for you to review')
-      : state === 'create'
-        ? 'Combine takeaways without a model call'
-        : 'Add new takeaways to the saved draft without a model call'
+    : empty
+      ? 'Send a message first'
+      : writer
+        ? '@' +
+          writer.handle +
+          (state === 'create' ? ' writes the first draft' : ' proposes changes for you to review')
+        : state === 'create'
+          ? 'Combine takeaways without a model call'
+          : 'Add new takeaways to the saved draft without a model call'
 
   return (
     <div className={'synthesis-action' + (current ? ' current' : '')}>
-      <Button
-        title={title}
-        disabled={!!store.run || current}
-        onClick={() => (writer ? store.synthesize(writer) : combine())}
-      >
-        {current ? <Check size={16} /> : <Sparkles size={16} />}
-        {current ? 'Up to date' : state === 'create' ? 'Create synthesis' : 'Update synthesis'}
-      </Button>
+      {current ? (
+        <span className="synthesis-state" title={title}>
+          <Check size={16} /> Up to date
+        </span>
+      ) : (
+        <Button
+          title={title}
+          disabled={!!store.run || empty}
+          onClick={() => (writer ? store.synthesize(writer) : combine())}
+        >
+          {state === 'update' ? 'Update synthesis' : 'Create synthesis'}
+        </Button>
+      )}
       {more && (
         <Menu.Root modal={false}>
           <Menu.Trigger
@@ -48,8 +99,9 @@ export function SynthesisAction({ store, state, combine }: Props) {
             type="button"
             disabled={!!store.run}
             title="More synthesis options"
-            aria-label="More synthesis options"
+            aria-label={current ? 'Rewrite, more synthesis options' : 'More synthesis options'}
           >
+            {current && 'Rewrite'}
             <ChevronUp size={16} />
           </Menu.Trigger>
           <Menu.Portal>
@@ -73,7 +125,7 @@ export function SynthesisAction({ store, state, combine }: Props) {
                     <Menu.Item key={agent.handle} onSelect={() => store.synthesize(agent)}>
                       <Avatar family={agent.family} />
                       <span className="truncate">{agent.handle}</span>
-                      <small>Live</small>
+                      <small>{agent.name}</small>
                     </Menu.Item>
                   ))}
                 </Menu.Group>

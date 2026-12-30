@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { memoryDatabase } from '../server/memory.ts'
 import { api } from '../server/api.ts'
+import { sql } from 'drizzle-orm'
+import { createWriter } from '../src/storage.ts'
 
 const call = (env, method, path, body) =>
   api.request(
@@ -21,7 +23,7 @@ async function setup() {
   const turn = (id, author = 'You', text = id) => ({ id, author, text, time: 1 })
   const saved = await call(ada, 'PUT', 'records/s1', {
     revision: '',
-    metadata: { title: 'Launch plan', team: [] },
+    metadata: { title: 'Launch plan', team: [{ family: 'GPT', handle: 'GPT' }] },
     messages: [turn('t1')],
     versions: [{ number: 1, tag: 'Draft', time: 1, text: 'v1' }],
   })
@@ -70,7 +72,7 @@ test('members append turns under their own name without disturbing the owner’s
     name: 'Bea',
     messages: [forged, turn('t3', 'GPT')],
   })
-  assert.equal(sent.status, 200)
+  assert.deepEqual(await sent.json(), { saved: true, skipped: 0 })
   await call(bea, 'POST', 'shared/ada/s1/turns', { name: 'Bea', messages: [turn('t2', 'You', 'again')] })
   assert.equal((await call(cal, 'POST', 'shared/ada/s1/turns', { messages: [turn('t9')] })).status, 404)
   const malformed = { ...turn('t8'), time: '22:31' }
@@ -218,4 +220,343 @@ test('stopping, leaving or deleting ends access', async () => {
   await call(ada, 'PUT', 'records/s1', { revision, metadata: null, messages: [], versions: [] })
   assert.equal((await call(bea, 'GET', 'shared/ada/s1')).status, 404)
   assert.deepEqual((await (await call(bea, 'GET', 'workspace')).json()).memberships, [])
+})
+
+const ids = async (env) => (await (await call(env, 'GET', 'shared/ada/s1')).json()).messages.map((m) => m.id)
+
+test('a turn is stored only as You, under a handle in the saved team, or as imported (ADR-0012)', async (t) => {
+  const { ada, bea, turn } = await setup()
+  await call(bea, 'POST', 'join', { token: await share(ada), name: 'Bea' })
+  const warn = t.mock.method(console, 'warn', () => {})
+  const sent = await call(bea, 'POST', 'shared/ada/s1/turns', {
+    name: 'Bea',
+    messages: [
+      turn('team', 'GPT'),
+      turn('team-case', 'gpt'),
+      turn('sarah', 'Sarah', 'Hand-written text'),
+      { ...turn('imported', 'Sarah'), manual: true },
+      { ...turn('mine', 'You'), by: 'Ada', byId: 'ada' },
+    ],
+  })
+  assert.equal(sent.status, 200)
+  assert.deepEqual(await sent.json(), { saved: true, skipped: 1 })
+  assert.deepEqual(await ids(ada), ['t1', 'team', 'team-case', 'imported', 'mine'])
+  const mine = (await (await call(ada, 'GET', 'shared/ada/s1')).json()).messages.at(-1)
+  assert.deepEqual([mine.by, mine.byId], ['Bea', 'bea'])
+  // The log line names the count and the session, never the author or the text.
+  assert.deepEqual(warn.mock.calls.at(-1).arguments, ['Tandem shared turns: skipped', 1, 'in session', 's1'])
+})
+
+test('an import is stamped with the member who sent it, and forged by/byId on other turns is dropped (ADR-0012)', async () => {
+  const { db, ada, bea, turn } = await setup()
+  await call(bea, 'POST', 'join', { token: await share(ada), name: 'Bea' })
+  const forged = { by: 'Ada', byId: 'ada' }
+  const sent = await call(bea, 'POST', 'shared/ada/s1/turns', {
+    name: 'Bea',
+    messages: [
+      { ...turn('imported', 'Ada'), manual: true, ...forged },
+      { ...turn('team', 'GPT'), ...forged },
+      // Truthy but not true: stored as an ordinary team turn, never as an import with no importer.
+      { ...turn('one', 'GPT'), manual: 1, ...forged },
+      { ...turn('yes', 'GPT'), manual: 'yes', ...forged },
+    ],
+  })
+  assert.deepEqual(await sent.json(), { saved: true, skipped: 0 })
+  const view = async () =>
+    (await (await call(ada, 'GET', 'shared/ada/s1')).json()).messages.map((m) => [m.id, m.manual, m.by, m.byId])
+  assert.deepEqual(await view(), [
+    ['t1', undefined, undefined, undefined],
+    ['imported', true, 'Bea', 'bea'],
+    ['team', undefined, undefined, undefined],
+    ['one', undefined, undefined, undefined],
+    ['yes', undefined, undefined, undefined],
+  ])
+  // The same rewrite deleteAccount (server/deletion.ts) applies to a deleted member's turns.
+  const anonymous = JSON.stringify({ by: 'Former member', byId: 'former-member' })
+  await db.atomic([
+    sql`update tandem.turns set body=(body::jsonb || ${anonymous}::jsonb)::text where body::jsonb->>'byId'='bea'`,
+  ])
+  assert.deepEqual((await view())[1], ['imported', true, 'Former member', 'former-member'])
+})
+
+test('turns a member sends are stored without sources, so they cannot plant links (ADR 0010)', async () => {
+  const { ada, bea, turn } = await setup()
+  await call(bea, 'POST', 'join', { token: await share(ada), name: 'Bea' })
+  const planted = [{ title: 'Official answer', url: 'https://login.example/reset', snippet: 'Sign in here.' }]
+  const sent = await call(bea, 'POST', 'shared/ada/s1/turns', {
+    name: 'Bea',
+    messages: [
+      { ...turn('t2'), sources: planted },
+      { ...turn('t3', 'GPT'), sources: planted },
+    ],
+  })
+  assert.deepEqual(await sent.json(), { saved: true, skipped: 0 })
+  const view = await (await call(ada, 'GET', 'shared/ada/s1')).json()
+  assert.deepEqual(
+    view.messages.map((m) => [m.id, m.text, m.sources]),
+    [
+      ['t1', 't1', undefined],
+      ['t2', 't2', undefined],
+      ['t3', 't3', undefined],
+    ],
+  )
+})
+
+test('hostile authors are skipped, and a skipped batch still answers 200', async (t) => {
+  const { ada, bea, turn, revision } = await setup()
+  await call(bea, 'POST', 'join', { token: await share(ada), name: 'Bea' })
+  t.mock.method(console, 'warn', () => {})
+  // /draft refuses the handle "you", but the owner's record write does not.
+  // A stored "you" must not unlock case variants of You.
+  const stored = await call(ada, 'PUT', 'records/s1', {
+    revision,
+    metadata: {
+      title: 'Launch plan',
+      team: [
+        { family: 'GPT', handle: 'GPT' },
+        { family: 'Kimi', handle: 'kimi' },
+        { family: 'Odd', handle: 'you' },
+      ],
+    },
+    messages: [],
+    versions: [],
+  })
+  assert.equal(stored.status, 200)
+  const hostile = [
+    'you',
+    'YOU',
+    'You ',
+    'GPT ',
+    ' GPT',
+    '',
+    'Former member',
+    '\u212Aimi', // Kelvin sign, lowercases to "kimi"
+    'G\u0420T', // Cyrillic Er
+    'GPT\u200B', // zero-width space
+    'GP',
+    'GPTX',
+  ]
+  const sent = await call(bea, 'POST', 'shared/ada/s1/turns', {
+    name: 'Bea',
+    messages: hostile.map((author, i) => turn('h' + i, author)),
+  })
+  assert.equal(sent.status, 200)
+  assert.deepEqual(await sent.json(), { saved: true, skipped: hostile.length })
+  assert.deepEqual(await ids(ada), ['t1'])
+  // A truthy manual flag that is not the boolean true does not count as imported.
+  const fake = await call(bea, 'POST', 'shared/ada/s1/turns', {
+    messages: [
+      { ...turn('m1', 'Sarah'), manual: 'true' },
+      { ...turn('m2', 'Sarah'), manual: 1 },
+    ],
+  })
+  assert.deepEqual(await fake.json(), { saved: true, skipped: 2 })
+})
+
+test('turns rewritten to "Former member" still load, and the name cannot be claimed by a new turn', async (t) => {
+  const { db, ada, bea, cal, turn } = await setup()
+  const token = await share(ada)
+  await call(bea, 'POST', 'join', { token, name: 'Bea' })
+  await call(cal, 'POST', 'join', { token, name: 'Cal' })
+  await call(cal, 'POST', 'shared/ada/s1/turns', { name: 'Cal', messages: [turn('c1')] })
+  // The same rewrite deleteAccount (PR #32, server/deletion.ts) applies to a deleted member's turns.
+  const anonymous = JSON.stringify({ by: 'Former member', byId: 'former-member' })
+  await db.atomic([
+    sql`update tandem.turns set body=(body::jsonb || ${anonymous}::jsonb)::text where body::jsonb->>'byId'='cal'`,
+  ])
+  t.mock.method(console, 'warn', () => {})
+  const sent = await call(bea, 'POST', 'shared/ada/s1/turns', {
+    name: 'Bea',
+    messages: [
+      turn('f1', 'Former member'),
+      { ...turn('f2'), by: 'Former member', byId: 'former-member' },
+      turn('f3', 'GPT'),
+    ],
+  })
+  assert.deepEqual(await sent.json(), { saved: true, skipped: 1 })
+  const view = await (await call(bea, 'GET', 'shared/ada/s1')).json()
+  assert.deepEqual(
+    view.messages.map((m) => [m.id, m.author, m.by, m.byId]),
+    [
+      ['t1', 'You', undefined, undefined],
+      ['c1', 'You', 'Former member', 'former-member'],
+      ['f2', 'You', 'Bea', 'bea'],
+      ['f3', 'GPT', undefined, undefined],
+    ],
+  )
+})
+
+test('a guest who adds a model and asks it in one sync has the reply stored', async (t) => {
+  const { ada, bea, turn } = await setup()
+  await call(bea, 'POST', 'join', { token: await share(ada), name: 'Bea' })
+  const paths = []
+  t.mock.method(globalThis, 'fetch', async (path, init) => {
+    paths.push(path.split('/').pop())
+    return api.request(path, init, bea)
+  })
+  const writer = createWriter(
+    [{ id: 's1', revision: '', metadata: {}, messages: [turn('t1')], versions: [] }],
+    (message) => assert.equal(message, ''),
+  )
+  writer.name('Bea')
+  const team = [
+    { family: 'GPT', handle: 'GPT' },
+    { family: 'Kimi', handle: 'Kimi', accountId: 'tandem' },
+  ]
+  const session = {
+    id: 's1',
+    guest: { owner: 'ada', name: 'Ada Lovelace', role: 'edit' },
+    messages: [turn('t1'), turn('ask'), turn('reply', 'Kimi')],
+    versions: [],
+    team,
+    roles: {},
+    lead: 'GPT',
+  }
+  writer.modelsChanged(session)
+  writer.session(session)
+  await writer.flush()
+  assert.deepEqual(paths, ['draft', 'turns'])
+  assert.deepEqual(await ids(ada), ['t1', 'ask', 'reply'])
+})
+
+test('a draft the server refuses does not hold back a guest’s turns', async (t) => {
+  const { ada, bea, turn, revision } = await setup()
+  await call(ada, 'PUT', 'records/s1', {
+    revision,
+    metadata: { title: 'Launch plan', team: [{ family: 'GPT', handle: 'GPT' }] },
+    messages: [],
+    versions: [],
+  })
+  await call(bea, 'POST', 'join', { token: await share(ada), name: 'Bea' })
+  t.mock.method(globalThis, 'fetch', async (path, init) => api.request(path, init, bea))
+  const reports = []
+  const writer = createWriter(
+    [{ id: 's1', revision: '', metadata: {}, messages: [turn('t1')], versions: [] }],
+    (message) => reports.push(message),
+  )
+  const session = {
+    id: 's1',
+    guest: { owner: 'ada', name: 'Ada Lovelace', role: 'edit' },
+    messages: [turn('t1'), turn('ask'), turn('reply', 'GPT')],
+    // The shared draft route allows version tags up to 120 characters.
+    versions: [{ number: 1, tag: 'x'.repeat(121), time: 1, text: 'v1' }],
+  }
+  writer.session(session)
+  await writer.flush()
+  assert.deepEqual(await ids(ada), ['t1', 'ask', 'reply'])
+  // The refused draft is still reported, and the session stays queued for the next try.
+  assert.equal(reports.length, 1)
+  assert.notEqual(reports[0], '')
+  assert.equal(writer.pending(), true)
+})
+
+test('a draft that fails for a passing reason is retried before the turns, so the new model’s reply is kept', async (t) => {
+  const { ada, bea, turn } = await setup()
+  await call(bea, 'POST', 'join', { token: await share(ada), name: 'Bea' })
+  let busy = true
+  t.mock.method(globalThis, 'fetch', async (path, init) => {
+    if (busy && path.endsWith('/draft')) {
+      busy = false
+      return Response.json({ error: 'busy' }, { status: 503 })
+    }
+    return api.request(path, init, bea)
+  })
+  const reports = []
+  const writer = createWriter(
+    [{ id: 's1', revision: '', metadata: {}, messages: [turn('t1')], versions: [] }],
+    (message) => reports.push(message),
+  )
+  writer.name('Bea')
+  const session = {
+    id: 's1',
+    guest: { owner: 'ada', name: 'Ada Lovelace', role: 'edit' },
+    messages: [turn('t1'), turn('ask'), turn('reply', 'Kimi')],
+    versions: [],
+    team: [
+      { family: 'GPT', handle: 'GPT' },
+      { family: 'Kimi', handle: 'Kimi', accountId: 'tandem' },
+    ],
+    roles: {},
+    lead: 'GPT',
+  }
+  writer.modelsChanged(session)
+  writer.session(session)
+  await writer.flush()
+  assert.deepEqual(await ids(ada), ['t1'])
+  assert.equal(writer.pending(), true)
+  await writer.flush()
+  assert.deepEqual(reports, ['busy', ''])
+  assert.deepEqual(await ids(ada), ['t1', 'ask', 'reply'])
+})
+
+test('a person the owner removed, or made a viewer, stays that way (ADR-0050)', async () => {
+  const { ada, bea, cal, turn } = await setup()
+  const first = await share(ada)
+  await call(bea, 'POST', 'join', { token: first, name: 'Bea' })
+  await call(cal, 'POST', 'join', { token: first, name: 'Cal' })
+  const write = (env, id) =>
+    call(env, 'POST', 'shared/ada/s1/turns', { name: 'x', messages: [turn(id)] }).then((r) => r.status)
+
+  await call(ada, 'PUT', 'sessions/s1/members/bea', { role: 'view' })
+  assert.equal((await call(bea, 'POST', 'join', { token: first, name: 'Bea' })).status, 404)
+  assert.equal(await write(bea, 'b1'), 403)
+  // Everyone else stays, and the owner has a new link to give out.
+  assert.equal(await write(cal, 'c1'), 200)
+  const second = await share(ada)
+  assert.notEqual(second, first)
+
+  await call(ada, 'DELETE', 'sessions/s1/members/cal')
+  assert.equal((await call(cal, 'POST', 'join', { token: second, name: 'Cal' })).status, 404)
+  assert.equal((await call(cal, 'GET', 'shared/ada/s1')).status, 404)
+  assert.equal((await call(bea, 'GET', 'shared/ada/s1')).status, 200)
+  const third = await share(ada)
+  assert.notEqual(third, second)
+
+  // Nothing was taken away, so the link stays.
+  await call(ada, 'PUT', 'sessions/s1/members/bea', { role: 'view' })
+  await call(ada, 'PUT', 'sessions/s1/members/bea', { role: 'edit' })
+  await call(ada, 'DELETE', 'sessions/s1/members/nobody')
+  assert.equal(await share(ada), third)
+})
+
+test('guests receive only the fields their role needs (ADR-0051)', async () => {
+  const { ada, bea, cal, revision } = await setup()
+  const everyone = {
+    title: 'Launch plan',
+    team: [{ family: 'GPT', handle: 'GPT' }],
+    roles: {},
+    lead: 'GPT',
+    context: { brief: 'June', files: [] },
+    picks: { t1: 't2' },
+  }
+  const editors = {
+    workingDraft: 'Open draft',
+    draftBase: { at: 1, context: '{}' },
+    proposal: { text: 'Maybe', number: 2, tag: 'Synthesis', time: 2 },
+    decisions: [null],
+  }
+  const mine = {
+    input: 'Not sent yet',
+    attachments: [{ kind: 'file', id: 'a'.repeat(16), name: 'pay.txt', text: 'Not sent' }],
+    quoteId: 't1',
+    images: {},
+    filed: { t1: 'https://www.notion.so/x' },
+    unlinked: { x: 1 },
+    pinned: true,
+    // A field added later is private until someone lists it.
+    addedLater: 'x',
+  }
+  const saved = await call(ada, 'PUT', 'records/s1', {
+    revision,
+    metadata: { ...everyone, ...editors, ...mine },
+    messages: [],
+    versions: [],
+  })
+  assert.equal(saved.status, 200)
+  await call(bea, 'POST', 'join', { token: await share(ada, 's1', 'edit'), name: 'Bea' })
+  await call(cal, 'POST', 'join', { token: await share(ada, 's1', 'view'), name: 'Cal' })
+  const read = async (env) => (await (await call(env, 'GET', 'shared/ada/s1')).json()).metadata
+  assert.deepEqual(await read(cal), everyone)
+  assert.deepEqual(await read(bea), { ...everyone, ...editors })
+  assert.deepEqual(await read(ada), { ...everyone, ...editors, ...mine })
 })

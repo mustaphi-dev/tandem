@@ -1,20 +1,23 @@
-import { useMemo } from 'react'
+import { useId, useMemo } from 'react'
 import { Check, MessageSquareText, X } from 'lucide-react'
 import { changes, compare } from '../../core/review.ts'
 import { tidyMarkdown } from '../draft-markdown.ts'
 import type { Session } from '../../core/types.ts'
 import type { Store } from '../store.ts'
 import { accessOf } from '../session.ts'
-import { Markdown } from './Transcript'
+import { AIBadge, Markdown } from './Transcript'
 import { Button } from './ui/button'
 import './review.css'
 
 export function Disagreements({ store, items }: { store: Store; items?: string[] }) {
+  const heading = useId()
   if (!items?.length) return null
   const view = accessOf(store.session) === 'view'
   return (
-    <aside className="disagreements" aria-label="Open disagreements">
-      <h3>Open disagreements</h3>
+    <aside className="disagreements" aria-labelledby={heading}>
+      <h3 id={heading}>
+        Open disagreements <AIBadge />
+      </h3>
       <ul>
         {items.map((item) => {
           const body = item.replace(/\s*(?:-\s*){3,}$/, '').trim()
@@ -53,6 +56,7 @@ export function Review({ store }: { store: Store }) {
   const s = store.session
   const view = accessOf(s) === 'view'
   const { hunks, total } = useReview(s)
+  const tag = s.proposal!.tag
   let index = -1
   return (
     <div className="paper review">
@@ -61,8 +65,9 @@ export function Review({ store }: { store: Store }) {
           <strong>
             {total} {total === 1 ? 'change' : 'changes'}
           </strong>{' '}
-          from {s.proposal!.tag.replace(/^Synthesis · /, '')}. Choose each change, or
-          use the buttons below for all of them.
+          from {tag.replace(/^Synthesis · /, '')}
+          {tag.startsWith('Synthesis') && <> <AIBadge /></>}. Choose each change, or use the buttons
+          below for all of them.
         </p>
       </div>
       <Disagreements store={store} items={s.proposal!.disagreements} />

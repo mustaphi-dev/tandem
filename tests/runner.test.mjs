@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { add, snapshot, consolidate } from '../src/workspace.js'
 import { runRound, recipients, synthesize } from '../core/runner.ts'
 import { buildPrompt, BUDGET, rate } from '../core/prompt.ts'
-import { simulateSpeaker } from '../core/simulation.ts'
+import { simulateSpeaker } from './simulation.ts'
 import { readStream } from '../src/openrouter.ts'
 const signal = new AbortController().signal
 function round() {
@@ -47,13 +47,13 @@ test('a mixed round streams real text before later speakers read it and extracts
 test('a bare message reaches every selected model and the prompt keeps the person’s name out', () => {
   const s = round()
   assert.deepEqual(
-    recipients(s, 'hello').map((a) => a.handle),
+    recipients(s, 'Plan the launch').map((a) => a.handle),
     ['GPT', 'Claude', 'Gemini'],
   )
   add(s, 'GPT', 'Three levers: recommendations, pricing, and cross-sell.')
   const prompt = buildPrompt(s, s.team[0], 'reply', 'Ada')
   assert.match(prompt, /Your earlier lines are labeled I/)
-  assert.match(prompt, /name them if you are building on or answering their point/)
+  assert.match(prompt, /Name one only to answer, agree or disagree with a specific point it made/)
   assert.match(prompt, /write @Handle/)
   assert.match(prompt, /Participants\nClaude, Gemini/)
   assert.match(prompt, /I —/)
@@ -336,4 +336,71 @@ test('event parsing handles split UTF-8, keepalives, provider errors and incompl
   assert.deepEqual(await parse(first + 'data: [DONE]\n'), ['👩🏾‍💻'])
   await assert.rejects(parse(first), /closed/)
   await assert.rejects(parse('data: {"error":{"message":"not disclosed"}}\n'), /interrupted/)
+})
+test('an empty or "none" Takeaway line is dropped and the reply stands in for it (#110)', async () => {
+  const endings = [
+    '\nTakeaway:',
+    '\nTakeaway: none',
+    '\n**Takeaway:** None.',
+    '\n**Takeaway: none**',
+    '\nTakeaway:  \n',
+  ]
+  for (const ending of endings) {
+    const s = round()
+    const [turn] = await runRound(s, [s.team[0]], {
+      signal,
+      live: async function* () {
+        yield 'Cut the payments step first.' + ending
+      },
+    })
+    assert.equal(turn.text, 'Cut the payments step first.', JSON.stringify(ending))
+    assert.equal(turn.takeaway, 'Cut the payments step first.', JSON.stringify(ending))
+  }
+  const s = round()
+  const [kept] = await runRound(s, [s.team[0]], {
+    signal,
+    live: async function* () {
+      yield 'Cut the payments step first.\nTakeaway:\nNone of the other steps matter yet.'
+    },
+  })
+  assert.equal(kept.takeaway, 'None of the other steps matter yet.')
+})
+
+test('Parallel models are told to do the work alone, not to hand it out (#159)', () => {
+  const s = pairedSession()
+  add(s, 'You', 'Each write a version', { request: 'Each write a version' })
+  const together = buildPrompt(s, s.team[0])
+  const alone = buildPrompt({ ...s, mode: 'Parallel' }, s.team[0])
+  assert.match(alone, /answering it alone/)
+  assert.match(alone, /Give your own complete answer/)
+  assert.doesNotMatch(together, /answering it alone/)
+})
+
+test('a file sent earlier stays whole on later messages, even once summarised (#159)', () => {
+  const s = pairedSession()
+  const text =
+    'START ' + 'line of the file. '.repeat(500) + 'MIDDLE ' + 'more of it. '.repeat(500) + 'END'
+  const first = add(s, 'You', 'Read this', {
+    attachments: [{ kind: 'file', id: 'a'.repeat(16), name: 'cv.txt', text }],
+  })
+  for (let i = 0; i < 8; i++) add(s, 'GPT', 'Reply ' + i)
+  add(s, 'You', 'Now rewrite it', { request: 'Now rewrite it' })
+  assert.ok(buildPrompt(s, s.team[0]).includes(text))
+  s.summary = { text: 'They sent cv.txt.', through: s.messages[4].id }
+  const later = buildPrompt(s, s.team[0])
+  assert.ok(later.includes(text))
+  assert.ok(!later.includes('Reply 0'))
+  assert.match(later, /state only what those or the person say/)
+  first.attachments = undefined
+  assert.doesNotMatch(buildPrompt(s, s.team[0]), /state only what those/)
+})
+
+test('a CV pasted into the message gets the same rule as an attached one (#219)', () => {
+  const s = pairedSession()
+  const cv = 'Improve my CV\n\nJO BAIDOO\nWard nurse, 2019 to now\n- Give medicines\n- Cover nights\nBSc, 2018'
+  add(s, 'You', cv, { request: cv })
+  assert.match(buildPrompt(s, s.team[0]), /every line must come from something the person gave/)
+  const plain = pairedSession()
+  add(plain, 'You', 'Hello', { request: 'Hello' })
+  assert.doesNotMatch(buildPrompt(plain, plain.team[0]), /every line must come from/)
 })

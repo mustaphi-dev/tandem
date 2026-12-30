@@ -1,12 +1,15 @@
-import { DriveError, readDrive } from './drive.ts'
-import { maxAttachments } from '../core/attachments.ts'
+import { LinkError, readDrive } from './drive.ts'
+import { readGitHub } from './github.ts'
+import { chartData, maxAttachments } from '../core/attachments.ts'
+import { notionMaths } from '../core/maths.ts'
 import { sql } from 'drizzle-orm'
 import { imageKey, imageMime } from '../core/images.ts'
-import { Hono } from 'hono'
+import { deleteFile, deleteVersion } from './files.ts'
+import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
-import { patchSchema, readWorkspace, writeRecord, type Database } from './database.ts'
-import { start, finish, loadKey, unlink } from './oauth.ts'
+import { patchSchema, readWorkspace, wellFormedJson, writeRecord, type Database } from './database.ts'
+import { start, finish, loadKey, unlink, SignInError, usableSecret } from './oauth.ts'
 import {
   appendTurns,
   invite,
@@ -20,22 +23,137 @@ import {
   setRole,
   stopSharing,
 } from './sharing.ts'
+import {
+  disconnectTool,
+  finishTool,
+  openTool,
+  ready,
+  addToNotion,
+  saveToNotion,
+  startTool,
+  toolIds,
+  toolItems,
+  toolStatus,
+} from './tools.ts'
+import { publish, published, unpublish } from './public.ts'
+import {
+  enterPin,
+  holdsKey,
+  isLocked,
+  lockSession,
+  lockState,
+  ownsAccount,
+  pinFormat,
+  setPin,
+  unlockSession,
+} from './locks.ts'
 import { BUDGET } from '../core/prompt.ts'
-import { model, modelList, record, relay, usage, usageHistory } from './bedrock.ts'
-import { searchWeb } from './search.ts'
-import { builtin as included } from '../core/types.ts'
-// Replies on the included account run on this deployment's Bedrock access within a daily allowance.
+import { accountHistory, countTokens, recordAccount } from './account-usage.ts'
+import {
+  estimate,
+  model,
+  modelList,
+  relay,
+  reserve,
+  searchable,
+  settle,
+  usage,
+  usageHistory,
+} from './bedrock.ts'
+import { webSearch } from './search.ts'
+import { isDeleted, markDeleted } from './tombstone.ts'
+import { authAdmin, deleteAccount, purgeDeletionRecords } from './deletion.ts'
+import { builtin as included, tokensSpent } from '../core/types.ts'
+// Replies on the included account run on this deployment's Bedrock access within a one-time allowance.
 const builtin = included.id
-export type Runtime = { db: Database; owner: string; secret: string; display: string; hosted?: boolean }
+export type Runtime = {
+  db: Database
+  owner: string
+  secret: string
+  display: string
+  hosted?: boolean
+  // Replaced in tests, which have no sign-in service.
+  ownsAccount?: typeof ownsAccount
+  admin?: Parameters<typeof deleteAccount>[2]
+}
 const identifier = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/)
 // Collaborators' turns render in the owner's workspace, so they must have the shape the transcript expects.
+// An optional field of the wrong kind is dropped, so it neither breaks a page nor holds back the rest.
+const lenient = <T extends z.ZodType>(type: T) => type.optional().catch(undefined)
+const isChart = (text: string) => {
+  try {
+    return !!chartData(text)
+  } catch {
+    return false
+  }
+}
+const file = { id: z.string(), name: z.string() }
+const sharedAttachment = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('image'), ...file, from: lenient(z.string()) }),
+  z.object({ kind: z.literal('deleted'), ...file }),
+  z.object({ kind: z.literal('file'), ...file, text: z.string() }),
+  // Without a table there is nothing to draw, so it is kept as a file.
+  z
+    .object({ kind: z.literal('chart'), ...file, text: z.string() })
+    .transform((item) => (isChart(item.text) ? item : { ...item, kind: 'file' as const })),
+  z.object({
+    kind: z.literal('link'),
+    ...file,
+    url: z.url({ protocol: /^https?$/ }),
+    from: lenient(z.string()),
+  }),
+])
+// The range of a JavaScript date. The pages turn these into dates.
+const latest = 8.64e15
 const sharedTurns = z
   .array(
     z
-      .object({ id: z.string().max(80), author: z.string().max(80), text: z.string(), time: z.number() })
+      .object({
+        id: z.string().max(80),
+        author: z.string().max(80),
+        text: z.string(),
+        // Refusing an impossible one would hold back every message sent with it.
+        time: z.number().transform((time) => (Math.abs(time) <= latest ? time : Date.now())),
+        attachments: lenient(
+          z.array(z.unknown()).transform((items) =>
+            items.flatMap((item) => {
+              const known = sharedAttachment.safeParse(item)
+              return known.success ? [known.data] : []
+            }),
+          ),
+        ),
+        recipients: lenient(z.array(z.string())),
+        mentioned: lenient(z.array(z.string())),
+        filing: lenient(z.object({ kind: z.enum(['add', 'page', 'change']), title: z.string() })),
+        section: lenient(z.literal([0, 1, 2])),
+        request: lenient(z.string()),
+        note: lenient(z.string()),
+        takeaway: lenient(z.string()),
+        safeguard: lenient(z.string()),
+        error: lenient(z.string()),
+        role: lenient(z.string()),
+        family: lenient(z.string()),
+        originalModel: lenient(z.string()),
+        importId: lenient(z.string()),
+        replyTo: lenient(z.string()),
+        live: lenient(z.boolean()),
+        simulated: lenient(z.boolean()),
+        parallel: lenient(z.boolean()),
+        synthesis: lenient(z.boolean()),
+        hasOriginalTime: lenient(z.boolean()),
+      })
       .passthrough(),
   )
   .max(100)
+const versionFields = {
+  number: z.number().int().positive(),
+  tag: z.string().max(120),
+  time: z.number().min(-latest).max(latest),
+  at: lenient(z.number()),
+  context: lenient(z.string()),
+  cover: lenient(z.union([z.boolean(), z.string().regex(imageKey)])),
+  disagreements: lenient(z.array(z.string())),
+}
 export const api = new Hono<{ Bindings: Runtime }>().basePath('/api')
 // Amplify calls this process on an internal URL. The browser still sends the public origin
 // and marks the fetch same-origin, which a page on another site cannot forge.
@@ -68,11 +186,20 @@ api.use('*', async (c, next) => {
   c.header('Cache-Control', 'no-store')
   c.header('Referrer-Policy', 'no-referrer')
   if (!c.env.owner) return sessionEnded()
+  // A deleted account's token stays valid until it expires; refuse it on every route but the deletion
+  // itself, which must be able to run again after a failure and only ever deletes.
+  const deleting = c.req.method === 'DELETE' && c.req.path === '/api/account'
+  if (!deleting && await isDeleted(c.env.db, c.env.owner, Date.now())) return sessionEnded()
   if (rejectedOrigin(c.req.raw.headers, c.req.method, c.req.url))
     return c.json({ error: 'Invalid origin.' }, 403)
   await next()
 })
-api.on(['POST', 'PUT'], '*', bodyLimit({ maxSize: 8 * 1024 * 1024 }))
+const tooLarge = 'That’s more than 8 MB, so it can’t be saved. Remove a large file and try again.'
+api.on(
+  ['POST', 'PUT', 'DELETE'],
+  '*',
+  bodyLimit({ maxSize: 8 * 1024 * 1024, onError: (c) => c.json({ error: tooLarge }, 413) }),
+)
 api.onError((error, c) => {
   if (c.req.path === '/api/workspace') console.error('Tandem workspace read failed', error.name)
   return c.json({ error: 'The request could not be completed. Please retry.' }, 500)
@@ -84,35 +211,193 @@ api.get('/workspace', async (c) =>
     hosted: !!c.env.hosted,
     records: await readWorkspace(c.env.db, c.env.owner),
     memberships: await memberships(c.env.db, c.env.owner),
+    locked: await lockState(c.env.db, c.env.owner),
   }),
 )
-api.post('/search', async (c) => {
-  const body = await c.req.json().catch(() => null)
-  const query = typeof body?.query === 'string' ? body.query : ''
-  return c.json({ results: await searchWeb(query) })
+// ADR-0038. A locked session leaves the server only with a key, which only the right PIN gives.
+const lockKey = (c: Context<{ Bindings: Runtime }>) => c.req.header('X-Tandem-Lock')
+const sealed = async (c: Context<{ Bindings: Runtime }>, owner: string, id: string) =>
+  owner === c.env.owner &&
+  (await isLocked(c.env.db, owner, id)) &&
+  !(await holdsKey(c.env.db, owner, lockKey(c)))
+const lockedError = { error: 'This session is locked. Enter your PIN to open it.' }
+const pinInput = z.object({
+  pin: z.string().regex(pinFormat),
+  email: z.string().max(320).optional(),
+  password: z.string().max(1000).optional(),
 })
+api.post('/lock/pin', async (c) => {
+  const input = pinInput.safeParse(await c.req.json().catch(() => null))
+  if (!input.success) return c.json({ error: 'Choose a PIN of 4 digits.' }, 400)
+  const { pin, email, password } = input.data
+  let proved = await holdsKey(c.env.db, c.env.owner, lockKey(c))
+  if (!proved && email && password) {
+    const owns = await (c.env.ownsAccount || ownsAccount)(c.env.owner, email, password)
+    if (owns === 'busy') return c.json({ error: 'Too many attempts. Wait a minute and try again.' }, 429)
+    if (!owns) return c.json({ error: 'That password isn’t right.' }, 403)
+    proved = true
+  }
+  const set = await setPin(c.env.db, c.env.owner, pin, proved)
+  return set ? c.json(set) : c.json({ error: 'You already have a PIN.' }, 409)
+})
+api.post('/lock/open', async (c) => {
+  const input = pinInput.safeParse(await c.req.json().catch(() => null))
+  if (!input.success) return c.json({ error: 'Enter your 4-digit PIN.' }, 400)
+  const result = await enterPin(c.env.db, c.env.owner, input.data.pin)
+  if (result.key)
+    return c.json({ key: result.key, records: await readWorkspace(c.env.db, c.env.owner, true) })
+  if (result.error === 'held') {
+    const minutes = Math.max(1, Math.ceil((result.until - Date.now()) / 60_000))
+    return c.json(
+      { error: `Too many tries. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.` },
+      429,
+    )
+  }
+  if (result.error === 'none') return c.json({ error: 'You don’t have a PIN yet.' }, 404)
+  return c.json({ error: `Wrong PIN. ${result.left} ${result.left === 1 ? 'try' : 'tries'} left.` }, 403)
+})
+api.put('/lock/sessions/:id', async (c) => {
+  const id = identifier.safeParse(c.req.param('id'))
+  if (id.success && (await lockSession(c.env.db, c.env.owner, id.data))) return c.json({ locked: true })
+  return c.json({ error: 'Turn off sharing and public links before you lock this session.' }, 409)
+})
+api.delete('/lock/sessions/:id', async (c) => {
+  if (!(await holdsKey(c.env.db, c.env.owner, lockKey(c)))) return c.json(lockedError, 423)
+  await unlockSession(c.env.db, c.env.owner, c.req.param('id'))
+  return c.json({ locked: false })
+})
+api.use('/records/:id', async (c, next) =>
+  (await sealed(c, c.env.owner, c.req.param('id'))) ? c.json(lockedError, 423) : next(),
+)
+for (const path of ['/shared/:owner/:id', '/shared/:owner/:id/*'])
+  api.use(path, async (c, next) =>
+    (await sealed(c, c.req.param('owner')!, c.req.param('id')!)) ? c.json(lockedError, 423) : next(),
+  )
+// Links to a locked session can't be made, even with the PIN.
+api.use('/sessions/:id/*', async (c, next) =>
+  c.req.method === 'POST' && (await isLocked(c.env.db, c.env.owner, c.req.param('id')!))
+    ? c.json({ error: 'Remove the lock before you share this session.' }, 409)
+    : next(),
+)
 api.get('/usage', async (c) => {
   const { used, limit } = await usage(c.env.db, c.env.owner)
-  return c.json({ used, limit, scope: 'included', days: await usageHistory(c.env.db, c.env.owner) })
+  const [days, accounts] = await Promise.all([
+    usageHistory(c.env.db, c.env.owner),
+    accountHistory(c.env.db, c.env.owner),
+  ])
+  return c.json({ used, limit, scope: 'included', days, accounts })
 })
-api.post('/drive', async (c) => {
-  const input = z
-    .object({ url: z.string().trim().min(1).max(2048) })
-    .safeParse(await c.req.json().catch(() => null))
-  if (!input.success) return c.json({ error: 'Enter a Google Drive file link.' }, 400)
+type Call = Context<{ Bindings: Runtime }>
+function sendFile(c: Call, file: { data: Uint8Array; name: string; mime: string }) {
+  c.header('Content-Type', 'application/octet-stream')
+  c.header('Content-Disposition', 'attachment')
+  c.header('X-Content-Type-Options', 'nosniff')
+  c.header('X-File-Name', encodeURIComponent(file.name))
+  c.header('X-File-Type', file.mime)
+  return c.body(file.data as Uint8Array<ArrayBuffer>)
+}
+// Linked accounts that bring files in (ADR-0045). Their tokens never leave the server.
+const toolId = z.enum(toolIds)
+const linkOf = (c: Call) => ({ ...c.env, signal: c.req.raw.signal })
+async function withTool(c: Call, run: (tool: z.infer<typeof toolId>) => Promise<Response>) {
+  const tool = toolId.safeParse(c.req.param('tool'))
+  if (!tool.success) return c.notFound()
+  if (!ready(tool.data, c.env.secret))
+    return c.json({ error: 'Connecting isn’t set up on this site yet.' }, 503)
   try {
-    const { data, name, mime } = await readDrive(input.data.url, c.req.raw.signal)
-    c.header('Content-Type', 'application/octet-stream')
-    c.header('Content-Disposition', 'attachment')
-    c.header('X-Content-Type-Options', 'nosniff')
-    c.header('X-File-Name', encodeURIComponent(name))
-    c.header('X-File-Type', mime)
-    return c.body(data)
+    return await run(tool.data)
   } catch (error) {
-    if (error instanceof DriveError) return c.json({ error: error.message }, 400)
-    return c.json({ error: 'Couldn’t reach Google Drive. Try again.' }, 502)
+    if (error instanceof LinkError) return c.json({ error: error.message }, 400)
+    console.error('Tandem tool failed', tool.data, error instanceof Error ? error.name : 'Error')
+    return c.json({ error: 'That didn’t work. Try again.' }, 502)
+  }
+}
+api.get('/tools', async (c) => c.json(await toolStatus(linkOf(c))))
+api.get('/tools/callback', async (c) => {
+  try {
+    return c.redirect('/connected.html#tool-' + (await finishTool(linkOf(c), c.req.query())), 303)
+  } catch (error) {
+    console.error(
+      'Tool sign-in failed:',
+      error instanceof SignInError ? error.message : error instanceof Error ? error.name : 'Error',
+    )
+    return c.redirect('/connected.html#failed', 303)
   }
 })
+api.post('/tools/:tool/start', (c) =>
+  withTool(c, async (tool) => {
+    const origin = c.req.header('origin') || new URL(c.req.url).origin
+    return c.json({ url: await startTool(c.env.db, c.env.owner, tool, origin) })
+  }),
+)
+api.post('/tools/:tool/items', (c) =>
+  withTool(c, async (tool) => {
+    const input = z
+      .object({ query: z.string().trim().max(200), inside: z.string().max(140).optional() })
+      .safeParse(await c.req.json().catch(() => null))
+    if (!input.success) return c.json({ error: 'Try a shorter search.' }, 400)
+    return c.json(await toolItems(linkOf(c), tool, input.data.query, input.data.inside))
+  }),
+)
+api.post('/tools/:tool/open', (c) =>
+  withTool(c, async (tool) => {
+    const input = z
+      .object({ id: z.string().min(1).max(2048) })
+      .safeParse(await c.req.json().catch(() => null))
+    if (!input.success) return c.json({ error: 'Choose a file from the list.' }, 400)
+    return sendFile(c, await openTool(linkOf(c), tool, input.data.id))
+  }),
+)
+const notionText = z.string().min(1).max(300000)
+const notionWrites = {
+  save: z.object({
+    parent: z.string().max(40),
+    title: z.string().trim().min(1).max(200),
+    markdown: notionText,
+  }),
+  add: z.object({ page: z.string().max(40), markdown: notionText }),
+}
+for (const kind of ['save', 'add'] as const)
+  api.post('/tools/notion/' + kind, async (c) => {
+    const input = notionWrites[kind].safeParse(await c.req.json().catch(() => null))
+    if (!input.success) return c.json({ error: 'This can’t be saved to Notion.' }, 400)
+    if (!ready('notion', c.env.secret))
+      return c.json({ error: 'Connecting isn’t set up on this site yet.' }, 503)
+    const data = input.data
+    try {
+      const url = await ('page' in data
+        ? addToNotion(linkOf(c), data.page, notionMaths(data.markdown))
+        : saveToNotion(linkOf(c), data.parent, data.title, notionMaths(data.markdown)))
+      return c.json({ url })
+    } catch (error) {
+      if (error instanceof LinkError) return c.json({ error: error.message }, 400)
+      // The text may be there even so, and a second try would add it again.
+      return c.json({ error: 'Notion didn’t confirm it. Check Notion before you try again.' }, 502)
+    }
+  })
+api.delete('/tools/:tool', async (c) => {
+  const tool = toolId.safeParse(c.req.param('tool'))
+  if (!tool.success) return c.notFound()
+  await disconnectTool(linkOf(c), tool.data)
+  return c.json({ disconnected: true })
+})
+// Files people attach by link. Only what the link points to is read, without any sign-in.
+for (const [path, site, read] of [
+  ['/drive', 'Google Drive', readDrive],
+  ['/github', 'GitHub', readGitHub],
+] as const)
+  api.post(path, async (c) => {
+    const input = z
+      .object({ url: z.string().trim().min(1).max(2048) })
+      .safeParse(await c.req.json().catch(() => null))
+    if (!input.success) return c.json({ error: 'Enter a ' + site + ' file link.' }, 400)
+    try {
+      return sendFile(c, await read(input.data.url, c.req.raw.signal))
+    } catch (error) {
+      if (error instanceof LinkError) return c.json({ error: error.message }, 400)
+      return c.json({ error: 'Couldn’t reach ' + site + '. Try again.' }, 502)
+    }
+  })
 api.get('/images/:session/:id', async (c) => {
   const { session, id } = c.req.param()
   if (!identifier.safeParse(session).success || !imageKey.test(id)) return c.notFound()
@@ -131,9 +416,9 @@ api.put('/records/:id', async (c) => {
   const patch = patchSchema.safeParse(await c.req.json())
   const id = identifier.safeParse(c.req.param('id'))
   if (!patch.success || !id.success) return c.json({ error: 'Unsupported workspace record.' }, 400)
-  const revision = await writeRecord(c.env.db, c.env.owner, id.data, patch.data)
-  return revision
-    ? c.json({ revision })
+  const saved = await writeRecord(c.env.db, c.env.owner, id.data, patch.data)
+  return saved
+    ? c.json(saved)
     : c.json({ error: 'Edited in another tab. Download your copy before reloading.' }, 409)
 })
 api.get('/sessions/:id/invite', async (c) => {
@@ -167,6 +452,35 @@ api.delete('/sessions/:id/invite', async (c) => {
   await stopSharing(c.env.db, c.env.owner, c.req.param('id'))
   return c.json({ shared: false })
 })
+api.delete('/sessions/:id/versions/:number', async (c) => {
+  const id = identifier.safeParse(c.req.param('id'))
+  const number = z.coerce.number().int().min(1).max(2_147_483_647).safeParse(c.req.param('number'))
+  if (!id.success || !number.success) return c.json({ error: 'Unsupported version.' }, 400)
+  if (await sealed(c, c.env.owner, id.data)) return c.json(lockedError, 423)
+  const result = await deleteVersion(c.env.db, c.env.owner, id.data, number.data)
+  return result ? c.json(result) : c.json({ error: 'That version is already gone.' }, 404)
+})
+// The whole session, or only its synthesis (ADR-0026, ADR-0037). Each has its own link.
+for (const [path, kind, missing] of [
+  ['/sessions/:id/public', 'session', 'Send a message before making a public link.'],
+  ['/sessions/:id/document', 'document', 'Save a synthesis before publishing it.'],
+] as const) {
+  api.get(path, async (c) => {
+    const id = identifier.safeParse(c.req.param('id'))
+    const page = id.success && (await published(c.env.db, c.env.owner, id.data, kind))
+    return c.json(page || { token: null })
+  })
+  api.post(path, async (c) => {
+    const id = identifier.safeParse(c.req.param('id'))
+    const name = displayName(c.env.display).parse((await c.req.json()).name)
+    const page = id.success && (await publish(c.env.db, c.env.owner, id.data, name, kind))
+    return page ? c.json(page) : c.json({ error: missing }, 404)
+  })
+  api.delete(path, async (c) => {
+    await unpublish(c.env.db, c.env.owner, c.req.param('id'), kind)
+    return c.json({ token: null })
+  })
+}
 api.post('/join', async (c) => {
   const input = await c.req.json()
   const token = z
@@ -177,7 +491,15 @@ api.post('/join', async (c) => {
   const joined = token.success && (await join(c.env.db, c.env.owner, name, token.data))
   return joined ? c.json(joined) : c.json({ error: 'This invite link is no longer active.' }, 404)
 })
-const displayName = (fallback: string) => z.string().trim().min(1).max(80).catch(fallback)
+// Postgres refuses NUL in text, so a name with one failed invite and join with a 500 (#115).
+const displayName = (fallback: string) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .catch(fallback)
+    .transform((name): string => JSON.parse(wellFormedJson(name)))
 const shared = (c: { req: { param: (key: string) => string } }) => {
   const owner = identifier.safeParse(c.req.param('owner')),
     id = identifier.safeParse(c.req.param('id'))
@@ -198,12 +520,15 @@ api.post('/shared/:owner/:id/turns', async (c) => {
   const saved = await appendTurns(c.env.db, key.owner, key.id, c.env.owner, name, body.data)
   if (saved === 'view') return c.json({ error: 'You can view this session.' }, 403)
   if (saved == null) return c.json({ error: 'You no longer have access to this session.' }, 404)
-  return c.json({ saved: true })
+  // Skipped turns answer 200, never 400: a guest's sync requeues the whole batch on any error.
+  return c.json({ saved: true, skipped: saved.skipped })
 })
 const sharedHandle = z
   .string()
   .regex(/^[A-Za-z][\w-]{0,23}$/)
-  .refine((value) => !['__proto__', 'constructor', 'prototype'].includes(value))
+  // The client's built-in and reserved names (src/models.ts:63-64); tests/shared-handles.test.mjs pins both lists.
+  .refine((value) => !Object.hasOwn(Object.prototype, value))
+  .refine((value) => !/^(you|all|assistant|user|bot|me|model|ai|human)$/i.test(value))
 const sharedAgent = z.object({
   family: z.string().min(1).max(40),
   handle: sharedHandle,
@@ -217,7 +542,38 @@ const sharedAgent = z.object({
     })
     .optional(),
 })
+const comparison = z.object({
+  agree: z
+    .array(z.object({ point: z.string().max(300), names: z.array(z.string().max(80)).max(8) }))
+    .max(5),
+  differ: z
+    .array(
+      z.object({
+        point: z.string().max(300),
+        views: z.array(z.object({ name: z.string().max(80), view: z.string().max(300) })).max(8),
+      }),
+    )
+    .max(5),
+})
 const draftFields = z.object({
+  // The deleted files this tab has heard of.
+  gone: lenient(z.array(z.string().max(80)).max(200)),
+  summary: z
+    .object({ text: z.string().max(5000), through: z.string().max(80) })
+    .nullable()
+    .optional()
+    .catch(undefined),
+  picks: z
+    .record(z.string().max(80), z.string().max(80))
+    .refine((all) => Object.keys(all).length <= 500)
+    .optional()
+    .catch(undefined),
+  comparisons: z
+    .record(z.string().max(80), comparison)
+    .refine((all) => Object.keys(all).length <= 40)
+    // A card that does not fit is dropped, so it never blocks the guest's other changes.
+    .optional()
+    .catch(undefined),
   context: z
     .object({
       brief: z.string().max(8000),
@@ -225,9 +581,18 @@ const draftFields = z.object({
       constraints: z.string().max(4000),
       format: z.string().max(80),
     })
-    .optional(),
+    // A brief already over a limit (the owner's save has no cap) is left as
+    // stored, so it does not block the guest's other changes (#75).
+    .optional()
+    .catch(undefined),
   workingDraft: z.string().max(200000).nullable().optional(),
-  proposal: z.record(z.string(), z.unknown()).nullable().optional(),
+  // It becomes a version when it is accepted, so without what a version needs it is dropped whole.
+  proposal: lenient(
+    z
+      .object({ text: z.string(), ...versionFields })
+      .passthrough()
+      .nullable(),
+  ),
   decisions: z.array(z.boolean().nullable()).max(500).optional(),
   team: z.array(sharedAgent).max(24).optional(),
   roles: z
@@ -237,12 +602,7 @@ const draftFields = z.object({
   versions: z
     .array(
       z
-        .object({
-          number: z.number().int().positive(),
-          tag: z.string().max(120),
-          time: z.number(),
-          text: z.string().max(200000),
-        })
+        .object({ text: z.string().max(200000), ...versionFields })
         .passthrough(),
     )
     .max(20)
@@ -256,26 +616,59 @@ api.post('/shared/:owner/:id/draft', async (c) => {
   if (saved === 'forbidden') return c.json({ error: 'You can view this session.' }, 403)
   if (saved === 'restore') return c.json({ error: 'Only the owner can restore a version.' }, 403)
   if (saved == null) return c.json({ error: 'You no longer have access to this session.' }, 404)
-  return c.json({ saved: true })
+  return c.json({ saved: true, versions: saved.versions })
+})
+api.delete('/shared/:owner/:id/files/:file', async (c) => {
+  const key = shared(c)
+  const file = c.req.param('file')
+  const result =
+    key && imageKey.test(file) && (await deleteFile(c.env.db, key.owner, key.id, c.env.owner, file))
+  if (result === 'forbidden')
+    return c.json({ error: 'Only the person who added it can delete it.' }, 403)
+  return result ? c.json(result) : c.json({ error: 'That file is already gone.' }, 404)
 })
 api.delete('/shared/:owner/:id/member', async (c) => {
   const key = shared(c)
   if (key) await leave(c.env.db, key.owner, key.id, c.env.owner)
   return c.json({ left: true })
 })
+api.delete('/account', async (c) => {
+  const input = z
+    .object({ confirm: z.literal('delete my account') })
+    .safeParse(await c.req.json().catch(() => null))
+  if (!input.success) return c.json({ error: 'Type “delete my account” to confirm.' }, 400)
+  const { db, owner, admin = authAdmin() } = c.env
+  // First, so a tab that is still open cannot write anything back (ADR-0007).
+  await markDeleted(db, owner, Date.now())
+  // Cancels linked tools at their end too, while their tokens can still be read.
+  await Promise.allSettled(toolIds.map((tool) => disconnectTool(linkOf(c), tool)))
+  if ((await deleteAccount(db, owner, admin)) !== 'deleted')
+    return c.json({ error: 'Your data is deleted, but your sign-in isn’t yet. Try again.' }, 502)
+  // Housekeeping, so its failure must not look like a failed deletion.
+  await purgeDeletionRecords(db).catch(() => console.error('Tandem deletion records not purged'))
+  return c.json({ deleted: true })
+})
 api.post('/oauth/start', async (c) => {
   const id = identifier.safeParse((await c.req.json()).id)
-  if (!id.success || id.data === builtin || !c.env.secret)
-    return c.json({ error: 'Sign-in unavailable.' }, 503)
-  return c.json({ url: await start(c.env.db, c.env.owner, id.data, new URL(c.req.url).origin) })
+  // Checked first: a key OpenRouter issues but we cannot seal is left behind on the person's account.
+  if (!id.success || id.data === builtin || !usableSecret(c.env.secret))
+    return c.json({ error: 'Connecting isn’t set up on this site yet.' }, 503)
+  // The public address people return to. c.req.url is Amplify's internal one (see rejectedOrigin).
+  const origin = c.req.header('origin') || new URL(c.req.url).origin
+  return c.json({ url: await start(c.env.db, c.env.owner, id.data, origin) })
 })
 api.get('/oauth/callback', async (c) => {
   const { code, state } = c.req.query()
   try {
-    if (!state || !code) throw Error()
+    if (!state || !code) throw new SignInError('Not approved')
     const id = await finish(c.env.db, c.env.owner, c.env.secret, code, state)
     return c.redirect('/connected.html#' + encodeURIComponent(id), 303)
-  } catch {
+  } catch (error) {
+    // Database errors can contain details, so only our own messages are logged.
+    console.error(
+      'OpenRouter sign-in failed:',
+      error instanceof SignInError ? error.message : error instanceof Error ? error.name : 'Error',
+    )
     return c.redirect('/connected.html#failed', 303)
   }
 })
@@ -330,7 +723,15 @@ const completion = z.object({
     .array(z.string().refine((value) => !!imageMime(value)))
     .max(maxAttachments)
     .optional(),
+  // Set for chat replies only. Titles, comparisons and summaries use the same route and must not search.
+  search: z.boolean().optional(),
 })
+// OpenRouter runs the search and bills the person's own account. Exa is the one engine that obeys max_uses
+// for every model (ADR-0041).
+const openRouterSearch = {
+  type: 'openrouter:web_search',
+  parameters: { engine: 'exa', max_results: 5, max_uses: 2, max_characters: 2000 },
+}
 for (const kind of ['reply', 'synthesis', 'models']) {
   api.post('/' + kind, async (c) => {
     const models = kind === 'models'
@@ -343,21 +744,30 @@ for (const kind of ['reply', 'synthesis', 'models']) {
       if (models) return c.json({ data: modelList() })
       const languageModel = model(input.model)
       if (!languageModel) return c.json({ error: 'This model is no longer included.' }, 400)
-      if ((await usage(db, owner)).remaining <= 0)
+      const { prompt, images } = request.data!
+      const longest = kind === 'reply' ? 3000 : 8000
+      const held = await reserve(db, owner, estimate(prompt, images) + longest)
+      if (!held) {
+        const { used, limit } = await usage(db, owner)
+        if (used >= limit) return c.json({ error: tokensSpent }, 429)
         return c.json(
-          { error: 'You’ve used today’s included model allowance. It resets at midnight UTC.' },
+          {
+            error: 'Tandem’s included models have reached today’s limit. Try again after midnight UTC.',
+          },
           429,
         )
+      }
       c.header('Cache-Control', 'no-cache, no-store, no-transform')
       c.header('X-Accel-Buffering', 'no')
       return new Response(
         relay(
           languageModel,
-          request.data!.prompt,
-          request.data!.images,
-          kind === 'reply' ? 3000 : 8000,
+          prompt,
+          images,
+          longest,
           AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(120000)]),
-          (tokens) => record(db, owner, tokens),
+          (tokens) => settle(db, owner, held, tokens),
+          kind === 'reply' && request.data!.search && searchable(input.model) ? { db, owner, find: webSearch } : undefined,
         ),
         {
           headers: {
@@ -371,9 +781,8 @@ for (const kind of ['reply', 'synthesis', 'models']) {
     }
     const key = await loadKey(db, owner, input.accountId, secret)
     if (!key) return c.json({ error: 'Sign in to OpenRouter.' }, 401)
-    let result
-    try {
-      result = await fetch(
+    const ask = (search: boolean) =>
+      fetch(
         'https://openrouter.ai/api/v1/' + (models ? 'models/user' : 'chat/completions'),
         {
           method: models ? 'GET' : 'POST',
@@ -384,8 +793,10 @@ for (const kind of ['reply', 'synthesis', 'models']) {
             ? undefined
             : JSON.stringify({
                 model: input.model,
-                max_tokens: kind === 'reply' ? 1500 : 4000,
+                // Room for models that think before they answer. The person's own key limit caps the cost.
+                max_tokens: kind === 'reply' ? 8000 : 16000,
                 stream: true,
+                ...(search && { tools: [openRouterSearch] }),
                 messages: [
                   {
                     role: 'user',
@@ -403,6 +814,12 @@ for (const kind of ['reply', 'synthesis', 'models']) {
               }),
         },
       )
+    let result
+    try {
+      const search = kind === 'reply' && !!request.data?.search
+      result = await ask(search)
+      // Some models take no tools, and OpenRouter then refuses the whole request.
+      if (search && (result.status === 400 || result.status === 404)) result = await ask(false)
     } catch {
       return c.json({ error: 'OpenRouter is unreachable or timed out.' }, 502)
     }
@@ -423,7 +840,10 @@ for (const kind of ['reply', 'synthesis', 'models']) {
       c.header('Cache-Control', 'no-cache, no-store, no-transform')
       c.header('X-Accel-Buffering', 'no')
     }
-    return new Response(result.body, {
+    const body = models
+      ? result.body
+      : countTokens(result.body, (tokens) => recordAccount(db, owner, input.accountId, tokens))
+    return new Response(body, {
       headers: {
         'Content-Type': models ? 'application/json' : 'text/event-stream',
         'Cache-Control': models ? 'no-store' : 'no-cache, no-transform',

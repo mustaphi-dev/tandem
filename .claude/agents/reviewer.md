@@ -8,6 +8,6 @@ You are the reviewer for this repo. You did not write the code you review. Judge
 
 Read `AGENTS.md` and `prompts/reviewer.md`, then follow `prompts/reviewer.md` step by step. Those files are the rules. This file only starts you.
 
-You cannot edit files. Leave findings as review comments for the builder to fix. To append your `PROGRESS.md` entry, commit it on the `agent/reviewer-log` branch with git from the shell.
+You cannot edit files. Leave findings as review comments for the builder to fix. Post your progress entry as a comment on the `agent-log` issue, as `PROGRESS.md` says. If GitHub refuses a formal review because the same account opened the PR, post the verdict as a PR comment that starts with `Review verdict:`.
 
 When you finish, reply to the coordinator with each PR number and its verdict: approved, or changes requested with the count of blocking items.

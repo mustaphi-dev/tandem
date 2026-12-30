@@ -1,16 +1,39 @@
 import { imageInputs } from './attachments.ts'
+import { nextVersion } from './files.ts'
 import { splitDisagreements } from './review.ts'
 import { buildPrompt, takeaway } from './prompt.ts'
-import type { Agent, Session, Stream, Turn, Version } from './types.ts'
+import type { Agent, Session, Source, Stream, Turn, Version } from './types.ts'
 import { member, mentionedModels, route } from '../src/models.ts'
-export type Step = { agent: Agent; index: number; text: string; done?: Turn }
+// searching: the query a model is searching for, until its next text arrives.
+export type Step = {
+  agent: Agent
+  index: number
+  text: string
+  searching?: string
+  sources?: Source[]
+  done?: Turn
+}
 export type Runner = {
   live: Stream
   simulate?: (session: Session, agent: Agent, signal: AbortSignal) => AsyncIterable<string>
   signal: AbortSignal
   onStep?: (event: Step) => void
+  // One reply is being tried again, so @names in it call nobody.
+  solo?: boolean
   person?: string
 }
+// A model's last line when it is asked for the synthesis. It is a signal to Tandem, not part of the reply.
+const offer = /(?:^|\s)[*_]*Synthesis[*_]*\s*:[*_\s]*write[*_.]*\s*(?=\n|$)/i
+const offering = /(?:^|\s)[*_]*Synthesis[*_]*\s*:[*_\s]*(?:w(?:r(?:it?)?)?)?$/i
+// What some models write around a tool call: their thinking, a cut-off call, or a link in 【】.
+const site = (url: string) => url.split('/')[2].replace(/^www\./, '')
+export const tidy = (text: string) =>
+  text
+    .replace(/^\s*<think(?:ing)?>[\s\S]*?(?:<\/think(?:ing)?>|(?![\s\S]))/gim, '')
+    .replace(/<[｜|]DSML[｜|][^\n]*/g, '')
+    .replace(/【(https?:\/\/[^\s】]+)[^】]*】/g, (_, url: string) => ` ([${site(url)}](${url}))`)
+    .replace(/【[^】\n]*(?:】|(?![\s\S]))/g, '')
+const visible = (text: string) => tidy(text).replace(offer, '').replace(offering, '')
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : 'The model did not reply.'
 export function recipients(session: Session, text: string) {
@@ -28,10 +51,15 @@ export function recipients(session: Session, text: string) {
 export async function runRound(session: Session, agents: Agent[], options: Runner) {
   const { signal, onStep } = options
   const context = structuredClone(session)
+  // Named by the person but not asked, so a reply that repeats the name does not call them either.
+  const quiet = context.messages.findLast((m) => m.author === 'You')?.mentioned || []
   async function step(agent: Agent, index: number, addressedBy?: Turn) {
     if (signal.aborted) return
     const view = { ...context, messages: context.messages.slice() }
     let text = ''
+    // Every link this reply was given, once each. AWS requires them shown with the reply (ADR 0010).
+    let sources: Source[] = []
+    let searching: string | undefined
     const turn: Turn = {
       id: crypto.randomUUID(),
       author: agent.handle,
@@ -77,23 +105,48 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
               view,
               view.messages.findLast((m) => m.author === 'You'),
             ),
+            onEvent: (event) => {
+              if (signal.aborted) return
+              if ('search' in event) searching = event.search
+              else {
+                // A new array each time, so every step keeps the links it was sent with.
+                sources = sources.slice()
+                for (const item of event.sources)
+                  if (!sources.some((known) => known.url === item.url)) sources.push(item)
+              }
+              onStep?.({ agent, index, text: visible(text), searching, sources })
+            },
           })
         : options.simulate!(view, agent, signal)
       for await (const delta of stream) {
         if (signal.aborted) return
         text += delta
-        onStep?.({ agent, index, text })
+        searching = undefined
+        onStep?.({ agent, index, text: visible(text), sources })
       }
       if (signal.aborted) return
-      const match = /\n+\s*(?:\*\*)?Takeaway\s*:(?:\*\*)?\s*(.+)\s*$/i.exec(text)
+      text = tidy(text)
+      const filing = view.messages.findLast((m) => m.author === 'You')?.filing
+      if (filing && filing.kind !== 'change') {
+        turn.filing = filing
+        text = text.trim().replace(/^```(?:markdown|md)?[ \t]*\n([\s\S]*)\n```$/i, '$1')
+      }
+      if (offer.test(text)) {
+        turn.synthesis = true
+        text = text.replace(offer, '').trim() || 'I’ll write the synthesis now.'
+      }
+      const match = /\n+\s*(?:\*\*)?Takeaway\s*:(?:\*\*)?\s*(.*)\s*$/i.exec(text)
       turn.text = (match ? text.slice(0, match.index) : text).trim()
       if (!turn.text) throw new Error('No text returned.')
-      turn.takeaway = takeaway(match?.[1] || turn.text)
+      // An empty or "none" Takeaway line is dropped; the reply's first sentence stands in.
+      const note = match?.[1].replace(/[*_.\s]/g, '')
+      turn.takeaway = takeaway(note && !/^none$/i.test(note) ? match![1] : turn.text)
     } catch (error) {
       if (signal.aborted) return
       turn.error = errorText(error)
       turn.text = text.trim()
     }
+    if (sources.length) turn.sources = sources
     turn.time = Date.now()
     if (!turn.error && context.mode !== 'Parallel') context.messages.push(turn)
     onStep?.({ agent, index, text: turn.text, done: turn })
@@ -109,10 +162,10 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
     const turn = await step(queue[i], i, from.get(queue[i].handle))
     turns.push(turn)
     // @Handle in a reply gives that model one turn. A bare name does not.
-    if (!turn?.text || turn.error) continue
+    if (!turn?.text || turn.error || options.solo) continue
     const spoken = [turn.text, turn.takeaway].filter(Boolean).join('\n')
     for (const name of mentionedModels(context, spoken)) {
-      if (called.has(name)) continue
+      if (called.has(name) || quiet.includes(name)) continue
       const extra = member(context, name)
       if (!extra) continue
       called.add(name)
@@ -128,19 +181,20 @@ export async function synthesize(
   stream: Stream,
   signal: AbortSignal,
   onText?: (text: string) => void,
+  wanted?: string,
 ): Promise<Version> {
   const previous = session.versions.at(-1)
   const base = {
     at: session.messages.length,
     context: JSON.stringify(session.context),
-    number: (previous?.number || 0) + 1,
+    number: nextVersion(session),
     cover: previous?.cover ?? !!session.cover,
   }
   let text = ''
   for await (const chunk of stream({
     kind: 'synthesis',
     agent,
-    prompt: buildPrompt(session, agent, 'synthesis'),
+    prompt: buildPrompt(session, agent, 'synthesis', '', wanted),
     signal,
   })) {
     signal.throwIfAborted()

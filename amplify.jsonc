@@ -16,7 +16,10 @@
       "emailAndPassword": {
         "enabled": true,
         "minPasswordLength": 10
-      }
+      },
+      // Sign-ins last 24 hours from sign-in and are never extended (ADR-0015).
+      // updateAge > expiresIn means the server never refreshes a session's expiry.
+      "session": { "expiresIn": 86400, "updateAge": 172800 }
     }
   }
 }

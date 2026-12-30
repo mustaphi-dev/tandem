@@ -2,6 +2,7 @@ import { recordVisit } from './activity.ts'
 import { api, sessionEnded } from './api.ts'
 import { identifier, type Identity } from './identity.ts'
 import { postgres } from './postgres.ts'
+import { publicRoute, servePublic } from './public.ts'
 
 type Options = {
   hosted: boolean
@@ -16,7 +17,17 @@ export function createApiHandler({ hosted, secret, connect = postgres, identify 
   let database: ReturnType<typeof connect> | undefined
   return async (request: Request) => {
     let stage = 'identity'
+    const open = () =>
+      (database ??= connect().catch((error) => {
+        database = undefined
+        throw error
+      }))
     try {
+      const page = publicRoute.exec(new URL(request.url).pathname)
+      if (page) {
+        stage = 'public'
+        return await servePublic(await open(), request, page[1], page[2])
+      }
       if (!identify) {
         if (!process.env.AMPLIFY_BACKEND_URL) throw new Error('Missing backend URL')
         identify = identifier()
@@ -24,11 +35,7 @@ export function createApiHandler({ hosted, secret, connect = postgres, identify 
       const user = await identify(request)
       if (!user.owner) return sessionEnded()
       stage = 'database'
-      database ??= connect().catch((error) => {
-        database = undefined
-        throw error
-      })
-      const db = await database
+      const db = await open()
       // Not awaited: a slow or failed visit record never delays or fails the request.
       recordVisit(db, user.owner, new Date().toISOString().slice(0, 10)).catch((error) =>
         console.error('Tandem visit not recorded', error instanceof Error ? error.name : 'Error'),

@@ -14,7 +14,10 @@ if [[ "$BEFORE" =~ ^0+$ ]]; then
 else
   changed="$(git diff --name-only "$BEFORE" "$NOW" || true)"
 fi
-[[ -z "$changed" ]] && { echo "no file changes"; exit 0; }
+# Per-run log files never conflict, so they are not overlaps.
+# PROGRESS.md and HANDOFF.md are kept for repos that still use the old shared files.
+changed="$(grep -Ev '^(progress/|handoff/)|(^|/)(PROGRESS|HANDOFF)\.md$' <<<"$changed" || true)"
+[[ -z "$changed" ]] && { echo "no file changes that other PRs could conflict with"; exit 0; }
 
 gh pr list --state open --json number,headRefName,files --limit 100 > /tmp/prs.json
 

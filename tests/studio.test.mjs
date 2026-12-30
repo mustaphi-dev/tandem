@@ -165,7 +165,7 @@ test('the SVG stage, sign-in portrait and logo have their own animatable parts',
   assert.match(renderToStaticMarkup(stations.planning), /data-pencil=.*data-clipboard-back=/)
   assert.doesNotMatch(renderToStaticMarkup(stations.editor), /data-pencil=/)
   for (const [svg, count] of [
-    [artwork, 12],
+    [artwork, 11],
     [renderToStaticMarkup(Portrait()), 3],
   ]) {
     assert.equal(svg.match(/data-agent=/g).length, count)

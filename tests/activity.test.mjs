@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import { recordVisit } from '../server/activity.ts'
 import { memoryDatabase } from '../server/memory.ts'
+import { markDeleted } from '../server/tombstone.ts'
 import { createApiHandler } from '../server/runtime.ts'
 
 // The visit cache lives for the whole process, so each test uses its own owner.
@@ -68,6 +69,13 @@ test('an older day never moves the date back', async () => {
   await recordVisit(db, 'late', '2027-01-06')
   await recordVisit(db, 'late', '2027-01-05')
   assert.equal(await lastVisit(db, 'late'), '2027-01-06')
+})
+
+test('a visit that is still running when the account is deleted stores nothing', async () => {
+  const db = await memoryDatabase()
+  await markDeleted(db, 'gone', Date.now())
+  await recordVisit(db, 'gone', '2027-01-05')
+  assert.equal(await lastVisit(db, 'gone'), undefined)
 })
 
 test('a failed write is tried again on the next request that day', async (t) => {
@@ -141,9 +149,10 @@ test('the migration gives every existing user the migration day', async () => {
     sql`insert into tandem.accounts (owner, id, sealed) values ('connected', 'a', 'x')`,
     sql`insert into tandem.usage (owner, day, tokens) values ('trier', current_date - 200, 1)`,
     sql`insert into tandem.members (owner, session, member, name, joined) values ('writer', 's', 'guest', 'Guest', 0)`,
+    sql`insert into tandem.account_usage (owner, account, day) values ('disconnected', 'a', current_date)`,
     sql`drop table tandem.last_visit`,
   ])
-  const migration = readFileSync('migrations/20261219130000_last_visit.sql', 'utf8')
+  const migration = readFileSync('migrations/20261230090000_last_visit.sql', 'utf8')
   // PGlite's query() takes one statement at a time.
   await db.atomic(
     migration
@@ -158,6 +167,7 @@ test('the migration gives every existing user the migration day', async () => {
     rows.map((row) => [row.owner, row.today]),
     [
       ['connected', true],
+      ['disconnected', true],
       ['guest', true],
       ['trier', true],
       ['writer', true],

@@ -1,8 +1,16 @@
-import { exportImages, portableMarkdown } from './images.ts'
+import { readFile } from './documents.ts'
+import { exportImages, pngPictures, portableMarkdown } from './images.ts'
 import { accessToken } from './account.ts'
-import { accessOf, isUntouched, newSession, applyDefaults, orderedSessions } from './session.ts'
 import {
-  builtin,
+  accessOf,
+  isStarting,
+  isUntouched,
+  newSession,
+  applyDefaults,
+  orderedSessions,
+  fileRecord,
+} from './session.ts'
+import {
   type Agent,
   type Session,
   type Turn,
@@ -10,51 +18,82 @@ import {
   type Version,
   type Preferences,
 } from '../core/types.ts'
+import { current, latestRound } from '../core/turns.ts'
+import { files as filesIn, readLinks, withFiles } from './live-files.ts'
 import { runRound, synthesize, type Step } from '../core/runner.ts'
-import { buildPrompt, rate } from '../core/prompt.ts'
-import { savedCover } from '../core/images.ts'
-import { searchQuery, wantsSources } from '../core/search.ts'
+import { buildPrompt } from '../core/prompt.ts'
+import { savedCover, pruneImages } from '../core/images.ts'
+import {
+  canDelete,
+  nextVersion,
+  forgetFile,
+  withoutFile,
+  withoutCopies,
+  withoutVersions,
+  type Saved,
+} from '../core/files.ts'
 import { readCommand, snapshot, titleFrom } from './workspace.js'
-import { lookup } from './search.ts'
+import { suggestTitle } from './title.ts'
+import { comparable, compareReplies } from './compare.ts'
+import { readFiling, readMessage } from './addressed.ts'
+import { summarise, unsummarised } from './summary.ts'
 import { combineTakeaways } from './editor.ts'
 import { apply, changes, compare } from '../core/review.ts'
 import {
   availableModels,
   selectConfigured,
+  keepModel,
   reconcileSession,
   attachNamed,
   isReady,
   selectModels,
+  sessionNames,
 } from './library.js'
-import { member, route, type Range } from './models.ts'
-import { accountModels, complete, request, supportsImages } from './openrouter.ts'
-import { applyShared, createWriter, openWorkspace, sharedPath, type SharedData } from './storage.ts'
+import { member, route, type Range, memberNames } from './models.ts'
+import {
+  accountModels,
+  complete,
+  holdLockKey,
+  request,
+  RequestError,
+  supportsImages,
+} from './openrouter.ts'
+import {
+  applyShared,
+  createWriter,
+  openLocked,
+  openWorkspace,
+  sharedPath,
+  type LockState,
+  type SharedData,
+} from './storage.ts'
 import { panelState } from './shortcuts.js'
-import { openImporter } from './imports/dialog.js'
-import { makeSession } from './imports/session.js'
-import { icons } from './icons.js'
+import type { Idea } from './idea.ts'
+import { chatTurns } from './imports/chat.ts'
+export type ConnectedModel = ReturnType<typeof accountModels>[number] & { accountId: string }
 export type Setup = { agent: Agent; status: string; mention?: Range & { draft: string } }
-export type Modal = 'roles' | 'search' | 'history' | 'help' | 'confirm' | 'mode' | 'importInfo'
-export type Confirmation = {
-  action: () => void
-  kind: 'reply' | 'synthesis'
-  attachments?: string[]
-  hasPhotos?: boolean
-  shortened?: boolean
-  rows: { handle: string; account?: string; price: string; size: number }[]
-}
+export type Modal = 'search' | 'history' | 'help' | 'mode' | 'importInfo' | 'lock'
 type Bootstrap = Awaited<ReturnType<typeof openWorkspace>>
 export function download(data: unknown, name: string) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(
-    new Blob([typeof data === 'string' ? data : JSON.stringify(data, null, 2)], {
-      type: typeof data === 'string' ? 'text/markdown' : 'application/json',
-    }),
+    data instanceof Blob
+      ? data
+      : new Blob([typeof data === 'string' ? data : JSON.stringify(data, null, 2)], {
+          type: typeof data === 'string' ? 'text/markdown' : 'application/json',
+        }),
   )
   a.download = name
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 3000)
 }
+// The token refresh that runs while the workspace is open. accessToken() returns '' once the
+// sign-in has ended (ADR-0008). A thrown error is a network fault: the next refresh retries.
+export const refreshSignIn = (ended: () => void, token = accessToken) =>
+  token().then(
+    (value) => void (value || ended()),
+    () => {},
+  )
 const compact = () => matchMedia('(max-width:1080px)').matches
 const mobile = () => matchMedia('(max-width:820px)').matches
 export class Store {
@@ -87,20 +126,24 @@ export class Store {
   left = !compact()
   right = false
   expanded = false
+  // Which greeting an empty session shows. Random on load, then the next one each time a session opens.
+  hello = Math.floor(Math.random() * 1000)
   hosted: boolean
-  page: 'workspace' | 'settings' | 'integrations' | 'accounts' = 'workspace'
+  page: 'workspace' | 'settings' | 'integrations' | 'accounts' | 'files' = 'workspace'
   get directory() {
     return this.page !== 'workspace'
   }
   get pageTitle() {
     if (this.page === 'settings') return 'Settings'
+    if (this.page === 'files') return 'Files'
     return this.directory ? 'Integrations' : this.session.title
   }
   modal: Modal | null = null
   contextOpen = false
   setup?: Setup
+  // The half of Integrations on screen. Models first, until accounts can be linked in Tools.
+  hub: 'Tools' | 'Models' = 'Tools'
   message?: Turn
-  confirmation?: Confirmation
   notice = ''
   error = ''
   timer?: ReturnType<typeof setTimeout>
@@ -114,16 +157,27 @@ export class Store {
     draft?: string
     agents: Agent[]
     frame?: number
+    // The reply being tried again.
+    redo?: string
+    // The linked repository or page being read before the first reply.
+    reading?: string
   }
   // Turns already read from the server for each shared session.
   private remote = new Map<string, number>()
   private polling = false
+  // Locked sessions are here only while they are open. `count` includes the ones still held back.
+  lock: LockState
+  unlocked = new Set<string>()
+  lockOpen = false
+  // The session waiting for the first PIN.
+  locking?: Session
+  private away?: ReturnType<typeof setTimeout>
   constructor(boot: Bootstrap) {
     this.db = boot.db
     // Editing a different row can change the database's sort order on reload.
     sessionStorage.setItem('tandem.active', this.db.active)
     this.hosted = boot.hosted
-    this.right = !mobile() && this.hasDraft
+    this.lock = boot.locked
     this.writer = createWriter(boot.records, (msg) => {
       if (msg !== this.error) {
         this.error = msg
@@ -135,8 +189,11 @@ export class Store {
     const flush = () => void this.writer.flush()
     addEventListener('pagehide', flush)
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) flush()
-      else void this.poll()
+      clearTimeout(this.away)
+      if (document.hidden) {
+        flush()
+        this.lockLater()
+      } else void this.poll()
     })
     addEventListener('beforeunload', (e) => {
       if (this.writer.pending() || this.run) {
@@ -150,7 +207,79 @@ export class Store {
     return this.db.sessions.find((s) => s.id === this.db.active)!
   }
   get history() {
-    return orderedSessions(this.db.sessions)
+    return orderedSessions(this.openSessions)
+  }
+  /** Every session except the locked ones, for lists and searches that must not show them. */
+  get openSessions() {
+    return this.db.sessions.filter((s) => !this.unlocked.has(s.id))
+  }
+  get lockedSessions() {
+    return orderedSessions(this.db.sessions.filter((s) => this.unlocked.has(s.id)))
+  }
+  setPin = async (pin: string, email?: string, password?: string) => {
+    await request('lock/pin', { pin, email, password })
+    this.lock.pin = true
+  }
+  lockSession = async (s: Session) => {
+    if (this.run?.id === s.id) return this.toast('Wait for the reply to finish, then lock this session.')
+    if (!this.lock.pin) {
+      this.locking = s
+      return this.show('lock')
+    }
+    try {
+      await this.writer.flush()
+      if (this.writer.pending()) return
+      await request('lock/sessions/' + encodeURIComponent(s.id), undefined, undefined, 'PUT')
+    } catch (e) {
+      return this.toast((e as Error).message)
+    }
+    this.lock.count++
+    if (this.lockOpen) this.unlocked.add(s.id)
+    else {
+      this.forget(s)
+      if (this.db.active === s.id) this.reopen()
+    }
+    this.toast('Session locked')
+  }
+  removeLock = async (s: Session) => {
+    try {
+      await request('lock/sessions/' + encodeURIComponent(s.id), undefined, undefined, 'DELETE')
+    } catch (e) {
+      return this.toast((e as Error).message)
+    }
+    this.unlocked.delete(s.id)
+    this.lock.count--
+    if (!this.lock.count) await this.closeLocked()
+    this.toast('Lock removed')
+  }
+  openLocked = async (pin: string) => {
+    const { key, records, sessions } = await openLocked(pin, this.db.library)
+    holdLockKey(key)
+    this.writer.opened(records)
+    for (const s of sessions) this.unlocked.add(s.id)
+    this.db.sessions = [...this.db.sessions.filter((s) => !this.unlocked.has(s.id)), ...sessions]
+    this.lock.count = sessions.length
+    this.lockOpen = true
+    this.refresh()
+  }
+  /** Takes locked sessions out of this tab again. Waits for a reply or a save that is still going. */
+  closeLocked = async () => {
+    if (!this.lockOpen) return
+    if (this.run && this.unlocked.has(this.run.id)) return this.toast('Wait for the reply to finish.')
+    await this.writer.flush()
+    if (this.writer.pending()) return
+    const active = this.unlocked.has(this.db.active)
+    this.db.sessions = this.openSessions
+    this.unlocked.clear()
+    this.lockOpen = false
+    holdLockKey('')
+    if (active) this.reopen()
+    else this.refresh()
+  }
+  // A minute after someone leaves this tab. Tries again while a reply or a save is going.
+  private lockLater(wait = 60_000) {
+    if (!this.lockOpen || !document.hidden) return
+    this.away = setTimeout(() => void this.closeLocked().then(() => this.lockLater(5000)), wait)
   }
   pin = (s: Session) => {
     s.pinned = !s.pinned
@@ -166,8 +295,9 @@ export class Store {
     }
     this.save(s)
   }
-  get hasDraft() {
-    return this.session.workingDraft !== undefined || this.session.versions.length > 0
+  // A new session is on screen, so the sidebar marks "New session".
+  get starting() {
+    return !this.directory && isStarting(this.session)
   }
   get pool() {
     return availableModels(this.session, this.db.library) as {
@@ -178,6 +308,13 @@ export class Store {
   }
   get active() {
     return this.run?.id === this.db.active ? this.run : undefined
+  }
+  /** Records where a reply's text for Notion went, or that it was cancelled. */
+  file(id: string, url: string) {
+    const s = this.session
+    // ponytail: kept with the owner's session. A guest's choice lasts until they reload.
+    s.filed = { ...s.filed, [id]: url }
+    this.save(s)
   }
   save = (s = this.session) => {
     this.writer.session(s)
@@ -193,6 +330,10 @@ export class Store {
     }, 3300)
   }
   show = (modal: Modal | null) => {
+    if (modal === 'help' && !this.db.helpSeen) {
+      this.db.helpSeen = true
+      this.writer.settings(this.db)
+    }
     this.picker = null
     this.pendingMention = undefined
     this.modal = modal
@@ -214,7 +355,19 @@ export class Store {
     await this.writer.flush()
     if (!this.error && this.page === 'settings') this.toast('Settings saved')
   }
+  /** Shared context takes the synthesis panel's place. `role` opens one model's role in it. */
+  showContext = (open: boolean, role = '') => {
+    this.contextOpen = open
+    this.activeRole = role
+    this.modal = null
+    this.refresh()
+  }
   toggle = (panel: string) => {
+    if (panel === 'right' && this.contextOpen) {
+      this.contextOpen = false
+      this.right = true
+      return this.refresh()
+    }
     const next = panelState(panel, this.left, this.right)
     this.left = next.left
     this.right = next.right
@@ -225,14 +378,18 @@ export class Store {
   openRoute = () => {
     const route = location.hash.slice(1)
     this.navigate(
-      route === 'settings' || route === 'integrations' || route === 'accounts' ? route : 'workspace',
+      route === 'settings' || route === 'integrations' || route === 'accounts' || route === 'files'
+        ? route
+        : 'workspace',
     )
   }
   back = () => this.navigate(this.page === 'accounts' ? 'settings' : 'workspace')
-  navigate = (page: Store['page'], setup?: Setup) => {
+  navigate = (page: Store['page'], setup?: Setup, hub?: Store['hub']) => {
     this.pendingMention = undefined
     this.setup = setup
     this.page = page
+    // Tools come first, unless something asks for the models.
+    this.hub = hub || (setup || page === 'accounts' ? 'Models' : 'Tools')
     this.modal = null
     this.picker = null
     if (compact()) this.left = false
@@ -241,11 +398,14 @@ export class Store {
     this.refresh()
   }
   private selectSession(s: Session) {
+    if (s.id !== this.db.active) this.cancelEdit()
+    this.hello++
     const switching = s.id !== this.db.active
     this.db.active = s.id
     sessionStorage.setItem('tandem.active', s.id)
     this.expanded = false
-    if (switching || mobile() || isUntouched(s)) this.right = !mobile() && this.hasDraft
+    // Synthesis opens only when someone asks for it.
+    if (switching || mobile() || isUntouched(s)) this.right = this.contextOpen = false
   }
   share = async (s: Session, role: 'view' | 'edit', copy = false) => {
     try {
@@ -280,7 +440,9 @@ export class Store {
         'PUT',
       )
       const person = s.members?.find((item) => item.id === member)
+      const lowered = person?.role === 'edit' && role === 'view'
       if (person) person.role = role
+      if (lowered) this.toast(person.name + ' can now only view. Copy the new link to invite others.')
       this.refresh()
     } catch (e) {
       this.toast((e as Error).message)
@@ -295,6 +457,7 @@ export class Store {
         'DELETE',
       )
       s.members = s.members?.filter((item) => item.id !== member)
+      this.toast('Removed. The old link no longer works. Copy the new one to invite others.')
       this.refresh()
     } catch (e) {
       this.toast((e as Error).message)
@@ -318,28 +481,19 @@ export class Store {
     this.polling = true
     try {
       const path = sharedPath(s.guest?.owner || this.db.user, s.id)
-      const response = await fetch('/api/' + path + '?after=' + (this.remote.get(s.id) ?? 0), {
-        headers: { Authorization: 'Bearer ' + (await accessToken()) },
-        cache: 'no-store',
-      })
-      if (response.status === 404 && s.guest) {
+      // request() shows sign-in when the server says the sign-in ended (ADR-0008).
+      const response = await request(path + '?after=' + (this.remote.get(s.id) ?? 0))
+      const data: SharedData = await response.json()
+      this.remote.set(s.id, data.total)
+      if (this.writer.received(s, data.messages)) s.updated = Date.now()
+      applyShared(s, data, { pending: this.writer.pending(), keepModels: this.writer.modelsPending(s) })
+      this.refresh()
+    } catch (e) {
+      if (e instanceof RequestError && e.status === 404 && s.guest) {
         this.forget(s)
         if (this.db.active === s.id) this.reopen()
         return this.toast(s.guest.name + ' stopped sharing “' + s.title + '”')
       }
-      if (!response.ok) return
-      const data: SharedData = await response.json()
-      this.remote.set(s.id, data.total)
-      const known = new Set(s.messages.map((m) => m.id))
-      const fresh = data.messages.filter((m) => !known.has(m.id))
-      if (fresh.length) {
-        s.messages.push(...fresh)
-        s.updated = Date.now()
-        this.writer.seen(s.id, s.messages.length)
-      }
-      applyShared(s, data, { pending: this.writer.pending(), keepModels: this.writer.modelsPending(s) })
-      this.refresh()
-    } catch {
       // A missed poll is retried on the next tick.
     } finally {
       this.polling = false
@@ -351,7 +505,11 @@ export class Store {
     void this.poll()
     requestAnimationFrame(() => document.getElementById('input')?.focus({ preventScroll: true }))
   }
-  create = (text = '', mode?: string) => {
+  openSynthesis = (s: Session) => {
+    this.use(s)
+    if (!this.right || this.contextOpen) this.toggle('right')
+  }
+  create = (text = '', mode?: string, { handles = [], attachments, images }: Partial<Idea> = {}) => {
     let s = this.db.sessions.find(isUntouched)
     if (!s) {
       s = newSession(this.db.defaults)
@@ -359,7 +517,10 @@ export class Store {
     }
     if (mode) applyDefaults(s, { ...this.db.defaults, mode })
     this.use(s)
-    if (text) {
+    const ready = handles.filter((name) => member(this.pool, name))
+    if (ready.length) this.choose(ready)
+    if (attachments?.length) Object.assign(s, { attachments, images })
+    if (text || attachments?.length) {
       this.input(text)
       this.send()
     }
@@ -372,6 +533,7 @@ export class Store {
       )
     this.forget(s)
     if (!s.guest) this.writer.remove(s.id)
+    if (this.unlocked.delete(s.id)) this.lock.count--
     if (this.db.active !== s.id) return this.refresh()
     this.reopen()
   }
@@ -389,7 +551,7 @@ export class Store {
   backup = async () => {
     try {
       const db = structuredClone(this.db)
-      for (const s of db.sessions) if (s.images) s.images = await exportImages(s)
+      for (const s of [...db.sessions, ...db.files]) if (s.images) s.images = await exportImages(s)
       download(
         { format: 'tandem-workspace-v2', exported: new Date().toISOString(), ...db },
         'tandem-workspace.json',
@@ -406,32 +568,20 @@ export class Store {
       this.toast((e as Error).message)
     }
   }
-  importChat = (preferNew = false) => {
-    this.show(null)
-    if (compact()) this.left = false
-    const active = this.session
-    openImporter({
-      active,
-      available: this.pool.team,
-      preferNew,
-      icon: (name: string, size = 18) =>
-        `<svg class="icon" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none">${icons[name as keyof typeof icons] || ''}</svg>`,
-      commit: (options: {
-        target: Session | undefined
-        title: string
-        rows: unknown[]
-        source: object
-      }) => {
-        if (options.target && this.run?.id === options.target.id)
-          throw Error('Wait until this round ends or import to a new session.')
-        const session = makeSession(options) as Session
-        if (!options.target) applyDefaults(session, this.db.defaults)
-        if (options.target) Object.assign(options.target, session)
-        else this.db.sessions.unshift(session)
-        this.use(options.target || session)
-        this.save()
-      },
-    })
+  word = async (s: Session) => {
+    const v = s.versions.at(-1)
+    if (!v) return
+    try {
+      // Loaded only when someone downloads a Word document.
+      const [{ wordFile }, { cover, pictures }] = await Promise.all([
+        import('./word.ts'),
+        pngPictures(s, v),
+      ])
+      const ai = s.versions.some((version) => version.tag.startsWith('Synthesis'))
+      download(await wordFile(v.text, { title: s.title, cover, pictures, ai }), s.title + '.docx')
+    } catch (e) {
+      this.toast((e as Error).message)
+    }
   }
   viewOnly() {
     if (accessOf(this.session) !== 'view') return false
@@ -457,6 +607,14 @@ export class Store {
     this.writer.modelsChanged(this.session)
     this.save()
   }
+  /** Chosen in the model picker: saved to My models and added to this session in one step. */
+  addModel = (model: ConnectedModel) => {
+    if (this.viewOnly()) return
+    const names = sessionNames(this.session, this.pool)
+    const handle = keepModel(this.db.library, this.session, model)
+    this.settings()
+    this.choose([...names, handle])
+  }
   configured = (handle: string, setup?: Setup) => {
     if (setup) {
       if (this.viewOnly()) return
@@ -468,55 +626,18 @@ export class Store {
     this.settings()
     this.toast('@' + handle + (setup ? ' added to this session' : ' added to My models'))
   }
-  confirm = (s: Session, agents: Agent[], kind: Confirmation['kind'], action: () => void) => {
-    const files = kind === 'reply' ? s.messages.at(-1)?.attachments : undefined
-    let shortened = false
-    const rows = agents
-      .filter((a) => a.accountId && a.accountId !== builtin.id)
-      .map((a) => {
-        const prompt = buildPrompt(s, a, kind)
-        if (files?.some((item) => 'text' in item && !prompt.includes(item.text))) shortened = true
-        return {
-          handle: a.handle,
-          account: this.db.accounts.find((acc) => acc.id === a.accountId)?.name,
-          price: rate(
-            accountModels(a.accountId!).find((m) => m.modelId === a.modelId)?.pricing || a.pricing,
-          ),
-          size: prompt.length,
-        }
-      })
-    if (!rows.length) return action()
-    this.confirmation = {
-      attachments: files?.map((item) => item.name),
-      hasPhotos: files?.some((item) => item.kind === 'image'),
-      shortened,
-      kind,
-      rows,
-      action: () => {
-        this.show(null)
-        action()
-      },
-    }
-    this.show('confirm')
-  }
   send = () => {
     const s = this.session
     if (this.viewOnly()) return
-    if ((!s.input.trim() && !s.attachments?.length) || this.run) return
-    this.contextOpen = false
+    if ((!s.input.trim() && !filesIn(s.attachments).length) || this.run) return
     if (reconcileSession(s, this.db.library)) this.save()
     this.input(s.input)
-    // A message without a chosen team goes to the ready models in My models.
     if (!s.team.length && this.pool.team.length) {
-      const names = this.pool.team.map((a) => a.handle)
-      const first = names.includes(this.db.defaults.lead) ? this.db.defaults.lead : ''
-      const ordered = first ? [first, ...names.filter((name) => name !== first)] : names
-      if (first) s.lead = first
-      selectModels(s, this.pool, ordered.slice(0, 3), { keepDraft: true })
+      selectModels(s, this.pool, sessionNames(s, this.pool), { keepDraft: true })
       this.writer.modelsChanged(s)
     }
     const asked = readCommand(s.input.trim(), s.mode)
-    if (asked.command && !asked.body && !s.attachments?.length)
+    if (asked.command && !asked.body && !filesIn(s.attachments).length)
       return this.toast('Add a message after /' + asked.mode + '.')
     const result = route({ ...s, setup: this.pool.setup }, asked.command ? asked.body : s.input)
     if (result.unknown.length || !result.keys.length) {
@@ -524,7 +645,8 @@ export class Store {
       this.refresh()
       return
     }
-    if (!result.prompt && !s.attachments?.length) return this.toast('Add a message after the mention.')
+    if (!result.prompt && !filesIn(s.attachments).length)
+      return this.toast('Add a message after the mention.')
     let agents = result.keys.map((name) => {
       const agent = member(s, name)
       if (!agent) throw new Error('Model unavailable.')
@@ -535,7 +657,7 @@ export class Store {
       agents = agents.filter((a) => supportsImages(a))
       if (!agents.length) {
         this.toast(
-          skipped.map((a) => '@' + a.handle).join(', ') + ' can’t read photos. Choose a vision model.',
+          skipped.map((a) => '@' + a.handle).join(', ') + ' can’t read photos. Choose another model.',
         )
         this.picker = ''
         this.refresh()
@@ -547,21 +669,265 @@ export class Store {
             ' can’t read photos, so they skip this message.',
         )
     }
+    const chats = (s.attachments || []).filter((item) => item.kind === 'chat')
+    const files = s.attachments?.filter((item) => item.kind !== 'chat')
+    // A conversation on its own still needs a message for the models to answer.
+    const text = s.input.trim() || (chats.length && !files?.length ? 'Continue this conversation.' : '')
     const user: Turn = {
-      attachments: s.attachments,
+      attachments: files?.length ? files : undefined,
       id: crypto.randomUUID(),
       time: Date.now(),
       author: 'You',
-      text: s.input.trim(),
-      request: result.prompt || 'Review the attached material.',
+      text,
+      request: result.prompt || text || 'Review the attached material.',
       replyTo: s.quoteId,
       recipients: agents.map((a) => a.handle),
+      parallel: (asked.mode === 'Parallel' && agents.length > 1) || undefined,
       ...((s.guest || s.shared) && { by: this.db.name, byId: this.db.user }),
     }
-    const view = { ...s, mode: asked.mode, messages: [...s.messages, user], input: '' }
-    this.confirm(view, agents, 'reply', () => void this.begin(s, view, user, agents))
+    const added = chats.flatMap((item) => chatTurns(item))
+    const old = this.editing && latestRound(s.messages)
+    // The edited message and the replies to it make way for the new one.
+    if (old?.[0]?.id === this.editing?.id) (added[0] || user).replaces = old?.map((m) => m.id)
+    const messages = current([...s.messages, ...added, user])
+    const view = { ...s, mode: asked.mode, messages, input: '' }
+    const prompts = agents.map((a) => buildPrompt(view, a, 'reply'))
+    const long = (text: string) => prompts.some((prompt) => !prompt.includes(text))
+    if (user.attachments?.some((item) => 'text' in item && long(item.text)))
+      this.toast('Long files were shortened to fit.')
+    if (added.length)
+      s.imports = { ...s.imports, ...Object.fromEntries(chats.map((c) => [c.id, { label: c.name }])) }
+    // With two or more names, the words between them say who is asked.
+    const names = !result.everyone && agents.length > 1 ? result.tags : []
+    void this.begin(s, view, user, agents, added, names)
   }
-  begin = async (s: Session, view: Session, user: Turn, agents: Agent[]) => {
+  // Deletes every copy of a file. It cannot be undone.
+  /** Keeps files that belong to no chat. Each is its own record, so two open tabs cannot overwrite each other. */
+  addFiles = async (files: File[]) => {
+    const failed: string[] = []
+    let added = 0
+    for (const file of files)
+      try {
+        const { item, data } = await readFile(file)
+        const record = fileRecord(item, this.db.defaults, data)
+        this.db.files.unshift(record)
+        this.writer.session(record)
+        added++
+        this.refresh()
+      } catch (e) {
+        failed.push((e as Error).message)
+      }
+    await this.writer.flush()
+    if (failed.length)
+      this.toast(
+        failed[0] + (failed.length > 1 ? ' ' + (failed.length - 1) + ' more couldn’t be added.' : ''),
+      )
+    else if (added) this.toast(added > 1 ? added + ' files added.' : 'File added.')
+  }
+  deleteFile = async (copies: Saved[]) => {
+    if (this.run) return this.toast('Wait for the replies to finish.')
+    try {
+      for (const { session: s, item } of copies.filter((file) => canDelete(file, this.db.user))) {
+        if (s.library) {
+          this.db.files = this.db.files.filter((f) => f !== s)
+          this.writer.remove(s.id)
+          await this.writer.flush()
+          continue
+        }
+        await this.writer.flush()
+        const path = sharedPath(s.guest?.owner || this.db.user, s.id) + '/files/' + item.id
+        const response = await request(path, undefined, undefined, 'DELETE').catch((e) => {
+          // Another tab or person got there first.
+          if (!(e instanceof RequestError && e.status === 404)) throw e
+        })
+        if (s.guest) {
+          // Only their own messages change. The next check drops the file elsewhere if it is gone there too.
+          s.messages = s.messages.map((m) => (m.byId === this.db.user ? withoutFile(m, item.id) : m))
+          s.attachments = s.attachments?.filter((a) => a.id !== item.id)
+          // It can repeat what the file said, and the next save would put it back.
+          delete s.summary
+          continue
+        }
+        if (response) this.writer.revised(s.id, (await response.json()).revision)
+        const messages = s.messages.map((m) => withoutFile(m, item.id))
+        const versions = s.versions.map((v) => withoutCopies(v, item.id))
+        const kept = forgetFile({ ...s, messages: [], versions: [] }, item.id)
+        if (!kept.summary) delete s.summary
+        Object.assign(s, kept, { messages, versions })
+      }
+      this.toast('File deleted.')
+    } catch (e) {
+      this.toast('Couldn’t delete the file. ' + (e as Error).message)
+    }
+    this.refresh()
+  }
+  // Continue from one answer. The others are left out of the page and of later prompts until it is undone.
+  pick = (asked: Turn, reply?: Turn) => {
+    if (this.viewOnly()) return
+    const picks = { ...this.session.picks }
+    if (reply) picks[asked.id] = reply.id
+    else delete picks[asked.id]
+    this.session.picks = picks
+    // A summary that covers these answers was written before the choice, so it starts again.
+    const ids = current(this.session.messages).map((m) => m.id)
+    if (ids.indexOf(asked.id) <= ids.indexOf(this.session.summary?.through || ''))
+      delete this.session.summary
+    this.save()
+  }
+  // The message being edited, and what was in the box before.
+  editing?: { id: string; input: string; attachments?: Session['attachments']; quoteId?: string }
+  edit = (turn: Turn) => {
+    const s = this.session
+    if (this.viewOnly() || this.run) return
+    if (this.editing) this.cancelEdit()
+    this.editing = { id: turn.id, input: s.input, attachments: s.attachments, quoteId: s.quoteId }
+    s.attachments = turn.attachments?.filter((item) => item.kind !== 'deleted')
+    s.quoteId = turn.replyTo
+    this.input(turn.text)
+    this.save(s)
+    requestAnimationFrame(() => document.getElementById('input')?.focus())
+  }
+  // A file can be deleted while the message box is put aside for an edit.
+  private kept(items: Session['attachments']) {
+    return items?.filter((item) => !this.session.gone?.includes(item.id))
+  }
+  cancelEdit = () => {
+    if (!this.editing) return
+    const { input, attachments, quoteId } = this.editing
+    this.editing = undefined
+    Object.assign(this.session, { input, attachments: this.kept(attachments), quoteId })
+    this.save()
+  }
+  // Asks the same model again, with what it saw the first time.
+  redo = (turn: Turn) => {
+    const s = this.session
+    if (this.viewOnly() || this.run) return
+    const agent = member(s, turn.author)
+    if (!agent || !isReady(agent, this.db.library))
+      return this.toast('Add ' + turn.author + ' to this session to try again.')
+    const messages = current(s.messages)
+    const before = messages.slice(0, messages.indexOf(turn))
+    const asked = before.findLast((m) => m.author === 'You')
+    if (!asked) return
+    const view = {
+      ...s,
+      mode: readCommand(asked.text, s.mode).mode,
+      quoteId: asked.replyTo,
+      messages: before,
+    }
+    void this.again(s, view, asked, agent, turn)
+  }
+  // Someone named in the latest message who was not asked: ask them now.
+  askToo = (asked: Turn, name: string) => {
+    const s = this.session
+    if (this.viewOnly() || this.run) return
+    const agent = member(s, name)
+    if (!agent || !isReady(agent, this.db.library))
+      return this.toast('Add ' + name + ' to this session to ask it.')
+    const turn = { ...asked, recipients: [name], mentioned: undefined }
+    const view = {
+      ...s,
+      mode: readCommand(asked.text, s.mode).mode,
+      quoteId: asked.replyTo,
+      messages: current(s.messages).map((m) => (m.id === asked.id ? turn : m)),
+    }
+    void this.again(s, view, turn, agent)
+  }
+  private again = async (s: Session, view: Session, asked: Turn, agent: Agent, old?: Turn) => {
+    if (this.run) return
+    const run = (this.run = {
+      id: s.id,
+      controller: new AbortController(),
+      steps: new Map<number, Step>(),
+      agents: [agent],
+      frame: 0,
+      redo: old?.id,
+    })
+    this.refresh()
+    let done: Turn | undefined
+    try {
+      const items = await this.readLinks(run, view, agent)
+      if (run.controller.signal.aborted) return
+      await runRound(withFiles(view, items), [agent], {
+        signal: run.controller.signal,
+        live: complete,
+        solo: true,
+        person: (asked.by || this.db.name).trim().split(/\s+/)[0],
+        onStep: (event) => {
+          if (run !== this.run) return
+          if (event.done) done = event.done
+          else this.paint(run, event)
+        },
+      })
+    } finally {
+      this.finish(run)
+    }
+    if (!done || run.controller.signal.aborted) return
+    // A failed retry never costs the person a reply they already have.
+    if (done.error && old && !old.error) return this.toast('Couldn’t get a new reply. ' + done.error)
+    const round = latestRound(s.messages)
+    s.messages.push(old ? { ...done, replaces: [old.id], replyTo: old.replyTo, note: old.note } : done)
+    s.updated = Date.now()
+    for (const m of round) delete s.comparisons?.[m.id]
+    if (old && s.picks?.[asked.id] === old.id) s.picks = { ...s.picks, [asked.id]: done.id }
+    this.save(s)
+    void this.compare(s, asked.request || asked.text, latestRound(s.messages).slice(1), s.team)
+    if (done.synthesis) void this.writeAsked(s, asked, [done])
+  }
+  private readLinks = async (run: NonNullable<Store['run']>, view: Session, agent: Agent) => {
+    const found = await readLinks(view, {
+      me: this.db.user,
+      agent,
+      signal: run.controller.signal,
+      start: (names) => {
+        run.reading = names
+        this.refresh()
+      },
+    })
+    if (run.reading) {
+      run.reading = undefined
+      this.refresh()
+    }
+    return found
+  }
+  private paint = (run: NonNullable<Store['run']>, event: Step) => {
+    const started = !run.steps.has(event.index)
+    run.steps.set(event.index, event)
+    // The first piece mounts the live bubble. Later pieces paint only that text.
+    if (started) this.refresh()
+    if (run.frame) return
+    run.frame = requestAnimationFrame(() => {
+      run.frame = 0
+      if (this.run === run) this.paintStream()
+    })
+  }
+  // Rounds whose replies are being compared, by the ID of the last reply.
+  comparing = new Set<string>()
+  // Runs after the round, so the person can already type the next message.
+  compare = async (s: Session, asked: string, turns: (Turn | undefined)[], agents: Agent[]) => {
+    const replies = comparable(turns)
+    const last = replies.at(-1)
+    const agent = agents.find((a) => a.handle === replies[0]?.author)
+    if (!last || !agent) return
+    this.comparing.add(last.id)
+    this.refresh()
+    const found = await compareReplies(asked, replies, agent)
+    this.comparing.delete(last.id)
+    if (!found || accessOf(s) === 'view' || !this.db.sessions.includes(s)) return this.refresh()
+    // ponytail: the whole map is saved with the session's settings, so only the latest 40 rounds keep a card.
+    s.comparisons = Object.fromEntries(
+      [...Object.entries(s.comparisons || {}), [last.id, found]].slice(-40),
+    )
+    this.save(s)
+  }
+  begin = async (
+    s: Session,
+    view: Session,
+    user: Turn,
+    agents: Agent[],
+    added: Turn[] = [],
+    names: string[] = [],
+  ) => {
     if (this.run || !agents.every((a) => isReady(a, this.db.library))) return
     const run = (this.run = {
       id: s.id,
@@ -570,36 +936,47 @@ export class Store {
       agents,
       frame: 0,
     })
-    const askedFor = user.request || user.text
-    const query = searchQuery(askedFor)
-    if ((s.web || wantsSources(askedFor)) && query.length > 2) {
-      this.toast('Looking up sources…')
-      try {
-        const sources = await lookup(query, run.controller.signal)
-        if (this.run !== run) return
-        if (sources.length) {
-          user.sources = sources
-          this.notice = ''
-          clearTimeout(this.timer)
-        } else this.toast('No sources matched this message.')
-      } catch {
-        if (this.run !== run || run.controller.signal.aborted) {
-          if (this.run === run) this.finish(run)
-          return
-        }
-        this.toast('Search is unavailable, so this reply has no links.')
+    const subject = (user.text ? user.request : user.attachments?.[0]?.name || user.request) || ''
+    // The word-trimmed title shows at once. A model title replaces it later, unless the user renamed it.
+    let fallback = ''
+    if (s.title === 'New session') {
+      s.title = titleFrom(subject)
+      if (!s.guest) fallback = s.title
+    }
+    s.messages.push(...added, user)
+    s.updated = Date.now()
+    // What was in the box before the edit goes back.
+    const { input = '', attachments, quoteId } = this.editing || {}
+    this.editing = undefined
+    Object.assign(s, { input, attachments: this.kept(attachments), quoteId })
+    const linked = this.readLinks(run, view, agents[0])
+    const filing = readFiling(view, agents[0])
+    this.refresh()
+    if (names.length > 1) {
+      // A saved message never changes, so this one is shown now and saved once it is read.
+      const reading = await readMessage(user.text, names, agents[0])
+      const chosen = (reading?.asked || []).flatMap(
+        (name) => agents.find((a) => a.handle === name) ?? [],
+      )
+      if (reading && chosen.length) {
+        const mentioned = names.filter((name) => !reading.asked.includes(name))
+        agents = run.agents = chosen
+        Object.assign(user, {
+          recipients: chosen.map((a) => a.handle),
+          synthesis: reading.synthesis,
+          parallel: (user.parallel && chosen.length > 1) || undefined,
+          ...(mentioned.length && { mentioned }),
+        })
       }
     }
-    if (s.title === 'New session')
-      s.title = titleFrom(user.text ? user.request : user.attachments?.[0]?.name || user.request)
-    s.messages.push(user)
-    s.updated = Date.now()
-    s.input = ''
-    delete s.attachments
-    delete s.quoteId
+    const items = await linked
+    const wanted = await filing
+    if (wanted) user.filing = wanted
     this.save(s)
+    if (run.controller.signal.aborted) return
+    let turns: (Turn | undefined)[] = []
     try {
-      await runRound(view, agents, {
+      turns = await runRound(withFiles(view, items), agents, {
         signal: run.controller.signal,
         live: complete,
         person: (user.by || this.db.name).trim().split(/\s+/)[0],
@@ -612,22 +989,63 @@ export class Store {
             s.messages.push(event.done)
             s.updated = Date.now()
             this.save(s)
-          } else {
-            const started = !run.steps.has(event.index)
-            run.steps.set(event.index, event)
-            // The first piece mounts the live bubble. Later pieces paint only that text.
-            if (started) this.refresh()
-            if (run.frame) return
-            run.frame = requestAnimationFrame(() => {
-              run.frame = 0
-              if (this.run === run) this.paintStream()
-            })
-          }
+            if (fallback && !event.done.error) {
+              const expected = fallback
+              fallback = ''
+              void suggestTitle(event.agent, subject, event.done.text).then((title) => {
+                if (!title || s.title !== expected || !this.db.sessions.includes(s)) return
+                s.title = title
+                this.save(s)
+              })
+            }
+          } else this.paint(run, event)
         },
       })
     } finally {
       this.finish(run)
     }
+    if (run.controller.signal.aborted) return
+    void this.compare(s, user.request || user.text, turns, view.team)
+    void this.summarise(s, view.team)
+    void this.writeAsked(s, user, turns)
+  }
+  // A model writes the synthesis only when the person's message asks for it, once for each message.
+  private written = new Set<string>()
+  private writeAsked = async (s: Session, asked: Turn, turns: (Turn | undefined)[]) => {
+    const replies = turns.filter((t): t is Turn => !!t && !t.error)
+    const by = replies.find((t) => t.synthesis) || (asked.synthesis ? replies.at(-1) : undefined)
+    const agent = by && member(s, by.author)
+    if (!agent || asked.synthesis === false || accessOf(s) === 'view') return
+    if (this.written.has(asked.id) || s.versions.some((v) => v.time > asked.time)) return
+    // The model's word is not enough: the message itself is read before anything is written.
+    const wanted =
+      asked.synthesis || (await readMessage(asked.text, [agent.handle], agent))?.synthesis === true
+    if (!wanted || this.run) return this.toast('Open Synthesis to have it written.')
+    if (s.workingDraft !== undefined || s.proposal)
+      return this.toast('Finish the open draft first, then press Update synthesis.')
+    this.written.add(asked.id)
+    if (s === this.session) {
+      this.contextOpen = false
+      this.right = true
+    }
+    await this.writeDraft(s, agent, asked.request || asked.text)
+  }
+  private summarising = new Set<string>()
+  // Also runs after the round. Until it is done, models get the older messages cut short, as before.
+  summarise = async (s: Session, agents: Agent[]) => {
+    const turns = unsummarised(s)
+    const agent = agents.find((a) => a.accountId)
+    if (!turns.length || !agent || this.summarising.has(s.id)) return
+    const before = s.summary
+    const picks = JSON.stringify(s.picks)
+    this.summarising.add(s.id)
+    const text = await summarise(before?.text || '', turns, agent)
+    this.summarising.delete(s.id)
+    if (!text || accessOf(s) === 'view' || !this.db.sessions.includes(s)) return
+    // Someone else's summary, or another answer chosen meanwhile, makes this one out of date.
+    if (s.summary?.through !== before?.through || JSON.stringify(s.picks) !== picks) return
+    s.summary = { text, through: turns.at(-1)!.id }
+    this.save(s)
   }
   finish = (run: NonNullable<Store['run']>) => {
     if (this.run !== run) return
@@ -655,9 +1073,31 @@ export class Store {
     this.save(s)
     this.show(null)
   }
+  deleteVersion = async (version: Version) => {
+    const s = this.session
+    if (this.run || s.workingDraft !== undefined || s.proposal)
+      return this.toast('Finish the open draft before deleting a version.')
+    try {
+      await this.writer.flush()
+      if (this.writer.pending()) return
+      const path = 'sessions/' + encodeURIComponent(s.id) + '/versions/' + version.number
+      const response = await request(path, undefined, undefined, 'DELETE')
+      this.writer.revised(s.id, (await response.json()).revision)
+    } catch (e) {
+      return this.toast('Couldn’t delete the version. ' + (e as Error).message)
+    }
+    Object.assign(s, withoutVersions(s, [version.number]))
+    // Its pictures go too, unless another version or a message uses them.
+    pruneImages(s)
+    this.save(s)
+    if (!s.versions.length && this.modal === 'history') this.show(null)
+    this.toast('v' + version.number + ' deleted')
+  }
   publish = (s: Session, version: Version) => {
-    if (accessOf(s) === 'view') return this.toast('You can view this session. Ask the owner for edit access.')
-    s.versions.push(version)
+    if (accessOf(s) === 'view')
+      return this.toast('You can view this session. Ask the owner for edit access.')
+    // Numbered now: someone else's version may have arrived while this one was written or reviewed.
+    s.versions.push({ ...version, number: nextVersion(s) })
     s.updated = version.time
     this.save(s)
     this.show(null)
@@ -725,9 +1165,9 @@ export class Store {
     if (this.viewOnly()) return
     const s = this.session
     if (this.run || s.workingDraft !== undefined || s.proposal || !isReady(a, this.db.library)) return
-    this.confirm(s, [a], 'synthesis', () => void this.writeDraft(s, a))
+    void this.writeDraft(s, a)
   }
-  writeDraft = async (s: Session, a: Agent) => {
+  writeDraft = async (s: Session, a: Agent, wanted?: string) => {
     if (this.run || !isReady(a, this.db.library)) return
     const run = (this.run = {
       id: s.id,
@@ -738,10 +1178,17 @@ export class Store {
     })
     this.show(null)
     try {
-      const v = await synthesize(s, a, complete, run.controller.signal, (text) => {
-        run.draft = text
-        this.refresh()
-      })
+      const v = await synthesize(
+        s,
+        a,
+        complete,
+        run.controller.signal,
+        (text) => {
+          run.draft = text
+          this.refresh()
+        },
+        wanted,
+      )
       if (run !== this.run || accessOf(s) === 'view') return
       const previous = s.versions.at(-1)
       if (!previous || !changes(compare(previous.text, v.text))) return this.publish(s, v)

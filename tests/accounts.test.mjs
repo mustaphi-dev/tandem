@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { BUDGET } from '../core/prompt.ts'
 import { createHash } from 'node:crypto'
 import { authorization, start, finish, loadKey } from '../server/oauth.ts'
 import { memoryDatabase } from '../server/memory.ts'
 import { api } from '../server/api.ts'
 import { accounts } from '../server/database.ts'
 import { liveModels } from '../src/models.ts'
+import { markDeleted } from '../server/tombstone.ts'
 
 test('sign-in carries a unique state and SHA-256 challenge, keeping the verifier local', async () => {
   const callback = 'https://example.com/connect.html'
@@ -68,7 +70,8 @@ async function setup(t, status = 200) {
   async function authorize(id) {
     const res = await post('oauth/start', { id })
     const { searchParams } = new URL((await res.json()).url)
-    assert.equal(searchParams.get('limit'), '1')
+    assert.equal(searchParams.get('limit'), '10')
+    assert.equal(searchParams.get('expiration'), 'never')
     const callback = await api.request(
       '/api/oauth/callback?code=' + id + '&state=' + searchParams.get('state'),
       {},
@@ -79,6 +82,19 @@ async function setup(t, status = 200) {
   }
   return { env, post, authorize, calls }
 }
+test('no key is stored for an account deleted during the sign-in', async (t) => {
+  const {
+    env: { db, owner, secret },
+  } = await setup(t)
+  const url = new URL(await start(db, owner, 'work', 'https://example.org'))
+  const answer = globalThis.fetch
+  t.mock.method(globalThis, 'fetch', async (...args) => {
+    await markDeleted(db, owner, Date.now())
+    return answer(...args)
+  })
+  await assert.rejects(finish(db, owner, secret, 'private', url.searchParams.get('state')), /Account deleted/)
+  assert.deepEqual(await db.orm.select().from(accounts), [])
+})
 test('the account key stays encrypted, OAuth state is single-use, bound to its owner, and never exported', async (t) => {
   const {
     env: { db, owner, secret },
@@ -114,10 +130,10 @@ test('each model call uses its own account and the server refuses an oversized p
   assert.ok(calls.every((x) => x.body.stream && x.body.messages[0].content === 'hello'))
   assert.deepEqual(
     calls.map((x) => x.body.max_tokens),
-    [1500, 4000],
+    [8000, 16000],
   )
   assert.equal(
-    (await post('reply', { accountId: 'work', model: 'google/gemini-test', prompt: 'x'.repeat(24001) }))
+    (await post('reply', { accountId: 'work', model: 'google/gemini-test', prompt: 'x'.repeat(BUDGET + 1) }))
       .status,
     400,
   )

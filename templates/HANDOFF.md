@@ -1,5 +1,7 @@
 # Handoff: issue #<n>
 
+Save as `handoff/<n>.md` on the branch.
+
 Branch: `agent/<n>-<name>`
 Last updated: YYYY-MM-DD HH:MM UTC by <role> (<tool>)
 

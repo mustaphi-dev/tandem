@@ -118,7 +118,6 @@ export const stations = {
   meeting: <Meeting />,
   courier: <Agent shape="drop" job="carry" y={-4} size={0.88} />,
   editor: <Agent shape="ghost" job="deliver" y={-3} size={0.85} />,
-  reader: <Agent shape="sky" job="carry" y={-4} size={0.88} />,
   reviewer: <Agent shape="bloom" job="mail" y={-4} size={0.89} />,
 }
 
@@ -136,26 +135,56 @@ export function Portrait() {
   )
 }
 
-// Both hands grip the same cable. Keep the plug anchored while the agents look around.
-function Cable({ plug }: { plug: boolean }) {
+// Both halves are drawn on the left and mirrored about the middle of the 360 wide scene.
+const side = (plug: boolean) => (plug ? undefined : 'translate(360 0) scale(-1 1)')
+
+// From the connector down to the floor and past the feet, with one loose loop.
+function Cord({ plug }: { plug: boolean }) {
   return (
-    <g transform={plug ? 'translate(92 72)' : 'translate(268 72) scale(-1 1)'}>
-      <g strokeLinecap="round" fill="none">
-        <path d="M-35 6Q-53 21-30 27M32 16Q45 41 53 16" stroke="#201e2b" strokeWidth="5" />
-        <path
-          d="M-37 61C-56 61-84 66-84 51C-84 38-62 40-66 53C-52 49-52 26-30 27S6 40 47 12"
-          stroke="#5534C2"
-          strokeWidth="6"
-        />
-        {plug && <path d="M67 6h11M67 17h11" stroke="#746D91" strokeWidth="4.5" />}
+    <g transform={side(plug)}>
+      <path
+        d="M147 91C139 92 141 108 145 121C150 137 140 143 122 142C102 141 86 146 68 145C46 144 20 137 28 131C37 125 60 130 53 138C46 146 22 146 5 142"
+        fill="none"
+        stroke="#5534C2"
+        strokeWidth="5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </g>
+  )
+}
+
+// Drawn behind the bodies, which sway and turn their eyes to the cursor. The shoulders
+// stay hidden well inside, so the arms never come loose or cross a face.
+function Arms({ plug }: { plug: boolean }) {
+  return (
+    <g transform={side(plug)}>
+      <g fill="none" stroke="#201e2b" strokeWidth="4.3" strokeLinecap="round">
+        <path d="M66 82Q34 88 40 108" />
+        <path d="M112 95Q137 125 147 94" />
       </g>
-      <rect x="43" y="5" width="15" height="13" rx="4" fill="#5131BB" />
-      <path d="M69 0H58A11.5 11.5 0 0 0 58 23H69Z" fill="#8061F5" />
-      <rect x="65" y="-2" width="6" height="27" rx="3" fill="#593ACB" />
-      <g fill="#201e2b">
-        <circle cx="-30" cy="27" r="6.5" />
-        <circle cx="51" cy="16" r="6.5" />
-      </g>
+      <circle cx="40" cy="109" r="6" fill="#201e2b" />
+    </g>
+  )
+}
+
+function Grip({ plug }: { plug: boolean }) {
+  return (
+    <g transform={side(plug)}>
+      <rect x="143" y="84" width="10" height="14" rx="3" fill="#5131BB" />
+      {plug ? (
+        <>
+          <path d="M165 87h8M165 95h8" stroke="#746D91" strokeWidth="3.6" strokeLinecap="round" />
+          <rect x="150" y="80.5" width="16" height="21" rx="4.5" fill="#8061F5" />
+        </>
+      ) : (
+        <>
+          <rect x="150" y="79" width="22" height="24" rx="4.5" fill="#8061F5" />
+          <circle cx="165" cy="87" r="2.4" fill="#3d2a86" />
+          <circle cx="165" cy="95" r="2.4" fill="#3d2a86" />
+        </>
+      )}
+      <circle cx="147" cy="93" r="6" fill="#201e2b" />
     </g>
   )
 }
@@ -163,15 +192,19 @@ function Cable({ plug }: { plug: boolean }) {
 export function Disconnected() {
   return (
     <>
+      <Arms plug />
+      <Arms plug={false} />
       <Agent shape="orb" job="connect" x={92} y={72} look={0.86} size={1.2} tilt={5} />
       <Agent shape="bun" job="connect" x={268} y={72} look={-0.86} size={1.2} tilt={-5} />
-      <Cable plug />
-      <Cable plug={false} />
+      <Cord plug />
+      <Cord plug={false} />
+      <Grip plug />
+      <Grip plug={false} />
       <path
-        d="M168 51l-8-9m23 4V31m15 20 8-9"
+        d="M180 72V61M171 74L165 65M189 74L195 65"
         fill="none"
         stroke="#F7AD21"
-        strokeWidth="5"
+        strokeWidth="3.6"
         strokeLinecap="round"
       />
     </>

@@ -109,20 +109,6 @@ export function arrange({ width: w, height: h, top, bottom, nav, boxWidth }: Sta
     0.4,
     34,
   )
-  // Side paths disappear before their cargo can enter the text area.
-  const edge = Math.min(gutter - 55 * s - 22, w * 0.153)
-  const high = Math.max(upper + 137 * s, focusY + 144 * s),
-    low = lower - 129 * s
-  if (edge > 86 * s && low - high > 43 * s) {
-    lane('editor', s * 1.12, w * 0.062, low, edge, high, 0.38, 26)
-    // A diagonal across the gutter leaves a view of the folder on the
-    // return trip, even when the camera sees the back of the courier.
-    const inner = Math.min(gutter - 68 * s - 22, w * 0.196)
-    const outer = w * 0.054
-    const mid = (low + high) / 2 + 7 * s
-    const rise = Math.min((low - high) / 2, (inner - outer) * 0.165)
-    lane('reader', s * 0.97, w - inner, mid + rise, w - outer, mid - rise, 0.73, 28)
-  }
   return set
 }
 

@@ -33,23 +33,25 @@ test('preferences persist per owner, apply to new sessions, and leave existing w
   existing.input = 'Still writing'
   writer.session(existing)
   const defaults = { format: 'Action plan', mode: 'Parallel' }
-  Object.assign(db, { name: 'Edited', defaults, timestamps: false, textSize: 'Large' })
+  Object.assign(db, { name: 'Edited', defaults, timestamps: false, textSize: 'Large', helpSeen: true })
   writer.settings(db)
   await writer.flush()
   const loaded = await openWorkspace()
   assert.equal(loaded.hosted, true)
   assert.equal(loaded.db.name, 'Edited')
+  // The format belongs to each session, so an old saved default is ignored.
   assert.deepEqual(preferences(loaded.db), {
-    defaults: { ...defaults, lead: '' },
+    defaults: { mode: 'Parallel', format: 'Summary' },
     timestamps: false,
     textSize: 'Large',
     pins: [],
+    helpSeen: true,
     theme: 'System',
   })
   assert.deepEqual(loaded.db.sessions[0], existing)
   const s = newSession(loaded.db.defaults)
   assert.equal(s.mode, 'Parallel')
-  assert.equal(s.context.format, 'Action plan')
+  assert.equal(s.context.format, 'Summary')
   assert.ok(isUntouched(s))
   s.mode = 'Co-create'
   assert.ok(!isUntouched(s))
@@ -87,13 +89,14 @@ test('old settings and malformed preferences fall back independently', () => {
       enter: false, // Older records can still contain this field.
       textSize: 'Tiny',
       timestamps: 1,
-      defaults: { format: 'Custom', mode: 'constructor' },
+      defaults: { format: 'Custom', mode: 'constructor', lead: 'GPT' },
     }),
     {
       textSize: 'Default',
       timestamps: true,
-      defaults: { mode: 'Co-create', format: 'Product brief', lead: '' },
+      defaults: { mode: 'Co-create', format: 'Summary' },
       pins: [],
+      helpSeen: false,
       theme: 'System',
     },
   )

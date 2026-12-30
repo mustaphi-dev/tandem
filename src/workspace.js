@@ -1,3 +1,5 @@
+import { nextVersion } from '../core/files.ts'
+import { current, setAside } from '../core/turns.ts'
 import { takeaway } from '../core/prompt.ts'
 import { memberNames, all } from './models.ts'
 export const id = () => crypto.randomUUID()
@@ -45,17 +47,23 @@ export function commandRange(text, caret) {
   if (caret > end) return null
   return { start, end, query: commandKey(word) }
 }
+// A prefix of the mode's own name ranks above a prefix of an alias: /cr is Critique, not create.
 export function commandChoices(query) {
+  const named = ([name]) => commandKey(name).startsWith(query)
   return Object.entries(modes)
     .filter(
-      ([name]) =>
-        !query ||
-        commandKey(name).startsWith(query) ||
-        Object.entries(commandNames).some(([key, value]) => value === name && key.startsWith(query)),
+      (row) =>
+        named(row) ||
+        Object.entries(commandNames).some(([key, value]) => value === row[0] && key.startsWith(query)),
     )
+    .sort((a, b) => named(b) - named(a))
     .map(([name, row]) => ({ name, description: row[1] }))
 }
 export const roles = {
+  Tutor: 'Explain step by step, check understanding and adjust the level.',
+  Planner: 'Turn ideas into a simple plan with steps, dates and what to decide next.',
+  'Devil’s advocate': 'Argue the other side and point out what everyone is missing.',
+  Storyteller: 'Bring ideas to life with characters, scenes and vivid detail.',
   'Product strategist': 'Prioritise features, set the scope and define success.',
   'UX designer': 'Design the user journey and remove friction.',
   Engineer: 'Plan the architecture and identify technical trade-offs.',
@@ -67,6 +75,7 @@ export const roles = {
   Editor: 'Improve the structure, tone and clarity of the draft.',
 }
 export const formats = [
+  'Summary',
   'Product brief',
   'Action plan',
   'Technical spec',
@@ -88,7 +97,7 @@ export function freshSession() {
     team: [],
     input: '',
     roles: {},
-    context: { brief: '', audience: '', constraints: '', format: 'Product brief' },
+    context: { brief: '', audience: '', constraints: '', format: 'Summary' },
     messages: [],
     versions: [],
   }
@@ -118,7 +127,7 @@ export function snapshot(
     cover: base.cover ?? !!s.cover,
     at: base.at,
     context: base.context,
-    number: s.versions.length + 1,
+    number: nextVersion(s),
     time: Date.now(),
   }
   s.versions.push(v)
@@ -451,7 +460,8 @@ export function exampleReply(s, a, prompt, quote, peer) {
 }
 export function consolidate(s) {
   const v = latest(s),
-    recent = s.messages.slice(v ? v.at : 0)
+    aside = setAside(current(s.messages), s.picks),
+    recent = current(s.messages.slice(v ? v.at : 0)).filter((m) => !aside.has(m.id))
   const first = s.messages.find((m) => m.author === 'You'),
     { format, brief, audience, constraints } = s.context
   const req = recent.filter(
@@ -495,6 +505,7 @@ export function consolidate(s) {
   if (req.length)
     items.push('## New direction\n' + req.map((m) => '- ' + (m.request || m.text)).join('\n'))
   const labels = {
+    Summary: ['Key points', 'Suggestions', 'Next steps'],
     'Action plan': ['First steps', 'Delivery', 'Milestone check'],
     'Decision memo': ['Recommendation', 'Trade-offs', 'Decision criteria'],
     'Research plan': ['Approach', 'Experiment design', 'Validation'],
@@ -542,7 +553,7 @@ export function manualPrompt(s, m, participants = memberNames(s)) {
     ...Object.entries(s.context)
       .filter(([, v]) => v)
       .map(([k, v]) => k + ' — ' + v),
-    ...s.messages.map(
+    ...current(s.messages).map(
       (item) =>
         item.author +
         (item.manual
