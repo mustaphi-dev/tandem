@@ -6,9 +6,28 @@ import type { HLJSApi } from 'highlight.js'
 let hljs: HLJSApi | undefined
 const load = () => import('highlight.js/lib/common').then((m) => (hljs = m.default))
 
+/**
+ * The address of the picture, when the code is one complete SVG. It is only ever given to an <img>, where
+ * browsers run no script and load no other file.
+ */
+export function drawing(code: string) {
+  const svg = code.trim()
+  const bare = svg.replace(/<!--[\s\S]*?-->/g, '').trim()
+  if (!/^(<\?xml[^>]*>)?\s*(<!DOCTYPE svg[^>[]*>)?\s*<svg[\s>][\s\S]*<\/svg>$/i.test(bare)) return
+  // A page draws an SVG without its namespace, but an image does not.
+  const named = /<svg[^>]*\sxmlns\s*=/i.test(svg)
+    ? svg
+    : svg.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"')
+  // Half of a broken emoji would make encodeURIComponent throw.
+  return 'data:image/svg+xml,' + encodeURIComponent(named.replace(/\p{Surrogate}/gu, ''))
+}
 export function CodeBlock({ code, lang = '' }: { code: string; lang?: string }) {
   const [, setReady] = useState(!!hljs)
   const [copied, setCopied] = useState<boolean>()
+  const [asCode, setAsCode] = useState(false)
+  const [broken, setBroken] = useState('')
+  const picture = drawing(code)
+  const drawn = picture && picture !== broken ? picture : undefined
   useEffect(() => {
     if (lang && !hljs)
       load().then(
@@ -27,11 +46,21 @@ export function CodeBlock({ code, lang = '' }: { code: string; lang?: string }) 
     copied === undefined ? 'Copy code' : copied ? 'Copied' : 'Couldn’t copy. Select the code instead.'
   return h(
     'div',
-    { className: 'code-block' + (lang ? '' : ' plain') },
+    { className: 'code-block' + (lang || drawn ? '' : ' plain') },
     h(
       'div',
       { className: 'code-head' },
-      lang && h('span', null, known?.name?.split(',')[0] || lang),
+      (lang || drawn) && h('span', null, drawn ? 'SVG' : known?.name?.split(',')[0] || lang),
+      drawn &&
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'drawn',
+            onClick: () => setAsCode(!asCode),
+          },
+          asCode ? 'Show drawing' : 'Show code',
+        ),
       h(
         'button',
         {
@@ -49,20 +78,30 @@ export function CodeBlock({ code, lang = '' }: { code: string; lang?: string }) 
       ),
       h('span', { className: 'sr-only', role: 'status' }, copied === undefined ? '' : label),
     ),
-    h(
-      'pre',
-      // Long lines scroll sideways, so the keyboard has to be able to reach them.
-      lang ? { tabIndex: 0 } : null,
-      known
-        ? // highlight.js escapes the code and adds only its own <span class="hljs-…">.
-          h('code', {
-            className,
-            dangerouslySetInnerHTML: {
-              __html: hljs!.highlight(code, { language: lang, ignoreIllegals: true }).value,
-            },
-          })
-        : h('code', { className }, code),
-    ),
+    drawn && !asCode
+      ? h('img', {
+          className: 'drawing',
+          src: drawn,
+          alt: /<title[^>]*>([^<]+)/i.exec(code)?.[1].trim() || 'Drawing',
+          onError: () => setBroken(drawn),
+        })
+      : h(
+          'pre',
+          // Long lines scroll sideways, so the keyboard has to be able to reach them.
+          lang ? { tabIndex: 0 } : null,
+          known
+            ? // highlight.js escapes the code and adds only its own <span class="hljs-…">.
+              h('code', {
+                className,
+                dangerouslySetInnerHTML: {
+                  __html: hljs!.highlight(code, {
+                    language: lang,
+                    ignoreIllegals: true,
+                  }).value,
+                },
+              })
+            : h('code', { className }, code),
+        ),
   )
 }
 

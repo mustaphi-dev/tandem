@@ -1280,6 +1280,24 @@ button.note {
   width: 15px;
   height: 15px;
 }
+.code-head .drawn {
+  margin-left: auto;
+  padding: 4px 8px;
+  color: inherit;
+  font-size: inherit;
+}
+/* White in both themes: models draw for a white page, and dark lines would vanish on a dark one. */
+.prose .drawing {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  margin: 4px 0 0;
+  padding: 12px;
+  border: 0;
+  border-radius: 0;
+  object-fit: contain;
+  background: #ffffff;
+}
 /* Output and other text without a language: no bar, only a copy button. */
 .code-block.plain .code-head {
   position: absolute;
@@ -1389,7 +1407,7 @@ button.note {
   background: linear-gradient(transparent, var(--paper));
   pointer-events: none;
 }
-/* One slim row. With data-tall the text takes its own row above the controls. */
+/* One slim row. With data-tall the text takes its own row above the controls, which stay where they were. */
 .writebox {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -1449,7 +1467,8 @@ button.note {
   padding: 0 8px;
 }
 .writebox[data-tall] .target {
-  justify-self: start;
+  grid-column: 2 / 4;
+  justify-self: end;
 }
 .writebox[data-tall] .send {
   grid-column: 4;
@@ -1627,8 +1646,8 @@ button.note {
   width: min(288px, calc(100% - var(--pad) * 2));
   overflow: hidden;
 }
-/* In the slim box the models button is on the right, so its popup opens there. */
-#composer[data-placement='above']:has(.writebox:not([data-tall])) #pop {
+/* The models button is on the right, so its popup opens there. */
+#composer[data-placement='above'] #pop {
   left: auto;
   right: var(--pad);
 }

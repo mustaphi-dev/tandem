@@ -10,7 +10,7 @@ const maths =
   ' Tandem shows LaTeX as real equations. Write every mathematical expression in LaTeX, even a short one such as $x = 3$ inside a sentence: between single dollar signs in a sentence, and between double dollar signs on its own line for a main equation. This is only for maths: write prices, dates, plain quantities and code as usual.'
 // For a model that does the whole job. One that plans, researches or reviews for another model gets `part`.
 const whole =
-  'When they ask you to write, make, fix or rewrite something, put the finished work in this reply. If they ask where yours is, write it now without explaining the delay. Do it yourself: do not describe what you would do, ask which style they want, or leave it to another model.'
+  'When they ask you to write, make, fix or rewrite something, put the finished work in this reply. If they ask where yours is, write it now without explaining the delay. Do it yourself: do not describe what you would do, ask which style they want, or leave it to another model. When they ask for a picture, drawing, icon, logo or diagram, draw it: put one complete SVG with a viewBox in a ```svg block. Tandem shows it as a picture, so do not say that you cannot make images or explain how to open the code.'
 const part =
   'When they ask for something to be written, made, fixed or rewritten, do your own part of it, as set out under Working together, and put it in this reply. Do not ask which style they want.'
 export const instruction = {
