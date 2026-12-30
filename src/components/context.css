@@ -22,7 +22,7 @@
   min-height: calc(5lh + 30px);
   border-color: var(--stroke);
   border-radius: var(--radius-xl);
-  font-size: var(--text-read);
+  font-size: var(--text-ui);
   line-height: 1.6;
   resize: none;
   field-sizing: content;
@@ -55,7 +55,7 @@
 }
 .context-title h3 {
   flex: 1;
-  font-size: var(--text-ui);
+  font-size: var(--text-sm);
   font-weight: 600;
   letter-spacing: -0.012em;
 }
@@ -70,10 +70,11 @@
   justify-content: flex-start;
   gap: 10px;
   padding: 0 8px;
+  font-size: var(--text-sm);
 }
 .member .avatar {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
 }
 .member small {
   flex: 1;

@@ -21,6 +21,18 @@ export function drawing(code: string) {
   // Half of a broken emoji would make encodeURIComponent throw.
   return 'data:image/svg+xml,' + encodeURIComponent(named.replace(/\p{Surrogate}/gu, ''))
 }
+/** The drawing's own shape, so the white behind it ends where the picture does. */
+function shape(code: string) {
+  const box = /<svg[^>]*\sviewBox\s*=\s*["']([^"']+)/i
+    .exec(code)?.[1]
+    .trim()
+    .split(/[\s,]+/)
+    .map(Number)
+  const ratio = box?.length === 4 ? box[2] / box[3] : 0
+  return ratio > 0 && ratio < Infinity
+    ? { aspectRatio: String(ratio), width: `min(100%, ${Math.round(420 * ratio)}px)` }
+    : undefined
+}
 export function CodeBlock({ code, lang = '' }: { code: string; lang?: string }) {
   const [, setReady] = useState(!!hljs)
   const [copied, setCopied] = useState<boolean>()
@@ -83,6 +95,7 @@ export function CodeBlock({ code, lang = '' }: { code: string; lang?: string }) 
           className: 'drawing',
           src: drawn,
           alt: /<title[^>]*>([^<]+)/i.exec(code)?.[1].trim() || 'Drawing',
+          style: shape(code),
           onError: () => setBroken(drawn),
         })
       : h(

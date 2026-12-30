@@ -48,6 +48,10 @@ test('a complete SVG is shown as a picture, only ever in an img; anything else s
     assert.match(html, /aria-label="Copy code"/)
     assert.doesNotMatch(html, /<script|<pre/)
   }
+  // The white behind a drawing has the drawing's shape. A box that makes no sense is left alone.
+  assert.match(shown('<svg viewBox="0 0 200 100"></svg>'), /style="aspect-ratio:2;width:min\(100%, 840px\)"/)
+  for (const box of ['0 0 0 0', '0 0 9', 'a b c d', '0 0 9 0'])
+    assert.doesNotMatch(shown(`<svg viewBox="${box}"></svg>`), /style=/)
   // An image needs the namespace, and only once.
   const address = (code) => decodeURIComponent(/src="data:image\/svg\+xml,([^"]+)"/.exec(shown(code))[1])
   assert.match(address(svg), /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox/)
