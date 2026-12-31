@@ -24,6 +24,7 @@ import {
   searchShortcut,
 } from './shortcuts.js'
 import { splitController } from './split.js'
+import { readyVoice } from './voice.ts'
 import { ContextPanel } from './components/Context'
 import { Transcript } from './components/Transcript'
 import { Composer } from './components/Composer'
@@ -225,6 +226,11 @@ export function App({ store }: { store: Store }) {
       removeEventListener('keydown', keys)
     }
   }, [store])
+  // After everything the page itself needs.
+  useEffect(() => {
+    const timer = setTimeout(() => void readyVoice(), 5000)
+    return () => clearTimeout(timer)
+  }, [])
   useEffect(() => {
     if (location.hash) document.title = store.pageTitle + ' · Tandem'
   }, [store.pageTitle])

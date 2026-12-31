@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { recordVoice, voiceWorks } from './voice.ts'
 
-// The browser's own speech recognition (ADR-0040). TypeScript's DOM types don't include it yet.
+// Speech becomes text on the device (ADR-0058, voice.ts). The browser's own recognition is the way out when that
+// can't run or its files don't arrive. TypeScript's DOM types don't include it yet.
 type Results = ArrayLike<ArrayLike<{ transcript: string }>>
 type Recognition = {
   lang: string
@@ -15,7 +17,10 @@ type Recognition = {
 }
 type Engine = new () => Recognition
 const browser = globalThis as { SpeechRecognition?: Engine; webkitSpeechRecognition?: Engine }
-export const engine = browser.SpeechRecognition ?? browser.webkitSpeechRecognition
+const engine = browser.SpeechRecognition ?? browser.webkitSpeechRecognition
+let onDevice = voiceWorks()
+export const canRecord = onDevice || !!engine
+const LIMIT = 10 // minutes
 
 const problems: Record<string, string> = {
   'not-allowed': 'Allow the microphone in your browser to record.',
@@ -94,9 +99,10 @@ export function takesTrack(agent = globalThis.navigator?.userAgent || '') {
   return version('Chrome') >= 135 || version('Firefox') >= 160
 }
 
-async function openMicrophone() {
+async function openMicrophone(sound: MediaTrackConstraints = {}) {
   const media = navigator.mediaDevices
-  const open = (id?: string) => media.getUserMedia({ audio: id ? { deviceId: { exact: id } } : true })
+  const open = (id?: string) =>
+    media.getUserMedia({ audio: { ...sound, ...(id ? { deviceId: { exact: id } } : {}) } })
   const known = ownMicrophone(await media.enumerateDevices())
   const stream = await open(known)
   if (known) return stream
@@ -127,18 +133,23 @@ function meter(stream: MediaStream) {
 }
 
 type Take = {
-  mic?: ReturnType<typeof record>
+  mic?: Pick<ReturnType<typeof record>, 'stop' | 'drop'> & { level?: () => number }
+  timer?: ReturnType<typeof setTimeout>
   sound?: ReturnType<typeof meter>
   heardAt: number
+  text?: string
   next?: () => void
 }
-/** `key` is the session: moving to another one ends the recording. */
+/** `key` is the session: moving to another one ends the recording. The text comes at the end, in one piece. */
 export function useSpeech(key: string, write: (text: string) => void, fail: (problem: string) => void) {
   const current = useRef<Take | null>(null)
   const [state, setState] = useState<'idle' | 'listening' | 'stopping'>('idle')
+  const [loading, setLoading] = useState(0)
   const close = () => {
+    clearTimeout(current.current?.timer)
     current.current?.sound?.close()
     current.current = null
+    setLoading(0)
     setState('idle')
   }
   const drop = () => {
@@ -146,61 +157,87 @@ export function useSpeech(key: string, write: (text: string) => void, fail: (pro
     close()
   }
   useEffect(() => drop, [key])
+  function stop(next: () => void) {
+    const take = current.current
+    if (!take) return
+    take.next = next
+    setState('stopping')
+    take.mic?.stop()
+  }
   return {
     listening: state !== 'idle',
     stopping: state === 'stopping',
+    /** Share of the language files that has arrived, from 0 to 1. 0 when nothing is downloading. */
+    loading,
     drop,
     /** Without access to the sound itself, the waveform moves when words arrive. */
     level() {
       const take = current.current
       if (!take) return 0
-      return take.sound?.read() ?? (Date.now() - take.heardAt < 300 ? 0.25 + Math.random() * 0.4 : 0)
+      return (
+        take.mic?.level?.() ??
+        take.sound?.read() ??
+        (Date.now() - take.heardAt < 300 ? 0.25 + Math.random() * 0.4 : 0)
+      )
     },
     async start() {
-      if (!engine || current.current) return
+      if (!canRecord || current.current) return
       const take: Take = (current.current = { heardAt: 0 })
       setState('listening')
       try {
-        let track
-        if (takesTrack()) {
-          const stream = await openMicrophone()
-          take.sound = meter(stream)
-          // Discarded, or moved to another session, while the browser was asking.
-          if (current.current !== take) return take.sound.close()
-          track = stream.getAudioTracks()[0]
-        }
-        take.mic = record(
-          engine,
-          {
-            write(text) {
-              take.heardAt = Date.now()
-              write(text)
-            },
-            end(problem) {
-              const { next } = take
-              close()
-              if (problem) fail(problem)
-              else next?.()
-            },
+        const handlers = {
+          write(text: string) {
+            take.heardAt = Date.now()
+            take.text = text
           },
-          track,
-        )
+          end(problem?: string) {
+            if (current.current !== take) return
+            const { next, text } = take
+            close()
+            if (text) write(text)
+            if (problem) fail(problem)
+            else next?.()
+          },
+        }
+        if (onDevice) {
+          const mic = await recordVoice(openMicrophone, {
+            ...handlers,
+            load: (share) => current.current === take && setLoading(share),
+            broken() {
+              onDevice = false
+              handlers.end(
+                engine
+                  ? 'Tandem’s voice files didn’t load. Record again to use your browser’s own speech recognition.'
+                  : 'Tandem’s voice files didn’t load. Check your connection, then reload and try again.',
+              )
+            },
+          })
+          // Discarded, or moved to another session, while the browser was asking.
+          if (current.current !== take) return mic.drop()
+          take.mic = mic
+          take.timer = setTimeout(
+            () =>
+              stop(() => fail(`Recordings stop after ${LIMIT} minutes. Your words are in the message box.`)),
+            LIMIT * 60_000,
+          )
+        } else {
+          let track
+          if (takesTrack()) {
+            const stream = await openMicrophone()
+            take.sound = meter(stream)
+            if (current.current !== take) return take.sound.close()
+            track = stream.getAudioTracks()[0]
+          }
+          take.mic = record(engine!, handlers, track)
+        }
         if (take.next) take.mic.stop()
       } catch (error) {
         if (current.current !== take) return
         close()
-        const code = { NotAllowedError: 'not-allowed', NotFoundError: 'audio-capture' }[
-          (error as Error).name
-        ]
+        const code = { NotAllowedError: 'not-allowed', NotFoundError: 'audio-capture' }[(error as Error).name]
         fail(problems[code!] || 'Recording couldn’t start. Try again.')
       }
     },
-    stop(next: () => void) {
-      const take = current.current
-      if (!take) return
-      take.next = next
-      setState('stopping')
-      take.mic?.stop()
-    },
+    stop,
   }
 }

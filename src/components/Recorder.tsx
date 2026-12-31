@@ -7,12 +7,14 @@ const GAP = 6
 export function Recorder({
   level,
   stopping,
+  loading,
   discard,
   stop,
   send,
 }: {
   level: () => number
   stopping: boolean
+  loading: number
   discard: () => void
   stop: () => void
   send: () => void
@@ -65,8 +67,13 @@ export function Recorder({
       </IconButton>
       <canvas ref={canvas} aria-hidden />
       <span role="status" className="sr-only">
-        {stopping ? 'Finishing' : 'Recording'}
+        {stopping ? 'Writing your words' : 'Recording'}
       </span>
+      {stopping && (
+        <small aria-hidden>
+          {loading ? `Getting your language ready, ${Math.round(loading * 100)}%` : 'Writing your words'}
+        </small>
+      )}
       <IconButton label="Stop and edit" disabled={stopping} onClick={stop}>
         <Square size={12} fill="currentColor" />
       </IconButton>

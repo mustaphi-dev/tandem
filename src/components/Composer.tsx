@@ -30,7 +30,7 @@ import { connectedModels, sessionNames } from '../library.js'
 import type { ComposerStore } from '../home.ts'
 import { accessOf } from '../session.ts'
 import { supportsImages } from '../openrouter.ts'
-import { engine, useSpeech } from '../speech.ts'
+import { canRecord, useSpeech } from '../speech.ts'
 import { commandChoices, commandRange } from '../workspace.js'
 import { files } from '../live-files.ts'
 import { AttachmentList, AttachmentMenu, LinkedTools, useAttachments } from './Attachments'
@@ -319,7 +319,7 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
   const uploads = useAttachments(store)
   const speech = useSpeech(s.id, (text) => store.input(text.slice(0, 25000)), store.toast)
   const empty = !s.input.trim() && !files(s.attachments).length
-  const talk = empty && !speech.listening && !!engine
+  const talk = empty && !speech.listening && canRecord
   const send = () => {
     if (uploads.busy) return
     if (speech.listening) speech.stop(() => store.send())
@@ -600,6 +600,7 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
           <Recorder
             level={speech.level}
             stopping={speech.stopping}
+            loading={speech.loading}
             discard={discard}
             stop={() => speech.stop(edit)}
             send={send}
@@ -647,7 +648,7 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
               <IconButton
                 className="send"
                 label={talk ? 'Record a message' : 'Send message'}
-                disabled={view || uploads.busy || (empty && !engine)}
+                disabled={view || uploads.busy || (empty && !canRecord)}
                 onClick={talk ? speech.start : send}
               >
                 {talk ? <Mic size={21} /> : <ArrowUp size={21} />}
