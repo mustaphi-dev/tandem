@@ -445,8 +445,15 @@ export function Transcript({ store }: { store: Store }) {
               >
                 <BrandMark />
               </span>
-              <span>{greeting(store.db.name, new Date().getHours(), store.hello)}</span>
+              <span>
+                {s === store.temporary
+                  ? 'Temporary session'
+                  : greeting(store.db.name, new Date().getHours(), store.hello)}
+              </span>
             </h1>
+            {s === store.temporary && (
+              <p>This won’t be saved, and the models you choose stay here.</p>
+            )}
           </div>
         ) : (
           <div className="stream">

@@ -93,7 +93,7 @@ import type { Idea } from './idea.ts'
 import { chatTurns } from './imports/chat.ts'
 export type ConnectedModel = ReturnType<typeof accountModels>[number] & { accountId: string }
 export type Setup = { agent: Agent; status: string; mention?: Range & { draft: string } }
-export type Modal = 'search' | 'history' | 'help' | 'mode' | 'importInfo' | 'lock'
+export type Modal = 'search' | 'history' | 'help' | 'mode' | 'importInfo' | 'lock' | 'leave'
 type Bootstrap = Awaited<ReturnType<typeof openWorkspace>>
 export function download(data: unknown, name: string) {
   const a = document.createElement('a')
@@ -166,7 +166,8 @@ export class Store {
   get pageTitle() {
     if (this.page === 'settings') return 'Settings'
     if (this.page === 'files') return 'Files'
-    return this.directory ? 'Integrations' : this.session.title
+    // The browser keeps page titles in its history.
+    return this.directory ? 'Integrations' : this.temporary ? 'Temporary session' : this.session.title
   }
   modal: Modal | null = null
   contextOpen = false
@@ -202,6 +203,11 @@ export class Store {
   // The session waiting for the first PIN.
   locking?: Session
   private away?: ReturnType<typeof setTimeout>
+  /** The session on screen when it is one that is never saved (ADR-0060). It is in no list, and `save`
+   * skips it. It ends when another session opens. */
+  temporary?: Session
+  // What to open once the person agrees to lose the temporary session.
+  leaving?: () => void
   constructor(boot: Bootstrap) {
     this.db = boot.db
     // Editing a different row can change the database's sort order on reload.
@@ -238,7 +244,7 @@ export class Store {
       }
     })
     addEventListener('beforeunload', (e) => {
-      if (this.writer.pending() || this.run) {
+      if (this.writer.pending() || this.run || this.losing) {
         flush()
         e.preventDefault()
         e.returnValue = true
@@ -246,6 +252,7 @@ export class Store {
     })
   }
   get session() {
+    if (this.temporary) return this.temporary
     return this.db.sessions.find((s) => s.id === this.db.active)!
   }
   get history() {
@@ -340,7 +347,7 @@ export class Store {
   }
   // A new session is on screen, so the sidebar marks "New session".
   get starting() {
-    return !this.directory && isStarting(this.session)
+    return !this.directory && !this.temporary && isStarting(this.session)
   }
   get pool() {
     return availableModels(this.session, this.db.library) as {
@@ -376,7 +383,7 @@ export class Store {
     this.save(s)
   }
   save = (s = this.session) => {
-    this.writer.session(s)
+    if (s !== this.temporary) this.writer.session(s)
     this.refresh()
   }
   toast = (text: string) => {
@@ -395,12 +402,22 @@ export class Store {
     }
     this.picker = null
     this.pendingMention = undefined
+    if (modal !== 'leave') this.leaving = undefined
     this.modal = modal
     this.refresh()
   }
+  // Models that were removed or changed also leave the sessions they are in.
+  private reconcile() {
+    for (const s of this.db.sessions) if (reconcileSession(s, this.db.library)) this.writer.session(s)
+    if (this.temporary) reconcileSession(this.temporary, this.db.library)
+  }
+  // False once a session was deleted, or left when it was temporary.
+  private holds(s: Session) {
+    return s === this.temporary || this.db.sessions.includes(s)
+  }
   settings = () => {
     this.writer.settings(this.db)
-    for (const s of this.db.sessions) if (reconcileSession(s, this.db.library)) this.writer.session(s)
+    this.reconcile()
     this.refresh()
   }
   preferences = async (changes: Partial<Preferences & { name: string }>) => {
@@ -417,7 +434,7 @@ export class Store {
   /** New sessions begin with the models chosen last. Someone else's session changes nothing here. */
   private remember(s: Session) {
     const start = memberNames(s)
-    if (s.guest || start.join() === (this.db.library.start || []).join()) return
+    if (s.guest || s === this.temporary || start.join() === (this.db.library.start || []).join()) return
     this.db.library.start = start
     this.writer.settings(this.db)
   }
@@ -513,6 +530,10 @@ export class Store {
     if (s.id !== this.db.active) this.cancelEdit()
     this.hello++
     const switching = s.id !== this.db.active
+    if (this.temporary && s !== this.temporary) {
+      if (this.run?.id === this.temporary.id) this.stop()
+      this.temporary = undefined
+    }
     this.db.active = s.id
     sessionStorage.setItem('tandem.active', s.id)
     this.expanded = false
@@ -647,7 +668,62 @@ export class Store {
       this.polling = false
     }
   }
-  use = (s: Session) => {
+  // Leaving now would lose something that was written in a temporary session.
+  private get losing() {
+    const s = this.temporary
+    return !!s && (!isStarting(s) || !!s.input.trim() || !!s.attachments?.length)
+  }
+  /** Asks before a temporary session with something in it is lost. */
+  private asks(next: () => void) {
+    if (!this.losing) return false
+    this.show('leave')
+    this.leaving = next
+    return true
+  }
+  /** Turns the empty session on screen into one that is never saved, or back. What is typed comes along. */
+  toggleTemporary = async () => {
+    const s = this.session
+    if (s.guest || this.run || !isStarting(s)) return
+    const on = !this.temporary
+    try {
+      // An attached photo can already be on the server, under the session it leaves.
+      const images = s.images && (await exportImages(s))
+      if (s !== this.session || !isStarting(s)) return
+      const { input, attachments, quoteId, context } = s
+      const next = { ...newSession(this.db.defaults), input, attachments, images, quoteId, context }
+      if (on) {
+        if (!isUntouched(s)) {
+          const { mode, team, roles, lead, target } = s
+          Object.assign(next, { mode, team, roles, lead, target })
+          this.forget(s)
+          this.writer.remove(s.id)
+        }
+        this.selectSession(next)
+        this.temporary = next
+      } else {
+        // Models chosen in a temporary session stay behind.
+        this.db.sessions = this.db.sessions.filter((item) => !isUntouched(item))
+        this.db.sessions.unshift(next)
+        this.selectSession(next)
+        if (!isUntouched(next)) this.save(next)
+      }
+    } catch (e) {
+      return this.toast((e as Error).message)
+    }
+    this.refresh()
+    requestAnimationFrame(() => document.getElementById('input')?.focus({ preventScroll: true }))
+  }
+  /** Makes the temporary session a normal one, from its first message on. */
+  keep = () => {
+    const s = this.temporary
+    if (!s) return
+    this.temporary = undefined
+    this.db.sessions.unshift(s)
+    this.save(s)
+    this.toast('This session is now saved.')
+  }
+  use = (s: Session, sure = false) => {
+    if (s !== this.session && !sure && this.asks(() => this.use(s, true))) return
     this.selectSession(s)
     this.navigate('workspace')
     void this.poll()
@@ -655,9 +731,13 @@ export class Store {
   }
   openSynthesis = (s: Session) => {
     this.use(s)
+    // A temporary session is still open, and the person is asked first.
+    if (s !== this.session) return
     if (!this.right || this.contextOpen) this.toggle('right')
   }
-  create = (text = '', mode?: string, { handles = [], attachments, images }: Partial<Idea> = {}) => {
+  create = (text = '', mode?: string, idea: Partial<Idea> = {}, sure = false) => {
+    if (!sure && this.asks(() => this.create(text, mode, idea, true))) return
+    const { handles = [], attachments, images } = idea
     let s = this.db.sessions.find(isUntouched)
     if (!s) {
       s = newSession(this.db.defaults)
@@ -666,7 +746,7 @@ export class Store {
     // Models ticked in it long ago give way to the ones chosen last.
     else if (s !== this.session && !Object.values(s.roles).some(hasRole)) selectModels(s, this.pool, [])
     if (mode) applyDefaults(s, { ...this.db.defaults, mode })
-    this.use(s)
+    this.use(s, true)
     const ready = handles.filter((name) => member(this.pool, name))
     if (ready.length) this.choose(ready)
     if (attachments?.length) Object.assign(s, { attachments, images })
@@ -676,7 +756,8 @@ export class Store {
     }
   }
   deleteSession = (s: Session) => {
-    if (this.run?.id === s.id || !this.db.sessions.includes(s)) return
+    if (this.run?.id === s.id || !this.holds(s)) return
+    if (s === this.temporary) return this.create('', undefined, {}, true)
     if (s.guest)
       void request(sharedPath(s.guest.owner, s.id) + '/member', undefined, undefined, 'DELETE').catch(
         () => {},
@@ -1075,7 +1156,7 @@ export class Store {
     for (const { views } of found?.differ || [])
       for (const view of views) view.name = [...shown].find(([, label]) => label === view.name)?.[0] || view.name
     this.comparing.delete(last.id)
-    if (!found || accessOf(s) === 'view' || !this.db.sessions.includes(s)) return this.refresh()
+    if (!found || accessOf(s) === 'view' || !this.holds(s)) return this.refresh()
     // ponytail: the whole map is saved with the session's settings, so only the latest 40 rounds keep a card.
     s.comparisons = Object.fromEntries(
       [...Object.entries(s.comparisons || {}), [last.id, found]].slice(-40),
@@ -1103,7 +1184,8 @@ export class Store {
     let fallback = ''
     if (s.title === 'New session') {
       s.title = titleFrom(subject)
-      if (!s.guest) fallback = s.title
+      // A temporary session shows no title, so no model reads it for one.
+      if (!s.guest && s !== this.temporary) fallback = s.title
     }
     s.messages.push(...added, user)
     s.updated = Date.now()
@@ -1165,7 +1247,7 @@ export class Store {
               const expected = fallback
               fallback = ''
               void suggestTitle(event.agent, subject, event.done.text).then((title) => {
-                if (!title || s.title !== expected || !this.db.sessions.includes(s)) return
+                if (!title || s.title !== expected || !this.holds(s)) return
                 s.title = title
                 this.save(s)
               })
@@ -1214,7 +1296,7 @@ export class Store {
     this.summarising.add(s.id)
     const text = await summarise(before?.text || '', turns, agent)
     this.summarising.delete(s.id)
-    if (!text || accessOf(s) === 'view' || !this.db.sessions.includes(s)) return
+    if (!text || accessOf(s) === 'view' || !this.holds(s)) return
     // Someone else's summary, or another answer chosen meanwhile, makes this one out of date.
     if (s.summary?.through !== before?.through || JSON.stringify(s.picks) !== picks) return
     s.summary = { text, through: turns.at(-1)!.id }
@@ -1224,7 +1306,7 @@ export class Store {
     if (this.run !== run) return
     if (run.frame) cancelAnimationFrame(run.frame)
     this.run = undefined
-    for (const s of this.db.sessions) if (reconcileSession(s, this.db.library)) this.writer.session(s)
+    this.reconcile()
     this.refresh()
   }
   stop = () => {
@@ -1253,9 +1335,11 @@ export class Store {
     try {
       await this.writer.flush()
       if (this.writer.pending()) return
-      const path = 'sessions/' + encodeURIComponent(s.id) + '/versions/' + version.number
-      const response = await request(path, undefined, undefined, 'DELETE')
-      this.writer.revised(s.id, (await response.json()).revision)
+      if (s !== this.temporary) {
+        const path = 'sessions/' + encodeURIComponent(s.id) + '/versions/' + version.number
+        const response = await request(path, undefined, undefined, 'DELETE')
+        this.writer.revised(s.id, (await response.json()).revision)
+      }
     } catch (e) {
       return this.toast('Couldn’t delete the version. ' + (e as Error).message)
     }

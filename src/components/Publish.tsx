@@ -184,7 +184,7 @@ export function SynthesisExport({
           close={() => setSaving(false)}
         />
       )}
-      {accessOf(s) === 'owner' && !store.unlocked.has(s.id) && (
+      {accessOf(s) === 'owner' && !store.unlocked.has(s.id) && s !== store.temporary && (
         <PublishButton key={s.id} store={store} />
       )}
     </>

@@ -760,16 +760,16 @@ main,
   gap: 2px;
   flex-shrink: 0;
 }
+.top-actions .iconbtn:is([aria-pressed='true'], .muted[aria-expanded='true']:not(.paneltoggle)) {
+  background: var(--active);
+  color: var(--ink);
+}
 .context {
   height: 34px;
   padding: 0 10px;
   gap: 7px;
   color: var(--muted);
   font-size: var(--text-sm);
-}
-.context.on {
-  background: var(--active);
-  color: var(--ink);
 }
 
 /* Conversation */
@@ -1638,6 +1638,11 @@ button.note {
   font-weight: 500;
   letter-spacing: -0.03em;
   line-height: 1.25;
+  text-wrap: balance;
+}
+.intro p {
+  margin-top: 8px;
+  color: var(--muted);
   text-wrap: balance;
 }
 .hello-mark {
