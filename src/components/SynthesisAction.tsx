@@ -1,5 +1,6 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { Check, ChevronUp, ListChecks } from 'lucide-react'
+import { formatOf } from '../../core/files.ts'
 import { isReady } from '../library.js'
 import { labelOf } from '../models.ts'
 import { defaultFormats } from '../session.ts'
@@ -41,7 +42,7 @@ export function FormatPicker({ store }: { store: Store }) {
               store.save(s)
             }}
           >
-            {[...new Set([...defaultFormats, format])].filter(Boolean).map((name) => (
+            {[...new Set([...defaultFormats, ...s.versions.map(formatOf), format])].filter(Boolean).map((name) => (
               <Menu.RadioItem key={name} value={name}>
                 <span className="truncate">{name}</span>
                 <Menu.ItemIndicator className="menu-end">

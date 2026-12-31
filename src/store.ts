@@ -39,7 +39,7 @@ import {
 import { readCommand, snapshot, titleFrom } from './workspace.js'
 import { suggestTitle } from './title.ts'
 import { comparable, compareReplies } from './compare.ts'
-import { maySynthesize, onlySynthesis, readFiling, readMessage, readRoles, type Reading } from './addressed.ts'
+import { maySynthesize, onlySynthesis, readFiling, readKind, readMessage, readRoles, type Reading } from './addressed.ts'
 import { summarise, unsummarised } from './summary.ts'
 import { combineTakeaways } from './editor.ts'
 import { apply, changes, compare } from '../core/review.ts'
@@ -1217,6 +1217,8 @@ export class Store {
     if (names.length > 1 || may) {
       // A saved message never changes, so this one is shown now and saved once it is read.
       const listed = names.length > 1 ? names : [agents[0].handle]
+      // Nothing waits for this one until the synthesis is written.
+      if (may) this.kinds.set(user.id, readKind(user.text, agents[0]))
       const [reading, only] = await Promise.all([
         readMessage(user.text, listed.map((name) => labelOf(s, name)), agents[0]),
         may && !user.attachments?.length && onlySynthesis(user.request || user.text, agents[0]),
@@ -1300,6 +1302,7 @@ export class Store {
   // A model writes the synthesis only when the person's message asks for it, once for each message.
   private written = new Set<string>()
   private readings = new Map<string, Reading>()
+  private kinds = new Map<string, Promise<string>>()
   private announced = new Set<string>()
   private writeAsked = async (s: Session, asked: Turn, turns: (Turn | undefined)[]) => {
     const replies = turns.filter((t): t is Turn => !!t && !t.error)
@@ -1308,13 +1311,15 @@ export class Store {
     if (!agent || asked.synthesis === false || accessOf(s) === 'view') return
     if (this.written.has(asked.id) || s.versions.some((v) => v.time > asked.time)) return
     // The model's word is not enough: the message itself is read before anything is written.
-    const reading =
-      this.readings.get(asked.id) || (await readMessage(asked.text, [labelOf(s, agent.handle)], agent))
+    const [reading, kind] = await Promise.all([
+      this.readings.get(asked.id) || readMessage(asked.text, [labelOf(s, agent.handle)], agent),
+      this.kinds.get(asked.id) || readKind(asked.text, agent),
+    ])
     if (!(asked.synthesis || reading?.synthesis) || this.run) return this.toast('Open Synthesis to have it written.')
     if (s.workingDraft !== undefined || s.proposal)
       return this.toast('Finish the open draft first, then press Update synthesis.')
     this.written.add(asked.id)
-    if (reading?.format) s.context = { ...s.context, format: reading.format }
+    if (kind && kind.toLowerCase() !== s.context.format.toLowerCase()) s.context = { ...s.context, format: kind }
     if (s === this.session) {
       this.contextOpen = false
       this.right = true

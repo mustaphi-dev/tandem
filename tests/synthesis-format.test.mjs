@@ -58,7 +58,7 @@ test('images are kept when the draft has them, and never asked for when it has n
   assert.match(prompt(session('Outline', [version('Summary')])), /Put no images/)
 })
 test('a format without a description, and a version without a readable context, still work', () => {
-  assert.match(prompt(session('Memo')), /Write it as “Memo”\. Give it a title[^]*Leave out/)
+  assert.match(prompt(session('Memo')), /Write it as “Memo”\. Write the finished thing itself[^]*Give it a title/)
   const text = prompt(session('Summary', [{ ...version('Summary'), context: '' }]))
   assert.doesNotMatch(text, /The person now wants/)
 })
