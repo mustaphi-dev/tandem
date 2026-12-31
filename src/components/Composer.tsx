@@ -556,7 +556,7 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
                   ? 'Message'
                   : 'Message ' +
                     (s.team.length === 1 ? labelOf(s, s.team[0].handle) : 'Tandem') +
-                    ', or / to choose how…')
+                    ', or / for commands')
           }
           maxLength={25000}
           value={s.input}

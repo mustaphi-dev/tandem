@@ -162,12 +162,13 @@ export function ShareMenu({ store }: { store: Store }) {
   return (
     <div className="share" ref={panel}>
       <button
-        className="context"
+        type="button"
+        className={people.length ? 'context' : 'iconbtn muted'}
         aria-expanded={open}
-        aria-label={[people.length ? 'Sharing, ' + label : 'Sharing', on && on + ' on']
+        aria-label={[label === 'Share' ? label : 'Sharing, ' + label, on && on + ' on']
           .filter(Boolean)
           .join(', ')}
-        title={on ? on[0].toUpperCase() + on.slice(1) + ' on' : undefined}
+        title={on ? on[0].toUpperCase() + on.slice(1) + ' on' : label}
         onClick={() => setOpen((value) => !value)}
       >
         {people.length ? (
@@ -180,9 +181,8 @@ export function ShareMenu({ store }: { store: Store }) {
             {people.length > 3 && <span className="share-face more">+{people.length - 3}</span>}
           </span>
         ) : (
-          <ShareIcon size={16} />
+          <ShareIcon />
         )}
-        {!people.length && <span>{label}</span>}
         {on && <i className="share-on" aria-hidden="true" />}
       </button>
       {open && (

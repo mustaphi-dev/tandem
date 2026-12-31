@@ -181,6 +181,8 @@ test('a name in code, a person’s name, or a failed reply does not call another
 test('a parallel reply can name another model without giving them a turn', async () => {
   const s = round()
   s.mode = 'Parallel'
+  // One model asked again, in a round that was sent to several.
+  s.messages.at(-1).parallel = true
   const result = await runRound(s, [s.team[0]], {
     signal,
     live: async function* () {

@@ -2147,12 +2147,8 @@ dialog form {
     gap: 4px;
   }
   .context {
-    width: 40px;
     height: 40px;
-    padding: 0;
-  }
-  .context > span:not(.share-faces) {
-    display: none;
+    padding: 0 6px;
   }
   .message {
     gap: 10px;

@@ -154,6 +154,47 @@ test('a Parallel round gets one card, and a failed comparison leaves the round a
   await store.writer.flush()
 })
 
+test('Parallel and Handoff to one model are not sent, and say what is missing (#284)', async (t) => {
+  const { store } = await workspace(t, () => sse(lines))
+  const said = []
+  store.toast = (text) => said.push(text)
+  const s = store.session
+  const held = (text, message, picker) => {
+    const before = s.messages.length
+    store.picker = null
+    store.input(text)
+    store.send()
+    assert.equal(s.messages.length, before, text)
+    assert.equal(s.input, text, 'the text stays')
+    assert.equal(said.at(-1), message)
+    assert.equal(store.picker, picker)
+  }
+  const answered = async (text) => {
+    const before = s.messages.length
+    store.input(text)
+    store.send()
+    await settled(() => s.messages.length > before + 1 && !store.run)
+    return s.messages.slice(before + 1)
+  }
+  store.choose(['GPT'])
+  held('/parallel Plan a trip', 'Parallel needs two or more models. Add another one.', '')
+  held('/handoff Plan a trip', 'Handoff needs two or more models. Add another one.', '')
+  assert.equal((await answered('/critique Plan a trip')).length, 1)
+  // As the default it stops nothing, and one answer is not called independent.
+  s.mode = 'Parallel'
+  const [reply] = await answered('Plan a trip')
+  assert.equal(reply.note, undefined)
+  held('/handoff Go on', 'Handoff needs two or more models. Add another one.', '')
+  // Another model picks up what GPT wrote.
+  store.choose(['DeepSeek'])
+  assert.equal((await answered('/handoff Go on')).length, 1)
+  store.choose(['GPT', 'DeepSeek'])
+  held('/parallel @GPT Plan a trip', 'Parallel needs two or more models. Mention another one, or @all.', null)
+  const both = await answered('/parallel Plan a trip')
+  assert.deepEqual(both.map((m) => m.note), ['Independent take', 'Independent take'])
+  await store.writer.flush()
+})
+
 test('collaborators receive cards without losing their own', () => {
   const s = {
     members: [],
