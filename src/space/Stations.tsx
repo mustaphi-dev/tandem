@@ -13,15 +13,27 @@ function Plant({ x, y }: { x: number; y: number }) {
     </g>
   )
 }
+// Each book lies flat with its spine to the viewer and its pages showing on the right.
 function Books({ x, y }: { x: number; y: number }) {
   return (
-    <g transform={`translate(${x} ${y}) rotate(-6)`}>
-      {['#FFC456', '#8567EF', '#FF9362'].map((fill, i) => (
-        <g key={fill} transform={`translate(${i === 1 ? 4 : -2} ${-i * 9})`}>
-          <rect x="-22" y="-9" width="44" height="10" rx="2" fill={fill} />
-          <path d="M-10-6H22V-2H-10Q-13-4-10-6Z" fill="#FFF" />
-        </g>
-      ))}
+    <g transform={`translate(${x} ${y})`}>
+      <ellipse cx="3" rx="33" ry="3" fill="#E8E6F3" />
+      {[
+        ['#FFC456', '#FFD98F', 0, 27],
+        ['#8567EF', '#A892F7', 3, 24],
+        ['#FF9362', '#FFB08B', -2, 23],
+      ].map(([spine, cover, shift, half], i) => {
+        const w = Number(half)
+        return (
+          <g key={i} transform={`translate(${shift} ${-i * 9})`}>
+            <path d={`M${w - 1} 0L${w + 6}-9V-18L${w - 1}-9Z`} fill={String(spine)} />
+            <path d={`M${w} -2L${w + 6}-10V-15.5L${w}-7.5Z`} fill="#FFF" />
+            <path d={`M${-w} -8L${-w + 7}-18H${w + 6}L${w - 1}-8Z`} fill={String(cover)} />
+            <rect x={-w} y="-9" width={w * 2} height="9" rx="1.5" fill={String(spine)} />
+            <path d={`M${-w + 6}-9v9M${w - 6}-9v9`} stroke={String(cover)} strokeWidth="2" />
+          </g>
+        )
+      })}
     </g>
   )
 }
@@ -57,9 +69,9 @@ function Focus() {
   return (
     <>
       <Cube x={0} y={-5} edge={86} lavender />
-      <Books x={-73} y={88} />
+      <Books x={-82} y={96} />
       <Plant x={83} y={89} />
-      <Mug x={38} y={2} />
+      <Mug x={36} y={-1} />
       <Agent shape="ghost" job="type" x={-10} y={-33} size={1.05} seated look={-0.32} />
       <g data-music="" fill="#8061F5" transform="translate(44 -55)">
         <path d="M0 0v-15l15-3V-3h-3v-10l-9 2V0Z" />
@@ -72,12 +84,12 @@ function Focus() {
 function Library() {
   return (
     <>
-      <Cube x={-54} y={-2} edge={91} lavender />
-      <Cube x={57} y={22} edge={73} />
-      <Mug x={-99} y={-3} />
+      <Cube x={-46} y={-2} edge={91} lavender />
+      <Cube x={67} y={22} edge={73} />
+      <Mug x={-91} y={-1} />
       <Agent shape="orb" job="type" seated x={-48} y={-31} size={1.12} look={0.45} tilt={4} />
-      <Agent shape="orange" job="read" seated x={59} y={-4} size={1.03} look={-0.45} tilt={-4} />
-      <Plant x={-123} y={99} />
+      <Agent shape="orange" job="read" seated x={62} y={-4} size={1.03} look={-0.45} tilt={-4} />
+      <Plant x={-123} y={106} />
       <Books x={-11} y={112} />
     </>
   )

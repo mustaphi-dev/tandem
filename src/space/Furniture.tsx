@@ -1,5 +1,5 @@
-// All seats use the same projection. One unit of height is the same
-// length as a side of the top square before it is projected.
+// Seats and books share one view: the front faces the viewer and depth goes up to the right.
+// The outline has the colour of its face, which rounds the corners and closes the seams.
 export function Cube({
   x,
   y,
@@ -16,45 +16,29 @@ export function Cube({
     : ['#F8F8FF', '#E9E9F6', '#D3D3E9']
   return (
     <g data-cube="" transform={`translate(${x} ${y}) scale(${edge / 100})`}>
-      {/* Shared corners keep neighbouring faces flush at fractional sizes. */}
-      <path fill="#625694" opacity=".075" d="M-70 88L-22 71 77 103 25 121Z" />
-      <path
-        fill={front}
-        d="M-67-5Q-67-8-64-9L-26-21Q-23-22-20-21L64 7Q67 8 67 11V99Q67 102 64 103L26 115Q23 116 20 115L-64 87Q-67 86-67 83Z"
-      />
-      <path fill={side} d="M23 21L67 8.7V99Q67 102 64 103L26 115Q24.5 115.5 23 115.5Z" />
-      <path
-        fill={top}
-        d="M-65-9L-26-21Q-23-22-20-21L65 7Q69 8.5 65 10L26 22Q23 23 20 22L-65-6Q-69-7.5-65-9Z"
-      />
-      <path
-        d="M-64-6L20 22Q23 23 26 22L64 10"
-        stroke="#FFF"
-        strokeOpacity=".65"
-        strokeWidth="1.35"
-        fill="none"
-      />
+      <ellipse cx="4" cy="114" rx="78" ry="6" fill="#EDECF6" />
+      <g strokeWidth="5" strokeLinejoin="round">
+        <path fill={side} stroke={side} d="M49 18L65-8V88L49 113Z" />
+        <path fill={top} stroke={top} d="M-65 18L-49-8H65L49 18Z" />
+        <path fill={front} stroke={front} d="M-65 18H49V113H-65Z" />
+      </g>
     </g>
   )
 }
 
-// The centre of the hinge is the mounting point on the table or lap.
+// Seen from behind. The centre of the hinge is the mounting point on the table or lap.
 export function Laptop({ x = 0, y, scale = 1 }: { x?: number; y: number; scale?: number }) {
   return (
     <g data-laptop="" transform={`translate(${x} ${y}) scale(${scale})`}>
       <ellipse cy="2.3" rx="36" ry="3.1" fill="#342551" opacity=".11" />
-      <path fill="#9F9EBD" d="M-31 0L-32-31Q-32-36-27-36H27Q32-36 32-31L31 0Z" />
-      <path
-        fill="#E4E4F1"
-        d="M-29.7 0L-30.7-31Q-30.7-34.8-26.6-34.8H26.6Q30.7-34.8 30.7-31L29.7 0Z"
-      />
-      <path
-        fill="#CACADF"
-        d="M-29.7 0L-30.7-30Q-30.7-33.5-26.6-33.5H26.6Q30.7-33.5 30.7-30L29.7 0Z"
-      />
+      <rect x="-32" y="-36" width="64" height="37" rx="4.5" fill="#9F9EBD" />
+      <rect x="-30.7" y="-34.8" width="61.4" height="35" rx="3.6" fill="#E4E4F1" />
+      <rect x="-30.7" y="-33.5" width="61.4" height="34" rx="3.4" fill="#CACADF" />
       <image x="-7" y="-24.5" width="14" height="14" href="/assets/mark.svg?v=3" />
-      <path fill="#8786A6" d="M-35-1H35V.1Q34 3 29 3H-29Q-34 3-35 .1Z" />
-      <rect x="-23" y="-1.2" width="46" height="2.1" rx="1" fill="#595971" />
+      {/* The viewer is behind it: the hinge, the thin back edge of the base and its feet. */}
+      <path d="M-25 2.8H-18M18 2.8H25" stroke="#595971" strokeWidth="1.6" strokeLinecap="round" />
+      <rect x="-31" y=".6" width="62" height="2.2" rx="1.1" fill="#8786A6" />
+      <rect x="-25" y="-1.2" width="50" height="2.2" rx="1.1" fill="#595971" />
     </g>
   )
 }
