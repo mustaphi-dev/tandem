@@ -61,6 +61,11 @@ test('the start screen has the workspace message box and no mode dropdown', asyn
   assert.doesNotMatch(html, /aria-haspopup="menu"/)
 })
 
+// AI Act Art 50(1): this line replaces a visible label on each reply.
+test('the message box says models are AI', async (t) => {
+  assert.match(await welcome(t), /<p class="ai-note">Models are AI and can make mistakes<\/p>/)
+})
+
 test('the start screen message box is wired as the command combobox', async (t) => {
   const box = textarea(await welcome(t))[0]
   assert.match(box, /role="combobox"/)

@@ -1,9 +1,5 @@
-// AI Act Art 50(1): handles can be any name, so every model reply says it is AI in text.
+// AI Act Art 50: the line under the message box says models are AI. Handles can be any name, so screen
+// readers also hear it at each one.
 export function AIBadge() {
-  return (
-    <span className="ai-badge">
-      <span aria-hidden="true">AI</span>
-      <span className="sr-only">, AI model</span>
-    </span>
-  )
+  return <span className="sr-only">, AI model</span>
 }

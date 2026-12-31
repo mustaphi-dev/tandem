@@ -39,9 +39,6 @@
   min-width: 0;
   margin: 0;
 }
-.answers .message > .avatar {
-  position: absolute;
-}
 .answers .message-content {
   display: flex;
   flex-direction: column;
@@ -92,7 +89,7 @@
   margin: 0;
 }
 .retry.all {
-  margin: -16px 0 32px 40px;
+  margin: -16px 0 32px;
 }
 @media (pointer: coarse) {
   .answers .size {

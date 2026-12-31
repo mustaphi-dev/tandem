@@ -1,7 +1,7 @@
 /* Starts at the left edge of the reply text, as one more part of the conversation. */
 .compare,
 .comparing {
-  margin: 0 0 36px 40px;
+  margin: 0 0 36px;
 }
 .comparing {
   color: var(--muted);
@@ -91,9 +91,9 @@
 .compare .settle {
   margin: 8px 0 10px;
   padding: 0 12px;
-  min-height: 30px;
+  min-height: 32px;
   border: 1px solid var(--stroke);
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   color: var(--ink);
 }
 .compare .settle:hover:not(:disabled) {
