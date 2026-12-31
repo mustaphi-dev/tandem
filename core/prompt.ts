@@ -43,6 +43,9 @@ export const shapes: Record<string, string> = {
   Outline:
     'It is only the skeleton of a document that is still to be written: headings, with short points under them of at most ten words each, nested where it helps. No paragraphs, full sentences or tables.',
 }
+/** For a kind that the person named themselves. */
+const otherShape =
+  'Write the finished thing itself, ready to use, not a brief, plan, summary or description of one. Give it the structure, length, voice and opening that people expect of that kind, and leave out what does not belong in it. Where it normally has a detail that nobody gave, such as a name, place, date, contact or quote, write what is missing in square brackets, like [contact email]. Do not mention this conversation or the AI models in it.'
 /** The whole prompt when the person only wants the synthesis. With the full one, models wrote the document in
  * the chat as well, whatever it said about that (#286). */
 const announce = (text: string) =>
@@ -66,7 +69,7 @@ function shape(format: string, was: string, images: boolean, update: boolean, wa
         : 'Write it as “' + format + '”. ') +
     (update
       ? ''
-      : (shapes[format] ? shapes[format] + ' ' : '') +
+      : (format ? (shapes[format] || otherShape) + ' ' : '') +
         'Give it a title that says what it is about, not the name of the form. Leave out a part that the conversation says nothing about, and what was discussed but has no place in this form. ') +
     'Every fact, number, date, name and tool must come from the conversation, the draft, the brief or the files. Before you send it, delete each percentage, target, threshold, deadline, day number and product name that nobody there gave, also one you meant as an example, and say that it is still open. ' +
     // Told to keep image references when there were none, models wrote links to pictures that do not exist.

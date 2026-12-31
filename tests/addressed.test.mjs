@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { sentBody } from './sent-body.mjs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { maySynthesize, parseReading, readPrompt } from '../src/addressed.ts'
+import { maySynthesize, parseKind, parseReading, readPrompt } from '../src/addressed.ts'
 import { cases, unseen } from './addressed-cases.mjs'
 import { formatOf } from '../core/files.ts'
 import { buildPrompt } from '../core/prompt.ts'
@@ -53,7 +53,7 @@ const sse = (text) =>
   new Response(
     'data: ' + JSON.stringify({ choices: [{ delta: { content: text } }] }) + '\n\ndata: [DONE]\n\n',
   )
-async function workspace(t, reading, reply = () => 'Done.', rest = () => 'something') {
+async function workspace(t, reading, reply = () => 'Done.', rest = () => 'something', kind = () => 'none') {
   const db = await memoryDatabase()
   const env = { db, owner: 'ada', display: 'Ada', secret: Buffer.alloc(32, 1).toString('base64') }
   const fake = {
@@ -78,6 +78,7 @@ async function workspace(t, reading, reply = () => 'Done.', rest = () => 'someth
     if (path === '/api/synthesis') return (calls.synthesis.push(prompt), sse('# Draft\n\nWritten ' + calls.synthesis.length + ' times.'))
     if (prompt.startsWith('Write a title')) return sse('Links')
     if (prompt.includes('Reply with what is left, or NOTHING')) return sse(rest(prompt))
+    if (prompt.includes('Reply with the name or none')) return sse(kind(prompt))
     if (prompt.startsWith('A person wrote the message below'))
       return (
         calls.read.push(prompt),
@@ -149,14 +150,18 @@ test('a model writes the synthesis once when the message asks, and its signal is
   assert.match(store.session.proposal.text, /Written 2 times/)
 })
 test('the format named in a message is used for the synthesis, and only for that (#286)', async (t) => {
-  const read = (format, wanted = 'yes') => parseReading(said('GPT', 'none', wanted) + '\nFORMAT: ' + format, ['GPT'])
-  assert.equal(read('**action plan**').format, 'Action plan')
-  for (const other of ['none', 'Poem', 'Custom', '']) assert.equal('format' in read(other), false)
+  assert.equal(parseKind('**action plan**'), 'Action plan')
+  // Any other kind keeps the person's name for it (#290). A sentence is not a name.
+  assert.equal(parseKind('“blog post”'), 'Blog post')
+  for (const other of ['none', 'None.', 'Custom', '', 'the person did not say which kind of document they want'])
+    assert.equal(parseKind(other), '', other)
   let form = 'Outline'
   const { store, calls, say } = await workspace(
     t,
-    () => said('GPT', 'none', form === 'Decision memo' ? 'no' : 'yes') + '\nFORMAT: ' + form,
+    () => said('GPT', 'none', form === 'Decision memo' ? 'no' : 'yes'),
     () => 'I’ll write it.\nSynthesis: write',
+    undefined,
+    () => form,
   )
   store.choose(['GPT'])
   await say('create a syntheisis outline of these')
@@ -166,17 +171,24 @@ test('the format named in a message is used for the synthesis, and only for that
   form = 'none'
   await say('update the synthesis')
   assert.equal(store.session.context.format, 'Outline', 'without a format the menu keeps its own')
+  // Nothing is written over changes that still wait for a review.
+  store.session.proposal = undefined
+  form = 'Blog post'
+  await say('make the synthesis a blog post')
+  assert.equal(store.session.context.format, 'Blog post')
+  assert.match(calls.synthesis.at(-1), /now wants “Blog post”[^]*Write the finished thing itself/)
   form = 'Decision memo'
   await say('would a decision memo be better?')
-  assert.equal(store.session.context.format, 'Outline')
+  assert.equal(store.session.context.format, 'Blog post')
   await store.writer.flush()
 })
 test('when the synthesis is all they ask for, one model only says so, and then writes it (#286)', async (t) => {
   const { store, calls, say, idle } = await workspace(
     t,
-    () => said('GPT', 'none', 'yes') + '\nFORMAT: Outline',
+    () => said('GPT', 'none', 'yes'),
     () => 'I’ll outline each skill with its link.',
     (prompt) => (prompt.includes('Which is best?') ? 'Which is best?' : 'NOTHING'),
+    () => 'Outline',
   )
   await say('create a syntheisis outline with their links')
   assert.deepEqual(authors(store), ['You', 'GPT'], 'three models are on, one replies')
