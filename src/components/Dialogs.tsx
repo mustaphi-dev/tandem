@@ -47,6 +47,7 @@ const titles = {
   help: 'Help & shortcuts',
   importInfo: 'Import details',
   lock: 'Locked sessions',
+  leave: 'Leave this session?',
 }
 export function Dialogs({ store }: { store: Store }) {
   const { modal, session: s, message: m } = store,
@@ -59,6 +60,45 @@ export function Dialogs({ store }: { store: Store }) {
   const [help, setHelp] = useState('Shortcuts')
   if (!modal) return null
   const close = () => store.show(null)
+  if (modal === 'leave') {
+    const next = store.leaving
+    return (
+      <Dialog
+        title={titles.leave}
+        description="It’s temporary, so everything in it will be gone."
+        role="alertdialog"
+        initialFocus={cancel}
+        close={close}
+      >
+        <footer className="modal-footer">
+          <Button ref={cancel} variant="outline" type="button" onClick={close}>
+            Cancel
+          </Button>
+          <Button
+            variant="outline"
+            type="button"
+            onClick={() => {
+              close()
+              store.keep()
+              next?.()
+            }}
+          >
+            Keep it
+          </Button>
+          <Button
+            className="danger-confirm"
+            type="button"
+            onClick={() => {
+              close()
+              next?.()
+            }}
+          >
+            Leave
+          </Button>
+        </footer>
+      </Dialog>
+    )
+  }
   const save = () => {
     store.save()
     close()

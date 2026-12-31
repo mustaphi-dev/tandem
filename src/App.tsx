@@ -2,6 +2,8 @@ import { useLayoutEffect, useEffect, useSyncExternalStore } from 'react'
 import {
   BookOpen,
   CircleQuestionMark,
+  MessageCircleCheck,
+  MessageCircleDashed,
   PanelLeft,
   PanelRight,
   FolderOpen,
@@ -10,7 +12,7 @@ import {
   SquarePen,
   Menu,
 } from 'lucide-react'
-import { accessOf } from './session.ts'
+import { accessOf, isStarting } from './session.ts'
 import { panelStart, Store } from './store.ts'
 import { BrandMark } from './components/BrandMark'
 import { Files } from './components/Files'
@@ -143,6 +145,7 @@ export function App({ store }: { store: Store }) {
   const { session: s } = store
   const empty = !s.messages.length
   const canEdit = accessOf(s) !== 'view'
+  const temporary = s === store.temporary
   useLayoutEffect(() => {
     const el = (key: string) => document.getElementById(key)!
     splitController({
@@ -263,18 +266,33 @@ export function App({ store }: { store: Store }) {
           </IconButton>
           <SessionMenu key={s.id} store={store} session={s} />
           <div className="top-actions">
+            {/* One place, two uses: start or end an unsaved session while it is empty, then keep it. */}
+            {temporary && !isStarting(s) ? (
+              <IconButton label="Keep this session" onClick={store.keep}>
+                <MessageCircleCheck />
+              </IconButton>
+            ) : (
+              accessOf(s) === 'owner' &&
+              isStarting(s) && (
+                <IconButton
+                  label="Temporary session"
+                  aria-pressed={temporary}
+                  onClick={() => void store.toggleTemporary()}
+                >
+                  <MessageCircleDashed />
+                </IconButton>
+              )
+            )}
             {canEdit && (
-              <button
-                className={store.contextOpen ? 'context on' : 'context'}
-                aria-label="Shared context"
+              <IconButton
+                label="Shared context"
                 aria-expanded={store.contextOpen}
                 onClick={() => store.showContext(!store.contextOpen)}
               >
                 <BookOpen />
-                <span>Shared context</span>
-              </button>
+              </IconButton>
             )}
-            {!store.unlocked.has(s.id) && <ShareMenu store={store} />}
+            {!store.unlocked.has(s.id) && !temporary && <ShareMenu store={store} />}
             <IconButton
               className="paneltoggle"
               label={store.right && !store.contextOpen ? 'Hide synthesis' : 'Show synthesis'}

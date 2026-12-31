@@ -8,6 +8,7 @@ import {
   Lock,
   LockOpen,
   LogOut,
+  MessageCircleCheck,
   Pencil,
   Pin,
   Trash2,
@@ -109,7 +110,8 @@ export function SessionMenu({ store, session, sidebar }: Props) {
   const cancel = useRef<HTMLButtonElement>(null)
   const rename = useRef(false)
   const remove = useRef(false)
-  const title = session.title
+  const temporary = session === store.temporary
+  const title = temporary ? 'Temporary session' : session.title
 
   if (renaming) {
     return (
@@ -230,17 +232,27 @@ function SessionActions({
   onDelete,
 }: Props & { onRename: () => void; onDelete: () => void }) {
   const busy = store.run?.id === session.id
+  const temporary = session === store.temporary
   return (
     <>
-      <Menu.Item onSelect={() => store.pin(session)}>
-        <Pin /> {session.pinned ? 'Unpin' : 'Pin'}
-      </Menu.Item>
-      {!session.guest && (
+      {temporary ? (
+        !isStarting(session) && (
+          <Menu.Item onSelect={store.keep}>
+            <MessageCircleCheck /> Keep this session
+          </Menu.Item>
+        )
+      ) : (
+        <Menu.Item onSelect={() => store.pin(session)}>
+          <Pin /> {session.pinned ? 'Unpin' : 'Pin'}
+        </Menu.Item>
+      )}
+      {!session.guest && !temporary && (
         <Menu.Item onSelect={onRename}>
           <Pencil /> Rename
         </Menu.Item>
       )}
       {!session.guest &&
+        !temporary &&
         !isStarting(session) &&
         (store.unlocked.has(session.id) ? (
           <Menu.Item onSelect={() => void store.removeLock(session)}>

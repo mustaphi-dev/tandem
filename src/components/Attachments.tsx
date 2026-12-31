@@ -322,7 +322,7 @@ export function useAttachments(store: ComposerStore) {
   const [chats, setChats] = useState<Chat[] | null>(null)
   const running = useRef(false)
   function add(item: Attachment, data?: string) {
-    if (!store.db.sessions.includes(s)) return
+    if (s !== store.session && !store.db.sessions.includes(s)) return
     if ((s.attachments?.length || 0) >= maxAttachments)
       throw Error('Attach up to ' + maxAttachments + ' items per message.')
     if (data) {
