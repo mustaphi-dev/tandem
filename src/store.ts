@@ -117,6 +117,15 @@ export const refreshSignIn = (ended: () => void, token = accessToken) =>
   )
 const compact = () => matchMedia('(max-width:1080px)').matches
 const mobile = () => matchMedia('(max-width:820px)').matches
+// Whether this browser's side panel was left closed. A narrow window always starts without it.
+const panelKey = 'tandem.panel'
+export function panelStart() {
+  try {
+    return !compact() && localStorage.getItem(panelKey) !== 'closed'
+  } catch {
+    return !compact()
+  }
+}
 export class Store {
   db: Workspace
   writer: ReturnType<typeof createWriter>
@@ -144,7 +153,7 @@ export class Store {
   private paintStream = () => {
     this.streamListeners.forEach((fn) => fn())
   }
-  left = !compact()
+  left = panelStart()
   right = false
   expanded = false
   // Which greeting an empty session shows. Random on load, then the next one each time a session opens.
@@ -470,6 +479,10 @@ export class Store {
     const next = panelState(panel, this.left, this.right)
     this.left = next.left
     this.right = next.right
+    if (!compact())
+      try {
+        localStorage.setItem(panelKey, this.left ? 'open' : 'closed')
+      } catch {}
     if (panel !== 'left') this.expanded = false
     if (mobile() && this.left && panel !== 'right') this.right = false
     this.refresh()

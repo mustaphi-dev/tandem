@@ -11,7 +11,7 @@ import {
   Menu,
 } from 'lucide-react'
 import { accessOf } from './session.ts'
-import { Store } from './store.ts'
+import { panelStart, Store } from './store.ts'
 import { BrandMark } from './components/BrandMark'
 import { Files } from './components/Files'
 import { takeIdea } from './idea.ts'
@@ -165,7 +165,7 @@ export function App({ store }: { store: Store }) {
     const printing = () => !!document.getElementById('print')
     narrow.onchange = () => {
       if (printing()) return
-      store.left = !narrow.matches
+      store.left = panelStart()
       store.refresh()
     }
     small.onchange = () => {
