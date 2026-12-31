@@ -87,6 +87,9 @@ p,
 ul {
   margin: 0;
 }
+html {
+  touch-action: manipulation; /* No zoom on a double tap. Pinching still works. */
+}
 body {
   background: var(--paper);
   height: 100dvh;

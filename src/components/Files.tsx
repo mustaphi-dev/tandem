@@ -39,6 +39,12 @@ export function Files({ store }: { store: Store }) {
   const [busy, setBusy] = useState(false)
   const [adding, setAdding] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  // A touch screen has no pointer to show the tick boxes, so holding a file selects it.
+  const hold = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const held = useRef(false)
+  const touch = useRef(false)
+  const toggle = (id: string) =>
+    setPicked((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]))
   async function add(files: File[]) {
     if (!files.length || adding) return
     setAdding(true)
@@ -191,14 +197,33 @@ export function Files({ store }: { store: Store }) {
                         type="checkbox"
                         aria-label={'Select ' + item.name}
                         checked={picked.includes(id)}
-                        onChange={(e) =>
-                          setPicked(e.target.checked ? [...picked, id] : picked.filter((x) => x !== id))
-                        }
+                        onChange={() => toggle(id)}
                       />
                     ) : (
                       <span />
                     )}
-                    <button className="file-row" onClick={() => setOpen(copies)}>
+                    <button
+                      className="file-row"
+                      onPointerDown={(e) => {
+                        clearTimeout(hold.current)
+                        held.current = false
+                        touch.current = e.pointerType === 'touch'
+                        if (!touch.current || !mine(copies)) return
+                        hold.current = setTimeout(() => {
+                          held.current = true
+                          toggle(id)
+                        }, 450)
+                      }}
+                      onPointerUp={() => clearTimeout(hold.current)}
+                      onPointerCancel={() => clearTimeout(hold.current)}
+                      onContextMenu={(e) => touch.current && e.preventDefault()}
+                      onClick={() => {
+                        // The tap that ends a hold already selected the file.
+                        if (held.current) held.current = false
+                        else if (touch.current && chosen.length && mine(copies)) toggle(id)
+                        else setOpen(copies)
+                      }}
+                    >
                       <FileInfo item={item} session={session} />
                       <span className="truncate from">{from(copies)}</span>
                       <time>{time ? day(time) : ''}</time>

@@ -9,6 +9,7 @@ import {
   applyDefaults,
   orderedSessions,
   fileRecord,
+  preferences,
 } from './session.ts'
 import {
   type Agent,
@@ -18,6 +19,8 @@ import {
   type Workspace,
   type Version,
   type Preferences,
+  type Settings,
+  builtin,
 } from '../core/types.ts'
 import { current, latestRound } from '../core/turns.ts'
 import { files as filesIn, readLinks, withFiles } from './live-files.ts'
@@ -44,6 +47,7 @@ import {
   availableModels,
   selectConfigured,
   keepModel,
+  prepareWorkspace,
   reconcileSession,
   attachNamed,
   isReady,
@@ -65,7 +69,9 @@ import {
 import {
   accountModels,
   complete,
+  connected,
   holdLockKey,
+  refreshAccount,
   request,
   RequestError,
   supportsImages,
@@ -75,8 +81,11 @@ import {
   createWriter,
   openLocked,
   openWorkspace,
+  sessionsFrom,
+  settingsOf,
   sharedPath,
   type LockState,
+  type RecordData,
   type SharedData,
 } from './storage.ts'
 import { panelState } from './shortcuts.js'
@@ -195,7 +204,16 @@ export class Store {
         this.error = msg
         this.refresh()
       }
+    }, {
+      find: (id) =>
+        id === 'settings' ? settingsOf(this.db) : [...this.db.sessions, ...this.db.files].find((s) => s.id === id),
+      settings: this.changedElsewhere,
+      added: this.addedElsewhere,
+      removed: this.removedElsewhere,
+      changed: this.refresh,
     })
+    this.writer.opening('settings', settingsOf(this.db))
+    for (const s of [...this.db.sessions, ...this.db.files]) this.writer.opening(s.id, s)
     this.writer.name(this.db.name)
     for (const s of this.db.sessions) this.remote.set(s.id, s.messages.length)
     const flush = () => void this.writer.flush()
@@ -205,7 +223,10 @@ export class Store {
       if (document.hidden) {
         flush()
         this.lockLater()
-      } else void this.poll()
+      } else {
+        void this.poll()
+        void this.catchUp()
+      }
     })
     addEventListener('beforeunload', (e) => {
       if (this.writer.pending() || this.run) {
@@ -268,6 +289,7 @@ export class Store {
     const { key, records, sessions } = await openLocked(pin, this.db.library)
     holdLockKey(key)
     this.writer.opened(records)
+    for (const s of sessions) this.writer.opening(s.id, s)
     for (const s of sessions) this.unlocked.add(s.id)
     this.db.sessions = [...this.db.sessions.filter((s) => !this.unlocked.has(s.id)), ...sessions]
     this.lock.count = sessions.length
@@ -550,6 +572,42 @@ export class Store {
     } catch (e) {
       this.toast((e as Error).message)
     }
+  }
+  /** When this tab comes back to the front: what was changed in another tab or on another device. */
+  private catchUp = async () => {
+    if (this.run) return
+    await this.writer.check()
+    this.refresh()
+  }
+  private changedElsewhere = (value: Settings) => {
+    const accounts = (value.accounts || []).filter((a) => a.id !== builtin.id)
+    Object.assign(this.db, preferences(value), {
+      library: value.library || this.db.library,
+      accounts: [builtin, ...accounts],
+      name: value.name || this.db.name,
+    })
+    for (const { id } of accounts)
+      if (!connected(id)) void refreshAccount(id).then(this.refresh, () => {})
+  }
+  private addedElsewhere = (record: RecordData) => {
+    if (record.id === 'settings') return
+    const [s] = sessionsFrom([record])
+    prepareWorkspace({ sessions: [s], library: this.db.library, accounts: [] })
+    ;(s.library ? this.db.files : this.db.sessions).push(s)
+    this.remote.set(s.id, s.messages.length)
+    this.writer.opening(s.id, s)
+  }
+  private removedElsewhere = (id: string, locked = false) => {
+    this.db.files = this.db.files.filter((f) => f.id !== id)
+    const s = this.db.sessions.find((item) => item.id === id)
+    if (!s) return
+    this.forget(s)
+    if (this.db.active === id) this.reopen()
+    if (locked) {
+      this.lock.pin = true
+      this.lock.count++
+    }
+    this.toast('“' + s.title + '” was ' + (locked ? 'locked' : 'deleted') + ' in another tab or on another device.')
   }
   // Collaborators' turns arrive by polling the open session while the tab is visible.
   poll = async () => {
