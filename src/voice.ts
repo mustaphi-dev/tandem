@@ -11,7 +11,7 @@ type Handlers = {
   broken: () => void
 }
 export type Order =
-  { type: 'start'; known: string[] } | { type: 'sound'; sound: Float32Array } | { type: 'stop' }
+  { type: 'start' | 'ahead'; known: string[] } | { type: 'sound'; sound: Float32Array } | { type: 'stop' }
 export type Answer = { take: number } & (
   | { type: 'load'; share: number }
   | { type: 'done'; text: string; language?: string }
@@ -26,14 +26,34 @@ let worker: Worker | undefined,
   rest: ReturnType<typeof setTimeout> | undefined,
   takes = 0
 
+const start = () => (worker ??= new Worker(new URL('./voice.worker.ts', import.meta.url), { type: 'module' }))
+/** The languages the person speaks, as far as we know. */
+const known = () => [localStorage.getItem(LAST) ?? [], navigator.languages.map((l) => l.split('-')[0])].flat()
+
+type Connection = { saveData?: boolean; type?: string; effectiveType?: string }
+/** 40 MB is too much to take unasked from a phone, or over a connection that is slow or paid by the megabyte. */
+export const roomy = (touch: boolean, line: Connection = {}, free = Infinity) =>
+  !touch &&
+  !line.saveData &&
+  line.type !== 'cellular' &&
+  (line.effectiveType ?? '4g') === '4g' &&
+  free > 500_000_000
+/** Downloads the person's language before they first record, so that nobody waits for it. */
+export async function readyVoice() {
+  if (!voiceWorks()) return
+  const { quota = Infinity, usage = 0 } = (await navigator.storage?.estimate?.().catch(() => undefined)) ?? {}
+  const { connection } = navigator as { connection?: Connection }
+  if (roomy(matchMedia('(pointer: coarse)').matches, connection, quota - usage))
+    start().postMessage({ take: 0, type: 'ahead', known: known() })
+}
+
 // TinyASR learned from sound that no filter had changed.
 const raw = { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
 
 export async function recordVoice(open: Open, { write, load, end, broken }: Handlers) {
   const take = ++takes
   clearTimeout(rest)
-  worker ??= new Worker(new URL('./voice.worker.ts', import.meta.url), { type: 'module' })
-  const engine = worker
+  const engine = start()
   const order = (message: Order) =>
     engine.postMessage({ take, ...message }, message.type === 'sound' ? [message.sound.buffer] : [])
   let mic: { close(): void } | undefined,
@@ -109,10 +129,7 @@ export async function recordVoice(open: Open, { write, load, end, broken }: Hand
   }
   engine.addEventListener('message', answer)
   engine.addEventListener('error', fault)
-  order({
-    type: 'start',
-    known: [localStorage.getItem(LAST) ?? [], navigator.languages.map((l) => l.split('-')[0])].flat(),
-  })
+  order({ type: 'start', known: known() })
   try {
     await capture(raw)
   } catch (error) {

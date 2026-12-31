@@ -143,8 +143,9 @@
       <p>
         If you speak a message, it’s turned into text on your device, and so is the check for which
         language you speak. Tandem receives the text, never the audio, and nothing is kept that could
-        recognise your voice. The first time, your browser downloads the files for your language from
-        Tandem.
+        recognise your voice. Your browser downloads the files for this from Tandem, once for each
+        language. On a computer that happens in the background when you open your workspace. On a phone,
+        or when you save data, it waits until you record.
       </p>
       <h3>Locked sessions</h3>
       <p>
@@ -382,8 +383,11 @@
         <li><code>tandem.theme</code>: whether you chose light, dark or your device’s setting</li>
         <li><code>tandem.motion</code>: whether you paused the home page animation</li>
         <li>
-          <code>tandem.spoken</code>: the language you last spoke, and <code>tandem-voice</code>: the voice
-          files for it, about 40 MB. Both are stored only if you record a message.
+          <code>tandem.spoken</code>: the language you last spoke, stored when you record a message
+        </li>
+        <li>
+          <code>tandem-voice</code>: the files that turn speech into text, about 40 MB for a language. On
+          a computer they’re stored when you open your workspace, so recording works without a wait.
         </li>
       </ul>
 

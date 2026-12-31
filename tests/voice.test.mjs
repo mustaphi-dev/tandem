@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { files, folder, origin, pack } from '../src/voice-files.ts'
 import { choose, listen, weigh } from '../src/voice-listener.ts'
+import { roomy } from '../src/voice.ts'
 
 const second = () => new Float32Array(16000).fill(0.1)
 function setup(hears, options = {}) {
@@ -104,4 +105,13 @@ test('each language has the right file, pinned to one version', () => {
     assert.match(origin(name), /\/[0-9a-f]{40}\//)
   }
   assert.ok(origin('en-ru-uk.tzf.gz').includes(folder.split('/')[2]))
+})
+test('the files are fetched ahead only where 40 MB does no harm', () => {
+  assert.ok(roomy(false))
+  assert.ok(roomy(false, { effectiveType: '4g' }, 2e9))
+  assert.ok(!roomy(true))
+  assert.ok(!roomy(false, { saveData: true }))
+  assert.ok(!roomy(false, { type: 'cellular' }))
+  assert.ok(!roomy(false, { effectiveType: '3g' }))
+  assert.ok(!roomy(false, {}, 1e8))
 })

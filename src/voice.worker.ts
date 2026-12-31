@@ -1,6 +1,6 @@
 // Holds TinyASR (ADR-0058), so the page stays smooth while it listens.
 import { createEngine } from './voice-engine.ts'
-import { files, folder } from './voice-files.ts'
+import { files, folder, pack } from './voice-files.ts'
 import { listen } from './voice-listener.ts'
 import type { Answer, Order } from './voice.ts'
 
@@ -16,7 +16,7 @@ function get(name: string, load?: Load) {
     underway.set(name, (now = { file }))
     void file.catch(() => {}).then(() => underway.delete(name))
   }
-  now.load = load
+  if (load) now.load = load
   return now.file
 }
 /** From this browser's store, or from Tandem the first time. */
@@ -48,6 +48,15 @@ async function fetchFile(name: string, load: Load) {
   return new Uint8Array(await new Response(plain).arrayBuffer())
 }
 
+/** Puts what a first recording needs in this browser's store. Without a store there is nothing to gain. */
+async function fetchAhead(known: string[]) {
+  const store = await open()
+  if (!store) return
+  const { file } = pack(known.find((l) => pack(l)) ?? 'en')!
+  for (const name of ['tinyasr-relaxed.wasm', 'silero_vad.onnx.gz', 'tinylid.bin.gz', file])
+    if (!(await store.match(new URL(folder + name, location.origin).href))) await get(name)
+}
+
 async function prepare() {
   const wasm = async () => {
     const fast = await get('tinyasr-relaxed.wasm')
@@ -65,6 +74,8 @@ let recording: Promise<ReturnType<typeof listen>> | undefined
 let current = 0
 
 addEventListener('message', async ({ data }: MessageEvent<{ take: number } & Order>) => {
+  // A recording tries again by itself, and says so when it can't.
+  if (data.type === 'ahead') return void fetchAhead(data.known).catch(() => {})
   const { take } = data
   const answer = (message: Omit<Answer, 'take'> & Record<string, unknown>) =>
     postMessage({ take, ...message })
