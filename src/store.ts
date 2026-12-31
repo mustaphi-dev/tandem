@@ -39,7 +39,7 @@ import {
 import { readCommand, snapshot, titleFrom } from './workspace.js'
 import { suggestTitle } from './title.ts'
 import { comparable, compareReplies } from './compare.ts'
-import { readFiling, readMessage, readRoles } from './addressed.ts'
+import { maySynthesize, onlySynthesis, readFiling, readMessage, readRoles, type Reading } from './addressed.ts'
 import { summarise, unsummarised } from './summary.ts'
 import { combineTakeaways } from './editor.ts'
 import { apply, changes, compare } from '../core/review.ts'
@@ -1086,6 +1086,7 @@ export class Store {
   }
   private again = async (s: Session, view: Session, asked: Turn, agent: Agent, old?: Turn) => {
     if (this.run) return
+    view.announce = this.announced.has(asked.id)
     const run = (this.run = {
       id: s.id,
       controller: new AbortController(),
@@ -1210,13 +1211,20 @@ export class Store {
     const linked = this.readLinks(run, view, agents[0])
     const filing = readFiling(view, agents[0])
     this.refresh()
-    if (names.length > 1) {
+    const may = maySynthesize(user.text)
+    if (names.length > 1 || may) {
       // A saved message never changes, so this one is shown now and saved once it is read.
-      const reading = await readMessage(user.text, names.map((name) => labelOf(s, name)), agents[0])
+      const listed = names.length > 1 ? names : [agents[0].handle]
+      const [reading, only] = await Promise.all([
+        readMessage(user.text, listed.map((name) => labelOf(s, name)), agents[0]),
+        may && !user.attachments?.length && onlySynthesis(user.request || user.text, agents[0]),
+      ])
+      if (reading) this.readings.set(user.id, reading)
       const chosen = (reading?.asked || []).flatMap(
         (label) => agents.find((a) => labelOf(s, a.handle) === label) ?? [],
       )
-      if (reading && chosen.length) {
+      if (names.length < 2) user.synthesis = reading?.synthesis
+      else if (reading && chosen.length) {
         const mentioned = names.filter((name) => !chosen.some((a) => a.handle === name))
         agents = run.agents = chosen
         Object.assign(user, {
@@ -1225,6 +1233,14 @@ export class Store {
           parallel: (user.parallel && chosen.length > 1) || undefined,
           ...(mentioned.length && { mentioned }),
         })
+      }
+      // There is nothing to answer, so one model says what it will write, and then writes it.
+      if (reading?.synthesis && only) {
+        agents = run.agents = agents.slice(0, 1)
+        user.recipients = [agents[0].handle]
+        user.parallel = undefined
+        view.announce = true
+        this.announced.add(user.id)
       }
     }
     if (agents.length > 1 && !user.parallel && needsReading(s)) {
@@ -1280,6 +1296,8 @@ export class Store {
   }
   // A model writes the synthesis only when the person's message asks for it, once for each message.
   private written = new Set<string>()
+  private readings = new Map<string, Reading>()
+  private announced = new Set<string>()
   private writeAsked = async (s: Session, asked: Turn, turns: (Turn | undefined)[]) => {
     const replies = turns.filter((t): t is Turn => !!t && !t.error)
     const by = replies.find((t) => t.synthesis) || (asked.synthesis ? replies.at(-1) : undefined)
@@ -1287,12 +1305,13 @@ export class Store {
     if (!agent || asked.synthesis === false || accessOf(s) === 'view') return
     if (this.written.has(asked.id) || s.versions.some((v) => v.time > asked.time)) return
     // The model's word is not enough: the message itself is read before anything is written.
-    const wanted =
-      asked.synthesis || (await readMessage(asked.text, [labelOf(s, agent.handle)], agent))?.synthesis === true
-    if (!wanted || this.run) return this.toast('Open Synthesis to have it written.')
+    const reading =
+      this.readings.get(asked.id) || (await readMessage(asked.text, [labelOf(s, agent.handle)], agent))
+    if (!(asked.synthesis || reading?.synthesis) || this.run) return this.toast('Open Synthesis to have it written.')
     if (s.workingDraft !== undefined || s.proposal)
       return this.toast('Finish the open draft first, then press Update synthesis.')
     this.written.add(asked.id)
+    if (reading?.format) s.context = { ...s.context, format: reading.format }
     if (s === this.session) {
       this.contextOpen = false
       this.right = true

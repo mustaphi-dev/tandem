@@ -27,7 +27,7 @@ export const instruction = {
 /** What each format is. With only its name, a Summary came out as a plan, and most formats looked the same. */
 export const shapes: Record<string, string> = {
   Summary:
-    'It tells someone who was not here what matters, in a minute. Write one to three short paragraphs: what this is about, what was decided and why, and what is still open. At most 200 words. Those paragraphs are the whole document: no other headings, lists, tables, steps or plan after them.',
+    'It tells someone who was not here what matters, in a minute. Begin with one or two sentences that give the main point. Then give a Markdown list of three to six points, each on its own line that starts with “- ”: what was decided and why, and what is worth knowing. Each is one full sentence that starts with its key words in bold. If something is still open, make that the last point, starting with **Still open:**. At most 150 words. Nothing else: no other headings, nested lists, tables, steps or plan.',
   'Product brief':
     'It tells the people who will build it what to make and why. Cover the problem and who has it, what those people will be able to do, what is in the first version and what is left out, and what to look at to tell whether it worked. No build steps, technical design or schedule. About one page.',
   'Action plan':
@@ -43,8 +43,15 @@ export const shapes: Record<string, string> = {
   Outline:
     'It is only the skeleton of a document that is still to be written: headings, with short points under them of at most ten words each, nested where it helps. No paragraphs, full sentences or tables.',
 }
+/** The whole prompt when the person only wants the synthesis. With the full one, models wrote the document in
+ * the chat as well, whatever it said about that (#286). */
+const announce = (text: string) =>
+  'A person in a chat asked you to write or update the synthesis, a document in a panel beside the chat. You write it right after this message, not in it. Tell them in one short sentence what you are going to put in the synthesis. Say only what they asked for, no facts, list, heading or question.\n\n<message>\n' +
+  crop(text, 2000) +
+  // Said before the message, Mistral answered an English one in French.
+  '\n</message>\n\nReply with that one sentence only, in the language the message is written in. An English message gets an English sentence.'
 /** Said last, after the conversation. Above it, the headings of the previous version won. */
-function shape(format: string, was: string, images: boolean, update: boolean) {
+function shape(format: string, was: string, images: boolean, update: boolean, wanted: string) {
   return (
     '\n\nBefore you write\n' +
     (was
@@ -60,11 +67,16 @@ function shape(format: string, was: string, images: boolean, update: boolean) {
     (update
       ? ''
       : (shapes[format] ? shapes[format] + ' ' : '') +
-        'Leave out a part that the conversation says nothing about, and what was discussed but has no place in this form. ') +
+        'Give it a title that says what it is about, not the name of the form. Leave out a part that the conversation says nothing about, and what was discussed but has no place in this form. ') +
     'Every fact, number, date, name and tool must come from the conversation, the draft, the brief or the files. Before you send it, delete each percentage, target, threshold, deadline, day number and product name that nobody there gave, also one you meant as an example, and say that it is still open. ' +
     // Told to keep image references when there were none, models wrote links to pictures that do not exist.
     (images ? 'Keep every image of the previous draft as it is, and add no other. ' : 'Put no images or image links in it. ') +
-    'The Disagreements section still comes last.'
+    'The Disagreements section still comes last.' +
+    // Said only above the conversation, links the person asked for were left out.
+    (wanted
+      ? ' The person asked for this document with the message below. Give each thing it asks for, such as links, also where the form says to be short:\n' +
+        crop(wanted, 1000)
+      : '')
   )
 }
 /** What each model asked for this message does, and what this one's part is (ADR-0054). Without roles, or
@@ -228,6 +240,8 @@ export function buildPrompt(
 ) {
   // The name is accepted from the caller and kept out of the prompt, so a reply cannot echo it.
   void person
+  if (kind === 'reply' && session.announce)
+    return announce(session.messages.findLast((m) => m.author === 'You')?.text || '')
   // Models read the names the person sees.
   agent = { ...agent, handle: labelOf(session, agent.handle) }
   session = relabel(session)
@@ -294,6 +308,7 @@ export function buildPrompt(
           !!previous?.text.includes('!['),
           // With nothing new, the person chose Rewrite.
           !!previous && !reshaped && span.length > 0,
+          wanted,
         )
       : ''
   // A draft already holds what came before it, so it needs the summary only for newer messages.

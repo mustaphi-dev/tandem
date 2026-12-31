@@ -140,6 +140,8 @@ export type Session = Team & {
   // Numbers of deleted synthesis versions. They are not used again, and open tabs drop them too.
   dropped?: number[]
   quoteId?: string
+  // For one round, never saved: the reply only says that the synthesis is about to be written.
+  announce?: boolean
   cover?: boolean
   draftCover?: Cover
   // Values contain pending uploads only. Saved files use an empty string and load on demand.
