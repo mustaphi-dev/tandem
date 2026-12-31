@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import { sentBody } from './sent-body.mjs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { parseReading, readPrompt } from '../src/addressed.ts'
+import { maySynthesize, parseReading, readPrompt } from '../src/addressed.ts'
 import { cases, unseen } from './addressed-cases.mjs'
+import { formatOf } from '../core/files.ts'
 import { buildPrompt } from '../core/prompt.ts'
 import { Markdown } from '../src/components/Markdown.ts'
 import { Store } from '../src/store.ts'
@@ -52,7 +53,7 @@ const sse = (text) =>
   new Response(
     'data: ' + JSON.stringify({ choices: [{ delta: { content: text } }] }) + '\n\ndata: [DONE]\n\n',
   )
-async function workspace(t, reading, reply = () => 'Done.') {
+async function workspace(t, reading, reply = () => 'Done.', rest = () => 'something') {
   const db = await memoryDatabase()
   const env = { db, owner: 'ada', display: 'Ada', secret: Buffer.alloc(32, 1).toString('base64') }
   const fake = {
@@ -76,10 +77,11 @@ async function workspace(t, reading, reply = () => 'Done.') {
     const { prompt } = sentBody(init)
     if (path === '/api/synthesis') return (calls.synthesis.push(prompt), sse('# Draft\n\nWritten ' + calls.synthesis.length + ' times.'))
     if (prompt.startsWith('Write a title')) return sse('Links')
+    if (prompt.includes('Reply with what is left, or NOTHING')) return sse(rest(prompt))
     if (prompt.startsWith('A person wrote the message below'))
       return (
         calls.read.push(prompt),
-        reading ? sse(reading) : Response.json({ error: 'Busy' }, { status: 503 })
+        reading ? sse(typeof reading === 'function' ? reading() : reading) : Response.json({ error: 'Busy' }, { status: 503 })
       )
     calls.reply.push(prompt)
     return sse(reply(calls.reply.length))
@@ -145,6 +147,57 @@ test('a model writes the synthesis once when the message asks, and its signal is
   assert.equal(calls.synthesis.length, 2)
   assert.equal(store.session.versions.length, 1)
   assert.match(store.session.proposal.text, /Written 2 times/)
+})
+test('the format named in a message is used for the synthesis, and only for that (#286)', async (t) => {
+  const read = (format, wanted = 'yes') => parseReading(said('GPT', 'none', wanted) + '\nFORMAT: ' + format, ['GPT'])
+  assert.equal(read('**action plan**').format, 'Action plan')
+  for (const other of ['none', 'Poem', 'Custom', '']) assert.equal('format' in read(other), false)
+  let form = 'Outline'
+  const { store, calls, say } = await workspace(
+    t,
+    () => said('GPT', 'none', form === 'Decision memo' ? 'no' : 'yes') + '\nFORMAT: ' + form,
+    () => 'I’ll write it.\nSynthesis: write',
+  )
+  store.choose(['GPT'])
+  await say('create a syntheisis outline of these')
+  assert.equal(store.session.context.format, 'Outline')
+  assert.match(calls.synthesis[0], /Write it as “Outline”/)
+  assert.equal(formatOf(store.session.versions[0]), 'Outline')
+  form = 'none'
+  await say('update the synthesis')
+  assert.equal(store.session.context.format, 'Outline', 'without a format the menu keeps its own')
+  form = 'Decision memo'
+  await say('would a decision memo be better?')
+  assert.equal(store.session.context.format, 'Outline')
+  await store.writer.flush()
+})
+test('when the synthesis is all they ask for, one model only says so, and then writes it (#286)', async (t) => {
+  const { store, calls, say, idle } = await workspace(
+    t,
+    () => said('GPT', 'none', 'yes') + '\nFORMAT: Outline',
+    () => 'I’ll outline each skill with its link.',
+    (prompt) => (prompt.includes('Which is best?') ? 'Which is best?' : 'NOTHING'),
+  )
+  await say('create a syntheisis outline with their links')
+  assert.deepEqual(authors(store), ['You', 'GPT'], 'three models are on, one replies')
+  assert.match(calls.reply[0], /one short sentence[^]*syntheisis outline/)
+  assert.ok(calls.reply[0].length < 700, 'the conversation is not in it, so the document cannot be written')
+  assert.equal(store.session.messages[1].text, 'I’ll outline each skill with its link.')
+  assert.match(calls.synthesis[0], /asked for this document[^]*with their links/)
+  assert.equal(store.session.context.format, 'Outline')
+  store.redo(store.session.messages[1])
+  await idle()
+  assert.ok(calls.reply[1].length < 700, 'trying again stays short')
+  // With a question as well, everyone answers it.
+  await say('Which is best? Then update the synthesis')
+  assert.equal(calls.reply.length, 5)
+  assert.ok(calls.reply[2].length > 2000)
+  await store.writer.flush()
+})
+test('only a message that may be about the synthesis is read before the reply', () => {
+  for (const text of ['write the synthesis', 'syntheisis pls', 'Crée la synthèse', 'escribe la síntesis', 'обнови синтез'])
+    assert.ok(maySynthesize(text), text)
+  for (const text of ['hello', 'summarise this', 'plan a trip since it is sunny']) assert.equal(maySynthesize(text), false, text)
 })
 test('a model cannot start the synthesis by itself', async (t) => {
   const { store, calls, say } = await workspace(
