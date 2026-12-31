@@ -6,7 +6,7 @@ import { createElement } from 'react'
 import { buildPrompt } from '../core/prompt.ts'
 import { freshSession } from '../src/workspace.js'
 
-// AI Act Art 50(1): a line under the message box always says models are AI. Screen readers also hear
+// AI Act Art 50(1): a line under the message box says models are AI. Screen readers also hear
 // it at each handle, whatever name the user gave the model ("Sarah, AI model").
 const label = /<span class="sr-only">, AI model<\/span>/g
 const besideHandle = (name) => new RegExp('<b>' + name + '</b><span class="sr-only">, AI model</span>')

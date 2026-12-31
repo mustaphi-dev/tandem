@@ -39,12 +39,13 @@ async function load(t) {
   return (path) => vite.ssrLoadModule(path)
 }
 
-async function welcome(t, draft) {
+async function welcome(t, draft, messages = []) {
   fakeGlobals(t)
   const vite = await load(t)
   const { Welcome } = await vite('/src/components/Welcome.tsx')
   const { HomeDraft } = await vite('/src/home.ts')
   const home = new HomeDraft({ draft, begin() {} })
+  home.session.messages.push(...messages)
   return renderToStaticMarkup(createElement(Welcome, { home, enter() {} }))
 }
 const textarea = (html) => html.match(/<textarea[^>]*>([\s\S]*?)<\/textarea>/)
@@ -64,6 +65,11 @@ test('the start screen has the workspace message box and no mode dropdown', asyn
 // AI Act Art 50(1): this line replaces a visible label on each reply.
 test('the message box says models are AI', async (t) => {
   assert.match(await welcome(t), /<p class="ai-note">Models are AI and can make mistakes<\/p>/)
+})
+
+test('the AI line only fades once a conversation has started', async (t) => {
+  const html = await welcome(t, undefined, [{ id: 'a', time: 1, author: 'You', text: 'Hello' }])
+  assert.match(html, /<p class="ai-note" data-fades="">Models are AI and can make mistakes<\/p>/)
 })
 
 test('the start screen message box is wired as the command combobox', async (t) => {
