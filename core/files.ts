@@ -29,22 +29,24 @@ export function savedFiles(sessions: Session[]) {
 }
 export const lastUsed = (copies: Saved[]) => Math.max(...copies.map((f) => f.time ?? f.session.updated))
 
+/** The format a version was written in. Old versions may have no readable context. */
+export function formatOf(version: Version): string {
+  try {
+    return JSON.parse(version.context).format || ''
+  } catch {
+    return ''
+  }
+}
 export type Synthesis = { session: Session; version: Version; name: string; format: string; ai: boolean }
 /** The latest saved synthesis of each session. */
 export function savedSyntheses(sessions: Session[]): Synthesis[] {
   return sessions.flatMap((session) => {
     const version = session.versions.at(-1)
     if (!version) return []
-    let format = session.context.format
-    try {
-      format = JSON.parse(version.context).format || format
-    } catch {
-      // Old versions may have no readable context.
-    }
     return {
       session,
       version,
-      format,
+      format: formatOf(version) || session.context.format,
       name: /^#\s+(.+)$/m.exec(version.text)?.[1].trim() || session.title,
       // Editing AI text by hand leaves it partly AI, so every version counts.
       ai: session.versions.some(

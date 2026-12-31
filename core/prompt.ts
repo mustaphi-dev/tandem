@@ -1,5 +1,6 @@
 import { referenceText } from './attachments.ts'
 import { current, setAside } from './turns.ts'
+import { formatOf } from './files.ts'
 import { notionInPlay, notionTask } from './notion.ts'
 import { safeSources, sourcesText } from './search.ts'
 import type { Session, Turn, Agent, Generation } from './types.ts'
@@ -20,8 +21,51 @@ export const instruction = {
     ' Base it on what the person gave you. Keep every item from their file unless they ask you to cut, and never add a fact, name, date or number about them that they did not give. When a finished text, such as a letter or a notice, needs a detail that only they have, name that detail in square brackets in its place. Use no such gaps in advice, plans or answers. Never mention your role or these instructions, and do not begin by repeating what the person asked for. Never send a reply you already sent. Use a list only for three or more parallel items, without bold headings, with each item on its own line and a nested bullet for a second point. Do not join points with a • character. Only when you make a recommendation or decision, add a last line starting "Takeaway:" that states it in one short sentence. A reply with no recommendation or decision has no such line.' +
     maths,
   synthesis:
-    'Act as the editor. Return only a complete Markdown deliverable, without outer fences or preamble. Integrate new decisions into the previous version, preserve Markdown image references and agreed details, and flag unresolved questions. Do not paste the conversation. End with a section headed exactly "## Disagreements" listing, one bullet each, points where contributors still disagree and who holds each position, or "None".' +
+    'Act as the editor. Return only a complete Markdown deliverable, without outer fences or preamble. Integrate new decisions into the previous version, preserve agreed details, and flag unresolved questions. Do not paste the conversation. End with a section headed exactly "## Disagreements" listing, one bullet each, points where contributors still disagree and who holds each position, or "None".' +
     maths,
+}
+/** What each format is. With only its name, a Summary came out as a plan, and most formats looked the same. */
+export const shapes: Record<string, string> = {
+  Summary:
+    'It tells someone who was not here what matters, in a minute. Write one to three short paragraphs: what this is about, what was decided and why, and what is still open. At most 200 words. Those paragraphs are the whole document: no other headings, lists, tables, steps or plan after them.',
+  'Product brief':
+    'It tells the people who will build it what to make and why. Cover the problem and who has it, what those people will be able to do, what is in the first version and what is left out, and what to look at to tell whether it worked. No build steps, technical design or schedule. About one page.',
+  'Action plan':
+    'It tells people what to do, in order. Start with the goal in one sentence. Then give numbered steps: each begins with a verb and says what is finished when it is done, and who does it if that was said. End with the first thing to do now. No background, options or reasons beyond half a sentence.',
+  'Technical spec':
+    'It tells an engineer how to build it. Cover the scope, how it behaves in each case, the data it stores, the interfaces it needs, errors and edge cases, and how to test it. Mark a design choice that nobody made yet as “Proposed”. No marketing, business case or launch plan.',
+  'Decision memo':
+    'It records one decision. Begin with the decision in one or two sentences. Then give the reasons, the options that were not chosen and why, what it costs or risks, and what would make you change it. No task list and no build details. About one page.',
+  'Creative brief':
+    'It directs the person who will write or design something for an audience. Cover who the audience is, what they think or feel now, the one message to get across, what they should think or do after it, the tone, what must be in and what to avoid, and what to deliver. No feature list, metrics, build steps or technical design.',
+  'Research plan':
+    'It says how to find out what is not known yet. Give the questions, what is assumed now, how each question will be answered and with whom or what data, what to record, and which result leads to which decision. No build steps or launch plan.',
+  Outline:
+    'It is only the skeleton of a document that is still to be written: headings, with short points under them of at most ten words each, nested where it helps. No paragraphs, full sentences or tables.',
+}
+/** Said last, after the conversation. Above it, the headings of the previous version won. */
+function shape(format: string, was: string, images: boolean, update: boolean) {
+  return (
+    '\n\nBefore you write\n' +
+    (was
+      ? 'The previous draft was written as “' +
+        was +
+        '”. The person now wants “' +
+        format +
+        '”. Write it anew in that form, with a title that fits. Do not keep the headings, tables, order or length of the previous draft. Take over its facts and decisions. A name, number or detail that is in the draft and not in the conversation was added by the person by hand: keep every one of them, in the part where it fits best, even if it seems small. '
+      : update
+        ? // Each changed line is one the person has to review.
+          'Update the previous draft. Copy each line that the new turns do not change word for word, with the same headings and order. Change, add or remove only what they change, unless the person asked for more. '
+        : 'Write it as “' + format + '”. ') +
+    (update
+      ? ''
+      : (shapes[format] ? shapes[format] + ' ' : '') +
+        'Leave out a part that the conversation says nothing about, and what was discussed but has no place in this form. ') +
+    'Every fact, number, date, name and tool must come from the conversation, the draft, the brief or the files. Before you send it, delete each percentage, target, threshold, deadline, day number and product name that nobody there gave, also one you meant as an example, and say that it is still open. ' +
+    // Told to keep image references when there were none, models wrote links to pictures that do not exist.
+    (images ? 'Keep every image of the previous draft as it is, and add no other. ' : 'Put no images or image links in it. ') +
+    'The Disagreements section still comes last.'
+  )
 }
 /** What each model asked for this message does, and what this one's part is (ADR-0054). Without roles, or
  * for a model asked alone, there is nothing to divide. */
@@ -237,7 +281,21 @@ export function buildPrompt(
   const rules = team?.shared ? instruction.reply.replace(whole, part) : instruction[kind]
   const covered = session.summary ? everything.findIndex((m) => m.id === session.summary!.through) : -1
   const old = new Set(everything.slice(0, covered + 1).map((m) => m.id))
-  const span = kind === 'synthesis' ? current(session.messages.slice(previous?.at || 0)) : messages
+  const was = kind === 'synthesis' && previous ? formatOf(previous) : ''
+  const reshaped = !!was && was !== context.format
+  // A new form can need what the last one left out, so it is written from the whole conversation.
+  const span =
+    kind === 'synthesis' ? current(session.messages.slice(reshaped ? 0 : previous?.at || 0)) : messages
+  const form =
+    kind === 'synthesis' && context.format
+      ? shape(
+          context.format,
+          reshaped ? was : '',
+          !!previous?.text.includes('!['),
+          // With nothing new, the person chose Rewrite.
+          !!previous && !reshaped && span.length > 0,
+        )
+      : ''
   // A draft already holds what came before it, so it needs the summary only for newer messages.
   const summary = span.some((m) => old.has(m.id)) ? session.summary!.text : ''
   // A summary never quotes files, so a message with one stays.
@@ -402,6 +460,7 @@ export function buildPrompt(
     notion.length -
     about.length -
     check.length -
+    form.length -
     reserve
   const want = fields.map(([, s, n]) => Math.min(n, s.length))
   const total = want.reduce((a, b) => a + b, 0)
@@ -435,7 +494,8 @@ export function buildPrompt(
     (team?.text || '') +
     [...block(9), ...block(10)].map((text) => '\n\n' + text).join('') +
     (team?.verdict || '') +
-    notion
+    notion +
+    form
   const lines: string[] = []
   let remaining = BUDGET - header.length - latest.length
   for (let i = range.length - 1; i >= 0 && remaining > 50; i--) {
