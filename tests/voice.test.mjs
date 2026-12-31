@@ -19,27 +19,24 @@ function setup(hears, options = {}) {
     push: (sound) => `${(pushed += sound.length) / 16000}s`,
     finish: () => `all ${pushed / 16000}s` + (options.end ?? ''),
   }
-  const written = []
   const recording = listen(engine, options.fetch ?? (async (file) => file), {
     known: ['en'],
     live: () => true,
-    write: (text) => written.push(text),
     ...options,
   })
-  return { log, written, recording }
+  return { log, recording }
 }
 const say = async (recording, seconds) => {
   for (let i = 0; i < seconds; i++) await recording.hear(second())
 }
 
 test('another language is found once enough of it is heard, and nothing said before is lost', async () => {
-  const { log, written, recording } = setup(() => [
+  const { log, recording } = setup(() => [
     { language: 'fr', p: 0.8 },
     { language: 'en', p: 0.02 },
   ])
   await say(recording, 8)
   assert.deepEqual(log, ['load en-ru-uk.tzf.gz', 'start en', 'load fr-de.tzf.gz', 'start fr'])
-  assert.equal(written.at(-1), '8s')
   assert.deepEqual(await recording.stop(), { text: 'all 8s', language: 'fr' })
 })
 test('a short phrase stays in a language the person speaks, however sure the detector is', () => {

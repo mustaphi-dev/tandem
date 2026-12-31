@@ -51,7 +51,7 @@ function together(chunks: Float32Array[]) {
 export function listen(
   engine: Engine,
   fetchPack: (file: string) => Promise<Uint8Array>,
-  { known, write, live }: { known: string[]; write: (text: string) => void; live: () => boolean },
+  { known, live }: { known: string[]; live: () => boolean },
 ) {
   let chunks: Float32Array[] = [],
     length = 0,
@@ -61,7 +61,6 @@ export function listen(
     looked = 0,
     fed = 0,
     ended = false,
-    text = '',
     work = Promise.resolve()
 
   async function use(next: string) {
@@ -106,7 +105,7 @@ export function listen(
     const heard = look(ended)
     if (heard) await use(heard)
     // Everything that arrived while a file was loading is in here too.
-    while (fed < chunks.length) text = engine.push(chunks[fed++])
+    while (fed < chunks.length) engine.push(chunks[fed++])
     if (check >= checks.length) {
       chunks = []
       fed = 0
@@ -117,13 +116,10 @@ export function listen(
     hear(chunk: Float32Array) {
       chunks.push(chunk)
       length += chunk.length
-      return run(async () => {
-        const before = text
-        await step()
-        if (text !== before) write(text)
-      })
+      return run(step)
     },
     async stop() {
+      let text = ''
       await run(async () => {
         ended = true
         await step()

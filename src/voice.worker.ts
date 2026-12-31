@@ -7,8 +7,20 @@ import type { Answer, Order } from './voice.ts'
 type Load = (share: number) => void
 const open = () => globalThis.caches?.open('tandem-voice').catch(() => undefined)
 
+const underway = new Map<string, { file: Promise<Uint8Array<ArrayBuffer>>; load?: Load }>()
+/** Someone who discards a recording and starts again gets the download that is already on its way. */
+function get(name: string, load?: Load) {
+  let now = underway.get(name)
+  if (!now) {
+    const file = fetchFile(name, (share) => underway.get(name)?.load?.(share))
+    underway.set(name, (now = { file }))
+    void file.catch(() => {}).then(() => underway.delete(name))
+  }
+  now.load = load
+  return now.file
+}
 /** From this browser's store, or from Tandem the first time. */
-async function get(name: string, load?: Load) {
+async function fetchFile(name: string, load: Load) {
   const address = new URL(folder + name, location.origin).href
   const store = await open()
   let response = await store?.match(address)
@@ -23,11 +35,11 @@ async function get(name: string, load?: Load) {
     for (let part; !(part = await reader.read()).done;) {
       parts.push(part.value)
       arrived += part.value.length
-      load?.(Math.min(1, arrived / files[name][0]))
+      load(Math.min(1, arrived / files[name][0]))
     }
     response = new Response(new Blob(parts))
     // A full disk or a private window: it works, and downloads again next time.
-    await store?.put(address, response.clone()).catch(() => {})
+    await store?.put(address, response.clone()).catch((error) => console.warn('Voice: not kept:', error))
   }
   const data = new Uint8Array(await response.arrayBuffer())
   // The browser has already unpacked it if the server said it was packed.
@@ -68,7 +80,7 @@ addEventListener('message', async ({ data }: MessageEvent<{ take: number } & Ord
             answer({ type: 'load', share: 0 })
             return pack
           },
-          { known, live: () => take === current, write: (text) => answer({ type: 'text', text }) },
+          { known, live: () => take === current },
         ),
       )
       await recording

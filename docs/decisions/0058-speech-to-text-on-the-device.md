@@ -14,7 +14,7 @@ The browser's own recognition (ADR-0040) was inaccurate for the owner. How good 
 
 1. **TinyASR in the browser.** Apache-2.0, models included. 75 languages, about 30 to 38 MB each, and a detector for the language (4 MB). Runs in WebAssembly without a server.
 2. **Amazon Transcribe.** Audio goes to a server, we pay per minute, and the app role needs a new permission.
-3. **Whisper in the browser.** Its small versions are 40 MB or more and it does not write while someone speaks. One more dependency. Not tested.
+3. **Whisper in the browser.** Its small versions are 40 MB or more, and it starts only when someone stops. One more dependency. Not tested.
 4. **The `tinyasr-web` npm package.** Two days old when we looked, and by someone else.
 5. **Do nothing.**
 
@@ -26,13 +26,14 @@ Option 1, with the official files.
 - Tandem serves the files itself. No one else learns who records.
 - `src/voice.worker.ts` runs the engine in a worker, on one thread. More threads need headers (COOP and COEP) that would affect sign-in windows and images. One thread is 5.6 times faster than speech on an Apple M3 Pro.
 - `src/voice-listener.ts` decides the language. It starts with the language last spoken, or the browser's first one. The detector always names a language, and for short phrases it is often wrong ("hello" came out in Assamese on the first test). So under 4 seconds of speech only near certainty (0.9) can bring in a language the person isn't known to speak, and under 2 seconds nothing can. A language is remembered after 7 clear seconds.
+- The work happens while someone speaks, and the text shows when they stop. Live words kept changing and drew attention away from speaking (the owner's test).
 - The browser keeps the files (Cache API). The engine's memory, about 120 MB, is freed after 3 minutes without a recording.
 - A recording ends after 10 minutes: TinyASR has open reports about memory in long live sessions.
 - The browser's own recognition is the fallback, and the person is told first.
 
 ## Consequences
 
-- Good: the audio stays on the device, words appear while speaking, and names such as DeepSeek come out right.
+- Good: the audio stays on the device, the text is ready soon after someone stops, and names such as DeepSeek come out right.
 - Bad, and accepted: the first recording in a language downloads about 40 MB. A deploy depends on GitHub and Hugging Face, and takes longer. TinyASR is seven weeks old, so its quality on real voices is mostly its own claim.
 - Someone whose browser is set to another language than they speak needs a sentence or two before theirs is found, and sometimes more. Their file is then a second download.
 - Catalan, Nepali, Swahili and Tagalog are detected but have no model. The closest supported language is used.

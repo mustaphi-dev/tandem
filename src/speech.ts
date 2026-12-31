@@ -123,7 +123,7 @@ function meter(stream: MediaStream) {
   return {
     read() {
       analyser.getFloatTimeDomainData(samples)
-      return Math.min(1, Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length) * 6)
+      return Math.min(1, Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length) * 4)
     },
     close() {
       void audio.close()
@@ -137,9 +137,10 @@ type Take = {
   timer?: ReturnType<typeof setTimeout>
   sound?: ReturnType<typeof meter>
   heardAt: number
+  text?: string
   next?: () => void
 }
-/** `key` is the session: moving to another one ends the recording. */
+/** `key` is the session: moving to another one ends the recording. The text comes at the end, in one piece. */
 export function useSpeech(key: string, write: (text: string) => void, fail: (problem: string) => void) {
   const current = useRef<Take | null>(null)
   const [state, setState] = useState<'idle' | 'listening' | 'stopping'>('idle')
@@ -187,12 +188,13 @@ export function useSpeech(key: string, write: (text: string) => void, fail: (pro
         const handlers = {
           write(text: string) {
             take.heardAt = Date.now()
-            write(text)
+            take.text = text
           },
           end(problem?: string) {
             if (current.current !== take) return
-            const { next } = take
+            const { next, text } = take
             close()
+            if (text) write(text)
             if (problem) fail(problem)
             else next?.()
           },

@@ -13,7 +13,6 @@ type Handlers = {
 export type Order =
   { type: 'start'; known: string[] } | { type: 'sound'; sound: Float32Array } | { type: 'stop' }
 export type Answer = { take: number } & (
-  | { type: 'text'; text: string }
   | { type: 'load'; share: number }
   | { type: 'done'; text: string; language?: string }
   | { type: 'broken'; reason: string }
@@ -50,7 +49,7 @@ export async function recordVoice(open: Open, { write, load, end, broken }: Hand
       power += v * v
       peak = Math.max(peak, Math.abs(v))
     }
-    loud = Math.min(1, Math.sqrt(power / sound.length) * 6)
+    loud = Math.min(1, Math.sqrt(power / sound.length) * 4)
     heard += sound.length
     order({ type: 'sound', sound })
     // Some microphones give only silence without the browser's own filters.
@@ -97,8 +96,7 @@ export async function recordVoice(open: Open, { write, load, end, broken }: Hand
   }
   function answer({ data }: MessageEvent<Answer>) {
     if (data.take !== take) return
-    if (data.type === 'text') write(data.text)
-    else if (data.type === 'load') load(data.share)
+    if (data.type === 'load') load(data.share)
     else if (data.type === 'broken') {
       console.warn('Voice:', data.reason)
       fault()

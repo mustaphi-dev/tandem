@@ -67,12 +67,11 @@ export function Recorder({
       </IconButton>
       <canvas ref={canvas} aria-hidden />
       <span role="status" className="sr-only">
-        {stopping ? 'Finishing' : 'Recording'}
-        {loading > 0 && '. Getting your language ready, once'}
+        {stopping ? 'Writing your words' : 'Recording'}
       </span>
-      {loading > 0 && (
-        <small aria-hidden title="Tandem downloads your language once. You can keep talking.">
-          Getting your language ready, {Math.round(loading * 100)}%
+      {stopping && (
+        <small aria-hidden>
+          {loading ? `Getting your language ready, ${Math.round(loading * 100)}%` : 'Writing your words'}
         </small>
       )}
       <IconButton label="Stop and edit" disabled={stopping} onClick={stop}>

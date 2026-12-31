@@ -439,10 +439,6 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
     s.input + label + keys.length + speech.listening,
     !!quote || !!files(s.attachments).length,
   )
-  // The newest words stay in view while someone speaks.
-  useLayoutEffect(() => {
-    if (speech.listening && input.current) input.current.scrollTop = input.current.scrollHeight
-  }, [s.input, speech.listening])
   useLayoutEffect(() => {
     document.getElementById('suggest-' + index)?.scrollIntoView({ block: 'nearest' })
   }, [index, range, slash])
@@ -548,8 +544,7 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
           aria-autocomplete="list"
           aria-expanded={!!range || !!slash}
           aria-activedescendant={range || slash ? 'suggest-' + index : undefined}
-          hidden={speech.listening && !s.input}
-          readOnly={speech.listening}
+          hidden={speech.listening}
           disabled={view}
           placeholder={
             view
