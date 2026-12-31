@@ -238,7 +238,7 @@ function SessionActions({
       {temporary ? (
         !isStarting(session) && (
           <Menu.Item onSelect={store.keep}>
-            <MessageCircleCheck /> Keep this session
+            <MessageCircleCheck /> Keep session
           </Menu.Item>
         )
       ) : (

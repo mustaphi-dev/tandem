@@ -24,7 +24,7 @@ Option 1. The store holds it in `temporary`, outside the list of sessions, so li
 
 - It starts with the person's usual models. What they choose in it is not remembered.
 - Refreshing, closing the tab or opening another session ends it. If something was written, the page asks first.
-- "Keep this session" puts it in the list and saves it whole.
+- "Keep session" puts it in the list and saves it whole.
 - Sharing, public pages and locks need a saved session, so they are not offered until it is kept.
 - No model is asked for a title, and the page title does not show one, because browsers keep those in their history.
 - It is called temporary, not incognito. Model providers still receive the messages and may keep them for a time.

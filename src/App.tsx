@@ -268,7 +268,7 @@ export function App({ store }: { store: Store }) {
           <div className="top-actions">
             {/* One place, two uses: start or end an unsaved session while it is empty, then keep it. */}
             {temporary && !isStarting(s) ? (
-              <IconButton label="Keep this session" onClick={store.keep}>
+              <IconButton label="Keep session" onClick={store.keep}>
                 <MessageCircleCheck />
               </IconButton>
             ) : (

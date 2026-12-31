@@ -71,10 +71,8 @@ export function Dialogs({ store }: { store: Store }) {
         close={close}
       >
         <footer className="modal-footer">
-          <Button ref={cancel} variant="outline" type="button" onClick={close}>
-            Cancel
-          </Button>
           <Button
+            ref={cancel}
             variant="outline"
             type="button"
             onClick={() => {
@@ -83,7 +81,7 @@ export function Dialogs({ store }: { store: Store }) {
               next?.()
             }}
           >
-            Keep it
+            Keep session
           </Button>
           <Button
             className="danger-confirm"
