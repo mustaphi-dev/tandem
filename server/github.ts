@@ -62,3 +62,27 @@ export async function readGitHub(value: string, signal: AbortSignal) {
     : await readCapped(response, maxText * 4, 'Choose a shorter file.')
   return { name, mime: image ? type : 'text/plain', data }
 }
+
+/** The GitHub links that lead nowhere. Only GitHub's own site is asked, and only for the page's path. */
+export async function missingOnGitHub(urls: string[], signal: AbortSignal) {
+  const found = await Promise.all(
+    urls.map(async (value) => {
+      const url = URL.parse(value)
+      if (!url || !/^(www\.)?github\.com$/.test(url.hostname)) return false
+      try {
+        const response = await fetch('https://github.com' + url.pathname, {
+          method: 'HEAD',
+          signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),
+          // A renamed repository answers with its new address, so it exists.
+          redirect: 'manual',
+          credentials: 'omit',
+          referrerPolicy: 'no-referrer',
+        })
+        return response.status === 404
+      } catch {
+        return false
+      }
+    }),
+  )
+  return urls.filter((_, index) => found[index])
+}
