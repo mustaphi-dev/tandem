@@ -245,6 +245,9 @@ export async function askQuietly(
     }
   return ''
 }
+/** Asks our server which GitHub links lead nowhere. */
+export const missingLinks = async (urls: string[]): Promise<string[]> =>
+  (await (await request('links', { urls: urls.slice(0, 20) }, AbortSignal.timeout(6000))).json()).missing
 export const supportsImages = (a: { accountId?: string; modelId?: string }) =>
   !!a.accountId && accountModels(a.accountId).some((m) => m.modelId === a.modelId && m.vision)
 

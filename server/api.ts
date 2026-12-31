@@ -1,5 +1,5 @@
 import { LinkError, readDrive } from './drive.ts'
-import { readGitHub } from './github.ts'
+import { missingOnGitHub, readGitHub } from './github.ts'
 import { chartData, maxAttachments } from '../core/attachments.ts'
 import { notionMaths } from '../core/maths.ts'
 import { sql } from 'drizzle-orm'
@@ -404,6 +404,13 @@ for (const [path, site, read] of [
       return c.json({ error: 'Couldn’t reach ' + site + '. Try again.' }, 502)
     }
   })
+api.post('/links', async (c) => {
+  const input = z
+    .object({ urls: z.array(z.string().max(2048)).min(1).max(20) })
+    .safeParse(await c.req.json().catch(() => null))
+  if (!input.success) return c.json({ error: 'Send up to 20 links.' }, 400)
+  return c.json({ missing: await missingOnGitHub(input.data.urls, c.req.raw.signal) })
+})
 api.get('/images/:session/:id', async (c) => {
   const { session, id } = c.req.param()
   if (!identifier.safeParse(session).success || !imageKey.test(id)) return c.notFound()

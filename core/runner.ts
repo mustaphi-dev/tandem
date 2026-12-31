@@ -1,5 +1,6 @@
 import { imageInputs } from './attachments.ts'
 import { nextVersion } from './files.ts'
+import { markMissingLinks, type FindMissing } from './links.ts'
 import { splitDisagreements } from './review.ts'
 import { buildPrompt, takeaway } from './prompt.ts'
 import type { Agent, Session, Source, Stream, Turn, Version } from './types.ts'
@@ -21,6 +22,7 @@ export type Runner = {
   // One reply is being tried again, so @names in it call nobody.
   solo?: boolean
   person?: string
+  missing?: FindMissing
 }
 // A model's last line when it is asked for the synthesis. It is a signal to Tandem, not part of the reply.
 const offer = /(?:^|\s)[*_]*Synthesis[*_]*\s*:[*_\s]*write[*_.]*\s*(?=\n|$)/i
@@ -138,7 +140,8 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
         onStep?.({ agent, index, text: visible(text), sources })
       }
       if (signal.aborted) return
-      text = tidy(text)
+      text = await markMissingLinks(tidy(text), view, options.missing)
+      if (signal.aborted) return
       const filing = view.messages.findLast((m) => m.author === 'You')?.filing
       if (filing && filing.kind !== 'change') {
         turn.filing = filing
@@ -214,6 +217,7 @@ export async function synthesize(
   signal: AbortSignal,
   onText?: (text: string) => void,
   wanted?: string,
+  missing?: FindMissing,
 ): Promise<Version> {
   const previous = session.versions.at(-1)
   const base = {
@@ -241,6 +245,8 @@ export async function synthesize(
     .trim()
     .replace(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i, '$1')
     .trim()
+  text = await markMissingLinks(text, session, missing)
+  signal.throwIfAborted()
   const { text: body, disagreements } = splitDisagreements(text)
   if (!body) throw new Error('The editor returned an empty draft.')
   return {

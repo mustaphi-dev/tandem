@@ -71,6 +71,7 @@ import {
   complete,
   connected,
   holdLockKey,
+  missingLinks,
   refreshAccount,
   request,
   RequestError,
@@ -1103,6 +1104,7 @@ export class Store {
       await runRound(withFiles(view, items), [agent], {
         signal: run.controller.signal,
         live: complete,
+        missing: missingLinks,
         solo: true,
         person: (asked.by || this.db.name).trim().split(/\s+/)[0],
         onStep: (event) => {
@@ -1263,6 +1265,7 @@ export class Store {
       turns = await runRound(withFiles(view, items), agents, {
         signal: run.controller.signal,
         live: complete,
+        missing: missingLinks,
         person: (user.by || this.db.name).trim().split(/\s+/)[0],
         onStep: (event) => {
           if (run !== this.run) return
@@ -1478,6 +1481,7 @@ export class Store {
           this.refresh()
         },
         wanted,
+        missingLinks,
       )
       if (run !== this.run || accessOf(s) === 'view') return
       const previous = s.versions.at(-1)
