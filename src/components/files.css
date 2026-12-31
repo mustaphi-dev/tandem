@@ -60,19 +60,7 @@
 .files time {
   text-align: right;
 }
-/* Smaller buttons on a touch screen. The area around each still takes the tap, 44px high. */
 @media (pointer: coarse) {
-  :is(#files .hub-heading, .files-bar, .files-confirm) :is(.primary, .bordered, .basic) {
-    position: relative;
-    height: 34px;
-    padding: 0 12px;
-    font-size: var(--text-sm);
-  }
-  :is(#files .hub-heading, .files-bar, .files-confirm) :is(.primary, .bordered, .basic)::after {
-    content: '';
-    position: absolute;
-    inset: -6px 0;
-  }
   .files .iconbtn svg {
     width: 16px;
     height: 16px;

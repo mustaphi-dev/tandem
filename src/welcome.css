@@ -152,7 +152,8 @@
   max-width: none;
   padding-bottom: 0;
 }
-.home-box #composer::before {
+.home-box #composer::before,
+.home-box .ai-note {
   display: none;
 }
 .home-box .writebox {

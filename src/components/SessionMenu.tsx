@@ -142,6 +142,8 @@ export function SessionMenu({ store, session, sidebar }: Props) {
     )
   }
 
+  // There is nothing to do with it yet.
+  if (temporary && isStarting(session)) return <span className="title">{title}</span>
   const menu = (
     <Menu.Root modal={false}>
       <Menu.Trigger
@@ -263,12 +265,16 @@ function SessionActions({
             <Lock /> Lock session
           </Menu.Item>
         ))}
-      <Menu.Item onSelect={() => download(exportTranscript(session), session.title + '.json')}>
-        <Download /> Download conversation
-      </Menu.Item>
-      <Menu.Item onSelect={() => void store.markdown(session, sessionMarkdown(session))}>
-        <BookOpen /> Export Markdown
-      </Menu.Item>
+      {!isStarting(session) && (
+        <>
+          <Menu.Item onSelect={() => download(exportTranscript(session), session.title + '.json')}>
+            <Download /> Download conversation
+          </Menu.Item>
+          <Menu.Item onSelect={() => void store.markdown(session, sessionMarkdown(session))}>
+            <BookOpen /> Export Markdown
+          </Menu.Item>
+        </>
+      )}
       <Menu.Separator />
       <Menu.Item className="delete-session" disabled={busy} onSelect={onDelete}>
         {session.guest ? (

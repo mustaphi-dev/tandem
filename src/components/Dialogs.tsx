@@ -65,7 +65,7 @@ export function Dialogs({ store }: { store: Store }) {
     return (
       <Dialog
         title={titles.leave}
-        description="It’s temporary, so everything in it will be gone."
+        description="It’s temporary and won’t be saved."
         role="alertdialog"
         initialFocus={cancel}
         close={close}

@@ -6,11 +6,10 @@ import { createElement } from 'react'
 import { buildPrompt } from '../core/prompt.ts'
 import { freshSession } from '../src/workspace.js'
 
-// AI Act Art 50(1): every model reply is labelled as AI in visible text that
-// screen readers also read, whatever handle the user gave the model.
-// Sighted users see "AI"; screen readers skip it and read ", AI model" instead ("Sarah, AI model").
-const label = /<span aria-hidden="true">AI<\/span><span class="sr-only">, AI model<\/span>/g
-const besideHandle = (name) => new RegExp('<b>' + name + '</b><span[^>]*><span aria-hidden="true">AI</span>')
+// AI Act Art 50(1): a line under the message box always says models are AI. Screen readers also hear
+// it at each handle, whatever name the user gave the model ("Sarah, AI model").
+const label = /<span class="sr-only">, AI model<\/span>/g
+const besideHandle = (name) => new RegExp('<b>' + name + '</b><span class="sr-only">, AI model</span>')
 const disclose = 'If anyone asks whether you are a person, say you are an AI model.'
 
 async function render(t, messages, steps = new Map()) {
@@ -35,7 +34,7 @@ async function render(t, messages, steps = new Map()) {
 const turn = (fields) => ({ id: String(Math.random()), time: 1, text: 'Hello there', ...fields })
 const article = (html, id) => html.match(new RegExp('<article[^>]* id="turn-' + id + '".*?</article>'))[0]
 
-test('a model reply shows a visible AI label with an accessible name, even with a human-sounding handle', async (t) => {
+test('screen readers hear that a model reply is AI, even with a human-sounding handle', async (t) => {
   const html = await render(t, [
     turn({ id: 'a', author: 'Sarah', family: 'openai', live: true }),
     turn({ id: 'b', author: 'Claude', family: 'anthropic', role: 'Critic' }),
@@ -121,14 +120,14 @@ async function history(t, versions) {
 
 test('the streaming draft shows the AI label next to "Writing draft…"', async (t) => {
   const html = await draft(t, { messages: [turn({ author: 'You' })] }, { draft: 'First lines' })
-  assert.match(html, /<p role="status">Writing draft…\s*<span class="ai-badge"><span aria-hidden="true">AI<\/span><span class="sr-only">, AI model<\/span><\/span><\/p>/)
+  assert.match(html, /<p role="status">Writing draft…\s*<span class="sr-only">, AI model<\/span><\/p>/)
 })
 
 test('a saved synthesis shows the AI label beside its tag, even with a human-sounding handle', async (t) => {
   const html = await draft(t, { versions: [version(1, 'Synthesis · @Sarah')] })
   const title = html.match(/<div class="doc-title">.*?<\/div>/)[0]
   assert.equal(title.match(label)?.length, 1)
-  assert.match(title, /<small>Synthesis · @Sarah<\/small><span class="ai-badge">/)
+  assert.match(title, /<small>Synthesis · @Sarah<\/small><span class="sr-only">, AI model/)
 })
 
 test('manual and restored versions show no AI label in the draft panel', async (t) => {
@@ -146,7 +145,7 @@ test('version history labels synthesis rows only', async (t) => {
   ])
   const row = (n) => html.match(new RegExp('<summary>(?:(?!</summary>).)*v' + n + ' · .*?</summary>'))[0]
   assert.equal(row(1).match(label)?.length, 1)
-  assert.match(row(1), /Synthesis · @Sarah\s*<span class="ai-badge">/)
+  assert.match(row(1), /Synthesis · @Sarah\s*<span class="sr-only">, AI model/)
   assert.doesNotMatch(row(2), />AI<|AI model/)
   assert.doesNotMatch(row(3), />AI<|AI model/)
 })
@@ -157,7 +156,7 @@ test('the disagreements block shows the AI label once, in its heading', async (t
   })
   const block = html.match(/<aside class="disagreements".*?<\/aside>/)[0]
   assert.equal(block.match(label)?.length, 1)
-  assert.match(block, /<h3[^>]*>Open disagreements\s*<span class="ai-badge">/)
+  assert.match(block, /<h3[^>]*>Open disagreements\s*<span class="sr-only">, AI model/)
 })
 
 // A rewrite of an existing draft waits as a proposal. Its tracked changes are model-written,
@@ -173,7 +172,7 @@ test('a proposal with no disagreements shows the AI label next to the model hand
     const html = await review(t, { tag, disagreements: [] })
     const head = html.match(/<div class="review-head">.*?<\/div>/)[0]
     assert.equal(head.match(label)?.length, 1, tag)
-    assert.match(head, /from @Sarah(?: · Simulated)? <span class="ai-badge">/, tag)
+    assert.match(head, /from @Sarah(?: · Simulated)? <span class="sr-only">, AI model/, tag)
     assert.doesNotMatch(html, /<aside/, tag)
   }
 })

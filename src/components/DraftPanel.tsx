@@ -211,20 +211,13 @@ export function DraftPanel({ store }: { store: Store }) {
           </div>
         ) : (
           <div className="blank-doc">
-            <h3>Your shared draft</h3>
             {s.guest?.role === 'view' ? (
               <p>You can view this session.</p>
             ) : (
               <>
-                {state === 'create' && (
-                  <p>
-                    {s.guest
-                      ? s.guest.name + ' hasn’t saved a draft yet.'
-                      : 'Use the conversation or write your own draft.'}
-                  </p>
-                )}
+                {state === 'create' && s.guest && <p>{s.guest.name} hasn’t saved a draft yet.</p>}
                 <Button variant="outline" onClick={edit}>
-                  Start writing
+                  Write your own
                 </Button>
               </>
             )}
@@ -268,13 +261,13 @@ export function DraftPanel({ store }: { store: Store }) {
         </footer>
       ) : s.guest?.role !== 'view' && state !== 'editing' && state !== 'reviewing' ? (
         <footer className="doc-foot">
+          <FormatPicker store={store} />
           {generating !== undefined ? (
-            <Button onClick={store.stop}>Stop writing</Button>
+            <div className="synthesis-action">
+              <Button onClick={store.stop}>Stop writing</Button>
+            </div>
           ) : (
-            <>
-              <FormatPicker store={store} />
-              <SynthesisAction store={store} state={state} combine={combine} />
-            </>
+            <SynthesisAction store={store} state={state} combine={combine} />
           )}
         </footer>
       ) : null}

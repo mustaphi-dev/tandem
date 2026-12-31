@@ -71,7 +71,7 @@ export function SessionList({ store }: { store: Store }) {
           store.lockOpen,
           () => void (store.lockOpen ? store.closeLocked() : store.show('lock')),
         )}
-      {section(
+      {recent.length > 0 && section(
         'Recents',
         rows(recent),
         <Menu.Root modal={false}>

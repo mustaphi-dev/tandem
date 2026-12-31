@@ -177,19 +177,19 @@ test('Parallel and Handoff to one model are not sent, and say what is missing (#
     return s.messages.slice(before + 1)
   }
   store.choose(['GPT'])
-  held('/parallel Plan a trip', 'Parallel needs two or more models. Add another one.', '')
-  held('/handoff Plan a trip', 'Handoff needs two or more models. Add another one.', '')
+  held('/parallel Plan a trip', 'Add another model to use Parallel.', '')
+  held('/handoff Plan a trip', 'Add another model to use Handoff.', '')
   assert.equal((await answered('/critique Plan a trip')).length, 1)
   // As the default it stops nothing, and one answer is not called independent.
   s.mode = 'Parallel'
   const [reply] = await answered('Plan a trip')
   assert.equal(reply.note, undefined)
-  held('/handoff Go on', 'Handoff needs two or more models. Add another one.', '')
+  held('/handoff Go on', 'Add another model to use Handoff.', '')
   // Another model picks up what GPT wrote.
   store.choose(['DeepSeek'])
   assert.equal((await answered('/handoff Go on')).length, 1)
   store.choose(['GPT', 'DeepSeek'])
-  held('/parallel @GPT Plan a trip', 'Parallel needs two or more models. Mention another one, or @all.', null)
+  held('/parallel @GPT Plan a trip', 'Mention another model, or @all, to use Parallel.', null)
   const both = await answered('/parallel Plan a trip')
   assert.deepEqual(both.map((m) => m.note), ['Independent take', 'Independent take'])
   await store.writer.flush()

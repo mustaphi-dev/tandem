@@ -110,10 +110,6 @@
 #doc-body:has(.blank-doc) {
   display: flex;
 }
-.blank-doc h3 {
-  font-size: var(--text-read);
-  font-weight: 600;
-}
 .blank-doc p {
   margin-top: 6px;
   color: var(--muted);
@@ -162,7 +158,8 @@
   border-radius: var(--radius-md) 0 0 var(--radius-md);
 }
 .synthesis-action .synthesis-more {
-  flex: 0 0 36px;
+  position: relative;
+  flex: 0 0 32px;
   background: var(--primary);
   color: var(--on-primary);
   border-radius: 0 var(--radius-md) var(--radius-md) 0;
@@ -300,6 +297,11 @@
   .doc-head .close-doc,
   .doc-head .divider {
     display: none;
+  }
+}
+@media (pointer: coarse) {
+  .synthesis-action .synthesis-more {
+    flex-basis: 44px;
   }
 }
 /* On a phone the type and the buttons need the room more than the word count does. */

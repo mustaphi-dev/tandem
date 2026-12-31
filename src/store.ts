@@ -721,7 +721,7 @@ export class Store {
     this.temporary = undefined
     this.db.sessions.unshift(s)
     this.save(s)
-    this.toast('This session is now saved.')
+    this.toast('Session saved')
   }
   use = (s: Session, sure = false) => {
     if (s !== this.session && !sure && this.asks(() => this.use(s, true))) return
@@ -900,9 +900,9 @@ export class Store {
     if (asked.command && alone && (asked.mode === 'Parallel' || (asked.mode === 'Handoff' && !earlier))) {
       if (s.team.length === 1) this.picker = ''
       return this.toast(
-        asked.mode +
-          ' needs two or more models. ' +
-          (s.team.length === 1 ? 'Add another one.' : 'Mention another one, or @all.'),
+        (s.team.length === 1 ? 'Add another model to use ' : 'Mention another model, or @all, to use ') +
+          asked.mode +
+          '.',
       )
     }
     if (s.attachments?.some((item) => item.kind === 'image')) {
