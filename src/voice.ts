@@ -11,7 +11,7 @@ type Handlers = {
   broken: () => void
 }
 export type Order =
-  { type: 'start'; own: string[]; last?: string } | { type: 'sound'; sound: Float32Array } | { type: 'stop' }
+  { type: 'start'; known: string[] } | { type: 'sound'; sound: Float32Array } | { type: 'stop' }
 export type Answer = { take: number } & (
   | { type: 'text'; text: string }
   | { type: 'load'; share: number }
@@ -22,7 +22,7 @@ export type Answer = { take: number } & (
 export const voiceWorks = () =>
   'AudioWorkletNode' in globalThis && 'DecompressionStream' in globalThis && !!navigator.mediaDevices
 
-const LAST = 'tandem.voice'
+const LAST = 'tandem.spoken'
 let worker: Worker | undefined,
   rest: ReturnType<typeof setTimeout> | undefined,
   takes = 0
@@ -113,8 +113,7 @@ export async function recordVoice(open: Open, { write, load, end, broken }: Hand
   engine.addEventListener('error', fault)
   order({
     type: 'start',
-    own: [...new Set(navigator.languages.map((l) => l.split('-')[0]))],
-    last: localStorage.getItem(LAST) || undefined,
+    known: [localStorage.getItem(LAST) ?? [], navigator.languages.map((l) => l.split('-')[0])].flat(),
   })
   try {
     await capture(raw)

@@ -59,7 +59,7 @@ addEventListener('message', async ({ data }: MessageEvent<{ take: number } & Ord
   try {
     if (data.type === 'start') {
       current = take
-      const { own, last } = data
+      const { known } = data
       recording = (engine ??= prepare()).then((e) =>
         listen(
           e,
@@ -68,7 +68,7 @@ addEventListener('message', async ({ data }: MessageEvent<{ take: number } & Ord
             answer({ type: 'load', share: 0 })
             return pack
           },
-          { own, last, live: () => take === current, write: (text) => answer({ type: 'text', text }) },
+          { known, live: () => take === current, write: (text) => answer({ type: 'text', text }) },
         ),
       )
       await recording

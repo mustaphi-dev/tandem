@@ -7,23 +7,31 @@ type Engine = Pick<
   'speech' | 'detect' | 'load' | 'start' | 'push' | 'finish'
 >
 
-// After this many seconds of speech, a language counts when the detector is this sure (TinyASR's own values).
-// Later checks hear more, and can still correct an earlier one.
-const checks = [
-  [1, 0.85],
-  [2, 0.75],
-  [5, 0.6],
-  [10, 0.6],
-  [20, 0.6],
-]
-/** Languages with a file, likeliest first. The person's own languages count four times: an accent can mislead. */
+// The language is looked at after this many seconds of speech, and when the person stops.
+const checks = [1, 2, 4, 7, 12, 20]
+const among = (own: string[], language: string) =>
+  own.includes(language) || own.includes(language.split('-')[0])
+/** Languages with a file, likeliest first. The person's own languages count twice: an accent can mislead. */
 export function weigh(guesses: Guess[], own: string[]): Guess[] {
-  const all = guesses.map((g) => ({ ...g, p: g.p * (own.includes(g.language.split('-')[0]) ? 4 : 1) }))
+  const all = guesses.map((g) => ({ ...g, p: g.p * (among(own, g.language) ? 2 : 1) }))
   const total = all.reduce((sum, g) => sum + g.p, 0)
   return all
     .filter((g) => pack(g.language))
     .map((g) => ({ ...g, p: g.p / total }))
     .sort((a, b) => b.p - a.p)
+}
+
+/**
+ * The language to write in. The detector always names one, and for a word or two it is often a wrong one: "hello"
+ * came out in Assamese. So a short recording stays in a language the person is known to speak, and a new one needs
+ * more speech.
+ */
+export function choose(guesses: Guess[], seconds: number, known: string[], now: string) {
+  const heard = weigh(guesses, known)[0]
+  if (heard?.p >= (seconds < 2 ? 2 : seconds < 4 ? 0.9 : 0.5)) return heard.language
+  const familiar = guesses.filter((g) => among(known, g.language))
+  const best = weigh(familiar, known)[0]
+  return best?.p >= 0.7 ? best.language : now
 }
 
 function together(chunks: Float32Array[]) {
@@ -38,22 +46,17 @@ function together(chunks: Float32Array[]) {
 
 /**
  * One recording. The sound waits here until the language is known and its file is loaded, so nobody waits to speak.
- * `last` is the language of the recording before: it starts at once, and changes if the detector hears another.
+ * `known` are the languages the person speaks, the latest first. That one starts at once, and changes if another is heard.
  */
 export function listen(
   engine: Engine,
   fetchPack: (file: string) => Promise<Uint8Array>,
-  {
-    own,
-    last,
-    write,
-    live,
-  }: { own: string[]; last?: string; write: (text: string) => void; live: () => boolean },
+  { known, write, live }: { known: string[]; write: (text: string) => void; live: () => boolean },
 ) {
   let chunks: Float32Array[] = [],
     length = 0,
     language = '',
-    sure = false,
+    sure = '',
     check = 0,
     looked = 0,
     fed = 0,
@@ -81,33 +84,27 @@ export function listen(
   function look(final: boolean) {
     if (check >= checks.length) return
     // Pauses don't count, so a check may need several looks. Each look hears everything again: not more than 2 a second.
-    if (!final && (length < checks[check][0] * RATE || length - looked < RATE / 2)) return
+    if (!final && (length < checks[check] * RATE || length - looked < RATE / 2)) return
     looked = length
     const speech = engine.speech(together(chunks))
-    while (check < checks.length && speech.length >= checks[check][0] * RATE) {
-      const [seconds, needed] = checks[check++]
-      const best = weigh(engine.detect(speech.slice(0, seconds * RATE)), own)[0]
-      if (best?.p >= (sure ? 0.8 : needed)) {
-        sure = true
-        return best.language
-      }
-      if (seconds === 5 && !language) return best?.language
+    const seconds = speech.length / RATE
+    if (final || seconds >= checks[check]) {
+      while (checks[check] <= seconds) check++
+      // Less than half a second says nothing about the language.
+      if (seconds < 0.5) return
+      const guesses = engine.detect(speech.slice(0, 30 * RATE))
+      const next = choose(guesses, seconds, known, language)
+      // Only a language that was heard clearly is one the person is known to speak.
+      sure = seconds >= 7 && guesses[0]?.language === next ? next : ''
+      return next
     }
     // Someone who pauses this long is still heard, in the language so far.
     if (length > 90 * RATE) check = checks.length
-    else if (!final) return
-    if (sure || !speech.length) return
-    // Less than half a second says too little about the language.
-    const best =
-      speech.length < RATE / 2 ? undefined : weigh(engine.detect(speech.slice(0, 30 * RATE)), own)[0]
-    if (best && (!language || best.p >= 0.4)) return best.language
-    return language || own.find((l) => pack(l)) || 'en'
   }
   async function step() {
-    if (last && pack(last) && !language) await use(last)
+    if (!language) await use(known.find((l) => pack(l)) ?? 'en')
     const heard = look(ended)
     if (heard) await use(heard)
-    if (!language) return
     // Everything that arrived while a file was loading is in here too.
     while (fed < chunks.length) text = engine.push(chunks[fed++])
     if (check >= checks.length) {
@@ -130,9 +127,10 @@ export function listen(
       await run(async () => {
         ended = true
         await step()
-        if (language) text = engine.finish()
+        // It hears the end of a short recording as someone trailing off: "Hello..."
+        if (language) text = engine.finish().replace(/\.{3}$/, '.')
       })
-      return { text, language: sure ? language : undefined }
+      return { text, language: sure || undefined }
     },
   }
 }
