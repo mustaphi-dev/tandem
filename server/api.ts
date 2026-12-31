@@ -418,6 +418,17 @@ api.get('/images/:session/:id', async (c) => {
   c.header('Cross-Origin-Resource-Policy', 'same-origin')
   return c.body(Uint8Array.from(atob(data.slice(data.indexOf(',') + 1)), (char) => char.charCodeAt(0)))
 })
+// What a tab that was away compares with its own copy, and then reads again (ADR-0059).
+api.get('/records', async (c) => {
+  const [records] = await c.env.db.atomic([
+    sql`select id,revision from tandem.sessions where owner=${c.env.owner} and locked=false and metadata is not null`,
+  ])
+  return c.json({ records })
+})
+api.get('/records/:id', async (c) => {
+  const [record] = await readWorkspace(c.env.db, c.env.owner, false, c.req.param('id'))
+  return record ? c.json(record) : c.json({ error: 'That is no longer saved.' }, 404)
+})
 api.put('/records/:id', async (c) => {
   const patch = patchSchema.safeParse(await c.req.json())
   const id = identifier.safeParse(c.req.param('id'))

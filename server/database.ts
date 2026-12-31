@@ -234,11 +234,15 @@ function* chunks(rows: unknown[]) {
   }
   if (items.length) yield '[' + items.join(',') + ']'
 }
-/** Everything a person saved, except their locked sessions. `locked` reads only those (ADR-0038). */
-export async function readWorkspace(db: Database, user: string, locked = false) {
-  const open = sql`session in (select id from tandem.sessions where owner=${user} and locked=${locked})`
+/**
+ * Everything a person saved, except their locked sessions. `locked` reads only those (ADR-0038).
+ * With `id` it reads that one record, locked or not, so the caller checks the lock first.
+ */
+export async function readWorkspace(db: Database, user: string, locked = false, id?: string) {
+  const wanted = id === undefined ? sql`locked=${locked}` : sql`id=${id}`
+  const open = sql`session in (select id from tandem.sessions where owner=${user} and ${wanted})`
   const [records, turns, versions] = await db.atomic([
-    sql`select id,metadata,revision from tandem.sessions where owner=${user} and locked=${locked} and metadata is not null order by updated desc`,
+    sql`select id,metadata,revision from tandem.sessions where owner=${user} and ${wanted} and metadata is not null order by updated desc`,
     sql`select session,body from tandem.turns where owner=${user} and ${open} order by seq`,
     sql`select session,body from tandem.versions where owner=${user} and ${open} order by session,number`,
   ])

@@ -13,7 +13,22 @@ const pages = {
   drive: 'https://accounts.google.com',
 }
 
-export const readTools = async (): Promise<Tools> => (await request('tools')).json()
+// Kept until the page reloads, so a menu shows them at once while a new answer loads.
+let known: Tools | undefined
+export const knownTools = () => known
+export const readTools = async (): Promise<Tools> => (known = await (await request('tools')).json())
+/**
+ * Asks once when the workspace opens which tools are connected, and for the names in each, so the + menu
+ * has them ready. The names stay in this tab.
+ */
+export async function readyTools() {
+  const tools = await readTools().catch(() => ({}) as Tools)
+  await Promise.allSettled(
+    (Object.keys(tools) as ToolId[])
+      .filter((tool) => tools[tool]?.connected)
+      .map((tool) => toolItems(tool, '')),
+  )
+}
 export const connectTool = (tool: ToolId, signal: AbortSignal) =>
   signIn({
     start: 'tools/' + tool + '/start',

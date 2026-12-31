@@ -13,13 +13,14 @@
   margin: 0;
 }
 .files {
-  margin: 0;
+  margin: 0 -8px;
   padding: 0;
   list-style: none;
 }
 .files > li {
+  position: relative;
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) 36px;
+  grid-template-columns: minmax(0, 1fr) 36px;
   align-items: center;
   border-radius: var(--radius-md);
 }
@@ -29,7 +30,13 @@
 .files input[type="checkbox"] {
   width: 16px;
   height: 16px;
-  margin: 0 0 0 8px;
+  position: absolute;
+  left: 18px;
+  z-index: 1;
+  margin: 0;
+}
+.files > li > span:first-child {
+  display: none;
 }
 .files .file-row {
   display: grid;
@@ -53,33 +60,50 @@
 .files time {
   text-align: right;
 }
-/* With a mouse, the tick box takes the icon's place, so the list lines up with the search box. */
-@media (hover: hover) {
-  .files {
-    margin: 0 -8px;
-  }
-  .files > li {
+/* Smaller buttons on a touch screen. The area around each still takes the tap, 44px high. */
+@media (pointer: coarse) {
+  :is(#files .hub-heading, .files-bar, .files-confirm) :is(.primary, .bordered, .basic) {
     position: relative;
-    grid-template-columns: minmax(0, 1fr) 36px;
+    height: 34px;
+    padding: 0 12px;
+    font-size: var(--text-sm);
   }
-  .files input[type="checkbox"] {
+  :is(#files .hub-heading, .files-bar, .files-confirm) :is(.primary, .bordered, .basic)::after {
+    content: '';
     position: absolute;
-    left: 18px;
-    z-index: 1;
-    margin: 0;
+    inset: -6px 0;
   }
-  .files > li > span:first-child {
-    display: none;
+  .files .iconbtn svg {
+    width: 16px;
+    height: 16px;
   }
+}
+/* The tick box takes the icon's place: under the pointer, or on a touch screen after a file is held. */
+@media (hover: hover) {
   .files:not(.picking)
     > li:not(:hover, :focus-within)
     > :is(input, button:last-child:not(.file-row)) {
     opacity: 0;
   }
-  .files
-    > li:has(input):is(:hover, :focus-within, .picking > *)
-    :is(.item-symbol, img) {
+  .files > li:has(input):is(:hover, :focus-within) :is(.item-symbol, img) {
     visibility: hidden;
+  }
+}
+.files.picking > li:has(input) :is(.item-symbol, img) {
+  visibility: hidden;
+}
+@media (hover: none) {
+  .files > li {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+  .files .file-row {
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  /* Still there for a screen reader or a keyboard. */
+  .files:not(.picking) input:not(:focus-visible) {
+    opacity: 0;
+    pointer-events: none;
   }
 }
 .file-view img {

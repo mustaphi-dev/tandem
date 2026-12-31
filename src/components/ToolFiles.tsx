@@ -4,6 +4,7 @@ import type { Attachment } from '../../core/types.ts'
 import {
   connectTool,
   knownItems,
+  knownTools,
   openItem,
   pickFromDrive,
   readTools,
@@ -16,21 +17,16 @@ import {
 import { toolLink } from '../live-files.ts'
 import { Button } from './ui/button'
 
-let known: Tools | undefined
 /** Which tools this site can connect, and which are. `reload` asks again. */
 export function useTools(active = true) {
-  // The last answer is shown while a new one loads, so a menu doesn't change under the pointer.
-  const [tools, setTools] = useState(known)
+  const [tools, setTools] = useState<Tools>()
   const [turn, setTurn] = useState(0)
   useEffect(() => {
     if (!active) return
     let live = true
     const read = () =>
       void readTools().then(
-        (next) => {
-          known = next
-          if (live) setTools(next)
-        },
+        (next) => live && setTools(next),
         () => live && setTools((old) => old ?? {}),
       )
     read()
@@ -41,7 +37,8 @@ export function useTools(active = true) {
       window.removeEventListener('focus', read)
     }
   }, [active, turn])
-  return { tools, reload: () => setTurn((n) => n + 1) }
+  // The last answer is shown while a new one loads, so a menu doesn't change under the pointer.
+  return { tools: knownTools() ?? tools, reload: () => setTurn((n) => n + 1) }
 }
 
 /** Runs one task at a time, says why it failed, and stops it when the screen closes. */

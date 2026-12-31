@@ -25,6 +25,7 @@ import {
 } from './shortcuts.js'
 import { splitController } from './split.js'
 import { readyVoice } from './voice.ts'
+import { readyTools } from './tools.ts'
 import { ContextPanel } from './components/Context'
 import { Transcript } from './components/Transcript'
 import { Composer } from './components/Composer'
@@ -228,6 +229,7 @@ export function App({ store }: { store: Store }) {
   }, [store])
   // After everything the page itself needs.
   useEffect(() => {
+    void readyTools()
     const timer = setTimeout(() => void readyVoice(), 5000)
     return () => clearTimeout(timer)
   }, [])

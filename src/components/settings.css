@@ -144,8 +144,13 @@
   margin-top: 12px;
 }
 /* Conversation, synthesis and composer follow the reading size. */
-#workspace[data-text-size='Small'] :is(#feed .prose, #synthesis .prose, .bn-editor, #input) {
+#workspace[data-text-size='Small'] :is(#feed .prose, #synthesis .prose) {
   font-size: 0.875rem;
+}
+@media not (pointer: coarse) {
+  #workspace[data-text-size='Small'] :is(.bn-editor, #input) {
+    font-size: 0.875rem;
+  }
 }
 #workspace[data-text-size='Large'] :is(#feed .prose, #synthesis .prose, .bn-editor, #input) {
   font-size: 1.0625rem;
@@ -154,6 +159,9 @@
 @media (pointer: coarse) {
   :is(#workspace, #welcome) :is(input, textarea, select),
   :is(.dialog, dialog) :is(input, textarea, select) {
+    font-size: 1rem;
+  }
+  #workspace:not([data-text-size='Large']) :is(#input, .bn-editor) {
     font-size: 1rem;
   }
 }

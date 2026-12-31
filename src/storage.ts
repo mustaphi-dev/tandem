@@ -1,4 +1,5 @@
 import { forgetFile, nextVersion, withoutFile, withoutVersions } from '../core/files.ts'
+import { combine, combineSession } from './sync.ts'
 import { request, refreshAccount, RequestError } from './openrouter.ts'
 import {
   builtin,
@@ -29,6 +30,19 @@ type Cursor = {
   // Whether the last saved copy had an open draft or a synthesis review.
   // Clearing one of those is sent as null. Leaving the field out must not wipe it.
   draft: { working: boolean; proposal: boolean }
+  // The fields as last saved or read, and as last sent when no answer came. As text, because the
+  // session itself keeps changing. They show what this tab changed when another one saved first.
+  base: string
+  sent?: string
+}
+/** The open workspace, for changes made in another tab or on another device. */
+type Here = {
+  find: (id: string) => Session | Settings | undefined
+  settings: (value: Settings) => void
+  added: (record: RecordData) => void
+  removed: (id: string, locked?: boolean) => void
+  // A session now shows more than this tab put in it.
+  changed: () => void
 }
 type Membership = { owner: string; session: string; name: string; role?: string }
 export type SharedData = {
@@ -71,6 +85,13 @@ function sharedTeam(metadata: Partial<Session>) {
   arrange(models, [lead])
   return models
 }
+/** Takes out the files and versions that were deleted elsewhere. */
+function dropDeleted(s: Session, { gone, dropped }: Partial<Session>) {
+  for (const id of gone || [])
+    if (!s.gone?.includes(id))
+      Object.assign(s, forgetFile(s, id), { messages: s.messages.map((m) => withoutFile(m, id)) })
+  if (dropped?.length) Object.assign(s, withoutVersions(s, dropped))
+}
 // `pending` means this tab has a save in flight, so a review or draft must stay as the
 // person left it. `keepModels` means they are the ones changing the selection.
 export function applyShared(
@@ -79,10 +100,7 @@ export function applyShared(
   options: { pending?: boolean; keepModels?: boolean } = {},
 ) {
   s.members = data.members
-  for (const id of data.metadata.gone || [])
-    if (!s.gone?.includes(id))
-      Object.assign(s, forgetFile(s, id), { messages: s.messages.map((m) => withoutFile(m, id)) })
-  if (data.metadata.dropped?.length) Object.assign(s, withoutVersions(s, data.metadata.dropped))
+  dropDeleted(s, data.metadata)
   if (data.metadata.comparisons) s.comparisons = { ...data.metadata.comparisons, ...s.comparisons }
   if (!options.pending) {
     s.picks = data.metadata.picks
@@ -162,7 +180,7 @@ async function workspaceSnapshot() {
   }
 }
 
-const sessionsFrom = (records: RecordData[]) =>
+export const sessionsFrom = (records: RecordData[]) =>
   records.map(
     ({ metadata, id, messages, versions }) => ({ ...metadata, id, messages, versions }) as Session,
   )
@@ -241,6 +259,28 @@ export async function openWorkspace() {
   return { db, records, hosted, locked }
 }
 
+export const settingsOf = (db: Workspace): Settings => ({
+  library: db.library,
+  accounts: db.accounts,
+  name: db.name,
+  ...preferences(db),
+})
+/** Adds the versions saved elsewhere. `saved` holds the numbers this tab knew the server had. */
+function addVersions(s: Session, theirs: Version[], saved = new Set<number>()) {
+  for (const version of theirs) {
+    if (saved.has(version.number)) continue
+    // The server gave this tab's version a number, but the answer was lost.
+    const mine = s.versions.find(
+      (v) => !saved.has(v.number) && v.time === version.time && v.text === version.text,
+    )
+    const taken = s.versions.find((v) => v !== mine && v.number === version.number)
+    if (taken) taken.number = Math.max(nextVersion(s), ...theirs.map((v) => v.number + 1))
+    if (mine) mine.number = version.number
+    else s.versions.push(version)
+    s.versions.sort((a, b) => a.number - b.number)
+  }
+}
+
 const blankDraft = { working: false, proposal: false }
 /**
  * Takes over the numbers the server gave the versions in `sent` (ADR-0052). Null means the owner
@@ -271,7 +311,14 @@ function takeNumbers(
       sort()
     }
 }
-export function createWriter(records: RecordData[], report: (msg: string) => void) {
+/** A record's own fields as text. Messages, versions and picture data are saved apart from it. */
+function fieldsOf(value: object) {
+  const { id: _id, messages: _messages, versions: _versions, ...fields } = value as Partial<Session>
+  const { images } = fields
+  if (images) fields.images = Object.fromEntries(Object.keys(images).map((id) => [id, '']))
+  return JSON.stringify(fields)
+}
+export function createWriter(records: RecordData[], report: (msg: string) => void, here?: Here) {
   const cursorOf = (r: RecordData): [string, Cursor] => [
     r.id,
     {
@@ -282,6 +329,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
         working: typeof r.metadata.workingDraft === 'string',
         proposal: !!r.metadata.proposal,
       },
+      base: fieldsOf(r.metadata),
     },
   ]
   const cursors = new Map<string, Cursor>(records.map(cursorOf))
@@ -293,7 +341,90 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
   // on load must not publish that smaller list back to the shared session.
   const modelEdits = new WeakSet<Session>()
   let timer: ReturnType<typeof setTimeout>, active: Promise<void> | undefined
+  let checking = false
+  /**
+   * Reads a record that another tab or device saved, and adds what this tab changed to it.
+   * Returns whether the record still exists.
+   */
+  async function catchUp(id: string, value?: Session | Settings | null) {
+    const response = await request('records/' + encodeURIComponent(id)).catch((e) => {
+      if (e instanceof RequestError && e.status === 404) return
+      throw e
+    })
+    if (!response) {
+      cursors.delete(id)
+      queue.delete(id)
+      here?.removed(id)
+      return false
+    }
+    const record: RecordData = await response.json()
+    const old = cursors.get(id)
+    const [, cursor] = cursorOf(record)
+    cursors.set(id, cursor)
+    // It can have changed again, or been deleted here, while this was read.
+    if (queue.has(id)) value = queue.get(id)
+    if (value === undefined) {
+      returned.set(id, record.messages.at(-1)?.id)
+      here?.added(record)
+      return true
+    }
+    if (!value) return true
+    const theirs: Record<string, any> = JSON.parse(cursor.base)
+    const base: Record<string, any> = JSON.parse(old?.base || '{}')
+    // This tab's own save, when only its answer was lost, is not someone else's change.
+    const sent: Record<string, any> = JSON.parse(old?.sent || '{}')
+    for (const field of Object.keys(sent))
+      if (JSON.stringify(sent[field]) === JSON.stringify(theirs[field])) base[field] = theirs[field]
+    if (id === 'settings') {
+      const settings = combine(base, value, theirs)
+      here?.settings(settings)
+      if (queue.has(id)) queue.set(id, settings)
+      return settings
+    }
+    const s = value as Session
+    dropDeleted(s, record.metadata)
+    const mine = Object.fromEntries(
+      Object.entries(s).filter(([field]) => !['id', 'messages', 'versions'].includes(field)),
+    )
+    const { all, other } = combineSession(base, mine, theirs, modelEdits.has(s))
+    for (const field of Object.keys(mine)) if (!(field in all)) delete (s as Record<string, any>)[field]
+    Object.assign(s, all)
+    received(s, record.messages)
+    addVersions(s, record.versions, old?.versions)
+    if (other)
+      s.versions.push({
+        at: s.messages.length,
+        context: JSON.stringify(s.context),
+        ...theirs.draftBase,
+        number: nextVersion(s),
+        tag: 'Draft from another device',
+        time: Date.now(),
+        text: other,
+      })
+    here?.changed()
+    return true
+  }
+  /** Takes in everything that changed while this tab was away. */
+  async function check() {
+    const { records }: { records: { id: string; revision: string }[] } = await (await request('records')).json()
+    const now = new Map(records.map((r) => [r.id, r.revision]))
+    // ponytail: one request for each changed record. Ask for several at once if people have many.
+    for (const id of new Set([...now.keys(), ...cursors.keys()])) {
+      const known = cursors.get(id)?.revision
+      // Without a revision it is someone else's session, which poll() reads.
+      if (known === '' || known === now.get(id) || queue.has(id)) continue
+      try {
+        await catchUp(id, here?.find(id))
+      } catch (e) {
+        // Locked, here or elsewhere. Its PIN brings it back. The rest is still read.
+        if (!(e instanceof RequestError && e.status === 423)) throw e
+        cursors.delete(id)
+        here?.removed(id, true)
+      }
+    }
+  }
   async function drain() {
+    const again = new Map<string, number>()
     // One session the server refuses must not hold back the others. Without a connection, all wait.
     const failed = new Map<string, Session | Settings | null>()
     let problem = ''
@@ -305,6 +436,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
         messages: new Set<string>(),
         versions: new Set<number>(),
         draft: { ...blankDraft },
+        base: '{}',
       }
       const { messages = [], versions = [], ...metadata } = (value || {}) as Partial<Session>
       if (metadata.guest) {
@@ -398,10 +530,13 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
         messages: fresh,
         versions: sent,
       }
+      const written = fieldsOf(metadata)
       try {
         const result = await request('records/' + id, body, undefined, 'PUT')
         const saved = await result.json()
         next.revision = saved.revision
+        next.base = written
+        next.sent = undefined
         for (const message of fresh) next.messages.add(message.id)
         if (sent.length) takeNumbers(value as Session, sent, saved.versions, next.versions)
         if (value && !queue.has(id)) modelEdits.delete(value as Session)
@@ -410,9 +545,25 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
             if (images[key] === uploads[key]) images[key] = ''
           }
         cursors.set(id, next)
-      } catch (e) {
+      } catch (caught) {
+        let e = caught as Error
+        const tries = again.get(id) || 0
+        if (e instanceof RequestError && e.status === 409 && tries < 3) {
+          again.set(id, tries + 1)
+          try {
+            const kept = await catchUp(id, value)
+            // Saved again at the end of this same loop, now on top of the newer copy.
+            if (kept && !queue.has(id)) queue.set(id, kept === true ? value : kept)
+            continue
+          } catch (reading) {
+            e = reading as Error
+          }
+        } else if (!(e instanceof RequestError)) cursors.set(id, { ...cursor, sent: written })
         failed.set(id, value)
-        problem ||= (e as Error).message
+        problem ||=
+          e instanceof RequestError && e.status === 409
+            ? 'This is being changed somewhere else too. Retry in a moment.'
+            : e.message
         if (!(e instanceof RequestError)) break
       }
     }
@@ -432,33 +583,54 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
     clearTimeout(timer)
     timer = setTimeout(flush, 350)
   }
+  /**
+   * Takes in what a check returned, in the server's order: each new message goes after the one
+   * the server returned before it. Returns whether anything was new.
+   */
+  function received(s: Session, turns: Turn[]) {
+    const saved = cursors.get(s.id)?.messages
+    const known = new Set(s.messages.map((message) => message.id))
+    let added = false
+    for (const turn of turns) {
+      if (!known.has(turn.id)) {
+        const last = returned.get(s.id)
+        s.messages.splice(s.messages.findIndex((message) => message.id === last) + 1, 0, turn)
+        added = true
+      }
+      returned.set(s.id, turn.id)
+      saved?.add(turn.id)
+    }
+    return added
+  }
   let guestName = ''
   return {
-    session: (s: Session) => enqueue(s.id, s),
-    /**
-     * Takes in what a check returned, in the server's order: each new message goes after the one
-     * the server returned before it. Returns whether anything was new.
-     */
-    received: (s: Session, turns: Turn[]) => {
-      const saved = cursors.get(s.id)?.messages
-      const known = new Set(s.messages.map((message) => message.id))
-      let added = false
-      for (const turn of turns) {
-        if (!known.has(turn.id)) {
-          const last = returned.get(s.id)
-          s.messages.splice(s.messages.findIndex((message) => message.id === last) + 1, 0, turn)
-          added = true
-        }
-        returned.set(s.id, turn.id)
-        saved?.add(turn.id)
-      }
-      return added
+    /** Remembers how a record was opened, after loading brought it up to date. */
+    opening: (id: string, value: Session | Settings) => {
+      const cursor = cursors.get(id)
+      if (cursor) cursor.base = fieldsOf(value)
     },
+    /** Reads what changed in other tabs and on other devices. Waits for a save that is going. */
+    check: async () => {
+      await flush()
+      if (active || queue.size) return
+      checking = true
+      active = check()
+        .catch(() => {}) // Tried again the next time this tab is opened.
+        .then(() => {
+          checking = false
+          if (queue.size) return drain()
+        })
+        .finally(() => {
+          active = undefined
+        })
+      return active
+    },
+    session: (s: Session) => enqueue(s.id, s),
+    received,
     name: (name: string) => (guestName = name),
     remove: (id: string) => enqueue(id, null),
     settings: (db: Workspace) => {
-      const { library, accounts, name } = db
-      enqueue('settings', { library, accounts, name, ...preferences(db) })
+      enqueue('settings', settingsOf(db))
     },
     flush,
     // The server changed the session itself, so the next save starts from there.
@@ -473,7 +645,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
         returned.set(record.id, record.messages.at(-1)?.id)
       }
     },
-    pending: () => !!active || !!queue.size,
+    pending: () => (!!active && !checking) || !!queue.size,
     modelsChanged: (s: Session) => modelEdits.add(s),
     modelsPending: (s: Session) => modelEdits.has(s),
   }
