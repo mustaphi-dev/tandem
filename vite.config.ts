@@ -56,7 +56,13 @@ export default defineConfig(({ isSsrBuild }) => ({
   // The server bundle needs no copy of public/.
   publicDir: isSsrBuild ? false : 'public',
   esbuild: { jsx: 'automatic' },
-  build: { outDir: 'build/client', emptyOutDir: true },
+  build: {
+    outDir: 'build/client',
+    emptyOutDir: true,
+    // Rollup reads 1000 files at once, about as many as Amplify's build machine may open. Past that limit a
+    // package it can't read is reported as "failed to resolve import".
+    rollupOptions: { maxParallelFileOps: 50 },
+  },
   // Amplify sets both for `local run` and every build. The publishable key only grants anon.
   define: {
     'import.meta.env.AMPLIFY_BACKEND_URL': env('AMPLIFY_BACKEND_URL'),
