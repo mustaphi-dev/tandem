@@ -1469,6 +1469,7 @@ button.note {
   line-height: 1.55;
   max-height: 34dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   order: 2;
 }
 #input::placeholder {
@@ -2075,6 +2076,11 @@ dialog form {
 @media (pointer: coarse) {
   .session .iconbtn {
     display: inline-flex;
+  }
+  /* A phone keyboard covers half the page without making it shorter. Four to five lines leave
+     room for the greeting above it, and longer text scrolls. */
+  #input {
+    max-height: max(16dvh, 4.65em);
   }
   .iconbtn,
   .session .iconbtn,

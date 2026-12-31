@@ -295,6 +295,8 @@ export function useCapsule(input: RefObject<HTMLTextAreaElement | null>, content
       const wraps = !!el.value && el.scrollHeight > parseFloat(getComputedStyle(el).lineHeight) * 1.5
       if (tall || wraps) box.dataset.tall = ''
       el.style.height = el.value ? el.scrollHeight + 'px' : ''
+      // Once it scrolls, a new line at the end stays in view.
+      if (el.selectionStart === el.value.length) el.scrollTop = el.scrollHeight
     }
     fit()
     let width = box.clientWidth
