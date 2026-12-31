@@ -49,7 +49,7 @@ export async function recordVoice(open: Open, { write, load, end, broken }: Hand
       power += v * v
       peak = Math.max(peak, Math.abs(v))
     }
-    loud = Math.min(1, Math.sqrt(power / sound.length) * 4)
+    loud = Math.min(1, Math.sqrt(power / sound.length) * 6)
     heard += sound.length
     order({ type: 'sound', sound })
     // Some microphones give only silence without the browser's own filters.

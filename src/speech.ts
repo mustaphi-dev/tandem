@@ -123,7 +123,7 @@ function meter(stream: MediaStream) {
   return {
     read() {
       analyser.getFloatTimeDomainData(samples)
-      return Math.min(1, Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length) * 4)
+      return Math.min(1, Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length) * 6)
     },
     close() {
       void audio.close()
