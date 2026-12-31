@@ -890,6 +890,20 @@ export class Store {
       if (!agent) throw new Error('Model unavailable.')
       return agent
     })
+    // With one model there is nothing to compare, and no one to pass the work to. As the default in
+    // Settings these stop nothing: one model then just answers.
+    const alone = agents.length === 1 && (s.team.length === 1 || !!result.tags.length)
+    const earlier = current(s.messages).some(
+      (m) => m.author !== 'You' && m.author !== agents[0].handle && !m.error,
+    )
+    if (asked.command && alone && (asked.mode === 'Parallel' || (asked.mode === 'Handoff' && !earlier))) {
+      if (s.team.length === 1) this.picker = ''
+      return this.toast(
+        asked.mode +
+          ' needs two or more models. ' +
+          (s.team.length === 1 ? 'Add another one.' : 'Mention another one, or @all.'),
+      )
+    }
     if (s.attachments?.some((item) => item.kind === 'image')) {
       const skipped = agents.filter((a) => !supportsImages(a))
       agents = agents.filter((a) => supportsImages(a))

@@ -85,7 +85,12 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
         )
           ? 'Reviewing '
           : 'Replying to ') + quote.author
-    } else if (view.mode === 'Parallel') turn.note = 'Independent take'
+    } else if (
+      view.mode === 'Parallel' &&
+      // One model asked again in a round of several is still one of them.
+      (agents.length > 1 || view.messages.findLast((m) => m.author === 'You')?.parallel)
+    )
+      turn.note = 'Independent take'
     else if (peer && view.mode === 'Critique') {
       turn.replyTo = peer.id
       turn.note = 'Reviewing ' + peer.author

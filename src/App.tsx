@@ -266,6 +266,7 @@ export function App({ store }: { store: Store }) {
           </IconButton>
           <SessionMenu key={s.id} store={store} session={s} />
           <div className="top-actions">
+            {!store.unlocked.has(s.id) && !temporary && <ShareMenu store={store} />}
             {/* One place, two uses: start or end an unsaved session while it is empty, then keep it. */}
             {temporary && !isStarting(s) ? (
               <IconButton label="Keep session" onClick={store.keep}>
@@ -292,7 +293,6 @@ export function App({ store }: { store: Store }) {
                 <BookOpen />
               </IconButton>
             )}
-            {!store.unlocked.has(s.id) && !temporary && <ShareMenu store={store} />}
             <IconButton
               className="paneltoggle"
               label={store.right && !store.contextOpen ? 'Hide synthesis' : 'Show synthesis'}

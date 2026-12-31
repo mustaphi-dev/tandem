@@ -155,7 +155,7 @@ input.title-rename {
 .publish {
   position: relative;
 }
-.publish .share-on {
+:is(.publish, .share .iconbtn) .share-on {
   position: absolute;
   top: 5px;
   right: 5px;
