@@ -6,8 +6,9 @@
   },
   "deploy": {
     "install": "npm ci",
+    // First the speech files (ADR-0058): too big for git, so the build fetches and checks them.
     // Requests under /api go to the Node server; everything else is the Vite build.
-    "build": "npx @aws-amplifygen3/adapter-nodejs build --entrypoint build/server/node.js --route /api --static-dir build/client",
+    "build": "node scripts/voice-files.ts && npx @aws-amplifygen3/adapter-nodejs build --entrypoint build/server/node.js --route /api --static-dir build/client",
     "output_directory": ".amplify"
   },
   "backend": {

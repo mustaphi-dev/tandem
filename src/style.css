@@ -1489,7 +1489,7 @@ button.note {
 .writebar .send {
   order: 4;
 }
-.writebox[data-tall] #input {
+.writebox:is([data-tall], :has(.recorder)) #input {
   grid-column: 1 / -1;
   order: 0;
   margin: 6px 0 10px;
@@ -1583,6 +1583,11 @@ button.note {
   height: 24px;
   color: var(--muted);
   mask-image: linear-gradient(90deg, transparent, black 10%, black 90%, transparent);
+}
+.recorder small {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .recorder[data-stopping] canvas {
   opacity: 0.4;

@@ -113,7 +113,7 @@
         }
       </script>
       <h1>Privacy notice</h1>
-      <p class="updated">Last updated: 30 December 2026</p>
+      <p class="updated">Last updated: 31 December 2026</p>
 
       <h2 id="who">Who we are</h2>
       <p>
@@ -141,8 +141,10 @@
       </p>
       <h3>Voice</h3>
       <p>
-        If you speak a message, your browser turns it into text. Tandem receives the text, never the
-        audio.
+        If you speak a message, it’s turned into text on your device, and so is the check for which
+        language you speak. Tandem receives the text, never the audio, and nothing is kept that could
+        recognise your voice. The first time, your browser downloads the files for your language from
+        Tandem.
       </p>
       <h3>Locked sessions</h3>
       <p>
@@ -245,8 +247,9 @@
       </p>
       <h3>Your browser’s maker</h3>
       <p>
-        When you speak a message, your browser may send the audio to its maker, such as Google or Apple,
-        to turn it into text. Their privacy policy applies.
+        If Tandem’s voice files can’t run or load on your device, Tandem tells you, and your browser’s
+        own speech recognition is used instead. Your browser may then send the audio to its maker, such
+        as Google or Apple, to turn it into text. Their privacy policy applies.
       </p>
       <h3>People you invite</h3>
       <p>
@@ -378,6 +381,10 @@
         <li><code>tandem.sidebar</code>: how your session list is sorted</li>
         <li><code>tandem.theme</code>: whether you chose light, dark or your device’s setting</li>
         <li><code>tandem.motion</code>: whether you paused the home page animation</li>
+        <li>
+          <code>tandem.voice</code>: the language you last spoke, and <code>tandem-voice</code>: the voice
+          files for it, about 40 MB. Both are stored only if you record a message.
+        </li>
       </ul>
 
       <h2 id="rights">Your rights</h2>

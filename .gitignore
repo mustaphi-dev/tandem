@@ -11,3 +11,4 @@ build/
 /amplify.local.json
 .secrets/
 .DS_Store
+/public/voice/

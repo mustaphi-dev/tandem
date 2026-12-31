@@ -1,6 +1,6 @@
 # ADR-0040: Speech to text uses the browser's own recognition
 
-- Status: proposed
+- Status: superseded by ADR-0058
 - Date: 2026-12-28
 - Deciders: owner (to accept), builder agent (proposed)
 - Issue: #191
