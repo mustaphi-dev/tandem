@@ -425,8 +425,10 @@ export class Store {
     s.filed = { ...s.filed, [id]: url }
     this.save(s)
   }
+  /** Saves only a session that is in the list. One that was deleted, or left when it was temporary, can still
+   * get here late, and would be stored again (#321). */
   save = (s = this.session) => {
-    if (s !== this.temporary) this.writer.session(s)
+    if (this.db.sessions.includes(s)) this.writer.session(s)
     this.refresh()
   }
   toast = (text: string) => {
