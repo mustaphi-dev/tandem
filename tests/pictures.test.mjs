@@ -19,6 +19,7 @@ import { sentBody } from './sent-body.mjs'
 // The smallest file that reads as WebP. The browser's own drawing is replaced below.
 const webp =
   'data:image/webp;base64,' + Buffer.from('RIFF\x0c\0\0\0WEBPVP8 \0\0\0\0', 'latin1').toString('base64')
+const png = Buffer.from('\x89PNG\r\n\x1a\n picture', 'latin1')
 const stored = 'https://storage.googleapis.com/openrouter-generated-media-us/v1/x'
 const both = { input_modalities: ['text', 'image'], output_modalities: ['text', 'image'] }
 const only = { input_modalities: ['text', 'image'], output_modalities: ['image'] }
@@ -71,7 +72,7 @@ async function setup(t, job = () => ({ status: 'completed', urls: [stored] })) {
     t.after(() => (original ? Object.defineProperty(globalThis, key, original) : delete globalThis[key]))
   }
   const sent = { jobs: [], images: [], prompts: [], keys: [] }
-  const world = { job, wish: 'PICTURE: new\nSHAPE: 16:9', refuse: undefined, inline: undefined }
+  const world = { job, wish: 'PICTURE: new\nSHAPE: 16:9', refuse: undefined, inline: undefined, file: png }
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     url = String(url)
     if (url === '/api/reply') {
@@ -85,8 +86,10 @@ async function setup(t, job = () => ({ status: 'completed', urls: [stored] })) {
     if (url.startsWith('/api/')) return api.request(url, init, env)
     if (url.startsWith(stored)) {
       sent.keys.push(init.headers)
-      return new Response('picture', { headers: { 'Content-Type': 'image/png' } })
+      return new Response(world.file, { headers: { 'Content-Type': 'application/octet-stream' } })
     }
+    if (url.startsWith('https://eu.openrouter.ai/api/v1/images/jobs/gen-img-1-abc'))
+      return Response.json(world.job())
     const path = url.replace('https://openrouter.ai/api/v1/', '')
     if (path === 'auth/keys') return Response.json({ key: 'key' })
     if (path === 'models/user')
@@ -149,6 +152,31 @@ test('a slow job is asked about until its picture is there', async (t) => {
   assert.deepEqual(sent.keys, [undefined], 'the key never goes to where pictures are stored')
 })
 
+test('a job is checked on the server that runs it, and any kind of picture is known by its content', async (t) => {
+  const { world } = await setup(t)
+  const at = (host) => () =>
+    Response.json({
+      id: 'gen-img-1-abc',
+      polling_url: 'https://' + host + '/api/v1/images/jobs/gen-img-1-abc',
+    })
+  world.refuse = at('eu.openrouter.ai')
+  const svg = '<?xml version="1.0"?>\n<!-- made -->\n<svg xmlns="http://www.w3.org/2000/svg"/>'
+  for (const [file, type] of [
+    [png, 'image/png'],
+    [Buffer.from([0xff, 0xd8, 0xff, 0xe0]), 'image/jpeg'],
+    ['GIF89a', 'image/gif'],
+    [svg, 'image/svg+xml'],
+  ]) {
+    world.file = file
+    assert.equal((await make()).type, type)
+  }
+  t.mock.method(console, 'error', () => {})
+  world.file = '<html>Not found</html>'
+  await assert.rejects(make(), /couldn’t make this picture/)
+  world.refuse = at('openrouter.ai.example.com')
+  await assert.rejects(make(), /couldn’t make this picture/, 'the key goes only to OpenRouter')
+})
+
 test('a picture is fetched only from where OpenRouter keeps them', async (t) => {
   const { world } = await setup(t)
   for (const url of [
@@ -166,6 +194,7 @@ test('a picture is fetched only from where OpenRouter keeps them', async (t) => 
 
 test('a failure says why, and never repeats what OpenRouter wrote', async (t) => {
   const { world } = await setup(t)
+  t.mock.method(console, 'error', () => {})
   world.job = () => ({ status: 'failed', error: 'Flagged by moderation <b>x</b>' })
   await assert.rejects(make(), {
     message: 'The model refused this under its own rules. Ask for it in another way.',
@@ -179,17 +208,23 @@ test('a failure says why, and never repeats what OpenRouter wrote', async (t) =>
     [500, 'oops', /couldn’t make this picture/],
   ]
   for (const [status, text, expected] of answers) {
-    world.refuse = () => new Response(text, { status })
+    world.refuse = world.inline = () => new Response(text, { status })
     await assert.rejects(make(), expected, String(status))
   }
+  world.refuse = world.inline = () =>
+    new Response('No endpoints match your data policy for Secret Kite', { status: 404 })
+  await assert.rejects(make(), /privacy settings don’t allow/)
+  const log = console.error.mock.calls.map((call) => call.arguments.join(' '))
+  assert.equal(log.at(-1), 'Tandem picture failed: at once 404 endpoints policy')
+  assert.doesNotMatch(log.join(), /kite|oops|<b>/i)
 })
 
 test('an account that cannot use jobs gets its picture in one request', async (t) => {
   const { sent, world } = await setup(t)
   world.refuse = () => Response.json({ error: { message: 'Jobs need stored URLs' } }, { status: 400 })
   world.inline = () =>
-    Response.json({ data: [{ b64_json: btoa('now'), media_type: 'image/webp' }], usage: { total_tokens: 7 } })
-  assert.equal(await (await make({ references: [webp] })).text(), 'now')
+    Response.json({ data: [{ b64_json: btoa('RIFF1234WEBPnow') }], usage: { total_tokens: 7 } })
+  assert.equal(await (await make({ references: [webp] })).text(), 'RIFF1234WEBPnow')
   assert.deepEqual(sent.images[0].input_references, [{ type: 'image_url', image_url: { url: webp } }])
   world.inline = () => Response.json({ data: [{ b64_json: btoa('<script>'), media_type: 'text/html' }] })
   await assert.rejects(make(), /couldn’t make this picture/)
@@ -279,10 +314,7 @@ test('a model that only draws makes a picture, and the others can see it', async
   assert.equal(drawn.error, undefined)
   assert.equal(drawn.text, '')
   const [item] = drawn.attachments
-  assert.deepEqual(
-    { ...item, id: '' },
-    { kind: 'image', id: '', name: item.name, ai: true, width: 1600, height: 900 },
-  )
+  assert.deepEqual({ ...item, id: '' }, { kind: 'image', id: '', name: item.name, ai: true })
   assert.equal(sent.jobs[0].prompt, 'a kite, 16:9', 'a first message is sent as it was written')
   assert.deepEqual(asked.recipients, [Flux])
   const [row] = await images(db)
@@ -373,7 +405,7 @@ test('people in a shared session see its pictures, and a guest’s picture stays
   const save = (revision, metadata, rest) =>
     call('ada', 'PUT', 'records/s1', { revision, metadata, messages: [], versions: [], ...rest })
   const [hers, his, photo] = ['a', 'b', 'c'].map((c) => c.repeat(16))
-  const picture = (id) => ({ kind: 'image', id, name: 'Kite', ai: true, width: 16, height: 9 })
+  const picture = (id) => ({ kind: 'image', id, name: 'Kite', ai: true })
   const team = [{ family: 'Flux', handle: 'Flux' }]
   const metadata = { title: 'Trip', team, context: {}, images: { [hers]: '', [photo]: '' } }
   const reply = (id, file) => ({ id, author: 'Flux', text: '', time: 1, attachments: [file] })

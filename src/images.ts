@@ -14,7 +14,7 @@ export async function keepPicture(file: Blob) {
   const { data, width, height } = await shrink(file).catch(() => {
     throw Error('The model sent a picture that can’t be opened. Try again.')
   })
-  return { data: markAsAI(data, width, height), width, height }
+  return markAsAI(data, width, height)
 }
 // The AI mark is added after this, so a little room is left for it.
 const room = imageLimit - 2000

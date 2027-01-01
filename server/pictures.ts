@@ -5,8 +5,8 @@ import type { Shapes } from '../core/types.ts'
 const base = 'https://openrouter.ai/api/v1/'
 /** Larger than any picture a model makes at the sizes asked for. */
 const largest = 30_000_000
-const types = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/svg+xml']
-export const jobId = /^gen-img-[\w-]{1,80}$/
+/** Where a job runs, and its ID. OpenRouter also has regional servers, and only the one that took a job knows it. */
+export const jobId = /^(?:[a-z0-9-]{1,30}\.)?openrouter\.ai\/gen-img-[\w-]{1,80}$/
 
 export class PictureError extends Error {
   status: number
@@ -20,15 +20,25 @@ function refused(status: number, said: string) {
   if (status === 401) return new PictureError('Sign in to OpenRouter again.', 401)
   if (status === 402 || /key.?limit|credit|balance/i.test(said))
     return new PictureError('Check your OpenRouter balance and key limit.')
+  if (/data policy|privacy|guardrail/i.test(said))
+    return new PictureError('Your OpenRouter privacy settings don’t allow this model.')
   if (/moderat|safety|polic|flagged|prohibit|sensitive|violat|nsfw/i.test(said))
     return new PictureError('The model refused this under its own rules. Ask for it in another way.')
   if (status === 403) return new PictureError('Access denied for this model.')
   if (status === 404) return new PictureError('OpenRouter no longer offers this model.')
   if (status === 429) return new PictureError('Rate limited. Try again later.')
-  return new PictureError('The model couldn’t make this picture. Try again.')
+  return new PictureError('The model couldn’t make this picture.')
 }
-const ask = (path: string, key: string, signal: AbortSignal, body?: object) =>
-  fetch(base + path, {
+const telling =
+  /\b(?:aspect_ratio|response_format|input_references|stored|urls?|retention|zdr|privacy|guardrails?|policy|providers?|endpoints?|models?|parameters?|invalid|unsupported|enabled|required|resolution|size|quota|tier|billing|timed? ?out|overloaded|moderation|safety)\b/gi
+/** Logs which step failed and why. What OpenRouter wrote can repeat the prompt, so only known words of it are kept. */
+function failed(step: string, status: number | string, said = '') {
+  const words = [...new Set(said.toLowerCase().match(telling))].join(' ')
+  console.error('Tandem picture failed:', step, status, words)
+  return refused(Number(status) || 502, said)
+}
+const ask = (url: string, key: string, signal: AbortSignal, body?: object) =>
+  fetch(url, {
     method: body ? 'POST' : 'GET',
     redirect: 'error',
     headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
@@ -49,56 +59,72 @@ export async function draw(key: string, { model, prompt, shape, references }: Dr
       input_references: references.map((url) => ({ type: 'image_url', image_url: { url } })),
     }),
   }
-  const started = await ask('images/jobs', key, signal, body)
+  const started = await ask(base + 'images/jobs', key, signal, body)
   if (started.ok) {
-    const { id } = await started.json()
-    if (!jobId.test(String(id))) throw refused(502, '')
-    return { job: String(id) }
+    const { id, polling_url: link } = await started.json()
+    const job = (URL.canParse(link) ? new URL(link).host : 'openrouter.ai') + '/' + id
+    if (!jobId.test(job)) throw failed('job address', 502)
+    return { job }
   }
   const said = await started.text()
-  // Jobs need stored links, which zero data retention and some accounts turn off.
-  if (started.status !== 400) throw refused(started.status, said)
-  const made = await ask('images', key, signal, body)
-  if (!made.ok) throw refused(made.status, await made.text())
+  const no = failed('start', started.status, said)
+  // Jobs need stored links, which zero data retention and some accounts turn off. Only a refusal that
+  // has nothing to do with jobs is final.
+  if ([401, 402, 403, 429].includes(started.status)) throw no
+  const made = await ask(base + 'images', key, signal, body)
+  if (!made.ok) throw failed('at once', made.status, await made.text())
   const { data, usage } = JSON.parse(
     new TextDecoder().decode(await readCapped(made, largest * 1.4, 'This picture is too large.')),
   )
-  const picture = Buffer.from(String(data?.[0]?.b64_json || ''), 'base64')
-  return { ...checked(picture, data?.[0]?.media_type), tokens: tokensOf(usage) }
+  return { ...checked(Buffer.from(String(data?.[0]?.b64_json || ''), 'base64')), tokens: tokensOf(usage) }
 }
 const tokensOf = (usage?: { total_tokens?: unknown }) => Number(usage?.total_tokens) || 0
-function checked(picture: Uint8Array<ArrayBuffer>, type: unknown) {
-  const mime = String(type || 'image/png')
-    .split(';')[0]
-    .trim()
-  if (!picture.length || !types.includes(mime)) throw refused(502, '')
-  return { picture, type: mime }
+// The first bytes say what a file is. Storage can send any picture as plain binary data.
+const kinds: [RegExp, string][] = [
+  [/^\x89PNG/, 'image/png'],
+  [/^\xff\xd8\xff/, 'image/jpeg'],
+  [/^RIFF[^]{4}WEBP/, 'image/webp'],
+  [/^GIF8/, 'image/gif'],
+  [/^(?:\xef\xbb\xbf)?\s*(?:<\?xml[^]*?)?(?:<!--[^]*?-->\s*|<!DOCTYPE[^>]*>\s*)*<svg[\s>]/i, 'image/svg+xml'],
+]
+function checked(picture: Uint8Array<ArrayBuffer>) {
+  const start = Buffer.from(picture.subarray(0, 2000)).toString('latin1')
+  const type = kinds.find(([looks]) => looks.test(start))?.[1]
+  if (!type) throw failed('file type', picture.length + ' bytes')
+  return { picture, type }
 }
 // Only where OpenRouter keeps finished pictures. The link comes from its answer, but is still checked.
 const kept = (link: unknown) => {
   const url = URL.canParse(String(link)) ? new URL(String(link)) : null
-  return url?.protocol === 'https:' &&
-    url.host === 'storage.googleapis.com' &&
-    url.pathname.startsWith('/openrouter-generated-media')
-    ? url
-    : null
+  const ours =
+    url?.protocol === 'https:' &&
+    ((url.host === 'storage.googleapis.com' && url.pathname.startsWith('/openrouter-')) ||
+      /^openrouter-[a-z0-9-]+\.storage\.googleapis\.com$/.test(url.host) ||
+      /^([a-z0-9-]+\.)*openrouter\.ai$/.test(url.host))
+  if (!ours) throw failed('file address', url?.host || 'none')
+  return url
 }
 /** The finished picture, or nothing while the job still runs. */
 export async function collect(key: string, job: string, signal: AbortSignal) {
-  const answer = await ask('images/jobs/' + job, key, signal)
-  if (!answer.ok)
+  const [host, id] = job.split('/')
+  const answer = await ask('https://' + host + '/api/v1/images/jobs/' + id, key, signal)
+  if (!answer.ok) {
+    const no = failed('check', answer.status, await answer.text())
     throw answer.status === 429 || answer.status >= 500
       ? new PictureError('OpenRouter is unreachable or timed out.', 503)
-      : refused(answer.status, await answer.text())
+      : no
+  }
   const { status, error, urls, usage } = await answer.json()
-  if (status === 'pending' || status === 'in_progress') return
-  const url = status === 'completed' && kept(urls?.[0])
-  if (!url) throw refused(502, String(error || ''))
+  if (status === 'failed') throw failed('job', 'failed', String(error || ''))
+  if (status !== 'completed') return
   // No key: the link itself opens the picture.
-  const file = await fetch(url, { redirect: 'error', signal }).catch(() => null)
-  if (!file?.ok) throw new PictureError('OpenRouter is unreachable or timed out.', 503)
+  const file = await fetch(kept(urls?.[0]), { redirect: 'error', signal }).catch(() => null)
+  if (!file?.ok) {
+    failed('download', file?.status || 'no answer')
+    throw new PictureError('OpenRouter is unreachable or timed out.', 503)
+  }
   const picture = await readCapped(file, largest, 'This picture is too large.')
-  return { ...checked(picture, file.headers.get('content-type')), tokens: tokensOf(usage) }
+  return { ...checked(picture), tokens: tokensOf(usage) }
 }
 
 type Listed = {

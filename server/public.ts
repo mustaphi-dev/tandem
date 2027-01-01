@@ -50,7 +50,7 @@ export function publicPage(
     const person = m.author === 'You'
     const pictures = (m.attachments || []).flatMap((a) =>
       !person && !m.manual && a.kind === 'image' && a.ai && imageKey.test(a.id) && !own.has(a.id)
-        ? { id: a.id, name: String(a.name).slice(0, 150), width: a.width, height: a.height }
+        ? { id: a.id, name: String(a.name).slice(0, 150) }
         : [],
     )
     const files = (m.attachments?.length || 0) - pictures.length

@@ -99,8 +99,6 @@ const sharedAttachment = z.discriminatedUnion('kind', [
     ...file,
     from: lenient(z.string()),
     ai: lenient(z.literal(true)),
-    width: lenient(z.number().int().positive().max(10000)),
-    height: lenient(z.number().int().positive().max(10000)),
   }),
   z.object({ kind: z.literal('deleted'), ...file }),
   z.object({ kind: z.literal('file'), ...file, text: z.string() }),

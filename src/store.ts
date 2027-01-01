@@ -1349,10 +1349,11 @@ export class Store {
     draw: async (view, agent, signal, show) => {
       const can = drawingOf(agent)
       if (!can) return
+      if (drawsOnly(agent)) show()
       const wish = await this.wish(view, asked, agent)
       if (!drawsOnly(agent) && (!wish || wish.picture === 'no')) return
       const { shape, exact } = fitShape(wish?.shape || '', can)
-      show(shape || '1:1')
+      show()
       const since = view.messages.slice(view.messages.findIndex((m) => m.id === asked.id) + 1)
       // Its own picture from this round: another model sent it back to be changed.
       const mine = lastPicture(since.filter((m) => m.author === agent.handle))
@@ -1369,9 +1370,9 @@ export class Store {
         },
         signal,
       )
-      const { data, width, height } = await keepPicture(file)
+      const data = await keepPicture(file)
       signal.throwIfAborted()
-      const item = { kind: 'image' as const, id: newKey(), name: pictureName(prompt), ai: true as const, width, height }
+      const item = { kind: 'image' as const, id: newKey(), name: pictureName(prompt), ai: true as const }
       s.images = { ...s.images, [item.id]: data }
       const text = exact
         ? ''

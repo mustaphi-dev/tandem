@@ -24,7 +24,7 @@ export type Context = {
 export type Attachment =
   // `from` is the file this one was copied from, so the copies count as one file.
   // `ai` marks a picture a model made here. The size keeps its place while it loads.
-  | { kind: 'image'; id: string; name: string; from?: string; ai?: true; width?: number; height?: number }
+  | { kind: 'image'; id: string; name: string; from?: string; ai?: true }
   // What stays in a message after its file is deleted (ADR-0028).
   | { kind: 'deleted'; id: string; name: string }
   | { kind: 'file' | 'chart'; id: string; name: string; text: string }
@@ -91,7 +91,7 @@ export type PublicPage = {
     text: string
     files?: number
     // Made by a model, so shown. What people attached stays private.
-    pictures?: { id: string; name: string; width?: number; height?: number }[]
+    pictures?: { id: string; name: string }[]
     sources?: { title: string; url: string }[]
   }[]
   // By the position of the round's last reply.

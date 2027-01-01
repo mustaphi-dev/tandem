@@ -25,7 +25,7 @@ export { AIBadge } from './AIBadge'
 import { Avatar } from './Avatar'
 import { BrandMark } from './BrandMark'
 import { AttachmentList } from './Attachments'
-import { PictureWait, TextWait } from './Picture'
+import { TextWait } from './Picture'
 import { Compare } from './Compare'
 import { NotionCard } from './NotionCard'
 import { MessageMenu } from './MessageMenu'
@@ -270,7 +270,7 @@ function LiveReply({
             <span
               className={step?.searching ? undefined : 'typing'}
               role="status"
-              aria-label={step?.searching ? undefined : 'Writing'}
+              aria-label={step?.searching ? undefined : step?.drawing ? 'Drawing' : 'Writing'}
             >
               {step?.searching ? (
                 ' · Searching: ' + step.searching
@@ -294,7 +294,7 @@ function LiveReply({
           )}
           <StreamTail text={tail} code={code} />
         </div>
-        {step.drawing ? <PictureWait shape={step.drawing} stop={store.stop} /> : !text && <TextWait />}
+        {step.drawing ? <div className="picture skeleton" /> : !text && <TextWait />}
         <Sources sources={roundSources(store, undefined, step?.sources)} />
       </div>
     </article>

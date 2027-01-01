@@ -11,13 +11,15 @@ AWS ends every request after 60 seconds, and a picture can take longer.
 
 ## Decision
 
-**Service.** Pictures come from OpenRouter's image jobs, with the person's own key. The server starts a job and the browser asks for it every two seconds, so no request is long. An account that can't use jobs, such as one with zero data retention, gets the picture in one request, which must then finish within AWS's limit. The server downloads a finished picture only from `https://storage.googleapis.com/openrouter-generated-media…`, up to 30 MB, without the key. Errors are put in our own words.
+**Service.** Pictures come from OpenRouter's image jobs, with the person's own key. The server starts a job and the browser asks for it every two seconds, so no request is long. A job is checked on the server that runs it, which can be a regional one under `openrouter.ai`. If a job can't be started, for example with zero data retention, the picture is asked for in one request, which must then finish within AWS's limit. The server downloads a finished picture only from OpenRouter's own hosts and its storage at Google, up to 30 MB, without the key, and knows its type from its first bytes. Errors are put in our own words. The log gets the step, the status and known technical words, never the prompt.
 
 **Who draws.** A model that only draws always makes a picture. One that also writes does so only when the message asks for it. An included model reads each message for that, in any language, and for the shape. In a round of several models where nobody was named, a model that only draws sits out a message that asks for no picture. Models that only draw never write the synthesis.
 
 **What it is told.** The first message is sent as it was written. Later, an included model turns the chat into one description. If that fails, the person's own message is sent. To change a picture, the last one is sent along.
 
 **Shape.** A shape the person asks for is sent. If the model lacks it, the closest one is used and the reply says so. If none was asked for, the model decides.
+
+**In the chat.** A picture is a 220 px square, cropped, and so is its placeholder. Opening it shows the whole picture on a dark page with **Download** and **Close**.
 
 **Storage.** The browser makes the picture at most 1920 px and about 450 KB and saves it in `tandem.draft_images`, where photos already are. It goes when its file, session or account is deleted. In a temporary session it stays in the tab. Each picture is named by the message that has it, so a save from a tab that hasn't seen it yet doesn't remove it.
 

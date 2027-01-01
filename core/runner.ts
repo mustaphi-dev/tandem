@@ -13,7 +13,7 @@ export type Step = {
   searching?: string
   sources?: Source[]
   // The shape of the picture being made, as width:height.
-  drawing?: string
+  drawing?: boolean
   done?: Turn
 }
 export type Drawn = { item: Attachment; data: string; text: string }
@@ -31,7 +31,7 @@ export type Runner = {
     session: Session,
     agent: Agent,
     signal: AbortSignal,
-    show: (shape: string) => void,
+    show: () => void,
   ) => Promise<Drawn | undefined>
   sees?: (agent: Agent) => boolean
 }
@@ -123,7 +123,7 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
       // Without a way to draw there is nothing to wait for, so models side by side start in order.
       const drawn =
         agent.accountId && options.draw
-          ? await options.draw(view, agent, signal, (drawing) => onStep?.({ agent, index, text, drawing }))
+          ? await options.draw(view, agent, signal, () => onStep?.({ agent, index, text, drawing: true }))
           : undefined
       if (signal.aborted) return
       if (drawn) {
