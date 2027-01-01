@@ -51,7 +51,8 @@ export function seedLibrary(library) {
 }
 
 const same = (a, b) => a.family === b.family && a.accountId === b.accountId && a.modelId === b.modelId
-export function prepareWorkspace(db) {
+/** `check` takes out models that can't be used. Leave it out while the accounts they run on may still be loading. */
+export function prepareWorkspace(db, check = true) {
   db.accounts ??= []
   for (const s of db.sessions) {
     migrate(s)
@@ -69,7 +70,7 @@ export function prepareWorkspace(db) {
   }
   clearUnasked(library)
   for (const session of db.sessions) clearUnasked(session)
-  for (const session of db.sessions) reconcileSession(session, library)
+  if (check) for (const session of db.sessions) reconcileSession(session, library)
 }
 
 // A live profile needs both its own account and the exact saved variant.
