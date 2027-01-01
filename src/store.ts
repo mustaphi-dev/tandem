@@ -89,6 +89,7 @@ import {
   holdLockKey,
   makePicture,
   missingLinks,
+  readsUpTo,
   refreshAccount,
   request,
   RequestError,
@@ -1003,7 +1004,7 @@ export class Store {
     if (old?.[0]?.id === this.editing?.id) (added[0] || user).replaces = old?.map((m) => m.id)
     const messages = current([...s.messages, ...added, user])
     const view = { ...s, mode: asked.mode, messages, input: '' }
-    const prompts = agents.map((a) => buildPrompt(view, a, 'reply'))
+    const prompts = agents.map((a) => buildPrompt(view, a, 'reply', '', '', [], readsUpTo(a, view)))
     const long = (text: string) => prompts.some((prompt) => !prompt.includes(text))
     if (user.attachments?.some((item) => 'text' in item && long(item.text)))
       this.toast('Too long to read whole, so models get the parts that match your question.')
@@ -1394,8 +1395,9 @@ export class Store {
     return reading
   }
   /** How the models of a round make pictures (ADR-0063). */
-  private drawing = (s: Session, asked: Turn): Pick<Runner, 'draw' | 'sees'> => ({
+  private drawing = (s: Session, asked: Turn): Pick<Runner, 'draw' | 'sees' | 'reads'> => ({
     sees: supportsImages,
+    reads: readsUpTo,
     draw: async (view, agent, signal, show) => {
       const can = drawingOf(agent)
       if (!can) return
@@ -1669,6 +1671,7 @@ export class Store {
         wanted,
         missingLinks,
         pictures,
+        readsUpTo,
       )
       if (!this.going(run) || accessOf(s) === 'view') return
       const previous = s.versions.at(-1)

@@ -7,6 +7,8 @@ import type { Session, Turn, Agent, Generation } from './types.ts'
 import { hasRole, labelOf, mentionedModels, relabel, stepOf } from '../src/models.ts'
 /** In characters. Every included model takes this much, also in Chinese, where it is most tokens (#302). */
 export const BUDGET = 120000
+/** The most a connected model is given. More would often not be answered within the minute one request has. */
+export const mostRead = 1_000_000
 // Tandem shows LaTeX as equations (ADR-0046). Unless told so, Claude writes maths as plain text.
 const maths =
   ' Tandem shows LaTeX as real equations. Write every mathematical expression in LaTeX, even a short one such as $x = 3$ inside a sentence: between single dollar signs in a sentence, and between double dollar signs on its own line for a main equation. This is only for maths: write prices, dates, plain quantities and code as usual.'
@@ -291,6 +293,8 @@ export function buildPrompt(
   // For a synthesis that a message asked for, that message and the pictures it wants there.
   wanted = '',
   pictures: string[] = [],
+  // How many characters this model can be given.
+  budget = BUDGET,
 ) {
   // The name is accepted from the caller and kept out of the prompt, so a reply cannot echo it.
   void person
@@ -353,7 +357,14 @@ export function buildPrompt(
     (!quote && team?.checks) ||
     (!quote && (mode === 'Critique' || mode === 'Handoff') && model(last) ? last : undefined)
   const rules = team?.shared ? instruction.reply.replace(whole, part) : instruction[kind]
-  const covered = session.summary ? everything.findIndex((m) => m.id === session.summary!.through) : -1
+  // The summary stands in for the older messages, because it is short. It also drops things, so a model with
+  // more room gets as many of the messages themselves as fit.
+  let covered = session.summary ? everything.findIndex((m) => m.id === session.summary!.through) : -1
+  if (budget > BUDGET) {
+    const size = (texts: string[]) => texts.reduce((n, text) => n + text.length, 0)
+    let free = budget * 0.8 - size([...attached, ...everything.slice(covered + 1).map(turnText)])
+    while (covered >= 0 && (free -= turnText(everything[covered]).length) > 0) covered--
+  }
   const old = new Set(everything.slice(0, covered + 1).map((m) => m.id))
   const was = kind === 'synthesis' && previous ? formatOf(previous) : ''
   const reshaped = !!was && was !== context.format
@@ -503,7 +514,7 @@ export function buildPrompt(
   // Reserve a minimum for recent turns. Donate unused space to oversized source fields.
   const reserve = range.length
     ? Math.min(
-        40000,
+        budget / 3,
         range.reduce((n, m) => n + turnText(m).length + 100, 0),
       )
     : 0
@@ -545,7 +556,7 @@ export function buildPrompt(
         ' makes the picture in this round, as a real image, and can read your reply if it comes first. Do not make the picture yourself in any form, such as SVG, code or text art, and do not say that you cannot. If no picture is there yet, give what it needs in a few sentences: what to show, the style, colours and any words in it. Words in it may state only what the person said: never make up a time, address, price, name, contact or web address, and ask for what is missing. If it is there, say what you think of it only as far as your role or the message asks. Answer the rest of the message as usual.'
       : ''
   const room =
-    BUDGET -
+    budget -
     leave.length -
     picture.length -
     rules.length -
@@ -615,7 +626,7 @@ export function buildPrompt(
     form
   const firstNew = updating ? range.find((m) => fresh.includes(m)) : undefined
   const lines: { turn: Turn; prefix: string; text: string; size: number }[] = []
-  let remaining = BUDGET - header.length - latest.length
+  let remaining = budget - header.length - latest.length
   for (let i = range.length - 1; i >= 0 && remaining > 50; i--) {
     const m = range[i],
       prefix = (m === firstNew ? 'New turns\n' : '') + crop(label(m), 70) + ' — ',
@@ -643,7 +654,7 @@ export function buildPrompt(
         prefix + (size < text.length && holdsFile(turn) ? withFiles(turn, size) : crop(text, size)),
     )
     .join('\n\n')
-  return (header + transcript + latest).slice(0, BUDGET)
+  return (header + transcript + latest).slice(0, budget)
 }
 export function takeaway(text: string) {
   const cleaned = text
