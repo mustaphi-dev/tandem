@@ -65,7 +65,7 @@ export function SynthesisAction({ store, state, combine }: Props) {
   // The model that answers first edits by default. Combining takeaways locally stays available without a model.
   const editors = s.team.filter((agent) => isReady(agent, store.db.library))
   const writer = editors[0]
-  // The exact model. The same model from two accounts has the account in its label.
+  // The exact model. The same model twice, such as from two accounts, has a number in its label.
   const nameOf = (agent: Agent) => {
     const label = labelOf(s, agent.handle)
     return label.startsWith(exactName(agent)) ? label : exactName(agent)
