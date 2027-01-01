@@ -10,7 +10,7 @@ import { publicPage, publicRoute, publish, servePublic } from '../server/public.
 import { keepModel } from '../src/library.js'
 import { liveModels } from '../src/models.ts'
 import { drawsOnly, makePicture, refreshAccount } from '../src/openrouter.ts'
-import { fitShape, parsePlans, parseWish, pictureName } from '../src/pictures.ts'
+import { fitShape, named, parsePlans, parseWish, pictureName } from '../src/pictures.ts'
 import { openWorkspace } from '../src/storage.ts'
 import { Store } from '../src/store.ts'
 import { freshSession } from '../src/workspace.js'
@@ -305,7 +305,7 @@ test('a message says whether it wants a picture, and in which shape', () => {
   assert.deepEqual(fitShape('5:7', can), { shape: '4:5', exact: false })
   assert.deepEqual(fitShape('', can), { shape: '', exact: true })
   assert.deepEqual(fitShape('1:1', { shapes: [], references: 0 }), { shape: '', exact: false })
-  assert.equal(pictureName('A "red"\nkite/hill'), 'A red kite hill')
+  assert.equal(pictureName({ prompt: 'A "red"\nkite/hill' }), 'A red kite hill')
 })
 
 test('a picture file says that AI made it', () => {
@@ -440,6 +440,20 @@ test('descriptions are read one by one, and an earlier picture counts only if it
   assert.deepEqual(parsePlans('A fox.', 0), [])
 })
 
+test('a picture has a short name, which the image model never sees', () => {
+  const plans = parsePlans('PICTURE 1\nNAME: Blue fox\nSTART: 1\nA fox.\nPICTURE 2\n**START:** none\n**NAME:** “Red fox”\nA fox in red.', 1)
+  assert.deepEqual(plans, [
+    { prompt: 'A fox.', name: 'Blue fox', from: 0 },
+    { prompt: 'A fox in red.', name: '“Red fox”' },
+  ])
+  assert.equal(pictureName(plans[0]), 'Blue fox')
+  // Words for the picture itself stay, and a name that is missing or too long is made up for.
+  assert.deepEqual(named('NAME: Badge\nA badge that says\nName: Ada'), { prompt: 'A badge that says\nName: Ada', name: 'Badge' })
+  assert.deepEqual(named('A badge that says\nName: Ada'), { prompt: 'A badge that says\nName: Ada' })
+  assert.deepEqual(named('NAME:\n**Description:** A fox.'), { prompt: 'A fox.' })
+  assert.ok(pictureName({ prompt: 'A round-eyed, fluffy golden-cream puppy sits on a small patch of bright green grass' }).length <= 61)
+})
+
 const until = async (ready) => {
   for (let i = 0; i < 4000 && !ready(); i++) await new Promise((r) => setTimeout(r, 5))
 }
@@ -475,12 +489,13 @@ test('several pictures come in one reply, each made on its own (#331)', async (t
 
   // A change to one of them starts from that one.
   world.wish = 'PICTURE: change\nSHAPE: none\nCOUNT: 1\nWHICH: 2'
-  world.description = 'The poodle puppy, now blue.'
+  world.description = 'NAME: Blue poodle puppy\nThe poodle puppy, now blue.'
   await say(store, 'make the second one blue')
-  assert.match(sent.described[1], /That picture shows: “A poodle puppy\.”/)
+  assert.match(sent.described[1], /file name, which is not written in the picture, is: A poodle puppy\.\n/)
   assert.equal(sent.jobs.length, 4)
   assert.equal(sent.jobs[3].input_references.length, 1)
-  assert.deepEqual(names(last()), ['The poodle puppy, now blue.'])
+  assert.equal(sent.jobs[3].prompt, 'The poodle puppy, now blue.')
+  assert.deepEqual(names(last()), ['Blue poodle puppy'])
 
   // “Separate photos, not as one”: the chat says how many, and each starts from the picture with all of them.
   world.wish = 'PICTURE: change\nSHAPE: none\nCOUNT: several'
