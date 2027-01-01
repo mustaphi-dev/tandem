@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { goneFrom, withoutCopies, withoutFile } from '../core/files.ts'
 import type { Attachment, Role } from '../core/types.ts'
+import { isModelName } from '../src/models.ts'
 import { insertVersion, wellFormedJson, type Database } from './database.ts'
 import { notDeleted } from './tombstone.ts'
 
@@ -327,11 +328,12 @@ export async function appendTurns(
     const handles = new Set(
       (Array.isArray(team) ? team : []).map((agent) => handleKey(agent?.handle)).filter(Boolean),
     )
-    // ADR-0012: only 'You', a handle in the saved team, or an imported turn is stored.
+    // ADR-0012: only 'You', a handle in the saved team, or an imported turn is stored. ADR-0068: also a model
+    // that stood in, under a name from Tandem's own list.
     const kept = messages.filter((m) => {
       if (m.author === 'You' || m.manual === true) return true
       const key = handleKey(m.author)
-      return !!key && key !== 'you' && handles.has(key)
+      return !!key && key !== 'you' && (handles.has(key) || isModelName(key))
     })
     const skipped = messages.length - kept.length
     if (skipped) console.warn('Tandem shared turns: skipped', skipped, 'in session', session)
