@@ -970,14 +970,15 @@ export class Store {
           '.',
       )
     }
-    if (s.attachments?.some((item) => item.kind === 'image')) {
-      const skipped = agents.filter((a) => !supportsImages(a))
-      agents = agents.filter((a) => supportsImages(a))
-      const reader = agents.length ? undefined : this.standIn((a) => supportsImages(a) && !drawsOnly(a))
+    const photos = s.attachments?.filter((item) => item.kind === 'image').length
+    if (photos) {
+      const skipped = agents.filter((a) => !supportsImages(a, photos))
+      agents = agents.filter((a) => supportsImages(a, photos))
+      const reader = agents.length ? undefined : this.standIn((a) => supportsImages(a, photos) && !drawsOnly(a))
       if (reader) agents = [reader]
       else if (skipped.length)
         this.toast(
-          shown(skipped) + ' can’t read photos, so they skip this message.',
+          shown(skipped) + ' can’t read ' + (photos > 8 ? 'this many ' : '') + 'photos, so they skip this message.',
         )
     }
     const chats = (s.attachments || []).filter((item) => item.kind === 'chat')
@@ -1005,7 +1006,7 @@ export class Store {
     const prompts = agents.map((a) => buildPrompt(view, a, 'reply'))
     const long = (text: string) => prompts.some((prompt) => !prompt.includes(text))
     if (user.attachments?.some((item) => 'text' in item && long(item.text)))
-      this.toast('Long files were shortened to fit.')
+      this.toast('Too long to read whole, so models get the parts that match your question.')
     if (added.length)
       s.imports = { ...s.imports, ...Object.fromEntries(chats.map((c) => [c.id, { label: c.name }])) }
     // With two or more names, the words between them say who is asked.

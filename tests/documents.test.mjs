@@ -91,7 +91,7 @@ test('a long document keeps its start and says so', async () => {
   const { item } = await readFile(word(p('word '.repeat(maxText / 4))))
   assert.equal(item.name, 'Start of cv.docx')
   assert.equal(item.text.length, maxText)
-  const long = await readFile(pdf(Array.from({ length: 30 }, () => Array(50).fill('x'.repeat(60)))))
+  const long = await readFile(pdf(Array.from({ length: 240 }, () => Array(50).fill('x'.repeat(90)))))
   assert.equal(long.item.name, 'Start of cv.PDF')
 })
 test('files with nothing to read say what to do', async () => {
@@ -101,7 +101,7 @@ test('files with nothing to read say what to do', async () => {
   await assert.rejects(readFile(new File(['nope'], 'cv.docx')), /couldn’t read cv\.docx/)
   await assert.rejects(readFile(new File(['nope'], 'cv.doc')), /Save this file as \.docx/)
   await assert.rejects(
-    readFile(new File([new Uint8Array(20 * 1024 * 1024 + 1)], 'cv.pdf')),
-    /under 20 MB/,
+    readFile(new File([new Uint8Array(50 * 1024 * 1024 + 1)], 'cv.pdf')),
+    /under 50 MB/,
   )
 })

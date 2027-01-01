@@ -1,6 +1,7 @@
-import { portable } from './images.ts'
+import { photosTogether } from './images.ts'
 import { liveModels } from './models.ts'
 import { safeSources, sourcesText } from '../core/search.ts'
+import { maxPhotos } from '../core/attachments.ts'
 import { BUDGET, crop } from '../core/prompt.ts'
 import { builtin, type SearchEvent, type Source, type Stream } from '../core/types.ts'
 import { accessToken } from './account.ts'
@@ -254,8 +255,10 @@ const variant = (a: { accountId?: string; modelId?: string }) =>
 export const drawingOf = (a: { accountId?: string; modelId?: string }) => variant(a)?.drawing
 /** A model that makes pictures and writes nothing. */
 export const drawsOnly = (a: { accountId?: string; modelId?: string }) => variant(a)?.writes === false
-export const supportsImages = (a: { accountId?: string; modelId?: string }) =>
-  !!variant(a)?.vision
+/** Mistral's models refuse a request with more than 8 photos. */
+const mostPhotos = (a: { modelId?: string }) => (a.modelId?.startsWith('mistralai/') ? 8 : maxPhotos)
+export const supportsImages = (a: { accountId?: string; modelId?: string }, count = 1) =>
+  !!variant(a)?.vision && count <= mostPhotos(a)
 
 /** The request again, for the rest of a reply that was cut off. What it found and wrote so far is kept. */
 export function resume(prompt: string, text: string, sources: Source[]) {
@@ -280,7 +283,7 @@ export const complete: Stream = async function* ({ agent, kind, prompt, signal, 
     throw Error('Check this model in Integrations.')
   if (images?.length && !supportsImages(agent))
     throw Error('@' + agent.handle + ' does not support photos.')
-  const data = images?.length ? await Promise.all(images.map((src) => portable(src))) : undefined
+  const data = images?.length ? await photosTogether(images.slice(0, mostPhotos(agent))) : undefined
   let text = ''
   let sources: Source[] = []
   for (let part = 1; ; part++) {

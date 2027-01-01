@@ -253,6 +253,36 @@ export function crop(s: string, n: number) {
   const end = Math.floor(n * 0.25)
   return s.slice(0, n - end - 3) + ' … ' + (end ? s.slice(-end) : '')
 }
+const wordsIn = (text: string) =>
+  [...new Intl.Segmenter(undefined, { granularity: 'word' }).segment(text.toLowerCase())].flatMap(
+    // Without its ending, so “terminate” also finds “termination”.
+    ({ segment, isWordLike }) => (isWordLike ? segment.slice(0, Math.max(4, segment.length - 3)) : []),
+  )
+/** The parts of a text that fit: its start and end, those that match the question, and the rest spread over the whole. */
+export function excerpt(text: string, room: number, question: string) {
+  if (text.length <= room) return text
+  const note =
+    '[Too long to give you whole. These are its start and end, the parts that best match the message and a sample of the rest, in order. “[…]” marks a gap. If the answer may be in a gap, say that you have read only parts of it.]\n'
+  const parts = text.match(/[^]{1,1500}(?:\s|$)|[^]{1,1500}/g)!
+  const most = Math.floor((room - note.length) / 1510)
+  if (most < 3) return crop(text, room)
+  const low = parts.map((part) => part.toLowerCase())
+  const score = parts.map(() => 0)
+  for (const word of new Set(wordsIn(question))) {
+    const found = low.flatMap((part, i) => (part.includes(word) ? i : []))
+    // A word that is everywhere says nothing about where to look.
+    for (const i of found) score[i] += Math.log(parts.length / found.length)
+  }
+  const best = score.map((n, i) => ({ n, i })).filter(({ n }) => n > 0).sort((a, b) => b.n - a.n || a.i - b.i)
+  // A document often says what matters first and last.
+  const kept = new Set([0, parts.length - 1])
+  for (const { i } of best) if (kept.size < most * 0.7) kept.add(i)
+  const others = parts.flatMap((_, i) => (kept.has(i) ? [] : i))
+  const left = most - kept.size
+  for (let k = 0; k < left; k++) kept.add(others[Math.floor((k * others.length) / left)])
+  const order = [...kept].sort((a, b) => a - b)
+  return note + order.map((i, k) => (k && i !== order[k - 1] + 1 ? '\n[…]\n' : '') + parts[i]).join('')
+}
 export function buildPrompt(
   session: Session,
   agent: Agent,
@@ -547,7 +577,27 @@ export function buildPrompt(
     sizes[i] += add
     extra -= add
   }
-  const block = (i: number) => (fields[i][1] ? [fields[i][0] + '\n' + crop(fields[i][1], sizes[i])] : [])
+  const question = crop(request?.request || request?.text || wanted, 1000)
+  const isFile = (i: number) => i >= 11 && i < 11 + attached.length
+  const block = (i: number) =>
+    fields[i][1]
+      ? [fields[i][0] + '\n' + (isFile(i) ? excerpt : crop)(fields[i][1], sizes[i], question)]
+      : []
+  // An earlier message with files. Short ones stay whole, and the long ones share what is left.
+  const withFiles = (m: Turn, size: number) => {
+    const said = crop(turnText({ ...m, attachments: [] }), Math.floor(size / 2))
+    const files = (m.attachments || []).map(referenceText)
+    let left = size - said.length - files.length
+    const given = new Map<string, string>()
+    files
+      .toSorted((a, b) => a.length - b.length)
+      .forEach((text, i) => {
+        const part = excerpt(text, Math.floor(left / (files.length - i)), question)
+        left -= part.length
+        given.set(text, part)
+      })
+    return [said, ...files.map((text) => given.get(text))].join('\n')
+  }
   const header =
     [rules, ...fields.flatMap((_, i) => (i === 9 || i === 10 ? [] : block(i)))].join(
       '\n\n',
@@ -564,7 +614,7 @@ export function buildPrompt(
     notion +
     form
   const firstNew = updating ? range.find((m) => fresh.includes(m)) : undefined
-  const lines: { prefix: string; text: string; size: number }[] = []
+  const lines: { turn: Turn; prefix: string; text: string; size: number }[] = []
   let remaining = BUDGET - header.length - latest.length
   for (let i = range.length - 1; i >= 0 && remaining > 50; i--) {
     const m = range[i],
@@ -577,7 +627,7 @@ export function buildPrompt(
       holdsFile(m) ? 20000 : lines.length < 6 ? 6000 : lines.length < 20 ? 1500 : 360,
     )
     if (size < Math.min(12, text.length)) break
-    lines.push({ prefix, text, size })
+    lines.push({ turn: m, prefix, text, size })
     remaining -= prefix.length + size + 2
   }
   // Room that is left goes to the messages that were cut, the newest first (#300).
@@ -588,7 +638,10 @@ export function buildPrompt(
   }
   const transcript = lines
     .reverse()
-    .map((line) => line.prefix + crop(line.text, line.size))
+    .map(
+      ({ turn, prefix, text, size }) =>
+        prefix + (size < text.length && holdsFile(turn) ? withFiles(turn, size) : crop(text, size)),
+    )
     .join('\n\n')
   return (header + transcript + latest).slice(0, BUDGET)
 }

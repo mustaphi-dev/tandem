@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useEffect,
   useId,
+  type CSSProperties,
   type ReactNode,
   type RefObject,
 } from 'react'
@@ -26,8 +27,7 @@ import type { Attachment, Session } from '../../core/types.ts'
 import {
   chartData,
   textTypes,
-  maxAttachments,
-  maxText,
+  tooMuch,
   pasteKind,
   textAttachment,
 } from '../../core/attachments.ts'
@@ -42,6 +42,7 @@ import { files, linkedNow } from '../live-files.ts'
 import { ToolFiles, useTools } from './ToolFiles'
 import { GithubLogo, NotionLogo } from './ToolMark'
 import { IconButton } from './ui/button'
+import { Dialog } from './ui/dialog'
 import {
   chatAttachment,
   chatTitle,
@@ -180,10 +181,12 @@ export function FileInfo({ item, session }: { item: Attachment; session: Session
         : item.kind === 'image'
           ? item.ai
             ? 'AI picture'
-            : 'Photo'
+            : ''
           : item.kind === 'chat'
             ? 'Conversation · ' + item.count + ' messages'
-            : item.name.split('.').at(-1)?.toUpperCase()
+            : ''
+  // A long name is cut before its ending, so the kind of file always shows.
+  const ending = item.kind === 'file' ? item.name.match(/.(\.\w{1,8})$/)?.[1] || '' : ''
   return (
     <>
       {item.kind === 'image' ? (
@@ -192,8 +195,11 @@ export function FileInfo({ item, session }: { item: Attachment; session: Session
         <span className={'item-symbol ' + item.kind}>{icon}</span>
       )}
       <span className="file-info">
-        <span className="truncate">{item.name}</span>
-        <small>{meta}</small>
+        <span className="file-name" title={item.name}>
+          <span className="truncate">{item.name.slice(0, item.name.length - ending.length)}</span>
+          {ending}
+        </span>
+        {meta && <small>{meta}</small>}
       </span>
     </>
   )
@@ -275,22 +281,79 @@ export function AttachmentList({
       ),
   )
   if (made.length === count) return <>{pictures}</>
+  if (!remove)
+    return (
+      <>
+        {pictures}
+        <SentFiles items={items.filter((item) => !made.includes(item))} session={session} />
+      </>
+    )
   return (
     <div ref={list} className="attachment-list">
       {pictures}
-      {items.filter((item) => !made.includes(item)).map((item) =>
-        item.kind === 'deleted' ? (
-          <span key={item.id} className="file-gone">
-            File deleted
-          </span>
-        ) : (
-          <Chip
-            key={item.id}
-            item={item}
-            session={session}
-            remove={remove ? () => remove(item.id) : undefined}
-          />
-        ),
+      {items.filter((item) => !made.includes(item)).map((item) => (
+        <Chip key={item.id} item={item} session={session} remove={() => remove(item.id)} />
+      ))}
+    </div>
+  )
+}
+
+/** What came with a message: three photos and three files, and the rest in a dialog. */
+export function SentFiles({
+  items,
+  session,
+  all,
+}: {
+  items: Attachment[]
+  session: Session
+  all?: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const draw = (item: Attachment) =>
+    item.kind === 'deleted' ? (
+      <span key={item.id} className="file-gone">
+        File deleted
+      </span>
+    ) : (
+      <Chip key={item.id} item={item} session={session} />
+    )
+  const most = all ? Infinity : 3
+  const photos = items.filter((item) => item.kind === 'image')
+  const others = items.filter((item) => item.kind !== 'image')
+  return (
+    <div className={'sent-files' + (all ? ' modal-body' : '')}>
+      {photos.length > 0 && (
+        <div className="sent-photos" style={{ '--across': Math.min(photos.length, 4) } as CSSProperties}>
+          {photos.slice(0, most).map(draw)}
+          {photos.length > most && (
+            <button
+              className="more-photos"
+              aria-label={'Show all ' + photos.length + ' photos'}
+              onClick={() => setOpen(true)}
+            >
+              +{photos.length - most}
+            </button>
+          )}
+        </div>
+      )}
+      {others.length > 0 && (
+        <div className="sent-row">
+          {others.slice(0, most).map(draw)}
+          {others.length > most && (
+            <button
+              className="more-files"
+              aria-label={'Show all ' + others.length + ' files'}
+              onClick={() => setOpen(true)}
+            >
+              +{others.length - most}
+            </button>
+          )}
+        </div>
+      )}
+      {open && (
+        <Dialog title={items.length + ' files'} close={() => setOpen(false)}>
+          <SentFiles items={items} session={session} all />
+        </Dialog>
       )}
     </div>
   )
@@ -335,8 +398,8 @@ export function useAttachments(store: ComposerStore) {
   const running = useRef(false)
   function add(item: Attachment, data?: string) {
     if (s !== store.session && !store.db.sessions.includes(s)) return
-    if ((s.attachments?.length || 0) >= maxAttachments)
-      throw Error('Attach up to ' + maxAttachments + ' items per message.')
+    const problem = tooMuch([...(s.attachments || []), ...(s.context.files || []), item])
+    if (problem) throw Error(problem)
     if (data) {
       s.images ??= {}
       s.images[item.id] = data
@@ -353,8 +416,6 @@ export function useAttachments(store: ComposerStore) {
   }
   async function attach(count: number, read: () => Promise<{ item: Attachment; data?: string }[]>) {
     if (!count || running.current) return
-    if (count + (s.attachments?.length || 0) > maxAttachments)
-      return store.toast('Attach up to ' + maxAttachments + ' items per message.')
     running.current = true
     setBusy(true)
     try {
@@ -398,11 +459,7 @@ export function useAttachments(store: ComposerStore) {
         void attach(1, async () => [chatItem(chat)])
         return true
       }
-      if (text.length > maxText)
-        store.toast(
-          'That’s over ' + maxText.toLocaleString('en') + ' characters. Paste it in smaller parts.',
-        )
-      else void attach(1, async () => [{ item: textAttachment('Pasted text.txt', text) }])
+      void attach(1, async () => [{ item: textAttachment('Pasted text.txt', text) }])
       return true
     }
     // Reading a link needs an account. It stays in the message until its file is attached.

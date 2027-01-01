@@ -171,7 +171,7 @@ test('the proxy passes validated images with the prompt and rejects remote or ex
   for (const images of [
     ['data:image/png;base64,YWJj'],
     ['https://example.org/cat.png'],
-    Array(7).fill(image),
+    Array(21).fill(image),
   ]) {
     assert.equal((await post('reply', { ...body, images })).status, 400)
   }

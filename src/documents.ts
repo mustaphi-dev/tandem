@@ -3,7 +3,7 @@ import { encodeImage } from './images.ts'
 import { zipTexts } from './imports/sources.js'
 
 export const documentTypes = '.pdf,.docx'
-const maxBytes = 20 * 1024 * 1024
+const maxBytes = 50 * 1024 * 1024
 
 const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
 const decode = (s: string) =>
@@ -61,7 +61,7 @@ export async function readFile(file: File) {
   const type = /\.(pdf|docx?)$/i.exec(file.name)?.[1].toLowerCase()
   if (!type) return readAttachment(file, encodeImage)
   if (type === 'doc') throw Error('Save this file as .docx or PDF, then attach it again.')
-  if (file.size > maxBytes) throw Error('Choose a file under 20 MB.')
+  if (file.size > maxBytes) throw Error('Choose a file under 50 MB.')
   let text: string
   try {
     text =
@@ -82,10 +82,5 @@ export async function readFile(file: File) {
     throw Error(
       'No text found in ' + file.name + '. If it’s a scan, attach a photo of the page instead.',
     )
-  // The name says so when only the start fits, to the person and to the models.
-  const cut = text.length > maxText
-  return {
-    item: textAttachment((cut ? 'Start of ' : '') + file.name, text.slice(0, maxText)),
-    data: undefined,
-  }
+  return { item: textAttachment(file.name, text), data: undefined }
 }

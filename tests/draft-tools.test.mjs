@@ -66,6 +66,23 @@ test('cover-only changes version correctly, cancel and restore keep the original
   assert.equal(s.versions.length, 4)
 })
 
+test('many photos are saved a few at a time, so no request is too big (#315)', async (t) => {
+  const runtime = { owner: 'user-a', display: 'A', db: await memoryDatabase(), secret: '' }
+  const sent = []
+  t.mock.method(globalThis, 'fetch', async (path, init) => {
+    if (init.body) sent.push(Object.keys(sentBody(init).uploads).length)
+    return api.request(path, init, runtime)
+  })
+  const s = freshSession()
+  const ids = Array.from({ length: 10 }, (_, i) => 'a'.repeat(15) + i)
+  s.images = Object.fromEntries(ids.map((id) => [id, image]))
+  s.attachments = ids.map((id) => ({ kind: 'image', id, name: 'Photo' }))
+  const writer = createWriter([], (msg) => assert.equal(msg, ''))
+  writer.session(s)
+  await writer.flush()
+  assert.deepEqual(sent, [4, 4, 2])
+  for (const id of ids) assert.equal((await api.request(imageSource(s, id), {}, runtime)).status, 200)
+})
 test('attachments persist once, are private per session and owner, and follow deletion and stale-write guards', async (t) => {
   const runtime = { owner: 'user-a', display: 'A', db: await memoryDatabase(), secret: '' }
   const log = []

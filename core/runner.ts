@@ -1,4 +1,4 @@
-import { imageInputs, maxAttachments, picturesLately } from './attachments.ts'
+import { imageInputs, maxPhotos, picturesLately } from './attachments.ts'
 import { nextVersion } from './files.ts'
 import { placeImages } from './images.ts'
 import { markMissingLinks, type FindMissing } from './links.ts'
@@ -140,7 +140,7 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
       const images = [
         ...(imageInputs(view, asked) || []),
         ...(options.sees?.(agent) ? picturesLately(view) : []),
-      ].slice(0, maxAttachments)
+      ].slice(0, maxPhotos)
       const stream = agent.accountId
         ? options.live({
             agent,

@@ -37,6 +37,13 @@ export function Dialog({
           className={'dialog' + (wide ? ' wide' : '') + (palette ? ' palette' : '')}
           role={role}
           aria-describedby={undefined}
+          onEscapeKeyDown={(event) => {
+            // A preview that is open in the dialog closes first.
+            const inner = document.querySelector<HTMLElement>('.dialog :popover-open')
+            if (!inner) return
+            event.preventDefault()
+            inner.hidePopover()
+          }}
           onOpenAutoFocus={(event) => {
             if (!initialFocus?.current) return
             event.preventDefault()

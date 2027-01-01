@@ -7,8 +7,8 @@ import { openItem, repositoryFiles } from './tools.ts'
 
 // A repository or Notion page in a message is a link, not a copy. What the question needs is read
 // when the message is sent, given to the models for that round, and never saved with the session.
-const maxLinks = 4
-const maxFiles = 6
+const maxLinks = 10
+const maxFiles = 12
 const key = () => crypto.randomUUID().replaceAll('-', '').slice(0, 16)
 
 export const toolLink = (tool: 'github' | 'notion', id: string, name: string): Attachment => ({
