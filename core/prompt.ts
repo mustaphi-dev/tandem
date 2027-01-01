@@ -460,7 +460,7 @@ export function buildPrompt(
           ? ', addressed to you'
           : ''),
       request?.request || request?.text || wanted,
-      4500,
+      Infinity,
     ],
     [
       peer ? 'Latest message, from ' + label(peer) + (caller ? ', addressed to you' : '') : '',
@@ -511,13 +511,6 @@ export function buildPrompt(
       800,
     ])
   if (summary) fields.push(['Summary of the earlier conversation', summary, 5000])
-  // Reserve a minimum for recent turns. Donate unused space to oversized source fields.
-  const reserve = range.length
-    ? Math.min(
-        budget / 3,
-        range.reduce((n, m) => n + turnText(m).length + 100, 0),
-      )
-    : 0
   // Kept next to the question: told only at the top, GPT-OSS still made up results and team sizes.
   const facts =
     kind === 'reply' && (attached.length || range.some(holdsFile) || [...range, request].some(pasted))
@@ -555,23 +548,35 @@ export function buildPrompt(
         drawers.join(' and ') +
         ' makes the picture in this round, as a real image, and can read your reply if it comes first. Do not make the picture yourself in any form, such as SVG, code or text art, and do not say that you cannot. If no picture is there yet, give what it needs in a few sentences: what to show, the style, colours and any words in it. Words in it may state only what the person said: never make up a time, address, price, name, contact or web address, and ask for what is missing. If it is there, say what you think of it only as far as your role or the message asks. Answer the rest of the message as usual.'
       : ''
-  const room =
+  // Every heading counts: with many files they pushed the end, the person's message, over the limit (#322).
+  const headings = fields.reduce((n, [name, text]) => n + (text ? name.length + 3 : 0), 30)
+  const free = Math.max(
+    0,
     budget -
-    leave.length -
-    picture.length -
-    rules.length -
-    (team ? team.text.length + team.verdict.length : 0) -
-    450 -
-    facts.length -
-    notion.length -
-    about.length -
-    check.length -
-    form.length -
-    reserve
-  const want = fields.map(([, s, n]) => Math.min(n, s.length))
+      leave.length -
+      picture.length -
+      rules.length -
+      (team ? team.text.length + team.verdict.length : 0) -
+      headings -
+      facts.length -
+      notion.length -
+      about.length -
+      check.length -
+      form.length,
+  )
+  // The person's message stays whole. Then recent turns get a minimum, and the other fields share the rest.
+  const asked = Math.min(fields[9][1].length, free)
+  const reserve = Math.min(
+    budget / 3,
+    (free - asked) / 2,
+    range.reduce((n, m) => n + turnText(m).length + 100, 0),
+  )
+  const room = Math.floor(free - asked - reserve)
+  const want = fields.map(([, s, n], i) => (i === 9 ? 0 : Math.min(n, s.length)))
   const total = want.reduce((a, b) => a + b, 0)
   const sizes = want.map((n) => Math.floor(n * Math.min(1, room / (total || 1))))
   let extra = room - sizes.reduce((a, b) => a + b, 0)
+  sizes[9] = asked
   // Share the remaining space between files before giving it to long fields.
   let pending = attached.map((_, i) => 11 + i).filter((i) => fields[i][1].length > sizes[i])
   while (extra && pending.length) {
@@ -583,7 +588,7 @@ export function buildPrompt(
     }
     pending = pending.filter((i) => fields[i][1].length > sizes[i])
   }
-  for (const i of [10, 9, 8, 4, 7, 6, 5]) {
+  for (const i of [10, 8, 4, 7, 6, 5]) {
     const add = Math.min(extra, fields[i][1].length - sizes[i])
     sizes[i] += add
     extra -= add
