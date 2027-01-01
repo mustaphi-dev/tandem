@@ -122,7 +122,9 @@ export default function CodeEditor({
   function load(markdown: string) {
     loading.current = true
     const blocks = editor.tryParseHTMLToBlocks(
-      markdownToHtml(displayMarkdown(tidyMarkdown(markdown), resolve, urls.current)),
+      markdownToHtml(displayMarkdown(tidyMarkdown(markdown), resolve, urls.current), (src) =>
+        urls.current.has(src),
+      ),
     )
     if (blocks.length) editor.replaceBlocks(editor.document, unplaced(blocks as Block[]))
     emitted.current = markdown
