@@ -206,6 +206,21 @@ test('when the synthesis is all they ask for, one model only says so, and then w
   assert.ok(calls.reply[2].length > 2000)
   await store.writer.flush()
 })
+test('a model of the session writes the synthesis, also when GPT is not in it (#304)', async (t) => {
+  const { store, say } = await workspace(
+    t,
+    () => said('Mistral', 'none', 'yes'),
+    () => 'I’ll write it.',
+    () => 'NOTHING',
+  )
+  store.choose(['Mistral', 'DeepSeek'])
+  const [first] = store.session.team
+  assert.notEqual(first.handle, 'GPT')
+  await say('write the synthesis')
+  assert.deepEqual(authors(store), ['You', first.handle])
+  assert.equal(store.session.versions[0].tag, 'Synthesis · ' + first.handle)
+  await store.writer.flush()
+})
 test('only a message that may be about the synthesis is read before the reply', () => {
   for (const text of ['write the synthesis', 'syntheisis pls', 'Crée la synthèse', 'escribe la síntesis', 'обнови синтез'])
     assert.ok(maySynthesize(text), text)
