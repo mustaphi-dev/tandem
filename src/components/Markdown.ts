@@ -11,6 +11,9 @@ import { commandMode } from '../workspace.js'
 import { Pre } from './CodeBlock.ts'
 import { Maths } from './Maths.ts'
 
+// A browser takes a <source> before the <img> beside it, and its address is not checked below.
+const tagNames = [...(defaultSchema.tagNames || []), 'br'].filter((tag) => tag !== 'picture' && tag !== 'source')
+
 // Names can hold spaces and dots, so the known ones are tried first, longest first.
 const token = (known: string[] = []) =>
   new RegExp(
@@ -108,7 +111,7 @@ export const Markdown = memo(function Markdown({
       remarkPlugins: [gfm],
       rehypePlugins: [
         [rehypeRaw, { tagfilter: true }],
-        [rehypeSanitize, { ...defaultSchema, tagNames: [...(defaultSchema.tagNames || []), 'br'] }],
+        [rehypeSanitize, { ...defaultSchema, tagNames }],
       ],
       components,
     },

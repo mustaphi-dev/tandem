@@ -37,6 +37,12 @@ test('only existing draft attachments can render, never remote images or chat co
   assert.doesNotMatch(render(markup, freshSession()), /<img/)
   assert.doesNotMatch(render('![pixel](https://example.org/track)', s), /<img/)
   assert.doesNotMatch(render('![pixel](images/../../anything)', s), /<img/)
+  for (const gap of [' ', '\n']) {
+    const tag = `<picture><source${gap}srcset="https://example.org/track"><img${gap}src="images/${id}" alt="Lake"></picture>`
+    const html = render(tag, s)
+    assert.doesNotMatch(html, /example\.org|<source|<picture/)
+    assert.match(html, /<img[^>]*src="\/api\/images\//, 'the picture itself still shows')
+  }
 })
 
 test('cover-only changes version correctly, cancel and restore keep the original and remove unused files', () => {
