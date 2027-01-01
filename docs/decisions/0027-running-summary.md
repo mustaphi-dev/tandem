@@ -39,3 +39,12 @@ Included models use DeepSeek V3.2, as the comparison does (ADR-0021). For other 
 ## How we will know it was right
 
 People stop repeating themselves in long chats. Revisit if replies contradict early messages.
+
+## Amendment, 2027-01-01 (#300)
+
+A summary drops items, and long messages were cut in the middle at 6,000 characters even when the prompt had room. A synthesis of 20 repositories lost 12 of them, and asking for them again did not help, because an update read only the messages after the last version.
+
+- Room that is left in the 60,000 characters now goes to the messages that were cut, the newest first, in replies and in the synthesis.
+- A synthesis reads the messages themselves and not only the summary. An update gets the earlier ones apart from the new ones, to look up what the person asks for.
+- Bad, and accepted: such prompts are longer, up to the same 60,000 characters. A chat reply still reads only the summary of messages that it covers.
+- Bad, and accepted: an update can bring back something the person removed. In a test with four models this happened in 3 of 20 updates, all with Mistral. The person reviews the changes before they are used.

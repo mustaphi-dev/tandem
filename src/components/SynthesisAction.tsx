@@ -1,8 +1,9 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { Check, ChevronUp, ListChecks } from 'lucide-react'
 import { formatOf } from '../../core/files.ts'
+import type { Agent } from '../../core/types.ts'
 import { isReady } from '../library.js'
-import { labelOf } from '../models.ts'
+import { exactName, labelOf } from '../models.ts'
 import { defaultFormats } from '../session.ts'
 import type { Store } from '../store.ts'
 import { Avatar } from './Avatar'
@@ -64,6 +65,11 @@ export function SynthesisAction({ store, state, combine }: Props) {
   // The model that answers first edits by default. Combining takeaways locally stays available without a model.
   const editors = s.team.filter((agent) => isReady(agent, store.db.library))
   const writer = editors[0]
+  // The exact model. The same model twice, such as from two accounts, has a number in its label.
+  const nameOf = (agent: Agent) => {
+    const label = labelOf(s, agent.handle)
+    return label.startsWith(exactName(agent)) ? label : exactName(agent)
+  }
   const more = editors.length > 0 && !empty
   const title = current
     ? 'No new messages or changes to shared context'
@@ -123,8 +129,7 @@ export function SynthesisAction({ store, state, combine }: Props) {
                   {editors.map((agent) => (
                     <Menu.Item key={agent.handle} onSelect={() => store.synthesize(agent)}>
                       <Avatar family={agent.family} />
-                      <span className="truncate">{labelOf(s, agent.handle)}</span>
-                      <small>{agent.name}</small>
+                      <span>{nameOf(agent)}</span>
                     </Menu.Item>
                   ))}
                 </Menu.Group>

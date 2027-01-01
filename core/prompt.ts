@@ -54,7 +54,14 @@ const announce = (text: string) =>
   // Said before the message, Mistral answered an English one in French.
   '\n</message>\n\nReply with that one sentence only, in the language the message is written in. An English message gets an English sentence.'
 /** Said last, after the conversation. Above it, the headings of the previous version won. */
-function shape(format: string, was: string, images: boolean, update: boolean, wanted: string) {
+function shape(
+  format: string,
+  was: string,
+  images: boolean,
+  update: boolean,
+  wanted: string,
+  rewrite: boolean,
+) {
   return (
     '\n\nBefore you write\n' +
     (was
@@ -65,8 +72,13 @@ function shape(format: string, was: string, images: boolean, update: boolean, wa
         '”. Write it anew in that form, with a title that fits. Do not keep the headings, tables, order or length of the previous draft. Take over its facts and decisions. A name, number or detail that is in the draft and not in the conversation was added by the person by hand: keep every one of them, in the part where it fits best, even if it seems small. '
       : update
         ? // Each changed line is one the person has to review.
-          'Update the previous draft. Copy each line that the new turns do not change word for word, with the same headings and order. Change, add or remove only what they change, unless the person asked for more. '
-        : 'Write it as “' + format + '”. ') +
+          'Update the previous draft. Copy each line that the new turns do not change word for word, with the same headings and order. Change, add or remove only what they change, unless the person asked for more. Use the earlier conversation only to look up what the new turns ask for. When they ask for something from it, such as all links or a list, take every item. When they do not, take nothing from it: what the draft leaves out, the person has removed on purpose. '
+        : 'Write it as “' +
+          format +
+          '”. ' +
+          (rewrite
+            ? 'The previous draft may be incomplete. Where it leaves out, or calls missing, something that the person asked for in the conversation, such as the items of a list or their links, take every one from the conversation and put it in, also where the form says to be short. '
+            : '')) +
     (update
       ? ''
       : (format ? (shapes[format] || otherShape) + ' ' : '') +
@@ -300,18 +312,20 @@ export function buildPrompt(
   const old = new Set(everything.slice(0, covered + 1).map((m) => m.id))
   const was = kind === 'synthesis' && previous ? formatOf(previous) : ''
   const reshaped = !!was && was !== context.format
-  // A new form can need what the last one left out, so it is written from the whole conversation.
-  const span =
-    kind === 'synthesis' ? current(session.messages.slice(reshaped ? 0 : previous?.at || 0)) : messages
+  const fresh = kind === 'synthesis' ? current(session.messages.slice(previous?.at || 0)) : []
+  // With nothing new, the person chose Rewrite.
+  const updating = !!previous && !reshaped && fresh.length > 0
+  // A new form or a rewrite can need what the last one left out, so it starts from the whole conversation.
+  const span = kind !== 'synthesis' ? messages : updating ? fresh : everything
   const form =
     kind === 'synthesis' && context.format
       ? shape(
           context.format,
           reshaped ? was : '',
           !!previous?.text.includes('!['),
-          // With nothing new, the person chose Rewrite.
-          !!previous && !reshaped && span.length > 0,
+          updating,
           wanted,
+          !!previous && !updating && !reshaped,
         )
       : ''
   // A draft already holds what came before it, so it needs the summary only for newer messages.
@@ -320,10 +334,11 @@ export function buildPrompt(
   // A CV or notes put straight into a message, instead of attached.
   const pasted = (m?: Turn) => !!m && !m.live && (m.text || '').split('\n').length > 5
   const holdsFile = (m: Turn) => !!m.attachments?.some((a) => 'text' in a)
-  const range = span.filter(
+  // A synthesis reads the messages themselves, also those before the last version: a summary drops items.
+  const range = (kind === 'synthesis' ? everything : span).filter(
     (m) =>
       !m.error &&
-      (!old.has(m.id) || holdsFile(m)) &&
+      (!old.has(m.id) || holdsFile(m) || kind === 'synthesis') &&
       !aside.has(m.id) &&
       m !== quote &&
       m !== request &&
@@ -504,7 +519,7 @@ export function buildPrompt(
   const header =
     [rules, ...fields.flatMap((_, i) => (i === 9 || i === 10 ? [] : block(i)))].join(
       '\n\n',
-    ) + (range.length ? '\n\n' + (kind === 'synthesis' ? 'New turns' : 'Transcript') + '\n' : '')
+    ) + (range.length ? '\n\n' + (updating ? 'Earlier conversation' : 'Transcript') + '\n' : '')
   const latest =
     facts +
     about +
@@ -514,22 +529,34 @@ export function buildPrompt(
     (team?.verdict || '') +
     notion +
     form
-  const lines: string[] = []
+  const firstNew = updating ? range.find((m) => fresh.includes(m)) : undefined
+  const lines: { prefix: string; text: string; size: number }[] = []
   let remaining = BUDGET - header.length - latest.length
   for (let i = range.length - 1; i >= 0 && remaining > 50; i--) {
     const m = range[i],
-      prefix = crop(label(m), 70) + ' — '
-    const limit = Math.min(
+      prefix = (m === firstNew ? 'New turns\n' : '') + crop(label(m), 70) + ' — ',
+      text = turnText(m)
+    const size = Math.min(
+      text.length,
       remaining - prefix.length - 2,
       // A file is still needed on later messages. Cut, models guess at the missing part.
       holdsFile(m) ? 20000 : lines.length < 6 ? 6000 : lines.length < 20 ? 1500 : 360,
     )
-    if (limit < 12) break
-    const line = prefix + crop(turnText(m), limit)
-    lines.unshift(line)
-    remaining -= line.length + 2
+    if (size < Math.min(12, text.length)) break
+    lines.push({ prefix, text, size })
+    remaining -= prefix.length + size + 2
   }
-  return (header + lines.join('\n\n') + latest).slice(0, BUDGET)
+  // Room that is left goes to the messages that were cut, the newest first (#300).
+  for (const line of lines) {
+    const add = Math.min(remaining, line.text.length - line.size)
+    line.size += add
+    remaining -= add
+  }
+  const transcript = lines
+    .reverse()
+    .map((line) => line.prefix + crop(line.text, line.size))
+    .join('\n\n')
+  return (header + transcript + latest).slice(0, BUDGET)
 }
 export function takeaway(text: string) {
   const cleaned = text

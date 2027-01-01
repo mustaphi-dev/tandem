@@ -26,3 +26,7 @@ When a reply or a synthesis is finished, our server asks GitHub about each GitHu
 
 - Check in the browser: GitHub's pages do not allow it, and its API allows 60 requests an hour and would see the person's address.
 - Allow only links that a search returned: this would also remove good links that a model knows.
+
+## Amendment, 2027-01-01 (#300)
+
+A GitHub address that stands alone in code marks is checked too. A model put a made-up one there, and it stayed. Commands and code blocks are still left alone.

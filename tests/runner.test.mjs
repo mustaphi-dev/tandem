@@ -259,7 +259,7 @@ test('abort cancels remaining turns and never fabricates a failure or a draft', 
   assert.equal(result.filter(Boolean).length, 0)
   assert.ok(events.every((e) => e.index === 0 && !e.done))
 })
-test('synthesis sees the earlier version, brief and new turns only and returns a distinct version', async () => {
+test('synthesis sees the earlier version, brief and new turns apart from older ones and returns a distinct version', async () => {
   const s = round()
   s.context.brief = 'A two-week test'
   const initial = snapshot(s, '# Current version', 'Manual edit')
@@ -273,7 +273,7 @@ test('synthesis sees the earlier version, brief and new turns only and returns a
       assert.match(prompt, /Current version/)
       assert.match(prompt, /two-week/)
       assert.match(prompt, /Collect feedback/)
-      assert.doesNotMatch(prompt, /Design a pilot/)
+      assert.match(prompt, /Earlier conversation\n.*Design a pilot[^]*New turns\n.*Collect feedback/)
       yield '# Revised'
       yield '\n\nShort plan'
     },

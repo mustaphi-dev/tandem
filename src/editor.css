@@ -199,11 +199,6 @@
   font-weight: 500;
   color: var(--muted);
 }
-.synthesis-menu small {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: var(--text-xs);
-}
 
 /* The BlockNote editor and its formatting controls */
 .format-bar {
