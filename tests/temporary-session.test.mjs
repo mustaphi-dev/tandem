@@ -68,10 +68,15 @@ const leaves = (events) => {
 
 test('nothing in a temporary session is stored, listed or carried to the next session', async (t) => {
   const { store, load, prompts, stored, events } = await workspace(t)
-  const usual = memberNames(store.upcoming)
+  store.choose(['Mistral', 'DeepSeek'])
   await store.toggleTemporary()
   assert.equal(store.session, store.temporary)
-  assert.deepEqual(memberNames(store.upcoming), usual, 'starts with the usual models')
+  assert.deepEqual(memberNames(store.upcoming), ['GPT'], 'starts with GPT-OSS')
+  await store.toggleTemporary()
+  const usual = memberNames(store.upcoming)
+  assert.deepEqual(usual.toSorted(), ['DeepSeek', 'Mistral'], 'the usual models come back after it')
+  await store.toggleTemporary()
+  await store.writer.flush()
   assert.equal(leaves(events), false, 'nothing to lose yet')
 
   store.choose(['DeepSeek', 'Mistral'])

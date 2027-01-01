@@ -36,3 +36,9 @@ None. The same content goes to the same recipient.
 ## How we will know it was right
 
 Fewer people run out of tokens than complain that a model missed part of a file. Revisit if daily use nears the site-wide limit.
+
+## Amendment, 2027-01-01 (#302)
+
+The owner does not want messages cut. A prompt now holds 120,000 characters. Measured with all 16 included models: each reads that much, about 28,000 tokens in English. In Chinese it is up to 137,000 tokens, and each reads that too. The message box no longer stops at 25,000 characters.
+
+- Bad, and accepted: a long chat uses the daily allowance of the included models faster. A connected model with a small context window can refuse a very long chat.

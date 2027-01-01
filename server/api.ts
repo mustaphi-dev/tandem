@@ -779,7 +779,8 @@ for (const kind of ['reply', 'synthesis', 'models']) {
       const languageModel = model(input.model)
       if (!languageModel) return c.json({ error: 'This model is no longer included.' }, 400)
       const { prompt, images } = request.data!
-      const longest = kind === 'reply' ? 3000 : 8000
+      // For one request. The browser asks for the rest of a longer reply (ADR-0056).
+      const longest = 8000
       const held = await reserve(db, owner, estimate(prompt, images) + longest)
       if (!held) {
         const { used, limit } = await usage(db, owner)

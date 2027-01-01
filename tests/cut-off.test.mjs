@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sentBody } from './sent-body.mjs'
 import { steady } from '../server/steady.ts'
+import { BUDGET } from '../core/prompt.ts'
 import { resume } from '../src/openrouter.ts'
 
 const say = (text) => 'data: ' + JSON.stringify({ choices: [{ delta: { content: text } }] }) + '\n\n'
@@ -79,9 +80,16 @@ test('a model that never answers is given up after the second try, in plain word
   const { run, sent } = await replies(t, [], [])
   await assert.rejects(run, /took too long to answer/)
   assert.equal(sent.length, 2)
-  const endless = await replies(t, ...Array.from({ length: 9 }, () => [say('more ')]))
+  const endless = await replies(t, ...Array.from({ length: 12 }, () => [say('more ')]))
   await assert.rejects(endless.run, /took too long/)
-  assert.equal(endless.sent.length, 4)
+  assert.equal(endless.sent.length, 10)
+})
+test('a reply longer than one request may be goes on by itself (#302)', async (t) => {
+  const full = 'data: ' + JSON.stringify({ choices: [{ delta: {}, finish_reason: 'length' }] }) + '\n\n'
+  const parts = Array.from({ length: 6 }, (_, i) => [say(`${i + 1}. Item.\n`), full])
+  const { run, sent } = await replies(t, ...parts, [say('7. Last.'), 'data: [DONE]\n\n'])
+  assert.equal(await run(), '1. Item.\n2. Item.\n3. Item.\n4. Item.\n5. Item.\n6. Item.\n7. Last.')
+  assert.equal(sent.length, 7)
 })
 test('a provider’s own error is not tried again', async (t) => {
   const { run, sent } = await replies(t, ['data: {"error":{"message":"x"}}\n\n'])
@@ -89,5 +97,5 @@ test('a provider’s own error is not tried again', async (t) => {
   assert.equal(sent.length, 1)
 })
 test('the second request stays within the size the server takes', () => {
-  assert.ok(resume('p'.repeat(60000), 'w'.repeat(30000), []).length <= 60000)
+  assert.ok(resume('p'.repeat(BUDGET), 'w'.repeat(30000), []).length <= BUDGET)
 })

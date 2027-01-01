@@ -165,7 +165,7 @@ export async function signIn({
     if (!popup.closed) popup.close()
   }
 }
-// The reply stopped before its end: the server's time limit, or the network.
+// The reply stopped before its end: the limit of one request in time or length, or the network.
 class CutOff extends Error {}
 // Yields reply text. Search events go to onEvent, in stream order; other tandem events are ignored.
 export async function* readStream(
@@ -211,7 +211,7 @@ export async function* readStream(
         if (event.error || choice?.error || choice?.finish_reason === 'error')
           throw Error('Model stream interrupted.')
         if (typeof choice?.delta?.content === 'string') yield choice.delta.content
-        if (choice?.finish_reason === 'length') throw Error('Reply reached the output limit.')
+        if (choice?.finish_reason === 'length') throw new CutOff('Reply reached the output limit.')
       }
       if (done) throw new CutOff('Connection closed before the response finished.')
     }
@@ -267,8 +267,8 @@ export function resume(prompt: string, text: string, sources: Source[]) {
 // Models start an unfinished line again instead of going on inside it, so only whole lines are kept, or
 // whole sentences while there is one line.
 const whole = (text: string) => /^[^]*\n/.exec(text)?.[0] ?? /^[^]*[.!?…]["”’)]?\s/.exec(text)?.[0] ?? ''
-// A reply rarely needs more. It stops the costs of a model that never ends.
-const mostParts = 4
+// About 20,000 words. It only stops a model that never ends, and the person can press Stop before.
+const mostParts = 10
 export const complete: Stream = async function* ({ agent, kind, prompt, signal, images, check, onEvent }) {
   if (!agent.accountId || !accountModels(agent.accountId).some((m) => m.modelId === agent.modelId))
     throw Error('Check this model in Integrations.')

@@ -5,7 +5,8 @@ import { notionInPlay, notionTask } from './notion.ts'
 import { safeSources, sourcesText } from './search.ts'
 import type { Session, Turn, Agent, Generation } from './types.ts'
 import { hasRole, labelOf, mentionedModels, relabel, stepOf } from '../src/models.ts'
-export const BUDGET = 60000
+/** In characters. Every included model takes this much, also in Chinese, where it is most tokens (#302). */
+export const BUDGET = 120000
 // Tandem shows LaTeX as equations (ADR-0046). Unless told so, Claude writes maths as plain text.
 const maths =
   ' Tandem shows LaTeX as real equations. Write every mathematical expression in LaTeX, even a short one such as $x = 3$ inside a sentence: between single dollar signs in a sentence, and between double dollar signs on its own line for a main equation. This is only for maths: write prices, dates, plain quantities and code as usual.'
@@ -268,6 +269,9 @@ export function buildPrompt(
     previous = session.versions.at(-1)
   const quote = messages.find((m) => m.id === session.quoteId)
   const request = kind === 'reply' ? messages.findLast((m) => m.author === 'You') : undefined
+  // One model writes the synthesis. Before the others knew, each of them said that it would (#302).
+  const first = request?.synthesis && request.recipients?.[0]
+  const writer = first && first !== agent.handle ? first : ''
   const label = (turn: Turn) => {
     const mine = kind === 'reply' && turn.author === agent.handle
     const who = mine ? 'I' : turn.author === 'You' && turn.by ? turn.by : turn.author
@@ -430,7 +434,7 @@ export function buildPrompt(
       'Synthesis',
       'The synthesis is a shared document in a panel beside this chat. It is not the website Synthesia. ' +
         (previous ? 'It exists: see Previous draft.' : 'Nothing is written in it yet.') +
-        (request?.synthesis === false
+        (request?.synthesis === false || writer
           ? ''
           : ' Models can write it, but not inside a reply. ' +
             (request?.synthesis
@@ -455,7 +459,7 @@ export function buildPrompt(
   // Reserve a minimum for recent turns. Donate unused space to oversized source fields.
   const reserve = range.length
     ? Math.min(
-        16000,
+        40000,
         range.reduce((n, m) => n + turnText(m).length + 100, 0),
       )
     : 0
@@ -484,8 +488,14 @@ export function buildPrompt(
   const check = about
     ? '\n\nCheck who wrote it\nPeople mix up names. Before you answer, find what the person refers to. If it is in the messages above, use it. If it is not, look through the whole transcript. When someone else wrote it, do the task with it in this same reply and open with one sentence that names the real author, such as “X wrote these, not Y.” Do not ask whether to use it. When nobody in this chat wrote it, say so and ask for it: do not do the task with examples of your own. If more than one model gave something that fits, use the one the person named and mention the other in one sentence.'
     : ''
+  const leave = writer
+    ? '\n\nAbout the synthesis\nThe part of the message about the synthesis is done: ' +
+      writer +
+      ' writes it after your reply, and it will have your answer. Reply as if the person had asked only the rest. Do not mention the synthesis, the document or an update, and ask nobody to write it.'
+    : ''
   const room =
     BUDGET -
+    leave.length -
     rules.length -
     (team ? team.text.length + team.verdict.length : 0) -
     450 -
@@ -526,6 +536,7 @@ export function buildPrompt(
     check +
     (team?.text || '') +
     [...block(9), ...block(10)].map((text) => '\n\n' + text).join('') +
+    leave +
     (team?.verdict || '') +
     notion +
     form
