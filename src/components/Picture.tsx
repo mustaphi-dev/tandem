@@ -38,11 +38,11 @@ export function Picture({ src, name, children }: { src?: string; name: string; c
                 title="Download"
                 aria-label="Download"
               >
-                <Download size={16} />
+                <Download size={14} />
               </a>
               <Dialog.Close asChild>
                 <IconButton label="Close">
-                  <X size={16} />
+                  <X size={14} />
                 </IconButton>
               </Dialog.Close>
             </div>

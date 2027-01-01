@@ -230,6 +230,7 @@ export function Integrations({ store }: { store: Store }) {
             'modelId' in m &&
             ' · ' + (m.accountId === builtin.id ? 'Included' : account(m.accountId)?.name)}
         </span>
+        {added(m) && <small>Added</small>}
       </button>
     )
   }
@@ -304,7 +305,7 @@ export function Integrations({ store }: { store: Store }) {
               />
             </label>
             {models && tab === 'Explore' && !detail && online.length > 1 && (
-              <label className="catalog-source">
+              <label className="catalog-source" data-on={!!active}>
                 <Layers size={16} className="icon" />
                 <select
                   aria-label="Model source"
@@ -326,7 +327,7 @@ export function Integrations({ store }: { store: Store }) {
               </label>
             )}
             {models && tab === 'Explore' && !detail && online.some((a) => accountModels(a.id).some((m) => m.drawing)) && (
-              <label className="catalog-source">
+              <label className="catalog-source" data-on={!!type}>
                 <Shapes size={16} className="icon" />
                 <select
                   aria-label="Model type"
@@ -372,19 +373,7 @@ export function Integrations({ store }: { store: Store }) {
         {tab === 'Explore' && !detail && (
           <>
             {!!broken.length && <div className="hub-section">{broken.map((agent) => row(agent))}</div>}
-            {[true, false].map((mine) => {
-              const group = filtered.slice(0, limit).filter((m) => added(m) === mine)
-              return (
-                !!group.length && (
-                  <section key={String(mine)}>
-                    {filtered.some(added) && (
-                      <h2 className="catalog-heading">{mine ? 'Added' : 'More models'}</h2>
-                    )}
-                    <div className="catalog-grid">{group.map(card)}</div>
-                  </section>
-                )
-              )
-            })}
+            {!!filtered.length && <div className="catalog-grid">{filtered.slice(0, limit).map(card)}</div>}
             {!filtered.length && !others.length && !broken.length && <p className="catalog-empty">No matching models</p>}
             {filtered.length > limit && (
               <Button className="more-models" variant="outline" onClick={() => setLimit(limit + 36)}>

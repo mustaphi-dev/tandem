@@ -338,6 +338,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.model-page small {
+  grid-area: 1 / 3 / 3;
+  align-self: center;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
 .hub-section + .catalog-grid {
   margin-top: 20px;
 }
@@ -346,9 +353,6 @@
   color: var(--muted);
   font-size: var(--text-ui);
   font-weight: 500;
-}
-section:first-child > .catalog-heading {
-  margin-top: 0;
 }
 .catalog-empty {
   padding-block: 64px;
@@ -469,13 +473,46 @@ section:first-child > .catalog-heading {
     padding-top: 12px;
   }
   .hub-top .hub-tools {
-    flex-wrap: wrap;
+    gap: 8px;
   }
   .hub-top .model-search {
     max-width: none;
   }
+  /* Only the icon, so the search keeps its width. The menu itself lies over it, unseen. */
+  .hub-top .catalog-source {
+    flex: none;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border: 1px solid var(--stroke-strong);
+    border-radius: var(--radius-md);
+    background: var(--field);
+  }
+  .hub-top .catalog-source[data-on='true'] {
+    background: var(--active);
+  }
+  .hub-top .catalog-source[data-on='true'] .icon {
+    color: var(--ink);
+  }
+  .hub-top .catalog-source:focus-within:has(:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
   .hub-top .catalog-source select {
-    max-width: 150px;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    min-height: 0;
+    padding: 0;
+    opacity: 0;
+  }
+  .hub-top .catalog-source .icon {
+    position: static;
+  }
+  .hub-top .catalog-source .icon:last-child {
+    display: none;
   }
   .hub-scroll .hub-view {
     padding-top: 16px;

@@ -74,23 +74,37 @@ button.picture {
   display: block;
   max-width: 94vw;
   max-height: 92dvh;
+  border-radius: var(--radius-xl);
 }
 .picture-view > div {
   position: absolute;
   top: 12px;
   right: 12px;
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
 .picture-view .iconbtn {
+  position: relative;
   display: grid;
   place-items: center;
+  width: 26px;
+  height: 26px;
   border-radius: var(--radius-md);
-  background: rgb(20 20 28 / 0.72);
+  background: rgb(20 20 28 / 0.4);
   color: #ffffff;
+  backdrop-filter: blur(8px);
 }
 .picture-view .iconbtn:hover {
-  background: rgb(20 20 28 / 0.92);
+  background: rgb(20 20 28 / 0.64);
+}
+/* A finger needs more room than the button shows. */
+.picture-view .iconbtn::after {
+  content: '';
+  position: absolute;
+  inset: -9px -4px;
+}
+.picture-view .iconbtn svg {
+  filter: drop-shadow(0 0 1.5px rgb(0 0 0 / 0.6));
 }
 .text-wait {
   display: grid;
