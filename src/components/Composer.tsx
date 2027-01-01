@@ -319,7 +319,7 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
     pool = store.pool,
     input = useRef<HTMLTextAreaElement>(null)
   const uploads = useAttachments(store)
-  const speech = useSpeech(s.id, (text) => store.input(text.slice(0, 25000)), store.toast)
+  const speech = useSpeech(s.id, (text) => store.input(text), store.toast)
   const empty = !s.input.trim() && !files(s.attachments).length
   const talk = empty && !speech.listening && canRecord
   const send = () => {
@@ -558,7 +558,6 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
                     (s.team.length === 1 ? labelOf(s, s.team[0].handle) : 'Tandem') +
                     ', or / for commands')
           }
-          maxLength={25000}
           value={s.input}
           onBlur={() => {
             setRange(null)

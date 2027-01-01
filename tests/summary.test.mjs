@@ -31,7 +31,7 @@ const session = (messages, x = {}) => ({
 
 test('only the older part of a long chat is summarised', () => {
   assert.deepEqual(unsummarised(session(chat(10))), [])
-  const s = session(chat(30))
+  const s = session(chat(30, 2000))
   const first = unsummarised(s)
   assert.equal(first[0].id, 'q0')
   assert.ok(first.length > 10 && !first.some((m) => ['q29', 'a29', 'a28'].includes(m.id)))
@@ -117,7 +117,7 @@ test('a long chat gets a summary after the round, and a failed one changes nothi
   )
   const s = store.session
   store.choose(['GPT'])
-  s.messages.push(...chat(30))
+  s.messages.push(...chat(30, 2000))
   const send = async (message) => {
     store.input(message)
     store.send()

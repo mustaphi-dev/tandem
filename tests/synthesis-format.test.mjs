@@ -1,7 +1,7 @@
 // The format menu decides what kind of document a synthesis is (issue #274).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildPrompt, shapes } from '../core/prompt.ts'
+import { BUDGET, buildPrompt, shapes } from '../core/prompt.ts'
 import { defaultFormats } from '../src/session.ts'
 import { freshSession } from '../src/workspace.js'
 
@@ -65,7 +65,7 @@ test('a long list reaches the synthesis whole: the first time, on an update and 
   for (let i = 0; i < 12; i++)
     first.messages.push({ id: 'x' + i, author: 'GPT', text: 'x'.repeat(9000), time: 5, live: true })
   first.messages.push({ id: 'end', author: 'GPT', text: list, time: 6, live: true })
-  assert.ok(prompt(first).length <= 60000 && prompt(first).includes(list))
+  assert.ok(prompt(first).length <= BUDGET && prompt(first).includes(list))
 })
 test('Rewrite with nothing new writes the format again', () => {
   const text = prompt(session('Summary', [version('Summary')]))
@@ -80,6 +80,17 @@ test('a format without a description, and a version without a readable context, 
   assert.match(prompt(session('Memo')), /Write it as “Memo”\. Write the finished thing itself[^]*Give it a title/)
   const text = prompt(session('Summary', [{ ...version('Summary'), context: '' }]))
   assert.doesNotMatch(text, /The person now wants/)
+})
+test('one model writes the synthesis, and the others are told to leave it out (#302)', () => {
+  const s = session('Summary')
+  s.team.push({ ...agent, handle: 'Mistral', family: 'Mistral' })
+  Object.assign(s.messages.at(-1), { recipients: ['GPT', 'Mistral'], synthesis: true })
+  assert.match(buildPrompt(s, s.team[0]), /Synthesis: write/)
+  const other = buildPrompt(s, s.team[1])
+  assert.match(other, /About the synthesis[^]*GPT writes it after your reply/)
+  assert.doesNotMatch(other, /Synthesis: write/)
+  s.messages.at(-1).synthesis = undefined
+  assert.doesNotMatch(buildPrompt(s, s.team[1]), /About the synthesis/)
 })
 test('a reply is not told how to write the document', () => {
   assert.doesNotMatch(buildPrompt(session('Summary'), agent), /Before you write/)

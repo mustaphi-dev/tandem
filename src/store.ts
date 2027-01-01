@@ -53,6 +53,7 @@ import {
   isReady,
   selectModels,
   sessionNames,
+  starterTeam,
 } from './library.js'
 import {
   arrange,
@@ -351,12 +352,19 @@ export class Store {
     return !this.directory && !this.temporary && isStarting(this.session)
   }
   get pool() {
-    return availableModels(this.session, this.db.library) as {
+    const pool = availableModels(this.session, this.db.library) as {
       team: Agent[]
       roles: Workspace['library']['roles']
       setup: Setup[]
       labels: Map<string, string>
+      start?: string[]
     }
+    // A temporary session starts with GPT-OSS and not with the models chosen last (#302).
+    if (this.temporary)
+      pool.start = pool.team
+        .filter((a) => a.accountId === builtin.id && a.modelId === starterTeam[0].modelId)
+        .map((a) => a.handle)
+    return pool
   }
   /** The session as its first message will find it: before any model is chosen, with the ones that
    * message goes to. They join when it is sent, or when one gets a role. */
@@ -694,8 +702,7 @@ export class Store {
       const next = { ...newSession(this.db.defaults), input, attachments, images, quoteId, context }
       if (on) {
         if (!isUntouched(s)) {
-          const { mode, team, roles, lead, target } = s
-          Object.assign(next, { mode, team, roles, lead, target })
+          next.mode = s.mode
           this.forget(s)
           this.writer.remove(s.id)
         }
@@ -1306,7 +1313,11 @@ export class Store {
   private announced = new Set<string>()
   private writeAsked = async (s: Session, asked: Turn, turns: (Turn | undefined)[]) => {
     const replies = turns.filter((t): t is Turn => !!t && !t.error)
-    const by = replies.find((t) => t.synthesis) || (asked.synthesis ? replies.at(-1) : undefined)
+    // The first model asked writes it, and the others were told so. If that one failed, another does.
+    const by =
+      (asked.synthesis && replies.find((t) => t.author === asked.recipients?.[0])) ||
+      replies.find((t) => t.synthesis) ||
+      (asked.synthesis ? replies.at(-1) : undefined)
     const agent = by && member(s, by.author)
     if (!agent || asked.synthesis === false || accessOf(s) === 'view') return
     if (this.written.has(asked.id) || s.versions.some((v) => v.time > asked.time)) return

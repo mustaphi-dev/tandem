@@ -48,3 +48,5 @@ A summary drops items, and long messages were cut in the middle at 6,000 charact
 - A synthesis reads the messages themselves and not only the summary. An update gets the earlier ones apart from the new ones, to look up what the person asks for.
 - Bad, and accepted: such prompts are longer, up to the same 60,000 characters. A chat reply still reads only the summary of messages that it covers.
 - Bad, and accepted: an update can bring back something the person removed. In a test with four models this happened in 3 of 20 updates, all with Mistral. The person reviews the changes before they are used.
+
+A chat is now summarised from 80,000 characters on, counted in full, and the newest 40,000 are always sent as written (2027-01-01, #302).

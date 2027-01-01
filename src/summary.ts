@@ -3,11 +3,11 @@ import { current, latestRound, setAside } from '../core/turns.ts'
 import type { Agent, Session, Turn } from '../core/types.ts'
 import { ask } from './compare.ts'
 
-const full = 30000 // characters of chat before the older part is summarised
-const recent = 12000 // of the newest messages, always sent as written
-const each = 2000
+const full = 80000 // characters of chat before the older part is summarised
+const recent = 40000 // of the newest messages, always sent as written
+const each = 20000
 // ponytail: one part per round, so a very long imported chat catches up over several rounds.
-const part = 24000
+const part = 60000
 
 const size = (turn: Turn) => Math.min(turn.text.length, each)
 /** The oldest messages the summary does not cover yet, once the chat is long enough to need it. */

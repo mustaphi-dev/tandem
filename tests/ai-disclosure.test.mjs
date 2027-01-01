@@ -172,7 +172,7 @@ test('a proposal with no disagreements shows the AI label next to the model hand
     const html = await review(t, { tag, disagreements: [] })
     const head = html.match(/<div class="review-head">.*?<\/div>/)[0]
     assert.equal(head.match(label)?.length, 1, tag)
-    assert.match(head, /from @Sarah(?: · Simulated)? <span class="sr-only">, AI model/, tag)
+    assert.match(head, /from @Sarah(?: · Simulated)?<span class="sr-only">, AI model/, tag)
     assert.doesNotMatch(html, /<aside/, tag)
   }
 })

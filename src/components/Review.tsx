@@ -66,8 +66,8 @@ export function Review({ store }: { store: Store }) {
             {total} {total === 1 ? 'change' : 'changes'}
           </strong>{' '}
           from {tag.replace(/^Synthesis · /, '')}
-          {tag.startsWith('Synthesis') && <> <AIBadge /></>}. Choose each change, or use the buttons
-          below for all of them.
+          {tag.startsWith('Synthesis') && <AIBadge />}. Choose each change, or use the buttons below for all of
+          them.
         </p>
       </div>
       <Disagreements store={store} items={s.proposal!.disagreements} />

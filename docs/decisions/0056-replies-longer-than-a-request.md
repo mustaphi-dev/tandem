@@ -38,3 +38,7 @@ No new data, store or processor. Text found on the web is marked as untrusted wh
 ## How we will know it was right
 
 "Reply ended early" lines are rare in the logs, and people stop seeing the connection message.
+
+## Amendment, 2027-01-01 (#302)
+
+A reply that reached the token limit of one request ended with "Reply reached the output limit". It now goes on in the next request, like one that ran out of time. One request to an included model may write 8,000 tokens instead of 3,000. At most ten requests for one reply instead of four, which only stops a model that never ends. Measured: Mistral Large 3 wrote 1,500 numbered lines, about 15,500 tokens, without a gap or a repeat.
