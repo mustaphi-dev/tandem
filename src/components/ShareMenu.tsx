@@ -92,9 +92,8 @@ function PublicLink({ store, page, setPage }: PublicLinkProps) {
       ) : (
         <>
           <p>
-            Anyone can read this chat and its saved synthesis without an account, with first names only.
-            Pictures that models made are included. Shared context, files you attach and later messages stay
-            private.
+            Anyone with the link can read this chat and its synthesis, with first names only. Shared context,
+            attached files and later messages stay private.
           </p>
           <Button variant="outline" disabled={busy || !!store.run} onClick={() => void publish(true)}>
             <Globe size={16} /> Create public link

@@ -187,3 +187,20 @@ test('deleting a temporary session opens an empty one', async (t) => {
   assert.deepEqual(store.session.messages, [])
   assert.equal(store.modal, null)
 })
+
+test('from a session with messages it opens a new one and leaves that session alone (#343)', async (t) => {
+  const { store, load, stored } = await workspace(t)
+  await say(store, 'Ordinary question')
+  const old = store.session
+  store.input('Half a thought')
+  await store.toggleTemporary()
+  assert.ok(store.temporary)
+  assert.equal(store.session, store.temporary)
+  assert.equal(store.session.input, '', 'the draft stays where it was typed')
+  await say(store, 'Secret question')
+  assert.equal(store.session.messages.length, 2)
+  assert.doesNotMatch(await stored(), /Secret question/)
+  const saved = (await load()).db.sessions.find((s) => s.id === old.id)
+  assert.equal(saved.messages.length, 2)
+  assert.equal(saved.input, 'Half a thought')
+})

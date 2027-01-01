@@ -282,22 +282,19 @@ export function App({ store }: { store: Store }) {
                 {store.contextOpen ? <X /> : <BookOpen />}
               </IconButton>
             )}
-            {/* One place, two uses: start or end an unsaved session while it is empty, then keep it. */}
+            {/* One place, two uses: start or end an unsaved session, then keep it. */}
             {temporary && !isStarting(s) ? (
               <IconButton label="Keep session" onClick={store.keep}>
                 <MessageCircleCheck />
               </IconButton>
             ) : (
-              accessOf(s) === 'owner' &&
-              isStarting(s) && (
-                <IconButton
-                  label="Temporary session"
-                  aria-pressed={temporary}
-                  onClick={() => void store.toggleTemporary()}
-                >
-                  <MessageCircleDashed />
-                </IconButton>
-              )
+              <IconButton
+                label={isStarting(s) ? 'Temporary session' : 'New temporary session'}
+                aria-pressed={isStarting(s) ? temporary : undefined}
+                onClick={() => void store.toggleTemporary()}
+              >
+                <MessageCircleDashed />
+              </IconButton>
             )}
             <IconButton
               className="paneltoggle"

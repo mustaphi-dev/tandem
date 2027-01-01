@@ -723,8 +723,12 @@ export class Store {
     this.leaving = next
     return true
   }
-  /** Turns the empty session on screen into one that is never saved, or back. What is typed comes along. */
+  /**
+   * Turns the empty session on screen into one that is never saved, or back. What is typed comes along.
+   * Any other session stays as it is, and a new one opens.
+   */
   toggleTemporary = async () => {
+    if (!this.temporary && !isStarting(this.session)) this.create()
     const s = this.session
     if (s.guest || this.run || !isStarting(s)) return
     const on = !this.temporary
