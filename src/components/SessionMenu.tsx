@@ -76,7 +76,7 @@ export function DeleteConfirm({
   cancelRef,
   close,
 }: {
-  store: Pick<Store, 'run' | 'deleteSession'>
+  store: Pick<Store, 'runs' | 'deleteSession'>
   session: Session
   cancelRef: RefObject<HTMLButtonElement | null>
   close: () => void
@@ -92,7 +92,7 @@ export function DeleteConfirm({
     >
       <DeleteActions
         action={copy.action}
-        busy={store.run?.id === session.id}
+        busy={store.runs.has(session.id)}
         cancelRef={cancelRef}
         cancel={close}
         confirm={() => {
@@ -213,7 +213,7 @@ export function SessionMenu({ store, session, sidebar }: Props) {
       </>
     )
   // On screen, the conversation shows it already.
-  const replying = store.run?.id === session.id && (store.directory || session !== store.session)
+  const replying = store.runs.has(session.id) && (store.directory || session !== store.session)
   return (
     <div className={'session' + (session === store.session ? ' selected' : '')}>
       <button
@@ -239,7 +239,7 @@ function SessionActions({
   onRename,
   onDelete,
 }: Props & { onRename: () => void; onDelete: () => void }) {
-  const busy = store.run?.id === session.id
+  const busy = store.runs.has(session.id)
   const temporary = session === store.temporary
   return (
     <>

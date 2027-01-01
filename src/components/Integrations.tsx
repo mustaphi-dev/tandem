@@ -200,7 +200,7 @@ export function Integrations({ store }: { store: Store }) {
         <IconButton
           data-hub="remove"
           label={'Remove ' + exactName(agent)}
-          disabled={!!store.run}
+          disabled={!!store.runs.size}
           onClick={() => {
             removeMember(library, handle)
             store.settings()
@@ -485,7 +485,7 @@ export function Integrations({ store }: { store: Store }) {
                   </Button>
                 )}
                 <Button
-                  disabled={!!store.run || !!pending}
+                  disabled={!!store.runs.size || !!pending}
                   variant="ghost"
                   onClick={async () => {
                     try {

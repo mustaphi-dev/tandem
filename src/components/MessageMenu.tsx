@@ -151,7 +151,7 @@ function Actions({ store, turn, transferFocus }: Props & { transferFocus: () => 
     input?.focus()
   }
   function addToDraft() {
-    if (store.viewOnly() || turn.error || store.active?.draft !== undefined) return
+    if (store.viewOnly() || turn.error || store.run?.draft !== undefined) return
     if (session.workingDraft === undefined) beginEdit(session)
     const draft = session.workingDraft || ''
     const gap = !draft || draft.endsWith('\n\n') ? '' : draft.endsWith('\n') ? '\n' : '\n\n'
@@ -200,7 +200,7 @@ function Actions({ store, turn, transferFocus }: Props & { transferFocus: () => 
   return (
     <>
       <Menu.Item
-        disabled={view || !!turn.error || store.active?.draft !== undefined}
+        disabled={view || !!turn.error || store.run?.draft !== undefined}
         onSelect={addToDraft}
       >
         <FilePlus2 />

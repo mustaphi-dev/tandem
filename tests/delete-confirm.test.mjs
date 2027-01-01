@@ -68,7 +68,7 @@ test('the confirmation is an alert dialog described by its sentence, with focus 
   const { DeleteConfirm, DeleteActions, Dialog, deleteCopy } = await load(t)
   const calls = []
   const session = { id: 's1', shared: true }
-  const store = { run: undefined, deleteSession: (s) => calls.push(['delete', s.id]) }
+  const store = { runs: new Map(), deleteSession: (s) => calls.push(['delete', s.id]) }
   const cancelRef = { current: null }
   const dialog = DeleteConfirm({ store, session, cancelRef, close: () => calls.push(['close']) })
   assert.equal(dialog.type, Dialog)
@@ -84,6 +84,6 @@ test('the confirmation is an alert dialog described by its sentence, with focus 
   assert.deepEqual(calls, [['close']])
   actions.props.confirm()
   assert.deepEqual(calls, [['close'], ['close'], ['delete', 's1']])
-  const running = DeleteConfirm({ store: { ...store, run: { id: 's1' } }, session, cancelRef, close() {} })
+  const running = DeleteConfirm({ store: { ...store, runs: new Map([['s1', {}]]) }, session, cancelRef, close() {} })
   assert.equal(running.props.children.props.busy, true)
 })

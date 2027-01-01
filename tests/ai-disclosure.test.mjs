@@ -25,7 +25,7 @@ async function render(t, messages, steps = new Map()) {
   const store = {
     session: { messages, team: [], context: {}, roles: {}, versions: [] },
     db: { user: 'owner', name: 'Ada Owner', timestamps: false },
-    active: { steps },
+    run: { steps },
     comparing: new Set(),
     watchStream: () => () => {},
   }
@@ -104,7 +104,7 @@ function draftStore(session, active) {
     unlocked: new Set(),
     session: { ...freshSession(), ...session },
     db: { user: 'owner', library: [] },
-    active,
+    run: active,
     viewOnly: () => false,
   }
 }

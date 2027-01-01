@@ -30,7 +30,7 @@ let lastLimits: Record<string, Limit> = {}
 export function useUsage(store: Store) {
   const [today, setToday] = useState(lastToday)
   const [limits, setLimits] = useState(lastLimits)
-  const running = !!store.run
+  const running = !!store.runs.size
   const own = store.db.accounts.filter((a) => a.id !== builtin.id && connected(a.id))
   const ids = own.map((a) => a.id).join(' ')
   useEffect(() => {
