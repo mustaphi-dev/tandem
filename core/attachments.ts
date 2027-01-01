@@ -1,8 +1,19 @@
 import type { Attachment, Session, Turn } from './types.ts'
 import { imageSource } from './images.ts'
 
-export const maxAttachments = 6
-export const maxText = 50000
+// What Bedrock takes in one request.
+export const maxPhotos = 20
+/** In characters, a book of about 400 pages. A longer file keeps its start. */
+export const maxText = 1_000_000
+// What waits to be sent is saved in one request, and the host refuses one over 6 MB (ADR-0065).
+const maxTogether = 5_000_000
+/** Why these can't go together, or nothing. */
+export function tooMuch(items: Attachment[]) {
+  if (items.filter((item) => item.kind === 'image').length > maxPhotos)
+    return 'Models can look at ' + maxPhotos + ' photos at a time. Send the others in another message.'
+  if (new Blob(items.map((item) => ('text' in item ? item.text : ''))).size > maxTogether)
+    return 'These files are too big together. Send some of them in another message.'
+}
 export const maxImageBytes = 15 * 1024 * 1024
 export const textTypes =
   '.txt,.md,.markdown,.csv,.tsv,.json,.log,.xml,.yaml,.yml,.js,.jsx,.ts,.tsx,.py,.go,.rs,.java,.rb,.php,.sh,.sql,.toml,.css,.html'
@@ -63,7 +74,11 @@ export function chartData(text: string) {
 }
 
 export function textAttachment(name: string, text: string): Attachment {
-  if (text.length > maxText) throw Error('Choose a text file under 50,000 characters.')
+  // The name says so when only the start is kept, to the person and to the models.
+  if (text.length > maxText) {
+    name = 'Start of ' + name
+    text = text.slice(0, maxText)
+  }
   if (!text.trim() || text.includes('\0')) throw Error('Choose a non-empty UTF-8 text file.')
   // A useful preview is optional. Preserve arbitrary tabular data as a file.
   let chart = false
@@ -110,10 +125,11 @@ export async function readAttachment(file: File, encode: (f: File) => Promise<st
   }
   if (!textTypes.split(',').some((ext) => file.name.toLowerCase().endsWith(ext)))
     throw Error('Choose a photo, PDF, Word (.docx), text, code or data file.')
-  if (file.size > maxText * 4) throw Error('Choose a text file under 50,000 characters.')
   let text: string
   try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
+    const start = await file.slice(0, maxText * 4).arrayBuffer()
+    // The cut can fall inside a character, which is no reason to refuse the file.
+    text = new TextDecoder('utf-8', { fatal: true }).decode(start, { stream: file.size > maxText * 4 })
   } catch {
     throw Error('This file must be UTF-8 text.')
   }
@@ -127,7 +143,7 @@ export function imageInputs(s: Session, turn?: Turn) {
     if (item.kind !== 'image' || seen.has(item.id)) continue
     seen.add(item.id)
     images.push(item)
-    if (images.length === maxAttachments) break
+    if (images.length === maxPhotos) break
   }
   if (!images.length) return
   return images.map(({ id }) => {

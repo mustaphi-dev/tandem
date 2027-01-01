@@ -1,4 +1,4 @@
-import { linkAttachment } from '../../core/attachments.ts'
+import { linkAttachment, tooMuch } from '../../core/attachments.ts'
 import type { Agent, Attachment, Context as Shared, Role } from '../../core/types.ts'
 import { useEffect, useId, useRef, useState, type HTMLAttributes } from 'react'
 import { Check, ChevronDown, FileText, GripVertical, Link2, Plus, Search, X } from 'lucide-react'
@@ -14,7 +14,6 @@ import { Button, IconButton } from './ui/button'
 import './attachments.css'
 import './context.css'
 
-const maxFiles = 4
 // The maxLength values match the guest /draft limits in draftFields (server/api.ts).
 
 type RowProps = {
@@ -204,7 +203,6 @@ export function ContextPanel({ store }: { store: Store }) {
   const [draft, setDraft] = useState<Shared>(s.context)
   const [link, setLink] = useState<string | null>(null)
   const [over, setOver] = useState(false)
-  const full = (draft.files?.length || 0) >= maxFiles
   const timer = useRef(0)
   const file = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -236,12 +234,10 @@ export function ContextPanel({ store }: { store: Store }) {
     const files = [...(draft.files || [])]
     // A copy: the picker empties its own list as soon as it is reset.
     for (const item of [...list]) {
-      if (files.length >= maxFiles) {
-        store.toast('Shared context holds up to ' + maxFiles + ' files.')
-        break
-      }
       try {
         const read = await readFile(item)
+        const problem = tooMuch([...(s.attachments || []), ...files, read.item])
+        if (problem) throw Error(problem)
         files.push(read.item)
         if (read.data) {
           s.images = { ...s.images, [read.item.id]: read.data }
@@ -255,8 +251,6 @@ export function ContextPanel({ store }: { store: Store }) {
   function addLink() {
     if (view || !link?.trim()) return
     const files = [...(draft.files || [])]
-    if (files.length >= maxFiles)
-      return store.toast('Shared context holds up to ' + maxFiles + ' files.')
     try {
       files.push(linkAttachment(link))
       setLink(null)
@@ -429,12 +423,12 @@ export function ContextPanel({ store }: { store: Store }) {
             <IconButton
               label="Add a link"
               aria-expanded={link !== null}
-              disabled={view || full}
+              disabled={view}
               onClick={() => setLink(link === null ? '' : null)}
             >
               <Link2 />
             </IconButton>
-            <IconButton label="Add files" disabled={view || full} onClick={() => file.current?.click()}>
+            <IconButton label="Add files" disabled={view} onClick={() => file.current?.click()}>
               <Plus />
             </IconButton>
           </div>
@@ -491,7 +485,6 @@ export function ContextPanel({ store }: { store: Store }) {
           ) : (
             link === null && <p>Drop files here to share them with every model.</p>
           )}
-          {full && <p>{maxFiles} is the most this holds.</p>}
         </section>
       </div>
     </>

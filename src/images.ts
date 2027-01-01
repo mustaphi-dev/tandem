@@ -17,8 +17,7 @@ export async function keepPicture(file: Blob) {
   return markAsAI(data, width, height)
 }
 // The AI mark is added after this, so a little room is left for it.
-const room = imageLimit - 2000
-async function shrink(file: Blob) {
+async function shrink(file: Blob, room = imageLimit - 2000) {
   const source = URL.createObjectURL(file)
   const image = new Image()
   try {
@@ -59,6 +58,19 @@ export async function portable(src?: string) {
     reader.onerror = () => reject(Error('Could not export an image.'))
     reader.readAsDataURL(blob)
   })
+}
+
+/** Photos for one request to a model, made smaller when there are many: the host refuses one over 6 MB. */
+export async function photosTogether(sources: string[]) {
+  const most = 4_500_000
+  const photos = await Promise.all(sources.map((src) => portable(src)))
+  if (photos.reduce((n, data) => n + data.length, 0) <= most) return photos
+  const each = Math.floor(most / photos.length)
+  return Promise.all(
+    photos.map(async (data) =>
+      data.length <= each ? data : (await shrink(await (await fetch(data)).blob(), each)).data,
+    ),
+  )
 }
 
 export async function exportImages(s: Session) {

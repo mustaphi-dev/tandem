@@ -36,7 +36,7 @@ Create an account with your email and a password of at least 10 characters, or s
 
 In **Synthesis → Edit**, select text and use the formatting bar. Bold and italic also support Cmd/Ctrl+B and Cmd/Ctrl+I. **Insert image** places an image at the cursor. Click an inline image to edit its Markdown or delete it. **Add cover** places a wide image above the title. You can also paste or drop an inline image. PNG, JPEG and WebP files up to 15 MB are resized and re-encoded before storage. Preview checks the layout and Save changes creates a version.
 
-Uploaded files are private to the session owner. Markdown downloads embed images and workspace backups include uploaded files. Model prompts can include the image description and relative Markdown reference. They do not include the uploaded bytes.
+A message and Shared context together hold up to 20 photos and about 5 MB of text. When a file is too long for a model, Tandem gives it the start, the end and the parts that match your question, and tells it so. Uploaded files are private to the session owner. Markdown downloads embed images and workspace backups include uploaded files. Model prompts can include the image description and relative Markdown reference. They do not include the uploaded bytes.
 
 Use Command on macOS or Control elsewhere with Shift and **1** for the sidebar, **2** for synthesis or **0** for both. Command or Control with **K** opens and focuses session search. Press it again to close search. Command or Control with **S** saves an open draft.
 

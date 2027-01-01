@@ -1,6 +1,6 @@
 import { LinkError, readDrive } from './drive.ts'
 import { missingOnGitHub, readGitHub } from './github.ts'
-import { chartData, maxAttachments } from '../core/attachments.ts'
+import { chartData, maxPhotos } from '../core/attachments.ts'
 import { notionMaths } from '../core/maths.ts'
 import { sql } from 'drizzle-orm'
 import { imageKey, imageMime } from '../core/images.ts'
@@ -782,7 +782,7 @@ const pictureRequest = z.object({
     .optional(),
   references: z
     .array(z.string().refine((value) => !!imageMime(value)))
-    .max(maxAttachments)
+    .max(maxPhotos)
     .optional(),
 })
 const pictureJob = z.object({ accountId: identifier, job: z.string().regex(jobId) })
@@ -829,7 +829,7 @@ const completion = z.object({
   prompt: z.string().min(1).max(BUDGET),
   images: z
     .array(z.string().refine((value) => !!imageMime(value)))
-    .max(maxAttachments)
+    .max(maxPhotos)
     .optional(),
   // Set for chat replies only. Titles, comparisons and summaries use the same route and must not search.
   search: z.boolean().optional(),

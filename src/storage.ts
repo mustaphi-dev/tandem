@@ -512,9 +512,9 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
         continue
       }
       const images = metadata.images
-      const uploads = images
-        ? Object.fromEntries(Object.entries(images).filter(([, data]) => data))
-        : undefined
+      // A few at a time, because the host refuses a request over 6 MB. The rest go in the next save.
+      const waiting = Object.entries(images || {}).filter(([, data]) => data)
+      const uploads = images ? Object.fromEntries(waiting.slice(0, 4)) : undefined
       if (images) metadata.images = Object.fromEntries(Object.keys(images).map((id) => [id, '']))
       // ADR-0013: a guest may have changed a shared session's models since this tab last polled.
       // Without `team` the server keeps the stored model fields, so send them only when this person chose them.
@@ -552,6 +552,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
           for (const key of Object.keys(uploads)) {
             if (images[key] === uploads[key]) images[key] = ''
           }
+        if (waiting.length > 4 && !queue.has(id)) queue.set(id, value)
         cursors.set(id, next)
       } catch (caught) {
         let e = caught as Error

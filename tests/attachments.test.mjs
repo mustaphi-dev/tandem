@@ -7,13 +7,16 @@ import {
   chartData,
   linkAttachment,
   textAttachment,
+  maxPhotos,
+  maxText,
+  tooMuch,
   pasteKind,
   imageInputs,
   turnMarkdown,
 } from '../core/attachments.ts'
 import { pruneImages } from '../core/images.ts'
 import { recipients, runRound } from '../core/runner.ts'
-import { BUDGET, buildPrompt } from '../core/prompt.ts'
+import { BUDGET, buildPrompt, excerpt } from '../core/prompt.ts'
 import { isUntouched, sessionMarkdown } from '../src/session.ts'
 import { portableMarkdown } from '../src/images.ts'
 import { exportTranscript } from '../src/imports/session.js'
@@ -69,13 +72,20 @@ test('files must be supported, nonempty and bounded, and photos pass through the
   assert.equal(item.text, 'Notes')
   for (const f of [
     new File([''], 'empty.md'),
-    new File(['a'.repeat(50001)], 'huge.txt'),
     new File(['x\0'], 'nul.txt'),
     new File(['bin'], 'binary.exe'),
     new File([Uint8Array.of(255)], 'bad.txt'),
   ]) {
     await assert.rejects(readAttachment(f))
   }
+  // Too long for one file: the start is kept, also when the cut falls inside a character.
+  const { item: long } = await readAttachment(new File(['é' + '😀'.repeat(maxText)], 'huge.txt'))
+  assert.equal(long.name, 'Start of huge.txt')
+  assert.equal(long.text.length, maxText)
+  assert.equal(tooMuch(Array(maxPhotos).fill(photo)), undefined)
+  assert.match(tooMuch(Array(maxPhotos + 1).fill(photo)), /20 photos/)
+  assert.equal(tooMuch(Array(4).fill({ kind: 'file', text: 'a'.repeat(maxText) })), undefined)
+  assert.match(tooMuch(Array(4).fill({ kind: 'file', text: '語'.repeat(maxText) })), /too big together/)
   const { item: image, data } = await readAttachment(
     new File(['raw'], 'test.png', { type: 'image/png' }),
     async () => png,
@@ -157,6 +167,28 @@ test('large attachments share the prompt budget and retain the current instructi
     assert.ok(prompt.includes('End' + i))
   }
 })
+test('a file too long for a model gives the parts that match the question, and says so (#315)', () => {
+  const part = (i) => ('Section ' + i + '. Desks are cleaned on Mondays. ').repeat(40) + '\n'
+  const parts = Array.from({ length: 300 }, (_, i) => part(i))
+  parts[150] = 'Staff on probation can be terminated with nine days’ notice.\n'
+  parts[299] = 'Signed in Leeds.'
+  const attachments = [textAttachment('Handbook.txt', parts.join('')), textAttachment('Note.txt', 'Short note.')]
+  const s = pairedSession()
+  s.messages.push({ id: 'a', author: 'You', text: 'How much notice for a termination on probation?', attachments })
+  const now = buildPrompt(s, s.team[0])
+  // The same file is still there for a question about it later.
+  s.messages.push({ id: 'b', author: s.team[1].handle, text: 'Nine days.' })
+  s.messages.push({ id: 'c', author: 'You', text: 'Who can be terminated during probation?' })
+  for (const prompt of [now, buildPrompt(s, s.team[0])]) {
+    assert.ok(prompt.length <= BUDGET)
+    assert.match(prompt, /Too long to give you whole[^]*Handbook\.txt[^]*\[…\][^]*nine days’ notice[^]*Signed in Leeds/)
+    assert.match(prompt, /Note\.txt\]\nShort note\./)
+  }
+  // Without words to look for, the parts come from all over the file.
+  const spread = excerpt(parts.join(''), 20000, '')
+  assert.ok(spread.length <= 20000)
+  for (const from of [60, 120, 180, 240]) assert.match(spread, new RegExp('Section (' + Array.from({ length: 60 }, (_, i) => from + i).join('|') + ')\\.'))
+})
 test('attachments carry through to synthesis, Markdown and transcript downloads', async () => {
   const s = freshSession()
   s.images = { [photo.id]: png }
@@ -192,6 +224,7 @@ test('the client only forwards photos to a vision model on its own account', asy
   const agent = { accountId: 'pictures', modelId: 'google/vision', handle: 'Visual' }
   const call = { agent, images: [png], signal, kind: 'reply', prompt: 'Read the scan.' }
   assert.equal(supportsImages(agent), true)
+  assert.equal(supportsImages(agent, 20), !agent.modelId.startsWith('mistralai/'))
   assert.equal(supportsImages({ ...agent, accountId: 'other' }), false)
   await Array.fromAsync(complete(call))
   assert.deepEqual(requests[0].images, [png])

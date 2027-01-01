@@ -125,9 +125,145 @@
   padding: 0 0 12px;
   overflow: auto;
 }
-.message-content .attachment-list {
+/* Fades where there is more to scroll to, instead of cutting a file in half. */
+@supports (animation-timeline: scroll()) {
+  .attachment-list {
+    mask-image: linear-gradient(to right, transparent, var(--ink) var(--from), var(--ink) calc(100% - var(--to)), transparent);
+    animation: row-ends linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+@property --from {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --to {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes row-ends {
+  0% {
+    --from: 0px;
+    --to: 32px;
+  }
+  10%,
+  90% {
+    --from: 32px;
+    --to: 32px;
+  }
+  100% {
+    --from: 32px;
+    --to: 0px;
+  }
+}
+.sent-files {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 100%;
   padding: 2px 0 8px;
-  flex-wrap: wrap;
+}
+.message.mine .sent-files {
+  align-items: flex-end;
+}
+/* In the dialog: everything, as wide as it is. */
+.sent-files.modal-body {
+  gap: 16px;
+  padding: 4px 24px 24px;
+}
+.sent-files.modal-body > * {
+  margin: 0;
+}
+.sent-files.modal-body .item-symbol svg {
+  width: 16px;
+  height: 16px;
+}
+.sent-files.modal-body .sent-photos {
+  grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+  flex: none;
+}
+.sent-files.modal-body .sent-row {
+  grid-auto-flow: row;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.sent-files.modal-body .sent-row .file-chip {
+  border: 0;
+  background: none;
+}
+.sent-files.modal-body .sent-row .file-info {
+  max-width: none;
+}
+.sent-photos {
+  display: grid;
+  grid-template-columns: repeat(var(--across), minmax(0, 84px));
+  gap: 4px;
+  overflow: hidden;
+  border-radius: 14px;
+}
+.sent-photos .file-chip {
+  border: 0;
+  border-radius: 4px;
+}
+.sent-photos .file-chip .file-open {
+  width: 100%;
+  border-radius: 4px;
+}
+.sent-photos .file-chip.image .file-open img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 4px;
+}
+.more-photos {
+  aspect-ratio: 1;
+  height: auto;
+  border-radius: 4px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: var(--text-ui);
+}
+/* On one line: short names stay whole, and long ones share the width that is left. */
+.sent-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, max-content);
+  gap: 8px;
+  max-width: 100%;
+}
+.sent-row .file-chip .file-open {
+  width: 100%;
+}
+.sent-row .file-gone {
+  align-self: center;
+}
+.more-files {
+  min-width: 48px;
+  height: auto;
+  border-radius: var(--radius-lg);
+  background: var(--hover);
+  color: var(--muted);
+  font-size: var(--text-ui);
+}
+/* Three names fit on a phone without the icon. */
+@media (max-width: 640px) {
+  .message .sent-row:has(> :nth-child(3)) .item-symbol {
+    display: none;
+  }
+  .message .sent-row:has(> :nth-child(3)) .file-open {
+    min-height: 40px;
+    padding-inline: 10px;
+  }
+}
+/* The grid clips what is outside it, so the ring goes inside. */
+.sent-photos button:focus-visible {
+  outline-offset: -2px;
+}
+:is(.more-photos, .more-files):hover {
+  background: var(--active);
+  color: var(--ink);
 }
 .file-chip {
   display: flex;
@@ -152,6 +288,7 @@
   padding-right: 32px;
 }
 .item-symbol {
+  flex: none;
   display: grid;
   place-items: center;
   width: 36px;
@@ -168,6 +305,10 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
+  min-width: 0;
+}
+.file-name {
+  display: flex;
   min-width: 0;
 }
 .file-chip .file-info {
@@ -208,6 +349,10 @@
   height: 13px;
 }
 .file-chip.image .remove-file {
+  top: 3px;
+  right: 3px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   background: rgb(20 20 28 / 0.8);
   color: #ffffff;
