@@ -1,5 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createServer } from 'vite'
 import { Store } from '../src/store.ts'
 import { openWorkspace } from '../src/storage.ts'
 import { add, freshSession } from '../src/workspace.js'
@@ -109,4 +112,28 @@ test('Markdown export keeps the targeted brief, speaker attribution and draft se
   assert.ok(md.includes('### You\n\nReview this'))
   assert.ok(md.includes('### GPT (live)\n\nTest the flow'))
   assert.ok(md.endsWith('### Claude (imported)\n\nCheck margins\n\n## Synthesis\n\n'))
+})
+
+test('a session answered in the background shows it in the sidebar', async (t) => {
+  const vite = await createServer({
+    configFile: false,
+    logLevel: 'silent',
+    server: { middlewareMode: true, hmr: false, watch: null },
+    optimizeDeps: { noDiscovery: true, include: [] },
+    esbuild: { jsx: 'automatic' },
+  })
+  t.after(() => vite.close())
+  const { SessionMenu } = await vite.ssrLoadModule('/src/components/SessionMenu.tsx')
+  const [asked, other] = [freshSession(), freshSession()]
+  asked.title = 'Launch plan'
+  const row = (session, store) =>
+    renderToStaticMarkup(createElement(SessionMenu, { store, session, sidebar: true }))
+  const run = { id: asked.id }
+  const shows = /aria-label="Launch plan, replying".*<svg[^>]*replying"/
+  assert.match(row(asked, { run, session: other }), shows)
+  assert.match(row(asked, { run, session: asked, directory: true }), shows)
+  // On screen, the conversation shows it already.
+  assert.doesNotMatch(row(asked, { run, session: asked }), /replying/)
+  assert.doesNotMatch(row(other, { run, session: asked }), /replying/)
+  assert.doesNotMatch(row(asked, { session: other }), /replying/)
 })
