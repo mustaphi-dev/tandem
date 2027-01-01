@@ -6,7 +6,7 @@ export const maxText = 50000
 export const maxImageBytes = 15 * 1024 * 1024
 export const textTypes =
   '.txt,.md,.markdown,.csv,.tsv,.json,.log,.xml,.yaml,.yml,.js,.jsx,.ts,.tsx,.py,.go,.rs,.java,.rb,.php,.sh,.sql,.toml,.css,.html'
-const key = () => crypto.randomUUID().replaceAll('-', '').slice(0, 16)
+export const key = () => crypto.randomUUID().replaceAll('-', '').slice(0, 16)
 
 export function linkAttachment(value: string): Attachment {
   let url: URL
@@ -135,6 +135,15 @@ export function imageInputs(s: Session, turn?: Turn) {
     if (!source) throw Error('A photo is unavailable. Please attach it again.')
     return source
   })
+}
+
+/** Pictures that models made since the message before the latest one, for a model that can see them. */
+export function picturesLately(s: Session) {
+  const asked = s.messages.flatMap((m, i) => (m.author === 'You' ? i : [])).at(-2) ?? 0
+  return s.messages
+    .slice(asked)
+    .flatMap((m) => m.attachments || [])
+    .flatMap((item) => (item.kind === 'image' && item.ai && imageSource(s, item.id)) || [])
 }
 
 export function referenceText(item: Attachment) {

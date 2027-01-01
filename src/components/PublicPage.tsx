@@ -7,6 +7,7 @@ import { shapeReply } from '../prose.ts'
 import { AIBadge } from './AIBadge'
 import { Avatar } from './Avatar'
 import { BrandMark } from './BrandMark'
+import { Picture } from './Picture'
 import { Compare } from './Compare'
 import { Markdown } from './Markdown.ts'
 import { Sources } from './Sources'
@@ -174,6 +175,11 @@ export function PublicPage({ token }: { token: string }) {
                               <Markdown text={shapeReply(m.text)} />
                             </div>
                           )}
+                          {m.pictures?.map((p) => (
+                            <Picture key={p.id} {...p} src={'/api/public/' + token + '/images/' + p.id}>
+                              Made with AI
+                            </Picture>
+                          ))}
                           {!!m.files && (
                             <p className="public-files">
                               {m.files === 1 ? '1 file, not shared' : m.files + ' files, not shared'}

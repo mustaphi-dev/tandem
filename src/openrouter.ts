@@ -248,8 +248,14 @@ export async function askQuietly(
 /** Asks our server which GitHub links lead nowhere. */
 export const missingLinks = async (urls: string[]): Promise<string[]> =>
   (await (await request('links', { urls: urls.slice(0, 20) }, AbortSignal.timeout(6000))).json()).missing
+const variant = (a: { accountId?: string; modelId?: string }) =>
+  a.accountId ? accountModels(a.accountId).find((m) => m.modelId === a.modelId) : undefined
+/** What a model can draw, if it draws. */
+export const drawingOf = (a: { accountId?: string; modelId?: string }) => variant(a)?.drawing
+/** A model that makes pictures and writes nothing. */
+export const drawsOnly = (a: { accountId?: string; modelId?: string }) => variant(a)?.writes === false
 export const supportsImages = (a: { accountId?: string; modelId?: string }) =>
-  !!a.accountId && accountModels(a.accountId).some((m) => m.modelId === a.modelId && m.vision)
+  !!variant(a)?.vision
 
 /** The request again, for the rest of a reply that was cut off. What it found and wrote so far is kept. */
 export function resume(prompt: string, text: string, sources: Source[]) {
@@ -318,6 +324,36 @@ export const complete: Stream = async function* ({ agent, kind, prompt, signal, 
         throw Error('This model took too long to answer. Try again, or choose a faster one.')
       text = whole(text)
       onEvent?.({ text })
+    }
+  }
+}
+
+const pause = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, ms)
+    signal.addEventListener('abort', () => (clearTimeout(timer), reject(signal.reason)), { once: true })
+  })
+/** Has a picture made and waits for it. Stopping only stops the wait: OpenRouter cannot cancel a job. */
+export async function makePicture(
+  { accountId, modelId: model }: { accountId?: string; modelId?: string },
+  drawing: { prompt: string; shape?: string; references?: string[] },
+  signal: AbortSignal,
+  every = 2000,
+) {
+  let answer = await request('pictures', { accountId, model, ...drawing }, signal)
+  const isPicture = () => answer.headers.get('content-type')?.startsWith('image/')
+  if (isPicture()) return answer.blob()
+  const { job } = await answer.json()
+  for (let lost = 0; ; ) {
+    await pause(every, signal)
+    try {
+      answer = await request('pictures/job', { accountId, job }, signal)
+      if (isPicture()) return await answer.blob()
+      lost = 0
+    } catch (e) {
+      // The picture is being paid for, so a short loss of the network does not give it up.
+      const passing = !(e instanceof RequestError) || e.status === 503 || e.status === 504
+      if (signal.aborted || !passing || ++lost > 5) throw e
     }
   }
 }

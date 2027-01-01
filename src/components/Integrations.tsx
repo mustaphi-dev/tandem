@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { ChevronDown, ChevronLeft, Search, Plug, X, Layers, Menu } from 'lucide-react'
+import { ChevronDown, ChevronLeft, Search, Plug, X, Layers, Menu, Shapes } from 'lucide-react'
 import {
   addMember,
   catalogue,
@@ -61,6 +61,8 @@ export function Integrations({ store }: { store: Store }) {
   const online = accounts.filter((a) => connected(a.id))
   const own = accounts.filter((a) => a.id !== builtin.id)
   const [source, setSource] = useState(setup?.agent.accountId || '')
+  // Empty shows every type. A model that writes and draws is under both.
+  const [type, setType] = useState<'' | 'Text' | 'Images'>('')
   const [familyFilter, setFamilyFilter] = useState('')
   const [detail, setDetail] = useState<Model | undefined>(
     setup?.status === 'configure' ? catalogue.find((a) => a.family === setup.agent.family) : undefined,
@@ -75,6 +77,9 @@ export function Integrations({ store }: { store: Store }) {
   // Empty shows the models of every connected account.
   const active = source && connected(source) ? source : ''
   const choices: Model[] = connectedModels(online.filter((a) => !active || a.id === active))
+  const draws = (m: Model) => 'drawing' in m && !!m.drawing
+  const fits = (m: Model) =>
+    !type || (type === 'Images' ? draws(m) : !('writes' in m) || m.writes)
   const found = (a: Model) =>
     [label(a), a.family, a.provider, 'modelId' in a && a.modelId].some(
       (x) => x && x.toLowerCase().includes(search.toLowerCase().trim()),
@@ -87,7 +92,7 @@ export function Integrations({ store }: { store: Store }) {
     )
   const added = (m: Model) => matches(m).some((a) => profileStatus(a) === 'ready')
   // What is added comes first, so it is found without a list of its own.
-  const filtered = choices.filter(found).sort((a, b) => Number(added(b)) - Number(added(a)))
+  const filtered = choices.filter((m) => found(m) && fits(m)).sort((a, b) => Number(added(b)) - Number(added(a)))
   // Added models that no connected account offers now have no card, so they get a row.
   const broken = library.team.filter(
     (a) =>
@@ -101,7 +106,7 @@ export function Integrations({ store }: { store: Store }) {
   // Connecting again would not add a family that a connected account does not have.
   const others = own.some((a) => connected(a.id))
     ? []
-    : offered.filter((m) => !holder(m.family) && found(m))
+    : offered.filter((m) => !holder(m.family) && found(m) && fits(m))
   const placeholder = models ? 'Search models' : 'Search tools'
   const page = useRef<HTMLDivElement>(null)
   function change(t: string) {
@@ -110,6 +115,7 @@ export function Integrations({ store }: { store: Store }) {
     setAgain(false)
     setFamilyFilter('')
     setSearch('')
+    setType('')
     setLimit(36)
     setSelecting(false)
     setError('')
@@ -303,7 +309,11 @@ export function Integrations({ store }: { store: Store }) {
                 <select
                   aria-label="Model source"
                   value={active}
-                  onChange={(e) => browse(e.target.value)}
+                  onChange={(e) => {
+                    setSource(e.target.value)
+                    setLimit(36)
+                    page.current?.scrollTo(0, 0)
+                  }}
                 >
                   <option value="">All models</option>
                   {online.map((a) => (
@@ -311,6 +321,25 @@ export function Integrations({ store }: { store: Store }) {
                       {a.name}
                     </option>
                   ))}
+                </select>
+                <ChevronDown size={15} className="icon" />
+              </label>
+            )}
+            {models && tab === 'Explore' && !detail && online.some((a) => accountModels(a.id).some((m) => m.drawing)) && (
+              <label className="catalog-source">
+                <Shapes size={16} className="icon" />
+                <select
+                  aria-label="Model type"
+                  value={type}
+                  onChange={(e) => {
+                    setType(e.target.value as typeof type)
+                    setLimit(36)
+                    page.current?.scrollTo(0, 0)
+                  }}
+                >
+                  <option value="">All types</option>
+                  <option>Text</option>
+                  <option>Images</option>
                 </select>
                 <ChevronDown size={15} className="icon" />
               </label>
@@ -389,7 +418,8 @@ export function Integrations({ store }: { store: Store }) {
                     'pricing' in detail &&
                       (detail.accountId === builtin.id
                         ? 'Uses your included tokens'
-                        : rate(detail.pricing)),
+                        : detail.writes && rate(detail.pricing)),
+                    draws(detail) && 'Makes pictures',
                   ]
                     .filter(Boolean)
                     .join(' · ')}

@@ -1,0 +1,132 @@
+/* The one placeholder for anything still on its way. */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--hover);
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--ink) 6%, transparent) 50%,
+    transparent 70%
+  );
+  transform: translateX(-100%);
+  animation: shimmer 1.8s ease-in-out infinite;
+}
+@keyframes shimmer {
+  60%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+/* The app's own rule does not reach ::after. */
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: none;
+  }
+}
+.picture {
+  position: relative;
+  /* As wide as the column, and never taller than most of the screen. */
+  width: min(100%, 440px, 60dvh * var(--wide) / var(--high));
+  margin: 4px 0 10px;
+}
+.picture-open {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  aspect-ratio: var(--wide) / var(--high);
+  border-radius: var(--radius-lg);
+}
+.picture-open img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+  transition: opacity 0.3s ease-out;
+}
+.picture-open.skeleton img {
+  opacity: 0;
+}
+button.picture-open {
+  cursor: zoom-in;
+}
+.picture .iconbtn {
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-md);
+  color: var(--ink);
+}
+.picture > .iconbtn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: rgb(20 20 28 / 0.72);
+  color: #ffffff;
+  opacity: 0;
+  transition: opacity 0.15s ease-out;
+}
+.picture:hover > .iconbtn,
+.picture > .iconbtn:focus-visible {
+  opacity: 1;
+}
+.picture:has(.skeleton) > .iconbtn {
+  display: none;
+}
+@media (hover: none) {
+  .picture > .iconbtn {
+    opacity: 1;
+  }
+}
+.picture figcaption,
+.picture-gone,
+.picture-status {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.picture-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -2px 0 8px;
+}
+.picture-status button {
+  padding: 2px 6px;
+  color: var(--ink);
+  font-size: inherit;
+  border-radius: var(--radius-sm);
+}
+.picture-full {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 0 16px 12px;
+}
+.picture-full img {
+  max-width: 100%;
+  max-height: 74dvh;
+  border-radius: var(--radius-md);
+}
+.text-wait {
+  display: grid;
+  gap: 10px;
+  padding: 6px 0;
+}
+.text-wait i {
+  width: min(100%, 520px);
+  height: 10px;
+  border-radius: 5px;
+}
+.text-wait i:nth-child(2) {
+  width: min(88%, 460px);
+}
+.text-wait i:nth-child(3) {
+  width: min(54%, 280px);
+}

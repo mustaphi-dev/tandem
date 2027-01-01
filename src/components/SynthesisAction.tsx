@@ -2,6 +2,7 @@ import * as Menu from '@radix-ui/react-dropdown-menu'
 import { Check, ChevronUp, ListChecks } from 'lucide-react'
 import { formatOf } from '../../core/files.ts'
 import type { Agent } from '../../core/types.ts'
+import { drawsOnly } from '../openrouter.ts'
 import { isReady } from '../library.js'
 import { exactName, labelOf } from '../models.ts'
 import { defaultFormats } from '../session.ts'
@@ -63,7 +64,7 @@ export function SynthesisAction({ store, state, combine }: Props) {
   const current = state === 'current'
   const empty = state === 'empty'
   // The model that answers first edits by default. Combining takeaways locally stays available without a model.
-  const editors = s.team.filter((agent) => isReady(agent, store.db.library))
+  const editors = s.team.filter((agent) => isReady(agent, store.db.library) && !drawsOnly(agent))
   const writer = editors[0]
   // The exact model. The same model twice, such as from two accounts, has a number in its label.
   const nameOf = (agent: Agent) => {

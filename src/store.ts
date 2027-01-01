@@ -1,5 +1,6 @@
 import { readFile } from './documents.ts'
-import { exportImages, pngPictures, portableMarkdown } from './images.ts'
+import { exportImages, keepPicture, pngPictures, portable, portableMarkdown } from './images.ts'
+import { describePicture, fitShape, lastPicture, pictureName, readWish, type Wish } from './pictures.ts'
 import { accessToken } from './account.ts'
 import {
   accessOf,
@@ -24,9 +25,10 @@ import {
 } from '../core/types.ts'
 import { current, latestRound } from '../core/turns.ts'
 import { files as filesIn, readLinks, withFiles } from './live-files.ts'
-import { runRound, synthesize, type Step } from '../core/runner.ts'
+import { runRound, synthesize, type Runner, type Step } from '../core/runner.ts'
+import { imageInputs, key as newKey } from '../core/attachments.ts'
 import { buildPrompt } from '../core/prompt.ts'
-import { savedCover, pruneImages } from '../core/images.ts'
+import { imageSource, savedCover, pruneImages } from '../core/images.ts'
 import {
   canDelete,
   nextVersion,
@@ -71,7 +73,10 @@ import {
   accountModels,
   complete,
   connected,
+  drawingOf,
+  drawsOnly,
   holdLockKey,
+  makePicture,
   missingLinks,
   refreshAccount,
   request,
@@ -904,6 +909,9 @@ export class Store {
       if (!agent) throw new Error('Model unavailable.')
       return agent
     })
+    // Small talk goes to the first model. One that only draws would answer “thanks” with a picture.
+    if (agents.length === 1 && !result.tags.length && !member(s, s.target) && drawsOnly(agents[0]))
+      agents = [s.team.find((a) => !drawsOnly(a)) || agents[0]]
     // With one model there is nothing to compare, and no one to pass the work to. As the default in
     // Settings these stop nothing: one model then just answers.
     const alone = agents.length === 1 && (s.team.length === 1 || !!result.tags.length)
@@ -1101,6 +1109,7 @@ export class Store {
   private again = async (s: Session, view: Session, asked: Turn, agent: Agent, old?: Turn) => {
     if (this.run) return
     view.announce = this.announced.has(asked.id)
+    view.artists = s.team.filter((a) => asked.recipients?.includes(a.handle) && drawsOnly(a)).map((a) => a.handle)
     const run = (this.run = {
       id: s.id,
       controller: new AbortController(),
@@ -1118,6 +1127,7 @@ export class Store {
         signal: run.controller.signal,
         live: complete,
         missing: missingLinks,
+        ...this.drawing(s, asked),
         solo: true,
         person: (asked.by || this.db.name).trim().split(/\s+/)[0],
         onStep: (event) => {
@@ -1225,6 +1235,7 @@ export class Store {
     Object.assign(s, { input, attachments: this.kept(attachments), quoteId })
     const linked = this.readLinks(run, view, agents[0])
     const filing = readFiling(view, agents[0])
+    const wish = agents.some(drawingOf) ? this.wish(view, user, agents[0]) : undefined
     this.refresh()
     const may = maySynthesize(user.text)
     if (names.length > 1 || may) {
@@ -1253,7 +1264,7 @@ export class Store {
       }
       // There is nothing to answer, so one model says what it will write, and then writes it.
       if (reading?.synthesis && only) {
-        agents = run.agents = agents.slice(0, 1)
+        agents = run.agents = [agents.find((a) => !drawsOnly(a)) || agents[0]]
         user.recipients = [agents[0].handle]
         user.parallel = undefined
         view.announce = true
@@ -1270,6 +1281,17 @@ export class Store {
         user.recipients = agents.map((a) => a.handle)
       }
     }
+    const picture = (await wish)?.picture
+    // Nobody wants a picture of “thanks”. Named, a model that only draws still makes one.
+    const writers = agents.filter((a) => !drawsOnly(a))
+    if (picture === 'no' && !names.length && writers.length && writers.length < agents.length) {
+      agents = run.agents = writers
+      user.recipients = writers.map((a) => a.handle)
+      user.parallel = (user.parallel && writers.length > 1) || undefined
+    }
+    view.artists = agents
+      .filter((a) => drawsOnly(a) || (drawingOf(a) && picture && picture !== 'no'))
+      .map((a) => a.handle)
     const items = await linked
     const wanted = await filing
     if (wanted) user.filing = wanted
@@ -1281,6 +1303,7 @@ export class Store {
         signal: run.controller.signal,
         live: complete,
         missing: missingLinks,
+        ...this.drawing(s, user),
         person: (user.by || this.db.name).trim().split(/\s+/)[0],
         onStep: (event) => {
           if (run !== this.run) return
@@ -1312,16 +1335,63 @@ export class Store {
     void this.summarise(s, view.team)
     void this.writeAsked(s, user, turns)
   }
+  private wishes = new Map<string, Promise<Wish | undefined>>()
+  private wish = (view: Session, asked: Turn, agent: Agent) => {
+    const known = this.wishes.get(asked.id)
+    if (known) return known
+    const reading = readWish(asked.request || asked.text, lastPicture(view.messages)?.name || '', agent)
+    this.wishes.set(asked.id, reading)
+    return reading
+  }
+  /** How the models of a round make pictures (ADR-0063). */
+  private drawing = (s: Session, asked: Turn): Pick<Runner, 'draw' | 'sees'> => ({
+    sees: supportsImages,
+    draw: async (view, agent, signal, show) => {
+      const can = drawingOf(agent)
+      if (!can) return
+      const wish = await this.wish(view, asked, agent)
+      if (!drawsOnly(agent) && (!wish || wish.picture === 'no')) return
+      const { shape, exact } = fitShape(wish?.shape || '', can)
+      show(shape || '1:1')
+      const since = view.messages.slice(view.messages.findIndex((m) => m.id === asked.id) + 1)
+      // Its own picture from this round: another model sent it back to be changed.
+      const mine = lastPicture(since.filter((m) => m.author === agent.handle))
+      const before = mine || (wish?.picture === 'change' ? lastPicture(view.messages) : undefined)
+      const from = can.references && before ? imageSource(view, before.id) : undefined
+      const sources = [from, ...(imageInputs(view, asked) || [])].filter((src) => !!src).slice(0, can.references)
+      const prompt = await describePicture(view, asked, !!from, (m) => (m.author === 'You' ? m.by || 'Person' : labelOf(view, m.author)), agent)
+      const file = await makePicture(
+        agent,
+        {
+          prompt,
+          ...(shape && { shape }),
+          ...(sources.length && { references: await Promise.all(sources.map((src) => portable(src))) }),
+        },
+        signal,
+      )
+      const { data, width, height } = await keepPicture(file)
+      signal.throwIfAborted()
+      const item = { kind: 'image' as const, id: newKey(), name: pictureName(prompt), ai: true as const, width, height }
+      s.images = { ...s.images, [item.id]: data }
+      const text = exact
+        ? ''
+        : shape
+          ? labelOf(s, agent.handle) + ' can’t make ' + wish!.shape + ', so this is ' + shape + '.'
+          : labelOf(s, agent.handle) + ' chooses the shape itself.'
+      return { item, data, text }
+    },
+  })
   // A model writes the synthesis only when the person's message asks for it, once for each message.
   private written = new Set<string>()
   private readings = new Map<string, Reading>()
   private kinds = new Map<string, Promise<string>>()
   private announced = new Set<string>()
   private writeAsked = async (s: Session, asked: Turn, turns: (Turn | undefined)[]) => {
-    const replies = turns.filter((t): t is Turn => !!t && !t.error)
+    const writes = (name = '') => !drawsOnly(member(s, name) || {})
+    const replies = turns.filter((t): t is Turn => !!t && !t.error && writes(t.author))
     // The first model asked writes it, and the others were told so. If that one failed, another does.
     const by =
-      (asked.synthesis && replies.find((t) => t.author === asked.recipients?.[0])) ||
+      (asked.synthesis && replies.find((t) => t.author === asked.recipients?.find(writes))) ||
       replies.find((t) => t.synthesis) ||
       (asked.synthesis ? replies.at(-1) : undefined)
     const agent = by && member(s, by.author)
@@ -1347,7 +1417,7 @@ export class Store {
   // Also runs after the round. Until it is done, models get the older messages cut short, as before.
   summarise = async (s: Session, agents: Agent[]) => {
     const turns = unsummarised(relabel(s))
-    const agent = agents.find((a) => a.accountId)
+    const agent = agents.find((a) => a.accountId && !drawsOnly(a))
     if (!turns.length || !agent || this.summarising.has(s.id)) return
     const before = s.summary
     const picks = JSON.stringify(s.picks)

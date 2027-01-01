@@ -16,10 +16,17 @@ export function imageId(src: string) {
   return /^images\/([a-f0-9]{16})$/.exec(src)?.[1]
 }
 export function imageSource(s: Session, id: string) {
-  if (!imageKey.test(id) || !s.images || !Object.hasOwn(s.images, id)) return
-  const data = s.images[id]
+  if (!imageKey.test(id)) return
+  const data = s.images && Object.hasOwn(s.images, id) ? s.images[id] : undefined
   if (data) return imageMime(data) ? data : undefined
-  return '/api/images/' + encodeURIComponent(s.id) + '/' + id
+  // What someone else added to a shared session is known only from their message.
+  const theirs = () =>
+    s.messages.some((m) => m.attachments?.some((a) => a.id === id && (m.byId || (a.kind === 'image' && a.ai))))
+  if (data === undefined && !theirs()) return
+  const at = encodeURIComponent(s.id)
+  return s.guest
+    ? '/api/shared/' + encodeURIComponent(s.guest.owner) + '/' + at + '/images/' + id
+    : '/api/images/' + at + '/' + id
 }
 export const savedCover = (s: Session, v = s.versions.at(-1)) => v?.cover ?? !!s.cover
 export function coverSource(s: Session, cover: Version['cover']) {

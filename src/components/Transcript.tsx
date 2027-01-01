@@ -25,6 +25,7 @@ export { AIBadge } from './AIBadge'
 import { Avatar } from './Avatar'
 import { BrandMark } from './BrandMark'
 import { AttachmentList } from './Attachments'
+import { PictureWait, TextWait } from './Picture'
 import { Compare } from './Compare'
 import { NotionCard } from './NotionCard'
 import { MessageMenu } from './MessageMenu'
@@ -249,8 +250,8 @@ function LiveReply({
   useLayoutEffect(() => {
     const el = document.getElementById('feed')
     if (!el || !follow.current) return
-    // The end moved while the feed was on its way there.
-    if (follow.current === 'glide') return glide(el, follow)
+    // The end moved while the feed was on its way there, or a picture's place opened below the screen.
+    if (follow.current === 'glide' || step?.drawing) return glide(el, follow)
     const gap = el.scrollHeight - el.clientHeight - el.scrollTop
     const nudge = feedNudge(gap)
     if (nudge) el.scrollTop += nudge
@@ -293,6 +294,7 @@ function LiveReply({
           )}
           <StreamTail text={tail} code={code} />
         </div>
+        {step.drawing ? <PictureWait shape={step.drawing} stop={store.stop} /> : !text && <TextWait />}
         <Sources sources={roundSources(store, undefined, step?.sources)} />
       </div>
     </article>

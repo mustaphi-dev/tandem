@@ -156,10 +156,11 @@ async function write(db: Database, user: string, id: string, patch: Patch, gone?
     // A file and the draft that references it commit under the same revision guard.
     const images = patch.metadata?.images
     if (images && typeof images === 'object') {
+      // A picture that a guest sent is in a message, and this tab may not know it yet.
       // Ids come from the client. Only the format it generates reaches ::json (#115).
       const keep = JSON.stringify(Object.keys(images).filter((key) => imageKey.test(key)))
       queries.push(
-        sql`delete from tandem.draft_images where owner=${user} and session=${id} and id not in (select json_array_elements_text(${keep}::json)) and ${guard}`,
+        sql`delete from tandem.draft_images where owner=${user} and session=${id} and id not in (select json_array_elements_text(${keep}::json)) and not exists (select 1 from tandem.turns t where t.owner=${user} and t.session=${id} and position(draft_images.id in t.body)>0) and ${guard}`,
       )
       for (const [key, data] of Object.entries(patch.uploads || {})) {
         if (Object.hasOwn(images, key))

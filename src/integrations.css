@@ -278,6 +278,9 @@
   height: 38px;
   padding: 0 12px 0 36px;
 }
+.model-search + .catalog-source {
+  margin-left: auto;
+}
 .catalog-source select {
   width: auto;
   max-width: 220px;

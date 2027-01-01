@@ -113,7 +113,7 @@
         }
       </script>
       <h1>Privacy notice</h1>
-      <p class="updated">Last updated: 31 December 2026</p>
+      <p class="updated">Last updated: 1 January 2027</p>
 
       <h2 id="who">Who we are</h2>
       <p>
@@ -135,7 +135,7 @@
       <h3>What you create</h3>
       <p>
         To save your work and run your sessions, we store what you put into Tandem: your messages and
-        the models’ replies, files and photos you attach to a message, shared context, drafts, saved
+        the models’ replies and the pictures they make, files and photos you attach to a message, shared context, drafts, saved
         versions, images you add to a draft, the models you set up and their roles, and your settings.
         PDF and Word files are read on your device, and only their text is sent to us.
       </p>
@@ -156,7 +156,8 @@
       <p>
         When you share a session we store its invite link, the name you share under and the people
         who join, with their names and whether they can view or edit. When you publish a public page, we
-        store a copy of what it shows. If someone reports a public page, we store the reason and
+        store a copy of what it shows. Pictures that models made are shown there. Photos and files you
+        attach are not. If someone reports a public page, we store the reason and
         anything they write.
       </p>
       <h3>Connected AI accounts</h3>
@@ -200,7 +201,7 @@
         AWS hosts Tandem with AWS Amplify, stores our Postgres database, runs the sign-in service, and
         runs the included free models through Amazon Bedrock. When you use an included model, Bedrock
         receives your prompt: your message, the conversation so far, the shared context, the draft and
-        any photos you attach. Included models also write session titles, summaries and comparisons, choose which files to read in a repository, put models in order by reading the roles you give them, and check whether a message asks for something in Notion, even
+        any photos you attach. Included models also write session titles, summaries and comparisons, choose which files to read in a repository, put models in order by reading the roles you give them, check whether a message asks for something in Notion or for a picture, and describe the picture for the model that makes it, even
         in some chats that use your own connected models.
       </p>
       <p>
@@ -216,7 +217,10 @@
       <p>
         If you connect your OpenRouter account and pick one of its models, your messages, shared
         context and files go to OpenRouter with your own OpenRouter key, and OpenRouter passes them to
-        that model’s provider. Titles, comparisons and summaries use Tandem’s included models while you
+        that model’s provider. If the model makes pictures, it gets a description of the picture, and the
+        photos or earlier picture it should work from. OpenRouter keeps the finished picture on its own
+        storage for Tandem to collect. Tandem then saves a copy with your session and marks the file as
+        made by AI. Titles, comparisons and summaries use Tandem’s included models while you
         have included tokens left.
         OpenRouter says it doesn’t store prompts or replies unless you turn on logging, but keeps
         details such as token counts

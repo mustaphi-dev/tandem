@@ -31,6 +31,7 @@ import {
   pasteKind,
   textAttachment,
 } from '../../core/attachments.ts'
+import { Picture } from './Picture'
 import { imageSource, pruneImages } from '../../core/images.ts'
 import { documentTypes, readFile } from '../documents.ts'
 import { fileTypes, portable } from '../images.ts'
@@ -177,7 +178,9 @@ export function FileInfo({ item, session }: { item: Attachment; session: Session
       : item.kind === 'link'
         ? 'Link'
         : item.kind === 'image'
-          ? 'Photo'
+          ? item.ai
+            ? 'AI picture'
+            : 'Photo'
           : item.kind === 'chat'
             ? 'Conversation · ' + item.count + ' messages'
             : item.name.split('.').at(-1)?.toUpperCase()
@@ -255,6 +258,7 @@ export function AttachmentList({
   remove?: (id: string) => void
 }) {
   const items = files(all)
+  const made = items.filter((item) => item.kind === 'image' && item.ai)
   const list = useRef<HTMLDivElement>(null)
   const count = items.length
   const previous = useRef(count)
@@ -264,9 +268,17 @@ export function AttachmentList({
     previous.current = count
   }, [count, remove])
   if (!count) return null
+  const pictures = made.map(
+    (item) =>
+      item.kind === 'image' && (
+        <Picture key={item.id} {...item} src={imageSource(session, item.id)} />
+      ),
+  )
+  if (made.length === count) return <>{pictures}</>
   return (
     <div ref={list} className="attachment-list">
-      {items.map((item) =>
+      {pictures}
+      {items.filter((item) => !made.includes(item)).map((item) =>
         item.kind === 'deleted' ? (
           <span key={item.id} className="file-gone">
             File deleted

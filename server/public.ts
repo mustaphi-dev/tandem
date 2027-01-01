@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { corrected, current, setAside } from '../core/turns.ts'
 import { imageKey, imageMime } from '../core/images.ts'
 import { safeSources } from '../core/search.ts'
-import type { Agent, Comparison, PublicPage, Turn, Version } from '../core/types.ts'
+import type { Attachment, Agent, Comparison, PublicPage, Turn, Version } from '../core/types.ts'
 import { labels } from '../src/models.ts'
 import { wellFormedJson, type Database } from './database.ts'
 import { readCapped } from './drive.ts'
@@ -21,6 +21,8 @@ type Metadata = {
   picks?: Record<string, string>
   comparisons?: Record<string, Comparison>
   team?: Agent[]
+  attachments?: Attachment[]
+  context?: { files?: Attachment[] }
 }
 /** Everything the public page shows. Fields are listed one by one, so a new private field stays private. */
 export function publicPage(
@@ -38,8 +40,20 @@ export function publicPage(
   // The names people see in the session.
   const names = labels({ team: Array.isArray(metadata.team) ? metadata.team : [], roles: {}, messages: everything })
   const name = (handle: string) => names.get(handle) || handle
+  // A guest's message can call any file a model's picture, so one that a person attached is never shown.
+  const own = new Set(
+    [metadata.attachments, metadata.context?.files, ...turns.map((m) => (m.author === 'You' || m.manual ? m.attachments : []))]
+      .flatMap((files) => files || [])
+      .map((file) => file.id),
+  )
   const messages = shown.map((m) => {
     const person = m.author === 'You'
+    const pictures = (m.attachments || []).flatMap((a) =>
+      !person && !m.manual && a.kind === 'image' && a.ai && imageKey.test(a.id) && !own.has(a.id)
+        ? { id: a.id, name: String(a.name).slice(0, 150), width: a.width, height: a.height }
+        : [],
+    )
+    const files = (m.attachments?.length || 0) - pictures.length
     return {
       person,
       author: person
@@ -53,7 +67,8 @@ export function publicPage(
       ...(redone.has(m.id) ? { earlier: true } : {}),
       text: String(m.text || ''),
       // Files stay private. Only how many there were is shown.
-      ...(m.attachments?.length ? { files: m.attachments.length } : {}),
+      ...(files ? { files } : {}),
+      ...(pictures.length ? { pictures } : {}),
       ...(!person && m.sources?.length
         ? { sources: safeSources(m.sources).map(({ title, url }) => ({ title, url })) }
         : {}),
@@ -81,6 +96,7 @@ export function publicPage(
     by: owner.name,
     messages,
     comparisons,
+    pictures: messages.flatMap((m) => (m.pictures || []).map((p) => p.id)),
     ...(synthesis ? { synthesis } : {}),
   }
 }
@@ -194,9 +210,9 @@ const reportFields = z.object({
 const maxReports = 50
 
 async function publicImage(db: Database, token: string, id: string) {
-  // Only an image the published text uses, and only while the page is public.
+  // Only an image the published text uses, or a picture a model made in the shared chat, and only while the page is public.
   const [[row]] = await db.atomic([
-    sql`select i.data from tandem.public_documents d join tandem.draft_images i on i.owner=d.owner and i.session=d.session and i.id=${id} where d.token=${token} and d.body::jsonb->'document'->'images' ? ${id}::text`,
+    sql`select i.data from tandem.public_documents d join tandem.draft_images i on i.owner=d.owner and i.session=d.session and i.id=${id} where d.token=${token} and d.body::jsonb->'document'->'images' ? ${id}::text union all select i.data from tandem.public_pages p join tandem.draft_images i on i.owner=p.owner and i.session=p.session and i.id=${id} where p.token=${token} and p.body::jsonb->'pictures' ? ${id}::text`,
   ])
   const data = String(row?.data || '')
   const mime = imageMime(data)
