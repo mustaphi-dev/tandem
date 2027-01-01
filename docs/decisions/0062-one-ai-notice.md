@@ -14,6 +14,7 @@ Article 50(1) and 50(5) ask that people are told clearly, from the first interac
 ## Decision
 
 - The line "Models are AI and can make mistakes" is always shown under the message box in a session. It is visible before the first message, in text, and not behind a menu.
+  Amended 2026-12-31 (#296): it stays only while a session is empty. In a conversation it shows for 10 seconds when the session opens or starts, fades, and returns every 10 minutes. Its text stays available to screen readers. With reduced motion it does not fade. The owner found a permanent line distracting, and Article 50 asks for the notice at the first interaction at the latest, not all the time.
 - Screen readers still hear ", AI model" at each name.
 - A public page says "Includes text written by AI" below the title, because it has no message box.
 - Models are still told to say that they are AI if someone asks.

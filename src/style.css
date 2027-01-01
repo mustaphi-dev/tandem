@@ -1435,6 +1435,21 @@ button.note {
   line-height: 1.3;
   text-align: center;
 }
+/* Shown for 10 seconds when a conversation opens or starts, then again every 10 minutes (ADR 0062).
+   Its space stays, so the message box never moves. */
+.ai-note[data-fades] {
+  animation: ai-note 600s linear infinite;
+}
+@keyframes ai-note {
+  0%,
+  1.65% {
+    opacity: 1;
+  }
+  1.75%,
+  99.9% {
+    opacity: 0;
+  }
+}
 #composer::before {
   content: '';
   position: absolute;

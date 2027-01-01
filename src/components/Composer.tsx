@@ -659,7 +659,9 @@ export function Composer({ store, prompt }: { store: ComposerStore; prompt?: str
           </div>
         )}
       </div>
-      <p className="ai-note">Models are AI and can make mistakes</p>
+      <p className="ai-note" data-fades={s.messages.length ? '' : undefined}>
+        Models are AI and can make mistakes
+      </p>
     </div>
   )
 }
