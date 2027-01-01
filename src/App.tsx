@@ -269,19 +269,6 @@ export function App({ store }: { store: Store }) {
           </IconButton>
           <SessionMenu key={s.id} store={store} session={s} />
           <div className="top-actions">
-            {/* These two come with the panel. First, so the icons that were there don't move. */}
-            {open && !store.unlocked.has(s.id) && !temporary && (
-              <ShareMenu key={s.id} store={store} page={page} setPage={setPage} sharing={sharing} />
-            )}
-            {open && (canEdit || store.contextOpen) && (
-              <IconButton
-                label={store.contextOpen ? 'Close shared context' : 'Shared context'}
-                aria-expanded={store.contextOpen}
-                onClick={() => store.showContext(!store.contextOpen)}
-              >
-                {store.contextOpen ? <X /> : <BookOpen />}
-              </IconButton>
-            )}
             {/* One place, two uses: start or end an unsaved session, then keep it. */}
             {temporary && !isStarting(s) ? (
               <IconButton label="Keep session" onClick={store.keep}>
@@ -294,6 +281,19 @@ export function App({ store }: { store: Store }) {
                 onClick={() => void store.toggleTemporary()}
               >
                 <MessageCircleDashed />
+              </IconButton>
+            )}
+            {/* These two come with the panel, after the temporary session button. */}
+            {open && !store.unlocked.has(s.id) && !temporary && (
+              <ShareMenu key={s.id} store={store} page={page} setPage={setPage} sharing={sharing} />
+            )}
+            {open && (canEdit || store.contextOpen) && (
+              <IconButton
+                label={store.contextOpen ? 'Close shared context' : 'Shared context'}
+                aria-expanded={store.contextOpen}
+                onClick={() => store.showContext(!store.contextOpen)}
+              >
+                {store.contextOpen ? <X /> : <BookOpen />}
               </IconButton>
             )}
             <IconButton
