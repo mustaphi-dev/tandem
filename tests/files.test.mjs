@@ -292,6 +292,38 @@ test('a guest’s delete changes their own message and no other copy of the file
   }
 })
 
+test('a guest’s photo goes for good when they delete it, and nobody else’s does', async () => {
+  const [hers, same, free] = ['1', '2', '3'].map((c) => c.repeat(16))
+  const pic = (id) => ({ kind: 'image', id, name: 'me.png' })
+  const { db, remove } = await shared({
+    metadata: { images: { [photo]: '' } },
+    uploads: { [photo]: pixel },
+    messages: [turn('t1', [image])],
+  })
+  const env = (owner) => ({ db, owner, display: owner, secret: 'x' })
+  const at = '/api/shared/ada/s1/images/'
+  const headers = { 'X-Tandem': '1', 'Content-Type': 'application/json' }
+  const open = async (id) => (await api.request(at + id, {}, env('cal'))).status
+  const send = async (user, id, pictures) => {
+    await appendTurns(db, 'ada', 's1', user, user, [turn(id, pictures.map(pic))])
+    for (const p of pictures)
+      await api.request(at + p, { method: 'POST', headers, body: JSON.stringify({ data: pixel }) }, env(user))
+  }
+  await send('bea', 'b1', [hers, same, free])
+  await send('bea', 'b2', [hers])
+  // Names of other people's pictures in a guest's message.
+  await send('cal', 'c1', [same, photo])
+  assert.equal((await remove('bea', hers)).status, 200)
+  assert.equal(await open(hers), 404)
+  assert.ok((await readWorkspace(db, 'ada'))[0].metadata.gone.includes(hers), 'open tabs drop it')
+  assert.equal((await remove('cal', same)).status, 200)
+  assert.equal((await remove('cal', photo)).status, 200)
+  assert.deepEqual([await open(same), await open(photo), await open(free)], [200, 200, 200])
+  // Now nothing else names it.
+  assert.equal((await remove('bea', same)).status, 200)
+  assert.equal(await open(same), 404)
+})
+
 test('one guest cannot delete another’s file, or stop them from deleting it', async () => {
   const { db, remove, stored } = await shared()
   await appendTurns(db, 'ada', 's1', 'bea', 'Bea', [turn('t1', [file(doc, 'BEA body')])])

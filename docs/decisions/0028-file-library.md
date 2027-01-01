@@ -20,7 +20,7 @@ Files sit inside the message they were sent with, in Shared context, or in `draf
 Option 1. `savedFiles()` in `core/files.ts` makes the list. `DELETE /api/shared/:owner/:session/files/:id` (`server/files.ts`) removes the contents and the name from the messages, Shared context, the message box, drafts, saved versions, covers and `draft_images`, in one transaction. The message keeps a "File deleted" mark. The running summary (ADR-0027) goes too.
 
 - The session's owner can delete any file in it. A guest can delete only files they sent.
-  Amended 2026-12-29 (#246): a message can name any file ID, so it does not prove who sent the file. A guest's delete changes only the messages that guest sent. Every other copy stays: in Shared context, the message box, pictures, drafts, versions and other people's messages. `gone` is set only when there is no other copy. If there is one, an open tab shows the guest's file, and can give it to the models, until it is reloaded.
+  Amended 2026-12-29 (#246): a message can name any file ID, so it does not prove who sent the file. A guest's delete changes only the messages that guest sent. Every other copy stays: in Shared context, the message box, drafts, versions and other people's messages. `gone` is set only when there is no other copy. If there is one, an open tab shows the guest's file, and can give it to the models, until it is reloaded.
 - A delete by the owner gives the session a new revision, so a tab with an old copy must reload before it can save.
 - `gone` in the session's record tells open tabs to drop the file at their next check.
 
@@ -71,3 +71,9 @@ The owner's save (`writeRecord`) does the same check and keeps the stored list. 
 - A summary can repeat what a file said. So a tab sends the deleted files it knows of, and its summary is left out while the session has others. A tab opened before this change sends none, so it cannot save a summary in a session with deleted files until it is reloaded.
 - `gone` holds the last 200 files. An older one is not checked.
 - Text that a person or model copied from the file still stays, as above.
+
+## Amendment, 2027-01-01
+
+When a guest deletes a photo they sent, the stored picture now goes too, if no other message, version, draft or Shared context names it. Before, only the message changed: the picture stayed in `draft_images`, and everyone in the session could still open it by its address. A picture that something else names stays, because a message can name any ID.
+
+`scripts/clear-deleted-files.ts` also deletes the pictures that were left behind this way. The owner runs it once on each database.

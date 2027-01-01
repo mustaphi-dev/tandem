@@ -18,7 +18,7 @@ const turn = (id, attachments, extra) => ({
   ...extra,
 })
 
-const none = { sessions: 0, versions: 0, drafts: 0, left: 0, leftIn: [], skipped: 0, unreadable: [] }
+const none = { sessions: 0, versions: 0, drafts: 0, pictures: 0, left: 0, leftIn: [], skipped: 0, unreadable: [] }
 
 // As a database looks when the files were deleted before #224.
 async function setup() {
@@ -170,4 +170,30 @@ test('the rest of the session’s record is kept exactly as it was', async () =>
   await session(db, 's', { gone: [gone], title, proposal: { text: 'New', context: context([gone]) } })
   assert.equal((await clearDeletedFiles(db, true)).drafts, 1)
   assert.equal((await readWorkspace(db, 'ada'))[0].metadata.title, title)
+})
+
+test('a photo that a guest deleted goes, and one that anything still names stays', async () => {
+  const db = await memoryDatabase()
+  const at = (id) => ({ byId: 'bea', attachments: [deleted(id)] })
+  await writeRecord(db, 'ada', 's', {
+    revision: '',
+    metadata: { title: 'S', context: {}, images: { [kept]: '' } },
+    messages: [
+      turn('t1', [], { ...at(guest), text: '' }),
+      turn('t2', [], { ...at(kept), text: '' }),
+      turn('t3', [], { ...at(marked), text: '' }),
+      turn('t4', [], { ...at(gone), text: '' }),
+      turn('t5', [{ kind: 'image', id: gone, name: 'Still here' }], { text: '' }),
+    ],
+    versions: [{ number: 1, tag: 'Draft', time: 1, text: '![x](images/' + marked + ')' }],
+  })
+  // The last one is a new picture that no message names yet.
+  for (const id of [guest, kept, marked, gone, 'e'.repeat(16)])
+    await db.atomic([sql`insert into tandem.draft_images(owner,session,id,data) values ('ada','s',${id},'x')`])
+  const ids = async () =>
+    (await db.atomic([sql`select id from tandem.draft_images order by id`]))[0].map((row) => row.id[0]).join('')
+  assert.equal((await clearDeletedFiles(db)).pictures, 1)
+  assert.equal(await ids(), 'abcde')
+  assert.equal((await clearDeletedFiles(db, true)).pictures, 1)
+  assert.equal(await ids(), 'abde')
 })
