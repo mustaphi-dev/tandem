@@ -58,7 +58,7 @@ test('unsafe links become text, a missing picture its description, and a saved o
 })
 test('a document with AI text says so in its details', async () => {
   const name = /^docProps\/core\.xml$/
-  assert.match(await part('Hi', { ai: true }, name), /Includes text written by AI/)
+  assert.match(await part('Hi', { ai: true }, name), /Includes content made with AI/)
   assert.doesNotMatch(await part('Hi', {}, name), /AI/)
 })
 

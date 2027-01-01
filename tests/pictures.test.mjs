@@ -6,7 +6,7 @@ import { buildPrompt } from '../core/prompt.ts'
 import { api } from '../server/api.ts'
 import { memoryDatabase } from '../server/memory.ts'
 import { finish, start } from '../server/oauth.ts'
-import { publicRoute, publish, servePublic } from '../server/public.ts'
+import { publicPage, publicRoute, publish, servePublic } from '../server/public.ts'
 import { keepModel } from '../src/library.js'
 import { liveModels } from '../src/models.ts'
 import { drawsOnly, makePicture, refreshAccount } from '../src/openrouter.ts'
@@ -71,15 +71,22 @@ async function setup(t, job = () => ({ status: 'completed', urls: [stored] })) {
     Object.defineProperty(globalThis, key, { configurable: true, value })
     t.after(() => (original ? Object.defineProperty(globalThis, key, original) : delete globalThis[key]))
   }
-  const sent = { jobs: [], images: [], prompts: [], keys: [] }
+  const sent = { drafts: [], jobs: [], images: [], prompts: [], keys: [] }
   const world = { job, wish: 'PICTURE: new\nSHAPE: 16:9', refuse: undefined, inline: undefined, file: png }
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     url = String(url)
-    if (url === '/api/reply') {
+    if (url === '/api/reply' || url === '/api/synthesis') {
       const { prompt, images } = sentBody(init)
       if (prompt.includes('PICTURE: new, change or no')) return sse(world.wish)
       if (prompt.includes('An image model now makes the picture')) return sse('A red kite over a green hill.')
+      if (prompt.includes('PICTURES: numbers, new or none')) return sse(world.place)
+      if (prompt.includes('or NOTHING, on one line')) return sse(world.rest)
+      if (world.asked && prompt.includes('ASKED:')) return sse(world.asked)
       if (/ASKED:|synthesis to be|Reply with the title only/.test(prompt)) return sse('none')
+      if (prompt.includes('Before you write\n')) {
+        sent.drafts.push(prompt)
+        return sse(world.draft)
+      }
       sent.prompts.push({ prompt, images })
       return sse('I would paint it red.')
     }
@@ -373,6 +380,93 @@ test('a model that only draws makes a picture, and the others can see it', async
   const left = (await images(db)).map((r) => r.id)
   assert.equal(left.length, 2)
   assert.ok(left.includes(changed.attachments[0].id) && !left.includes(item.id))
+})
+
+const settled = async (store) => {
+  for (let i = 0; i < 200; i++) await new Promise((r) => setTimeout(r, 1))
+  for (let i = 0; i < 1000 && store.run; i++) await new Promise((r) => setTimeout(r, 5))
+  await store.writer.flush()
+}
+const wants = (world, place, text, rest = 'NOTHING') =>
+  Object.assign(world, {
+    asked: 'ASKED: none\nMENTIONED: none\nSYNTHESIS: yes',
+    place: 'PICTURES: ' + place + '\nTEXT: ' + text,
+    rest,
+    // What the real check says about “add the image to the synthesis”.
+    wish: 'PICTURE: change\nSHAPE: none',
+  })
+
+test('a picture goes into the synthesis as it is, also without a model that writes (#307)', async (t) => {
+  const { store, sent, world, Flux, Banana } = await studio(t)
+  const s = store.session
+  store.choose([Flux])
+  await say(store, 'a kite')
+  const [item] = s.messages.at(-1).attachments
+  wants(world, '1', 'no')
+  await say(store, 'add the image to the synthesis')
+  await settled(store)
+  assert.equal(sent.jobs.length, 1, 'no second picture')
+  assert.equal(s.messages.at(-1).text, 'I’ll add it to the synthesis.')
+  assert.equal(s.versions.length, 1)
+  assert.match(s.versions[0].text, new RegExp('^!\\[[^\\]]+\\]\\(images/' + item.id + '\\)$'))
+  assert.equal(s.versions[0].at, 0, 'the chat is still to be written up')
+  assert.equal(sent.drafts.length, 0)
+
+  // Once is enough.
+  await say(store, 'add the image to the synthesis')
+  await settled(store)
+  assert.equal(s.versions.length, 1)
+
+  // A model that draws and writes does not draw either, and a picture can be made for the synthesis.
+  store.choose([Banana])
+  await say(store, 'add the image to the synthesis')
+  await settled(store)
+  assert.equal(sent.jobs.length, 1)
+  wants(world, 'new', 'no', 'draw a whale')
+  world.wish = 'PICTURE: new\nSHAPE: none'
+  await say(store, 'draw a whale and add it to the synthesis')
+  await settled(store)
+  assert.equal(sent.jobs.length, 2)
+  assert.equal(s.versions.length, 2)
+  assert.ok(s.versions[1].text.startsWith(s.versions[0].text + '\n\n!['))
+
+  // Text needs a model that writes.
+  store.choose([Flux])
+  wants(world, 'none', 'yes')
+  await say(store, 'write the synthesis')
+  await settled(store)
+  assert.equal(sent.jobs.length, 2)
+  assert.match(s.messages.at(-1).text, /Add a model that writes/)
+  assert.equal(s.versions.length, 2)
+})
+
+test('a written synthesis holds the pictures it was asked for and no made-up ones (#307)', async (t) => {
+  const { store, sent, world, Flux } = await studio(t)
+  const s = store.session
+  store.choose([Flux])
+  await say(store, 'a kite')
+  const [item] = s.messages.at(-1).attachments
+  store.choose(['GPT'])
+  wants(world, '1', 'yes')
+  world.draft = '# Kites\n\n![No](images/ffffffffffffffff)\n\nFly them.'
+  await say(store, 'write a synthesis with the picture')
+  await settled(store)
+  assert.equal(sent.drafts.length, 1)
+  assert.match(sent.drafts[0], new RegExp('Copy each line exactly[^]*images/' + item.id))
+  assert.match(s.versions[0].text, new RegExp('^# Kites[^]*Fly them\\.\\n\\n!\\[[^\\]]+\\]\\(images/' + item.id + '\\)$'))
+  assert.doesNotMatch(s.versions[0].text, /ffff/)
+
+  // A synthesis with only a picture has no text to update, so the form is still described.
+  const only = { ...s, versions: [{ ...s.versions[0], text: '![A kite](images/' + item.id + ')', at: 0 }] }
+  const prompt = buildPrompt(only, only.team[0], 'synthesis')
+  assert.match(prompt, /Write it as “/)
+  assert.match(prompt, /Keep every image/)
+
+  // A shared session shows the model's picture in its synthesis, and no photo that a person added.
+  const photo = { kind: 'image', id: 'abcdefabcdefabcd', name: 'My child' }
+  const turns = s.messages.map((m, i) => (i ? m : { ...m, attachments: [photo] }))
+  const both = '![A kite](images/' + item.id + ')\n\n![My child](images/' + photo.id + ')'
+  assert.equal(publicPage(s, turns, both, { id: 'ada', name: 'Ada' }).synthesis, '![A kite](images/' + item.id + ')')
 })
 
 test('a model that also writes draws only when asked', async (t) => {

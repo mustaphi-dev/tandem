@@ -186,7 +186,7 @@ export function wordDocument(markdown: string, { title, cover, pictures, ai }: O
   return new Document({
     title,
     creator: 'Tandem',
-    ...(ai ? { description: 'Includes text written by AI.' } : {}),
+    ...(ai ? { description: 'Includes content made with AI.' } : {}),
     numbering: { config: lists as never },
     styles: {
       default: {

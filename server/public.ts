@@ -91,13 +91,16 @@ export function publicPage(
         differ: value.differ.map((d) => ({ ...d, views: d.views.map((v) => ({ ...v, name: name(v.name) })) })),
       }
   }
+  const pictures = messages.flatMap((m) => (m.pictures || []).map((p) => p.id))
+  // The synthesis can hold a photo too, and what a person attached is not shown here.
+  const text = synthesis?.replace(/!\[[^\]\n]*\]\(images\/([a-f0-9]{16})\)/g, (line, id) => (pictures.includes(id) ? line : '')).trim()
   return {
     title: String(metadata.title || 'Session').slice(0, 200),
     by: owner.name,
     messages,
     comparisons,
-    pictures: messages.flatMap((m) => (m.pictures || []).map((p) => p.id)),
-    ...(synthesis ? { synthesis } : {}),
+    pictures,
+    ...(text ? { synthesis: text } : {}),
   }
 }
 

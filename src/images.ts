@@ -79,8 +79,10 @@ export async function portableMarkdown(s: Session, v?: Version, intro = '') {
   let text = intro + banner + (v?.text || '')
   const ids = new Set(Array.from(text.matchAll(/!\[[^\]\n]*\]\(images\/([a-f0-9]{16})\)/g), (m) => m[1]))
   for (const id of ids) {
-    if (!Object.hasOwn(s.images || {}, id)) continue
-    const data = await portable(imageSource(s, id))
+    // Also one from someone else's message, which is not in s.images.
+    const source = imageSource(s, id)
+    if (!source) continue
+    const data = await portable(source)
     text = text.replaceAll('(images/' + id + ')', '(' + data + ')')
   }
   return text

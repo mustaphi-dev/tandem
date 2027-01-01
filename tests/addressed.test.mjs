@@ -77,6 +77,7 @@ async function workspace(t, reading, reply = () => 'Done.', rest = () => 'someth
     const { prompt } = sentBody(init)
     if (path === '/api/synthesis') return (calls.synthesis.push(prompt), sse('# Draft\n\nWritten ' + calls.synthesis.length + ' times.'))
     if (prompt.startsWith('Write a title')) return sse('Links')
+    if (prompt.includes('PICTURES: numbers, new or none')) return sse('PICTURES: none')
     if (prompt.includes('Reply with what is left, or NOTHING')) return sse(rest(prompt))
     if (prompt.includes('Reply with the name or none')) return sse(kind(prompt))
     if (prompt.startsWith('A person wrote the message below'))

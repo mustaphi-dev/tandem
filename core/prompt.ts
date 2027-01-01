@@ -59,6 +59,7 @@ function shape(
   format: string,
   was: string,
   images: boolean,
+  pictures: string[],
   update: boolean,
   wanted: string,
   rewrite: boolean,
@@ -86,7 +87,13 @@ function shape(
         'Give it a title that says what it is about, not the name of the form. Leave out a part that the conversation says nothing about, and what was discussed but has no place in this form. ') +
     'Every fact, number, date, name and tool must come from the conversation, the draft, the brief or the files. Before you send it, delete each percentage, target, threshold, deadline, day number and product name that nobody there gave, also one you meant as an example, and say that it is still open. ' +
     // Told to keep image references when there were none, models wrote links to pictures that do not exist.
-    (images ? 'Keep every image of the previous draft as it is, and add no other. ' : 'Put no images or image links in it. ') +
+    (images ? 'Keep every image of the previous draft as it is, unless the person wants it gone. ' : '') +
+    (pictures.length
+      ? 'The person wants the pictures below in the document. Copy each line exactly, on a line of its own, where it fits best:\n' +
+        pictures.join('\n') +
+        '\n'
+      : '') +
+    (images || pictures.length ? 'Add no other image. ' : 'Put no images or image links in it. ') +
     'The Disagreements section still comes last.' +
     // Said only above the conversation, links the person asked for were left out.
     (wanted
@@ -251,8 +258,9 @@ export function buildPrompt(
   agent: Agent,
   kind: Generation = 'reply',
   person = '',
-  // For a synthesis that a message asked for, that message.
+  // For a synthesis that a message asked for, that message and the pictures it wants there.
   wanted = '',
+  pictures: string[] = [],
 ) {
   // The name is accepted from the caller and kept out of the prompt, so a reply cannot echo it.
   void person
@@ -321,7 +329,9 @@ export function buildPrompt(
   const reshaped = !!was && was !== context.format
   const fresh = kind === 'synthesis' ? current(session.messages.slice(previous?.at || 0)) : []
   // With nothing new, the person chose Rewrite.
-  const updating = !!previous && !reshaped && fresh.length > 0
+  // A synthesis that holds only a picture has no text to update yet.
+  const begun = !!previous && /\S/.test(previous.text.replace(/!\[[^\]\n]*\]\([^)\s]*\)/g, ''))
+  const updating = begun && !reshaped && fresh.length > 0
   // A new form or a rewrite can need what the last one left out, so it starts from the whole conversation.
   const span = kind !== 'synthesis' ? messages : updating ? fresh : everything
   const form =
@@ -330,6 +340,7 @@ export function buildPrompt(
           context.format,
           reshaped ? was : '',
           !!previous?.text.includes('!['),
+          pictures,
           updating,
           wanted,
           !!previous && !updating && !reshaped,
