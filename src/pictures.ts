@@ -1,4 +1,5 @@
 import type { Agent, Attachment, Session, Shapes, Turn } from '../core/types.ts'
+import { crop, excerpt } from '../core/prompt.ts'
 import { current } from '../core/turns.ts'
 import { askQuietly } from './openrouter.ts'
 import { reader } from './addressed.ts'
@@ -64,7 +65,7 @@ export const describePrompt = (turns: { name: string; text: string; ai?: boolean
           'Any words to print in the picture may state a fact only if it is in those lines. Leave out every time, address, venue, price, offer, name, contact and web address that is not there, also when a model put it in quotation marks. Slogans and headings without such a fact are fine.',
         ]
       : []),
-    'Reply with the description only, in at most 150 words, with no heading.',
+    'Reply with the description only, with no heading. Use at most 150 words, not counting words that must appear in the picture.',
   ].join('\n')
 
 type Image = Extract<Attachment, { kind: 'image' }>
@@ -119,7 +120,12 @@ export function parsePlacing(text: string, count: number): Placing | undefined {
 export const readPlacing = async (text: string, names: string[], agent: Agent) =>
   parsePlacing(await askQuietly(placePrompt(text, names), 'openai/gpt-oss-120b', agent, 6000), names.length)
 
-/** What the image model is told. A first message says it best itself, so only a chat is put into one description. */
+/** The server takes no longer description than this. */
+const longest = 8000
+/**
+ * What the image model is told. A first message says it best itself, so it goes as it is, unless it is
+ * long or brings text in a file. Then, and in a chat, a model puts it all into one description.
+ */
 export async function describePicture(
   s: Session,
   asked: Turn,
@@ -128,25 +134,31 @@ export async function describePicture(
   agent: Agent,
 ) {
   const own = asked.request || asked.text
-  const shows = (m: Turn) =>
-    [m.text, ...(m.attachments || []).flatMap((a) => (a.kind === 'image' ? '[Picture: ' + a.name + ']' : []))]
-      .filter(Boolean)
-      .join('\n')
-  const turns = current(s.messages).filter((m) => shows(m) && !m.error)
-  if (turns.length < 2) return own
-  const chat = turns
+  const turns = current(s.messages)
+    .filter((m) => (m.text || m.attachments?.length) && !m.error)
     .slice(-12)
-    .map((m) => ({
-      name: name(m),
-      ai: m.author !== 'You',
-      text: m === asked ? shows(m) : shows(m).slice(0, 2500),
-    }))
+  const texts = (m: Turn) => (m.attachments || []).filter((a) => 'text' in a)
+  // ponytail: all files share this room. Give the last message's files more if briefs still lose detail.
+  const room = Math.floor(12000 / Math.max(1, turns.flatMap(texts).length))
+  const files = (m: Turn) => texts(m).map((a) => '[File: ' + a.name + ']\n' + excerpt(a.text, room, own))
+  if (turns.length < 2 && own.length <= longest && !texts(asked).length) return own
+  const chat = turns.map((m) => ({
+    name: name(m),
+    ai: m.author !== 'You',
+    text: [
+      crop(m.text, m.id === asked.id ? 12000 : 2500),
+      ...(m.attachments || []).flatMap((a) => (a.kind === 'image' ? '[Picture: ' + a.name + ']' : [])),
+      ...files(m),
+    ]
+      .filter(Boolean)
+      .join('\n'),
+  }))
   const text = await askQuietly(describePrompt(chat, change), 'openai/gpt-oss-120b', agent, 15000)
   return (
     text
       .replace(/<think(?:ing)?>[\s\S]*?(?:<\/think(?:ing)?>|$)/gi, '')
       .trim()
-      .slice(0, 4000) || own
+      .slice(0, 4000) || crop([own, ...files(asked)].filter(Boolean).join('\n'), longest)
   )
 }
 /** A short name for the Files page, a download and screen readers. */

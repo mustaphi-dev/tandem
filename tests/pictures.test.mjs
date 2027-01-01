@@ -71,14 +71,17 @@ async function setup(t, job = () => ({ status: 'completed', urls: [stored] })) {
     Object.defineProperty(globalThis, key, { configurable: true, value })
     t.after(() => (original ? Object.defineProperty(globalThis, key, original) : delete globalThis[key]))
   }
-  const sent = { drafts: [], jobs: [], images: [], prompts: [], keys: [] }
-  const world = { job, wish: 'PICTURE: new\nSHAPE: 16:9', refuse: undefined, inline: undefined, file: png }
+  const sent = { described: [], drafts: [], jobs: [], images: [], prompts: [], keys: [] }
+  const world = { job, wish: 'PICTURE: new\nSHAPE: 16:9', refuse: undefined, inline: undefined, file: png, description: 'A red kite over a green hill.' }
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     url = String(url)
     if (url === '/api/reply' || url === '/api/synthesis') {
       const { prompt, images } = sentBody(init)
       if (prompt.includes('PICTURE: new, change or no')) return sse(world.wish)
-      if (prompt.includes('An image model now makes the picture')) return sse('A red kite over a green hill.')
+      if (prompt.includes('An image model now makes the picture')) {
+        sent.described.push(prompt)
+        return sse(world.description)
+      }
       if (prompt.includes('PICTURES: numbers, new or none')) return sse(world.place)
       if (prompt.includes('or NOTHING, on one line')) return sse(world.rest)
       if (world.asked && prompt.includes('ASKED:')) return sse(world.asked)
@@ -380,6 +383,44 @@ test('a model that only draws makes a picture, and the others can see it', async
   const left = (await images(db)).map((r) => r.id)
   assert.equal(left.length, 2)
   assert.ok(left.includes(changed.attachments[0].id) && !left.includes(item.id))
+})
+
+test('attached text and a long request reach the picture, and nothing is refused for its length (#330)', async (t) => {
+  const { store, sent, world, Flux } = await studio(t)
+  store.choose([Flux])
+  const attach = (name, text) =>
+    (store.session.attachments = [{ kind: 'file', id: name, name, text }])
+  const last = () => store.session.messages.at(-1)
+
+  // A first message with a brief in a file.
+  attach('Brief.txt', 'The poster says “Harvest Fair”. ' + 'Warm colours. '.repeat(300))
+  await say(store, 'make this poster')
+  assert.match(sent.described[0], /make this poster/)
+  assert.match(sent.described[0], /\[File: Brief\.txt\]\nThe poster says “Harvest Fair”/)
+  assert.equal(sent.jobs[0].prompt, 'A red kite over a green hill.')
+
+  // Later the brief is still known, and a long message is read to its end.
+  await say(store, 'Again, and ' + 'softer, '.repeat(900) + 'with a BLUE DOOR at the end')
+  assert.match(sent.described[1], /BLUE DOOR at the end/)
+  assert.match(sent.described[1], /with a BLUE DOOR/)
+  assert.doesNotMatch(sent.described[1].split('<chat>')[1].split('</chat>')[0], /softer, … /, 'it is whole')
+  assert.match(sent.described[1], /Harvest Fair/)
+
+  // When no description comes back, the person's own words go, shortened to what the server takes.
+  world.description = ''
+  store.create()
+  store.choose([Flux])
+  attach('Long.txt', 'A lighthouse. '.repeat(3000))
+  await say(store, 'draw this')
+  assert.equal(last().error, undefined)
+  assert.match(sent.jobs.at(-1).prompt, /^draw this\n\[File: Long\.txt\]/)
+  assert.ok(sent.jobs.at(-1).prompt.length <= 8000)
+  store.create()
+  store.choose([Flux])
+  await say(store, 'A castle. ' + 'With many towers. '.repeat(600))
+  assert.equal(last().error, undefined)
+  assert.ok(sent.jobs.at(-1).prompt.startsWith('A castle. ') && sent.jobs.at(-1).prompt.length <= 8000)
+  assert.equal(sent.jobs.length, 4)
 })
 
 const settled = async (store) => {
