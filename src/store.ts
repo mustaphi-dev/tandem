@@ -296,6 +296,8 @@ export class Store {
       this.locking = s
       return this.show('lock')
     }
+    // The session leaves this tab, so what was in the message box before an edit is saved with it.
+    if (!this.lockOpen && s === this.session) this.cancelEdit()
     try {
       await this.writer.flush()
       if (this.writer.pending()) return
@@ -337,6 +339,7 @@ export class Store {
   closeLocked = async () => {
     if (!this.lockOpen) return
     if ([...this.runs.keys()].some((id) => this.unlocked.has(id))) return this.toast('Wait for the reply to finish.')
+    if (this.unlocked.has(this.db.active)) this.cancelEdit()
     await this.writer.flush()
     if (this.writer.pending()) return
     const active = this.unlocked.has(this.db.active)
@@ -1108,6 +1111,8 @@ export class Store {
     if (!this.editing) return
     const { input, attachments, quoteId } = this.editing
     this.editing = undefined
+    // Already gone when its session was deleted or locked (#325).
+    if (!this.session) return
     Object.assign(this.session, { input, attachments: this.kept(attachments), quoteId })
     this.save()
   }
