@@ -71,7 +71,21 @@ export function withoutFile<T extends Holder>(turn: T, id: string): T {
   if (!holds(turn, id)) return turn
   return { ...turn, attachments: turn.attachments!.map((a) => (a?.id === id ? deletedFile(id) : a)) }
 }
-// Each synthesis keeps the Shared context it was written from as JSON text, files included.
+/**
+ * Shared context as a synthesis keeps it: which files it had, without their text, which the session holds
+ * (ADR-0067). Takes an older copy too, which can hold the text or be unreadable.
+ */
+export function contextCopy(context: Session['context'] | string): string {
+  try {
+    const from = typeof context === 'string' ? JSON.parse(context) : context
+    return JSON.stringify(from, (key, value) => (key === 'text' ? undefined : value))
+  } catch {
+    return String(context)
+  }
+}
+export const sameContext = (copy: string | undefined, context: Session['context']) =>
+  contextCopy(copy || '') === contextCopy(context)
+// Each synthesis keeps the Shared context it was written from as JSON text.
 function withoutContextFile(text: string, id: string) {
   if (!text.includes(id)) return text
   try {

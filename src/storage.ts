@@ -1,4 +1,4 @@
-import { forgetFile, nextVersion, withoutFile, withoutVersions } from '../core/files.ts'
+import { contextCopy, forgetFile, nextVersion, withoutFile, withoutVersions } from '../core/files.ts'
 import { combine, combineSession } from './sync.ts'
 import { request, refreshAccount, RequestError } from './openrouter.ts'
 import {
@@ -318,6 +318,15 @@ function fieldsOf(value: object) {
   if (images) fields.images = Object.fromEntries(Object.keys(images).map((id) => [id, '']))
   return JSON.stringify(fields)
 }
+// The server takes 8 MB in one request (ADR-0067).
+const mostSent = 8_000_000
+const sizeOf = (value: unknown) =>
+  new Blob([typeof value === 'string' ? value : JSON.stringify(value)]).size
+/** The first of these that fit in one request beside what it already holds. At least one, so a save always moves on. */
+function fitting<T>(items: T[], held = 0) {
+  const end = items.findIndex((item) => (held += sizeOf(item) + 1) > mostSent)
+  return end < 0 ? items : items.slice(0, end || 1)
+}
 export function createWriter(records: RecordData[], report: (msg: string) => void, here?: Here) {
   const cursorOf = (r: RecordData): [string, Cursor] => [
     r.id,
@@ -394,7 +403,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
     if (other)
       s.versions.push({
         at: s.messages.length,
-        context: JSON.stringify(s.context),
+        context: contextCopy(s.context),
         ...theirs.draftBase,
         number: nextVersion(s),
         tag: 'Draft from another device',
@@ -482,8 +491,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
             takeNumbers(session, sent, (await drafted.json()).versions, cursor.versions)
           // The server takes 100 at a time, and an import can be longer. Counted per part, so a retry
           // sends only what is missing.
-          for (let i = 0; i < fresh.length; i += 100) {
-            const part = fresh.slice(i, i + 100)
+          for (let i = 0, part; (part = fitting(fresh.slice(i, i + 100))).length; i += part.length) {
             await request(path + '/turns', { messages: part, name: guestName })
             for (const message of part) cursor.messages.add(message.id)
           }
@@ -512,9 +520,7 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
         continue
       }
       const images = metadata.images
-      // A few at a time, because the host refuses a request over 6 MB. The rest go in the next save.
       const waiting = Object.entries(images || {}).filter(([, data]) => data)
-      const uploads = images ? Object.fromEntries(waiting.slice(0, 4)) : undefined
       if (images) metadata.images = Object.fromEntries(Object.keys(images).map((id) => [id, '']))
       // ADR-0013: a guest may have changed a shared session's models since this tab last polled.
       // Without `team` the server keeps the stored model fields, so send them only when this person chose them.
@@ -531,28 +537,43 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
       }
       const sent = versions.filter((version) => !cursor.versions.has(version.number))
       const fresh = messages.filter((message) => !cursor.messages.has(message.id))
+      // What does not fit in this request goes in the next one.
+      let written = fieldsOf(metadata)
+      const held = fresh.length > 0 && sizeOf(written) + sizeOf(fresh[0]) > mostSent
+      if (held && metadata.context) {
+        // Shared context waits for the messages. Until then the saved copy keeps the files it had.
+        const { context } = JSON.parse(cursor.base || '{}') as Partial<Session>
+        metadata.context = { ...metadata.context, files: context?.files }
+        written = fieldsOf(metadata)
+      }
+      const parts = fitting([...fresh, ...sent, ...waiting.slice(0, 4)], sizeOf(written))
+      const messagesNow = fresh.slice(0, parts.length)
+      const versionsNow = sent.slice(0, Math.max(0, parts.length - fresh.length))
+      const uploads = images
+        ? Object.fromEntries(waiting.slice(0, Math.max(0, parts.length - fresh.length - sent.length)))
+        : undefined
       const body = {
         revision: cursor.revision,
         metadata: value ? metadata : null,
         uploads,
-        messages: fresh,
-        versions: sent,
+        messages: messagesNow,
+        versions: versionsNow,
       }
-      const written = fieldsOf(metadata)
       try {
         const result = await request('records/' + id, body, undefined, 'PUT')
         const saved = await result.json()
         next.revision = saved.revision
         next.base = written
         next.sent = undefined
-        for (const message of fresh) next.messages.add(message.id)
-        if (sent.length) takeNumbers(value as Session, sent, saved.versions, next.versions)
+        for (const message of messagesNow) next.messages.add(message.id)
+        if (versionsNow.length) takeNumbers(value as Session, versionsNow, saved.versions, next.versions)
         if (value && !queue.has(id)) modelEdits.delete(value as Session)
         if (images && uploads)
           for (const key of Object.keys(uploads)) {
             if (images[key] === uploads[key]) images[key] = ''
           }
-        if (waiting.length > 4 && !queue.has(id)) queue.set(id, value)
+        const more = held || fresh.length + sent.length + waiting.length > parts.length
+        if (more && !queue.has(id)) queue.set(id, value)
         cursors.set(id, next)
       } catch (caught) {
         let e = caught as Error
