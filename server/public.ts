@@ -93,7 +93,8 @@ export function publicPage(
   }
   const pictures = messages.flatMap((m) => (m.pictures || []).map((p) => p.id))
   // The synthesis can hold a photo too, and what a person attached is not shown here.
-  const text = synthesis?.replace(/!\[[^\]\n]*\]\(images\/([a-f0-9]{16})\)/g, (line, id) => (pictures.includes(id) ? line : '')).trim()
+  // A name stops at the next ![, so that text full of them is read only once.
+  const text = synthesis?.replace(/!\[(?:(?!!\[)[^\]\n])*\]\(images\/([a-f0-9]{16})\)/g, (line, id) => (pictures.includes(id) ? line : '')).trim()
   return {
     title: String(metadata.title || 'Session').slice(0, 200),
     by: owner.name,

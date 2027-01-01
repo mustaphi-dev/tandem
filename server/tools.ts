@@ -473,7 +473,12 @@ export async function openTool(link: Link, tool: ToolId, id: string): Promise<Fi
       await call(link, tool, url + '/markdown?markdown_version=v2')
     ).json()) as { markdown?: string; truncated?: boolean }
     // File links in a page carry a temporary signature that opens them. Models must not get it.
-    const text = markdown.replace(/(https:\/\/[^\s)"'?]+)\?[^\s)"']*X-Amz-[^\s)"']*/g, '$1').trim()
+    const text = markdown
+      .replace(/https:\/\/[^\s)"']+/g, (url) => {
+        const at = url.indexOf('?')
+        return at > 0 && url.includes('X-Amz-', at) ? url.slice(0, at) : url
+      })
+      .trim()
     if (!text) throw new LinkError('This page is empty.')
     const cut = truncated || text.length > maxText
     return {
