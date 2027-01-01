@@ -1,5 +1,5 @@
 import { imageInputs, maxPhotos, picturesLately } from './attachments.ts'
-import { nextVersion } from './files.ts'
+import { contextCopy, nextVersion } from './files.ts'
 import { placeImages } from './images.ts'
 import { markMissingLinks, type FindMissing } from './links.ts'
 import { splitDisagreements } from './review.ts'
@@ -258,7 +258,7 @@ export async function synthesize(
   const previous = session.versions.at(-1)
   const base = {
     at: session.messages.length,
-    context: JSON.stringify(session.context),
+    context: contextCopy(session.context),
     number: nextVersion(session),
     cover: previous?.cover ?? !!session.cover,
   }

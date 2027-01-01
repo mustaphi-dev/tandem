@@ -1502,7 +1502,7 @@ export class Store {
     // “Synthesis” in front shows the AI label, which a person's own photo does not need.
     snapshot(s, text, items.some((i) => i.ai) ? 'Synthesis · Picture added' : 'Picture added', {
       at: last?.at ?? 0,
-      context: last?.context ?? JSON.stringify(s.context),
+      context: last?.context ?? s.context,
       cover: savedCover(s),
     })
     this.save(s)

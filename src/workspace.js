@@ -1,4 +1,4 @@
-import { nextVersion } from '../core/files.ts'
+import { contextCopy, nextVersion, sameContext } from '../core/files.ts'
 import { current, setAside } from '../core/turns.ts'
 import { takeaway } from '../core/prompt.ts'
 import { memberNames, all } from './models.ts'
@@ -110,14 +110,14 @@ export function add(s, author, text, extra = {}) {
 }
 export const latest = (s) => s.versions.at(-1)
 export const dirty = (s) =>
-  !!latest(s) && (latest(s).at !== s.messages.length || latest(s).context !== JSON.stringify(s.context))
+  !!latest(s) && (latest(s).at !== s.messages.length || !sameContext(latest(s).context, s.context))
 export function snapshot(
   s,
   text,
   tag,
   base = {
     at: s.messages.length,
-    context: JSON.stringify(s.context),
+    context: s.context,
     cover: latest(s)?.cover ?? !!s.cover,
   },
 ) {
@@ -126,7 +126,7 @@ export function snapshot(
     tag,
     cover: base.cover ?? !!s.cover,
     at: base.at,
-    context: base.context,
+    context: contextCopy(base.context),
     number: nextVersion(s),
     time: Date.now(),
   }
@@ -493,7 +493,7 @@ export function consolidate(s) {
     !first.text.startsWith('Use the shared brief to create a ')
   )
     items.push('## Original request\n' + (first.request || first.text))
-  if (!v || v.context !== JSON.stringify(s.context)) {
+  if (!v || !sameContext(v.context, s.context)) {
     const lines = [
       v && format,
       v && brief,
