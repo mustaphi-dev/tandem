@@ -40,7 +40,7 @@ test('a model that joins later changes the names of earlier replies too', () => 
   s.messages = [{ id: 'a', author: 'Claude-2', family: 'Claude', originalModel: 'Claude Opus 5.6', live: true, text: 'Hi', time: 1 }]
   assert.deepEqual([...labels(s)], [['Claude-2', 'Claude Opus'], ['Claude', 'Claude Sonnet']])
   assert.match(sessionMarkdown(s), /### Claude Opus \(live\)/)
-  const page = publicPage({ team: s.team }, s.messages, undefined, { id: 'ada', name: 'Ada' })
+  const page = publicPage({ team: s.team }, s.messages, undefined, { id: 'ada', name: 'Ada' }, new Set())
   assert.equal(page.messages[0].author, 'Claude Opus')
 })
 test('@ takes the shown name, a longer one or an old numbered one, and nothing that fits two models', () => {

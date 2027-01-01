@@ -648,7 +648,7 @@ test('a written synthesis holds the pictures it was asked for and no made-up one
   const photo = { kind: 'image', id: 'abcdefabcdefabcd', name: 'My child' }
   const turns = s.messages.map((m, i) => (i ? m : { ...m, attachments: [photo] }))
   const both = '![A kite](images/' + item.id + ')\n\n![My child](images/' + photo.id + ')'
-  assert.equal(publicPage(s, turns, both, { id: 'ada', name: 'Ada' }).synthesis, '![A kite](images/' + item.id + ')')
+  assert.equal(publicPage(s, turns, both, { id: 'ada', name: 'Ada' }, new Set([item.id])).synthesis, '![A kite](images/' + item.id + ')')
 })
 
 test('a question gets an answer, also when only an image model is chosen (#309)', async (t) => {
@@ -801,6 +801,56 @@ test('people in a shared session see its pictures, and a guest’s picture stays
   )
   assert.equal((await open('/images/' + hers)).status, 200)
   assert.equal((await open('/images/' + photo)).status, 404)
+})
+
+test('a picture added after publishing is not on the page, and only an attached one is kept', async () => {
+  const db = await memoryDatabase()
+  const call = (owner, method, path, body) =>
+    api.request(
+      '/api/' + path,
+      { method, headers: { 'X-Tandem': '1', 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) },
+      { db, owner, display: owner, secret: '' },
+    )
+  const [early, late, named, gone] = ['a', 'b', 'c', 'd'].map((c) => c.repeat(16))
+  const picture = (id) => ({ kind: 'image', id, name: 'Kite', ai: true })
+  const reply = (id, file) => ({ id, author: 'Flux', text: 'See ' + named, time: 1, attachments: file && [file] })
+  await call('ada', 'PUT', 'records/s1', {
+    revision: '',
+    metadata: { title: 'Trip', team: [{ family: 'Flux', handle: 'Flux' }], context: {} },
+    messages: [{ id: 'q', author: 'You', text: 'a kite', time: 1 }],
+    versions: [],
+  })
+  const { token } = await (await call('ada', 'POST', 'sessions/s1/invite', { name: 'Ada', role: 'edit' })).json()
+  await call('bea', 'POST', 'join', { token, name: 'Bea' })
+  const messages = [
+    reply('m1', picture(early)),
+    reply('m2', picture(late)),
+    reply('m3'),
+    reply('m4', { kind: 'deleted', id: gone, name: 'File deleted' }),
+  ]
+  await call('bea', 'POST', 'shared/ada/s1/turns', { messages, name: 'Bea' })
+  const text = `![A](images/${early}) ![B](images/${late})`
+  const versions = [{ number: 1, tag: 'Draft', time: 1, text, cover: late }]
+  assert.equal((await call('bea', 'POST', 'shared/ada/s1/draft', { versions })).status, 200)
+  const at = 'shared/ada/s1/images/'
+  const add = (id) => call('bea', 'POST', at + id, { data: webp })
+  await add(early)
+  const pages = [await publish(db, 'ada', 's1', 'Ada'), await publish(db, 'ada', 's1', 'Ada', 'document')]
+  const opened = await servePublic(db, new Request('https://example.org/'), pages[1].token)
+  assert.deepEqual((await opened.json()).document, { ai: false, images: [early] })
+  for (const id of [late, named, gone]) await add(id)
+  assert.equal((await call('ada', 'GET', at + late)).status, 200, 'it arrived in the session')
+  assert.equal((await call('ada', 'GET', at + named)).status, 404, 'only text names it')
+  assert.equal((await call('ada', 'GET', at + gone)).status, 404, 'it was deleted')
+  for (const page of pages) {
+    const open = (id) =>
+      servePublic(db, new Request('https://example.org/'), page.token, 'images/' + id).then((r) => r.status)
+    assert.deepEqual([await open(early), await open(late)], [200, 404])
+  }
+  // The owner sees it, and can update the page.
+  const again = await publish(db, 'ada', 's1', 'Ada')
+  const shown = await servePublic(db, new Request('https://example.org/'), again.token, 'images/' + late)
+  assert.equal(shown.status, 200)
 })
 
 test('the model beside an image model is told not to draw', () => {
