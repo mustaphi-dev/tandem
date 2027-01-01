@@ -6,6 +6,7 @@ import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import type { Session } from '../../core/types.ts'
 import { imageId, imageSource } from '../../core/images.ts'
 import { codeMaths, mathsToCode } from '../../core/maths.ts'
+import { beforeTag } from '../models.ts'
 import { commandMode } from '../workspace.js'
 import { Pre } from './CodeBlock.ts'
 import { Maths } from './Maths.ts'
@@ -13,10 +14,12 @@ import { Maths } from './Maths.ts'
 // Names can hold spaces and dots, so the known ones are tried first, longest first.
 const token = (known: string[] = []) =>
   new RegExp(
-    '(^|[\\s([{,;:])((@(?:' +
+    '((?:' +
+      beforeTag +
+      ')(?=@)|(?:^|[\\s([{,;:])(?=/))((@(?:' +
       known.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '|').join('') +
       '[a-z0-9_][\\w-]*))|(\\/([a-z][\\w-]*)))(?![\\w-])',
-    'gi',
+    'giu',
   )
 // In a reply, `known` holds the models in this chat. A name that is not one of them called nobody, so it stays plain.
 function mark(text: string, known?: string[], person?: boolean): ReactNode {

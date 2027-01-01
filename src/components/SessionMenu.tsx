@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Download,
   Ellipsis,
+  LoaderCircle,
   Lock,
   LockOpen,
   LogOut,
@@ -211,14 +212,19 @@ export function SessionMenu({ store, session, sidebar }: Props) {
         {confirm}
       </>
     )
+  // On screen, the conversation shows it already.
+  const replying = store.run?.id === session.id && (store.directory || session !== store.session)
   return (
     <div className={'session' + (session === store.session ? ' selected' : '')}>
       <button
         onClick={() => store.use(session)}
         title={title}
-        aria-label={title === 'New session' ? 'Resume untitled session' : title}
+        aria-label={
+          (title === 'New session' ? 'Resume untitled session' : title) + (replying ? ', replying' : '')
+        }
       >
         <span className="truncate">{title}</span>
+        {replying && <LoaderCircle size={14} className="replying" />}
         {(session.guest || session.shared) && <Users className="shared-mark" aria-label="Shared" />}
       </button>
       {menu}

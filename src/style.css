@@ -508,6 +508,15 @@ main,
 .session > button:first-child:hover {
   background: transparent;
 }
+.session .replying {
+  flex: none;
+  margin-left: auto;
+  color: var(--accent-ink);
+  animation: file-loading 1s linear infinite;
+}
+.session .replying + .shared-mark {
+  margin-left: 0;
+}
 .session .shared-mark {
   margin-left: auto;
   flex: none;

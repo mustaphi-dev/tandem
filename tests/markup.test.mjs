@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Markdown } from '../src/components/Markdown.ts'
 import { createElement } from 'react'
+import { mentionedModels, mentionRange } from '../src/models.ts'
 import { renderToStaticMarkup } from 'react-dom/server'
 const render = (text) => renderToStaticMarkup(createElement(Markdown, { text }))
 test('transcript and preview use the same Markdown component for lists, links and code', () => {
@@ -25,6 +26,23 @@ test('mentions get a chip and code, emails and fences do not', () => {
   assert.match(html, /<span class="ping">@GPT<\/span>/)
   assert.match(html, /team@example.org/)
   assert.match(html, /<code>@Claude<\/code>/)
+})
+test('a name gets its chip after a dash or a quote, and an address or a link stays plain', () => {
+  const team = [{ handle: 'Kimi', family: 'kimi', name: 'Kimi K3.1' }]
+  for (const before of ['right\u2014', 'right\u2013', 'right--', '\u201c', '"', '*', '(', 'see ', '']) {
+    const text = before + '@Kimi said so'
+    assert.match(render(text), /<span class="ping">@Kimi<\/span>/, text)
+    assert.deepEqual(mentionedModels({ team }, text), ['Kimi'], text)
+    assert.equal(mentionRange(before + '@Ki', before.length + 3)?.start, before.length, text)
+  }
+  for (const text of ['ada@kimi.com', 'ada.@kimi', 'jos\u00e9@kimi.com', 'medium.com/@kimi', 'x.com?by=@kimi']) {
+    assert.doesNotMatch(render(text), /class="ping"/, text)
+    assert.deepEqual(mentionedModels({ team }, text), [], text)
+    assert.equal(mentionRange(text, text.length), null, text)
+  }
+  // A command still needs a space or a bracket before it.
+  assert.doesNotMatch(render('and/critique, or\u2014/critique'), /command-chip/)
+  assert.match(render('Use /critique'), /<span class="command-chip">\/critique<\/span>/)
 })
 test('fenced code and GFM tables survive preview', () => {
   const html = render('```js\nconst name = "<b>"\n```\n\n| A | B |\n|---|---|\n| 1 | 2 |')

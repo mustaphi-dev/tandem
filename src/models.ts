@@ -212,17 +212,21 @@ export function liveModels(data: Model[]) {
 }
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** What can come before the @ of a name: anything that is not part of an email address or a link. */
+export const beforeTag = '^|[^\\p{L}\\p{N}_.%+@/=]'
 /** Finds each @name in a text. Names can hold spaces and dots, so the known ones are tried first, longest first. */
 export const tagPattern = (names: Iterable<string>) =>
   new RegExp(
-    '(^|[\\s([{,;:*])@(' +
+    '(' +
+      beforeTag +
+      ')@(' +
       [...new Set(names)]
         .filter(Boolean)
         .sort((a, b) => b.length - a.length)
         .map((name) => escaped(name) + '|')
         .join('') +
       '[a-z0-9_][\\w-]*)(?![\\w-])',
-    'gi',
+    'giu',
   )
 /** Every way to name a model here, and whom it means. A name that fits two of them means neither. */
 function aliases(s: Named) {
@@ -340,9 +344,10 @@ export function withoutMentions(s: Pool, text: string, removed: Set<string>) {
   const result = scanMentions(s, text, (handle) => !!handle && removed.has(handle))
   return result === text ? text : result.replace(/^[ ,;:]+/, '')
 }
+const typing = new RegExp('(' + beforeTag + ')@([^@\\n]*)$', 'u')
 /** The @name being typed. It goes on past a space only while a known name still fits. */
 export function mentionRange(text: string, caret: number, names: Iterable<string> = []) {
-  const match = /(^|[\s([{,;:*])@([^@\n]*)$/.exec(text.slice(0, caret))
+  const match = typing.exec(text.slice(0, caret))
   if (!match) return null
   const typed = match[2].toLowerCase()
   const known = [...names].map((name) => name.toLowerCase())
