@@ -455,10 +455,16 @@ export class Store {
     this.modal = modal
     this.refresh()
   }
+  // Accounts connected on another device, whose models are still loading here.
+  private arriving = new Map<string, Promise<void>>()
+  /** Takes out models that can't be used, but not before it is known which those are (#328). */
+  private checkModels(s: Session) {
+    return !s.team.some((a) => this.arriving.has(a.accountId!)) && reconcileSession(s, this.db.library)
+  }
   // Models that were removed or changed also leave the sessions they are in.
   private reconcile() {
-    for (const s of this.db.sessions) if (reconcileSession(s, this.db.library)) this.writer.session(s)
-    if (this.temporary) reconcileSession(this.temporary, this.db.library)
+    for (const s of this.db.sessions) if (this.checkModels(s)) this.writer.session(s)
+    if (this.temporary) this.checkModels(this.temporary)
   }
   // False once a session was deleted, or left when it was temporary.
   private holds(s: Session) {
@@ -670,12 +676,19 @@ export class Store {
       name: value.name || this.db.name,
     })
     for (const { id } of accounts)
-      if (!connected(id)) void refreshAccount(id).then(this.refresh, () => {})
+      if (!connected(id) && !this.arriving.has(id)) {
+        const list = refreshAccount(id, AbortSignal.timeout(20000))
+        this.arriving.set(id, list.catch(() => {}).then(() => {
+          this.arriving.delete(id)
+          this.refresh()
+        }))
+      }
   }
   private addedElsewhere = (record: RecordData) => {
     if (record.id === 'settings') return
     const [s] = sessionsFrom([record])
-    prepareWorkspace({ sessions: [s], library: this.db.library, accounts: [] })
+    // Its account can be new too. Sending checks the models.
+    prepareWorkspace({ sessions: [s], library: this.db.library, accounts: [] }, false)
     ;(s.library ? this.db.files : this.db.sessions).push(s)
     this.remote.set(s.id, s.messages.length)
     this.writer.opening(s.id, s)
@@ -943,8 +956,11 @@ export class Store {
   send = () => {
     const s = this.session
     if (this.viewOnly()) return
+    // A model whose account was just connected on another device answers as soon as it can.
+    const loading = s.team.map((agent) => this.arriving.get(agent.accountId!)).find(Boolean)
+    if (loading) return void loading.then(() => s === this.session && this.send())
     if ((!s.input.trim() && !filesIn(s.attachments).length) || this.run) return
-    if (reconcileSession(s, this.db.library)) this.save()
+    if (this.checkModels(s)) this.save()
     this.input(s.input)
     if (this.join(s)) this.writer.modelsChanged(s)
     const asked = readCommand(s.input.trim(), s.mode)

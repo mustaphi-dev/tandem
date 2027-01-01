@@ -229,7 +229,9 @@ test('a failed or empty title call keeps the word-trimmed title', async (t) => {
 })
 
 test('a title call that does not answer in time gives no title', async (t) => {
-  t.mock.method(globalThis, 'fetch', (path, init) => {
+  t.mock.method(globalThis, 'fetch', async (path, init) => {
+    // On a busy machine the time is up before this is called. A real fetch then refuses at once.
+    init.signal.throwIfAborted()
     return new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(init.signal.reason)))
   })
   assert.equal(await suggestTitle(included, question, 'reply', 5), '')
