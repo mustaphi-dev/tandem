@@ -28,13 +28,13 @@ AWS ends every request after 60 seconds, and a picture can take longer.
 
 **Shared sessions.** Members can load the pictures and photos in the session, and a guest's own are now uploaded. Before this, guests saw none and their photos were lost.
 
-**Public pages.** A picture a model made is shown with "Made with AI" below it. What people attached stays private, also if a message calls it a model's picture.
+**Public pages.** A picture a model made has no label of its own. It had "Made with AI" below it until the owner had that removed on 2027-01-01. The page still says "Includes content made with AI" under its title. What people attached stays private, also if a message calls it a model's picture.
 
 **Marking.** Every picture is saved with the IPTC value `trainedAlgorithmicMedia` in its XMP data.
 
 ## EU AI Act
 
-Limited risk. Article 50(2) asks that AI-made images can be detected by a machine, and 50(4) that deepfakes are visibly labelled. Our mark and the public label are our reading of this. The voluntary Code of Practice expects a signed record and an invisible watermark too. Some models add those, but making the picture smaller removes a signed record. This belongs in the legal check before a launch.
+Limited risk. Article 50(2) asks that AI-made images can be detected by a machine, and 50(4) that deepfakes are visibly labelled. Our mark in the file is our reading of the first. For the second there is only the line under the title of a public page, so whoever publishes a deepfake has to say so themselves. The voluntary Code of Practice expects a signed record and an invisible watermark too. Some models add those, but making the picture smaller removes a signed record. This belongs in the legal check before a launch.
 
 ## Consequences
 

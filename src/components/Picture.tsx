@@ -1,11 +1,11 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { Download, X } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { IconButton } from './ui/button'
 import './picture.css'
 
 /** A picture a model made: a small square in the chat, and the whole picture when it is opened. */
-export function Picture({ src, name, children }: { src?: string; name: string; children?: ReactNode }) {
+export function Picture({ src, name }: { src?: string; name: string }) {
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   if (!src || state === 'failed') return <p className="picture-gone">This picture can’t be loaded.</p>
   return (
@@ -49,7 +49,6 @@ export function Picture({ src, name, children }: { src?: string; name: string; c
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-      {children && <figcaption className="picture-gone">{children}</figcaption>}
     </figure>
   )
 }

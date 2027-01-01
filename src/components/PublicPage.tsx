@@ -178,9 +178,7 @@ export function PublicPage({ token }: { token: string }) {
                           {m.pictures && (
                             <div className="pictures">
                               {m.pictures.map((p) => (
-                                <Picture key={p.id} {...p} src={'/api/public/' + token + '/images/' + p.id}>
-                                  Made with AI
-                                </Picture>
+                                <Picture key={p.id} {...p} src={'/api/public/' + token + '/images/' + p.id} />
                               ))}
                             </div>
                           )}
