@@ -1,5 +1,6 @@
 import { imageInputs, maxAttachments, picturesLately } from './attachments.ts'
 import { nextVersion } from './files.ts'
+import { placeImages } from './images.ts'
 import { markMissingLinks, type FindMissing } from './links.ts'
 import { splitDisagreements } from './review.ts'
 import { buildPrompt, takeaway } from './prompt.ts'
@@ -16,7 +17,8 @@ export type Step = {
   drawing?: boolean
   done?: Turn
 }
-export type Drawn = { item: Attachment; data: string; text: string }
+// Without a picture, the text says why there is none.
+export type Drawn = { item?: Attachment; data?: string; text: string }
 export type Runner = {
   live: Stream
   simulate?: (session: Session, agent: Agent, signal: AbortSignal) => AsyncIterable<string>
@@ -127,9 +129,11 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
           : undefined
       if (signal.aborted) return
       if (drawn) {
-        turn.attachments = [drawn.item]
         turn.text = drawn.text
-        context.images = { ...context.images, [drawn.item.id]: drawn.data }
+        if (drawn.item) {
+          turn.attachments = [drawn.item]
+          context.images = { ...context.images, [drawn.item.id]: drawn.data! }
+        }
         return finish()
       }
       const asked = view.messages.findLast((m) => m.author === 'You')
@@ -246,6 +250,7 @@ export async function synthesize(
   onText?: (text: string) => void,
   wanted?: string,
   missing?: FindMissing,
+  pictures: string[] = [],
 ): Promise<Version> {
   const previous = session.versions.at(-1)
   const base = {
@@ -258,7 +263,7 @@ export async function synthesize(
   for await (const chunk of stream({
     kind: 'synthesis',
     agent,
-    prompt: buildPrompt(session, agent, 'synthesis', '', wanted),
+    prompt: buildPrompt(session, agent, 'synthesis', '', wanted, pictures),
     signal,
     onEvent: (event) => {
       if ('text' in event) text = event.text
@@ -279,7 +284,7 @@ export async function synthesize(
   if (!body) throw new Error('The editor returned an empty draft.')
   return {
     ...base,
-    text: body,
+    text: placeImages(body, pictures, previous?.text),
     disagreements,
     time: Date.now(),
     tag: 'Synthesis · ' + labelOf(session, agent.handle) + (agent.accountId ? '' : ' · Simulated'),

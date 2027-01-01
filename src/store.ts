@@ -1,6 +1,16 @@
 import { readFile } from './documents.ts'
 import { exportImages, keepPicture, pngPictures, portable, portableMarkdown } from './images.ts'
-import { describePicture, fitShape, lastPicture, pictureName, readWish, type Wish } from './pictures.ts'
+import {
+  allPictures,
+  describePicture,
+  fitShape,
+  lastPicture,
+  pictureName,
+  readPlacing,
+  readWish,
+  type Placing,
+  type Wish,
+} from './pictures.ts'
 import { accessToken } from './account.ts'
 import {
   accessOf,
@@ -28,7 +38,7 @@ import { files as filesIn, readLinks, withFiles } from './live-files.ts'
 import { runRound, synthesize, type Runner, type Step } from '../core/runner.ts'
 import { imageInputs, key as newKey } from '../core/attachments.ts'
 import { buildPrompt } from '../core/prompt.ts'
-import { imageSource, savedCover, pruneImages } from '../core/images.ts'
+import { imageLine, imageSource, placeImages, pruneImages, savedCover } from '../core/images.ts'
 import {
   canDelete,
   nextVersion,
@@ -1243,11 +1253,22 @@ export class Store {
       const listed = names.length > 1 ? names : [agents[0].handle]
       // Nothing waits for this one until the synthesis is written.
       if (may) this.kinds.set(user.id, readKind(user.text, agents[0]))
-      const [reading, only] = await Promise.all([
+      const said = user.request || user.text
+      const inChat = allPictures(current(s.messages))
+      const [reading, alone, placing] = await Promise.all([
         readMessage(user.text, listed.map((name) => labelOf(s, name)), agents[0]),
-        may && !user.attachments?.length && onlySynthesis(user.request || user.text, agents[0]),
+        may && onlySynthesis(said, agents[0]),
+        may ? readPlacing(said, inChat.map((p) => p.name), agents[0]) : undefined,
       ])
       if (reading) this.readings.set(user.id, reading)
+      const placed = placing?.pictures.map((i) => inChat[i]) || []
+      if (placing && (placed.length || placing.made))
+        this.placings.set(user.id, { pictures: placed, made: placing.made, text: placing.text })
+      // “Add the image to the synthesis” is read as changing that image, by 26 of 28 (#307).
+      if (reading?.synthesis && !placing?.made && (alone || placed.length))
+        this.wishes.set(user.id, Promise.resolve({ picture: 'no', shape: '' }))
+      // An attached file may hold more to answer, unless it is the picture to add.
+      const only = alone && !placing?.made && (!user.attachments?.length || (!!placed.length && !placing?.text))
       const chosen = (reading?.asked || []).flatMap(
         (label) => agents.find((a) => labelOf(s, a.handle) === label) ?? [],
       )
@@ -1281,7 +1302,7 @@ export class Store {
         user.recipients = agents.map((a) => a.handle)
       }
     }
-    const picture = (await wish)?.picture
+    const picture = (await (wish && this.wish(view, user, agents[0])))?.picture
     // Nobody wants a picture of “thanks”. Named, a model that only draws still makes one.
     const writers = agents.filter((a) => !drawsOnly(a))
     if (picture === 'no' && !names.length && writers.length && writers.length < agents.length) {
@@ -1349,9 +1370,17 @@ export class Store {
     draw: async (view, agent, signal, show) => {
       const can = drawingOf(agent)
       if (!can) return
-      if (drawsOnly(agent)) show()
+      if (drawsOnly(agent) && !asked.synthesis) show()
       const wish = await this.wish(view, asked, agent)
       if (!drawsOnly(agent) && (!wish || wish.picture === 'no')) return
+      const placing = this.placings.get(asked.id)
+      if (asked.synthesis && wish?.picture === 'no')
+        return {
+          text:
+            placing && !placing.text
+              ? 'I’ll add it to the synthesis.'
+              : 'I only make pictures. Add a model that writes, then ask again.',
+        }
       const { shape, exact } = fitShape(wish?.shape || '', can)
       show()
       const since = view.messages.slice(view.messages.findIndex((m) => m.id === asked.id) + 1)
@@ -1387,6 +1416,7 @@ export class Store {
   private readings = new Map<string, Reading>()
   private kinds = new Map<string, Promise<string>>()
   private announced = new Set<string>()
+  private placings = new Map<string, Omit<Placing, 'pictures'> & { pictures: ReturnType<typeof allPictures> }>()
   private writeAsked = async (s: Session, asked: Turn, turns: (Turn | undefined)[]) => {
     const writes = (name = '') => !drawsOnly(member(s, name) || {})
     const replies = turns.filter((t): t is Turn => !!t && !t.error && writes(t.author))
@@ -1396,8 +1426,13 @@ export class Store {
       replies.find((t) => t.synthesis) ||
       (asked.synthesis ? replies.at(-1) : undefined)
     const agent = by && member(s, by.author)
-    if (!agent || asked.synthesis === false || accessOf(s) === 'view') return
+    if (asked.synthesis === false || accessOf(s) === 'view') return
     if (this.written.has(asked.id) || s.versions.some((v) => v.time > asked.time)) return
+    const placing = asked.synthesis ? this.placings.get(asked.id) : undefined
+    const made = placing?.made ? allPictures(turns.flatMap((t) => (t && !t.error ? [t] : []))) : []
+    const items = [...(placing?.pictures || []), ...made]
+    if (placing && !placing.text) return this.place(s, asked, items)
+    if (!agent) return
     // The model's word is not enough: the message itself is read before anything is written.
     const [reading, kind] = await Promise.all([
       this.readings.get(asked.id) || readMessage(asked.text, [labelOf(s, agent.handle)], agent),
@@ -1412,7 +1447,30 @@ export class Store {
       this.contextOpen = false
       this.right = true
     }
-    await this.writeDraft(s, agent, asked.request || asked.text)
+    await this.writeDraft(s, agent, asked.request || asked.text, items.map(imageLine))
+  }
+  /** Puts pictures at the end of the synthesis. Nothing else changes, so no model writes and there is nothing to review. */
+  private place = (s: Session, asked: Turn, items: ReturnType<typeof allPictures>) => {
+    if (!items.length) return this.toast('No picture was made, so the synthesis stays as it is.')
+    if (s.workingDraft !== undefined || s.proposal)
+      return this.toast('Finish the open draft first, then ask again to add the picture.')
+    this.written.add(asked.id)
+    const last = s.versions.at(-1)
+    const text = placeImages(last?.text || '', items.map(imageLine), last?.text)
+    if (s === this.session) {
+      this.contextOpen = false
+      this.right = true
+    }
+    if (text === last?.text.trim()) return this.toast('The picture is already in the synthesis.')
+    // It holds no more of the chat than before, so Update synthesis still reads the newer messages.
+    // “Synthesis” in front shows the AI label, which a person's own photo does not need.
+    snapshot(s, text, items.some((i) => i.ai) ? 'Synthesis · Picture added' : 'Picture added', {
+      at: last?.at ?? 0,
+      context: last?.context ?? JSON.stringify(s.context),
+      cover: savedCover(s),
+    })
+    this.save(s)
+    this.show(null)
   }
   private summarising = new Set<string>()
   // Also runs after the round. Until it is done, models get the older messages cut short, as before.
@@ -1553,7 +1611,7 @@ export class Store {
     if (this.run || s.workingDraft !== undefined || s.proposal || !isReady(a, this.db.library)) return
     void this.writeDraft(s, a)
   }
-  writeDraft = async (s: Session, a: Agent, wanted?: string) => {
+  writeDraft = async (s: Session, a: Agent, wanted?: string, pictures?: string[]) => {
     if (this.run || !isReady(a, this.db.library)) return
     const run = (this.run = {
       id: s.id,
@@ -1575,6 +1633,7 @@ export class Store {
         },
         wanted,
         missingLinks,
+        pictures,
       )
       if (run !== this.run || accessOf(s) === 'view') return
       const previous = s.versions.at(-1)

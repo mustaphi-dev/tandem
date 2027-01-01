@@ -134,7 +134,7 @@ export function PublicPage({ token }: { token: string }) {
               {new Date(page.created).toLocaleDateString(undefined, {
                 dateStyle: 'long',
               })}
-              {(!page.document || page.document.ai) && ' · Includes text written by AI'}
+              {(!page.document || page.document.ai) && ' · Includes content made with AI'}
             </p>
             {page.document ? (
               <article className="prose document public-doc">
@@ -156,7 +156,7 @@ export function PublicPage({ token }: { token: string }) {
                 )}
                 {tab === 'Synthesis' && page.synthesis ? (
                   <article className="prose public-doc">
-                    <Markdown text={page.synthesis} />
+                    <Markdown text={page.synthesis} images={'/api/public/' + token + '/images/'} />
                   </article>
                 ) : (
                   page.messages.map((m, i) => {

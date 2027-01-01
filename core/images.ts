@@ -15,6 +15,15 @@ export function imageMime(value: string) {
 export function imageId(src: string) {
   return /^images\/([a-f0-9]{16})$/.exec(src)?.[1]
 }
+/** A picture as a synthesis holds it. */
+export const imageLine = ({ id, name }: { id: string; name: string }) =>
+  '![' + name.replace(/[[\]\\\s]+/g, ' ').trim() + '](images/' + id + ')'
+/** Takes out pictures a model made up, and adds the ones it was asked for and left out. */
+export function placeImages(text: string, lines: string[], before = '') {
+  const known = before + lines.join()
+  const kept = text.replace(/!\[[^\]\n]*\]\((images\/[^)\s]*)\)/g, (line, at) => (known.includes('(' + at + ')') ? line : ''))
+  return [kept.trim(), ...lines.filter((line) => !kept.includes(line.slice(line.lastIndexOf('(')))) ].join('\n\n')
+}
 export function imageSource(s: Session, id: string) {
   if (!imageKey.test(id)) return
   const data = s.images && Object.hasOwn(s.images, id) ? s.images[id] : undefined
