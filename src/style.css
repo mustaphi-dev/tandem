@@ -178,6 +178,8 @@ a {
   text-overflow: ellipsis;
 }
 .sr-only {
+  /* Words such as “, AI model” stay out of copied text. */
+  user-select: none;
   position: absolute;
   width: 1px;
   height: 1px;

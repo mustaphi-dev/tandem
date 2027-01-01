@@ -10,7 +10,7 @@ import { publicPage, publicRoute, publish, servePublic } from '../server/public.
 import { keepModel } from '../src/library.js'
 import { liveModels } from '../src/models.ts'
 import { drawsOnly, makePicture, refreshAccount } from '../src/openrouter.ts'
-import { fitShape, parseWish, pictureName } from '../src/pictures.ts'
+import { fitShape, parsePlans, parseWish, pictureName } from '../src/pictures.ts'
 import { openWorkspace } from '../src/storage.ts'
 import { Store } from '../src/store.ts'
 import { freshSession } from '../src/workspace.js'
@@ -291,11 +291,15 @@ test('models that draw are listed with their shapes, and the rest stay as they w
 })
 
 test('a message says whether it wants a picture, and in which shape', () => {
-  assert.deepEqual(parseWish('**PICTURE:** New\nSHAPE: 9:16'), { picture: 'new', shape: '9:16' })
-  assert.deepEqual(parseWish('PICTURE： change\nSHAPE： 1：1'), { picture: 'change', shape: '1:1' })
-  assert.deepEqual(parseWish('PICTURE: no\nSHAPE: none'), { picture: 'no', shape: '' })
-  assert.deepEqual(parseWish('PICTURE: new\nSHAPE: 0:9'), { picture: 'new', shape: '' })
+  assert.deepEqual(parseWish('**PICTURE:** New\nSHAPE: 9:16'), { picture: 'new', shape: '9:16', count: 1 })
+  assert.deepEqual(parseWish('PICTURE： change\nSHAPE： 1：1'), { picture: 'change', shape: '1:1', count: 1 })
+  assert.deepEqual(parseWish('PICTURE: no\nSHAPE: none'), { picture: 'no', shape: '', count: 1 })
+  assert.deepEqual(parseWish('PICTURE: new\nSHAPE: 0:9'), { picture: 'new', shape: '', count: 1 })
   assert.equal(parseWish('I cannot help'), undefined)
+  assert.deepEqual(parseWish('PICTURE: change\nSHAPE: none\nCOUNT: 2\nWHICH: 2 and 3').which, [1, 2])
+  assert.equal(parseWish('PICTURE: change\nSHAPE: none\nCOUNT: 3\nWHICH: all').which, undefined)
+  for (const [said, count] of [['3', 3], ['several', 0], ['0', 1], ['none', 1], ['**12**', 12]])
+    assert.equal(parseWish('PICTURE: new\nSHAPE: none\nCOUNT: ' + said).count, count, said)
   const can = { shapes: ['1:1', '4:5', '16:9'], references: 0 }
   assert.deepEqual(fitShape('1920:1080', can), { shape: '16:9', exact: true })
   assert.deepEqual(fitShape('5:7', can), { shape: '4:5', exact: false })
@@ -421,6 +425,131 @@ test('attached text and a long request reach the picture, and nothing is refused
   assert.equal(last().error, undefined)
   assert.ok(sent.jobs.at(-1).prompt.startsWith('A castle. ') && sent.jobs.at(-1).prompt.length <= 8000)
   assert.equal(sent.jobs.length, 4)
+})
+
+test('descriptions are read one by one, and an earlier picture counts only if it exists', () => {
+  const plans = parsePlans(
+    'Here they are.\n**PICTURE 1**\nSTART: 2\nA blue fox.\nIt is big.\n\nPICTURE 2:\n**START:** none\nA red fox.\nPICTURE 3\nSTART: 9\nA green fox.\nPICTURE 4\nSTART: 1\n',
+    2,
+  )
+  assert.deepEqual(plans, [
+    { prompt: 'A blue fox.\nIt is big.', from: 1 },
+    { prompt: 'A red fox.' },
+    { prompt: 'A green fox.' },
+  ])
+  assert.deepEqual(parsePlans('A fox.', 0), [])
+})
+
+const until = async (ready) => {
+  for (let i = 0; i < 4000 && !ready(); i++) await new Promise((r) => setTimeout(r, 5))
+}
+const described = (...texts) => texts.map((text, i) => 'PICTURE ' + (i + 1) + '\n' + text).join('\n\n')
+test('several pictures come in one reply, each made on its own (#331)', async (t) => {
+  const { db, env, store, sent, world, Flux } = await studio(t)
+  store.choose([Flux])
+  const last = () => store.session.messages.at(-1)
+  const names = (turn) => turn.attachments.map((a) => a.name)
+
+  // Three variants, in a first message.
+  world.wish = 'PICTURE: new\nSHAPE: 1:1\nCOUNT: 3'
+  world.description = described('A golden puppy.', 'A poodle puppy.', 'A bear-like puppy.')
+  await say(store, 'Create three variants of a fluffy puppy.')
+  assert.match(sent.described[0], /It makes 3 separate pictures/)
+  assert.deepEqual(sent.jobs.map((j) => j.prompt).sort(), ['A bear-like puppy.', 'A golden puppy.', 'A poodle puppy.'])
+  assert.ok(sent.jobs.every((j) => j.aspect_ratio === '1:1' && !j.input_references))
+  const first = last()
+  assert.deepEqual(names(first), ['A golden puppy.', 'A poodle puppy.', 'A bear-like puppy.'], 'in the order they were described')
+  assert.equal(first.text, '')
+  assert.equal((await images(db)).length, 3)
+
+  // Two of three: the one that stays as it is was described too, and is not made.
+  world.wish = 'PICTURE: change\nSHAPE: none\nCOUNT: 2\nWHICH: 2, 3'
+  world.description = ['The first.', 'The second, in snow.', 'The third, in snow.']
+    .map((text, i) => 'PICTURE ' + (i + 1) + '\nSTART: ' + (i + 1) + '\n' + text)
+    .join('\n')
+  await say(store, 'change the last two to winter')
+  assert.deepEqual(names(last()), ['The second, in snow.', 'The third, in snow.'])
+  sent.jobs.length = 3
+  store.session.messages = store.session.messages.slice(0, 2)
+  sent.described.length = 1
+
+  // A change to one of them starts from that one.
+  world.wish = 'PICTURE: change\nSHAPE: none\nCOUNT: 1\nWHICH: 2'
+  world.description = 'The poodle puppy, now blue.'
+  await say(store, 'make the second one blue')
+  assert.match(sent.described[1], /That picture shows: “A poodle puppy\.”/)
+  assert.equal(sent.jobs.length, 4)
+  assert.equal(sent.jobs[3].input_references.length, 1)
+  assert.deepEqual(names(last()), ['The poodle puppy, now blue.'])
+
+  // “Separate photos, not as one”: the chat says how many, and each starts from the picture with all of them.
+  world.wish = 'PICTURE: change\nSHAPE: none\nCOUNT: several'
+  world.description = 'PICTURE 1\nSTART: 1\nThe left puppy.\nPICTURE 2\nSTART: 1\nThe right puppy.'
+  await say(store, 'I want them in separate photos, not as one')
+  assert.match(sent.described.at(-1), /Work out from the chat how many/)
+  assert.equal(sent.jobs.length, 6)
+  for (const job of sent.jobs.slice(4)) {
+    assert.equal(job.input_references.length, 1)
+    assert.match(job.prompt, /with no panels\.$/)
+  }
+
+  // When one fails, the others stay and the reply says so.
+  t.mock.method(console, 'error', () => {})
+  world.wish = 'PICTURE: new\nSHAPE: none\nCOUNT: 3'
+  world.description = described('A cat.', 'A dog.', 'A bird.')
+  world.refuse = () => (sent.jobs.at(-1).prompt === 'A dog.' ? Response.json({ error: { message: 'no' } }, { status: 402 }) : undefined)
+  await say(store, 'a cat, a dog and a bird, each in its own picture')
+  assert.deepEqual(names(last()), ['A cat.', 'A bird.'])
+  assert.match(last().text, /^2 of 3 pictures were made\. The others failed: \S/)
+  assert.equal(last().error, undefined)
+
+  // When all fail, it is a failed reply that can be tried again, and that makes all of them.
+  world.refuse = () => Response.json({ error: { message: 'no' } }, { status: 402 })
+  await say(store, 'again')
+  assert.ok(last().error)
+  assert.equal(last().attachments, undefined)
+  world.refuse = undefined
+  store.redo(last())
+  await settled(store)
+  assert.deepEqual(names(last()), ['A cat.', 'A dog.', 'A bird.'])
+
+  // Deleting one leaves the others, and the public page shows each.
+  const [gone, ...kept] = last().attachments
+  await store.deleteFile([{ session: store.session, item: gone, by: [] }])
+  const ids = (await images(db)).map((r) => r.id)
+  assert.ok(!ids.includes(gone.id) && kept.every((item) => ids.includes(item.id)))
+})
+
+test('more pictures than one reply holds are said, and missing descriptions are made up for (#331)', async (t) => {
+  const { store, sent, world, Flux } = await studio(t)
+  store.choose([Flux])
+  world.wish = 'PICTURE: new\nSHAPE: none\nCOUNT: 50'
+  world.description = described('An apple.', 'A pear.')
+  await say(store, 'make 50 icons of fruit, each its own file')
+  await until(() => !store.run)
+  await store.writer.flush()
+  const reply = store.session.messages.at(-1)
+  assert.match(sent.described[0], /It makes 20 separate pictures/)
+  assert.equal(sent.jobs.length, 20)
+  assert.equal(reply.attachments.length, 20)
+  assert.match(reply.text, /^One reply holds 20 pictures, so ask again for the rest\./)
+  assert.ok(sent.jobs.some((j) => /make 50 icons[^]*Make only number 20 of the 20/.test(j.prompt)))
+  assert.equal(Object.values(store.session.images).filter(Boolean).length, 0, 'all are saved')
+})
+
+test('Stop ends all pictures of a reply (#331)', async (t) => {
+  const { store, sent, world, Flux } = await studio(t)
+  store.choose([Flux])
+  world.wish = 'PICTURE: new\nSHAPE: none\nCOUNT: 9'
+  world.description = ''
+  world.job = () => ({ status: 'in_progress' })
+  store.input('nine foxes, one each')
+  store.send()
+  await until(() => sent.jobs.length === 4)
+  store.stop()
+  await settled(store)
+  assert.equal(sent.jobs.length, 4, 'the others were never started')
+  assert.deepEqual(store.session.messages.map((m) => m.author), ['You'])
 })
 
 const settled = async (store) => {

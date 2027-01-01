@@ -54,6 +54,25 @@ button.picture {
 .picture.skeleton img {
   opacity: 0;
 }
+/* One row, also on a phone. They share its width, and many of them scroll sideways. */
+.pictures {
+  display: flex;
+  gap: 8px;
+  /* Room for the focus ring, which scrolling would cut off. */
+  margin: 0 -4px 4px;
+  padding: 4px;
+  overflow-x: auto;
+}
+.pictures > * {
+  flex: 0 1 220px;
+  min-width: 104px;
+}
+.pictures .picture {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0;
+}
 .picture-gone {
   margin: 0 0 8px;
   color: var(--muted);

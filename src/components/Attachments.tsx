@@ -274,13 +274,17 @@ export function AttachmentList({
     previous.current = count
   }, [count, remove])
   if (!count) return null
-  const pictures = made.map(
-    (item) =>
-      item.kind === 'image' && (
-        <Picture key={item.id} {...item} src={imageSource(session, item.id)} />
-      ),
+  const pictures = !!made.length && (
+    <div className="pictures">
+      {made.map(
+        (item) =>
+          item.kind === 'image' && (
+            <Picture key={item.id} {...item} src={imageSource(session, item.id)} />
+          ),
+      )}
+    </div>
   )
-  if (made.length === count) return <>{pictures}</>
+  if (made.length === count) return pictures
   if (!remove)
     return (
       <>
