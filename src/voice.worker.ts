@@ -98,11 +98,15 @@ addEventListener('message', async ({ data }: MessageEvent<{ take: number } & Ord
     } else if (take === current && recording) {
       const now = await recording
       if (take !== current) return
-      if (data.type === 'sound') await now.hear(data.sound)
-      else answer({ type: 'done', ...(await now.stop()) })
+      if (data.type === 'sound') {
+        await now.hear(data.sound)
+        answer({ type: 'heard' })
+      } else answer({ type: 'done', ...(await now.stop()) })
     }
   } catch (error) {
-    if (take === current) answer({ type: 'broken', reason: String(error) })
+    // A discarded recording ends here too, and a newer one may be running (#326).
+    if (take !== current) return
+    answer({ type: 'broken', reason: String(error) })
     recording = undefined
   }
 })
