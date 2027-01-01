@@ -34,6 +34,8 @@ Option 1. After a 409 the tab reads the record (`GET /api/records/:id`), combine
 - **Models of a session:** come from this tab only if the person chose them here, as in ADR-0013.
 - **Deleted elsewhere:** the session is closed here with a message. It is not brought back.
 
+A save can be stored and still come back with a 5xx answer. The tab then treats it like a save without an answer, so it knows its own change when it sees it (added 2027-01-01, #329).
+
 When a tab comes to the front it asks for the list of revisions (`GET /api/records`) and reads only what changed.
 
 In a shared session, a check for changes does the same for Shared context while something here is not saved yet. Before, the server's copy replaced what was being typed (added 2027-01-01, #324).

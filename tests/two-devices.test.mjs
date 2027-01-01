@@ -24,6 +24,12 @@ async function setup(t) {
       net.lose = false
       throw new TypeError('Failed to fetch')
     }
+    // Stored, and then the host gives up on the answer.
+    if (net.late && init.method === 'PUT') {
+      const status = net.late
+      net.late = 0
+      return new Response('', { status })
+    }
     return response
   })
   const read = async () => (await (await fetch('/api/workspace', { headers: { 'X-Tandem': '1' } })).json()).records
@@ -109,6 +115,41 @@ test('a save whose answer was lost is not taken for someone else’s', async (t)
   const saved = await stored()
   assert.equal(saved.metadata.workingDraft, 'First, and more')
   assert.deepEqual(saved.versions.map((v) => v.text), ['One', 'Two'])
+})
+
+test('a save that was stored but answered with an error is not taken for someone else’s (#329)', async (t) => {
+  for (const status of [500, 502, 503, 504]) {
+    const { net, device, stored } = await setup(t)
+    const mac = await device()
+    const phone = await device()
+    const s = mac.sessions[0]
+    await mac.save({ input: 'He', workingDraft: 'First' })
+    net.late = status
+    mac.writer.session(Object.assign(s, { input: 'Hello', workingDraft: 'First, and more' }))
+    await mac.writer.flush()
+    assert.notEqual(mac.error, '', 'the person is told')
+    assert.equal((await stored()).metadata.input, 'Hello', 'it was stored')
+    // The message is sent, and the draft goes on.
+    await mac.save({ input: '', workingDraft: 'First, and more, and done', messages: [...s.messages, turn('t2')] })
+    assert.equal(s.input, '')
+    const saved = await stored()
+    assert.equal(saved.metadata.input, '')
+    assert.equal(saved.metadata.workingDraft, 'First, and more, and done')
+    assert.deepEqual(saved.versions.map((v) => v.text), ['One'], 'no extra version')
+    assert.deepEqual(saved.messages.map((m) => m.id), ['t1', 't2'])
+
+    // A real change from another device, after the same kind of answer, is still taken in.
+    await phone.writer.check()
+    net.late = status
+    mac.writer.session(Object.assign(s, { input: 'Next' }))
+    await mac.writer.flush()
+    await phone.writer.check()
+    await phone.save({ title: 'Trip to Rome', workingDraft: 'From the phone' })
+    await mac.save({ input: '', workingDraft: 'From the mac' })
+    assert.equal(s.title, 'Trip to Rome')
+    assert.equal(s.input, '')
+    assert.ok(s.versions.some((v) => v.tag === 'Draft from another device' && v.text === 'From the phone'))
+  }
 })
 
 test('models chosen on one and a theme on the other are both kept in settings', async (t) => {
