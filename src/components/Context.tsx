@@ -200,72 +200,47 @@ function RolePicker({ job, choose }: { job: Role; choose: (next?: Role) => void 
 export function ContextPanel({ store }: { store: Store }) {
   const s = store.session
   const view = accessOf(s) === 'view'
-  const [draft, setDraft] = useState<Shared>(s.context)
   const [link, setLink] = useState<string | null>(null)
   const [over, setOver] = useState(false)
-  const timer = useRef(0)
   const file = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    setDraft(s.context)
-    setLink(null)
-  }, [s.id])
-  useEffect(
-    () => () => {
-      if (!timer.current) return
-      clearTimeout(timer.current)
-      store.save(s)
-    },
-    [s, store],
-  )
-  function commit(next: Shared) {
-    const files = next.files?.length ? next.files : undefined
-    const packed = { ...next, files }
-    setDraft(packed)
-    s.context = packed
-    if (s.title === 'New session' && packed.brief.trim()) s.title = titleFrom(packed.brief)
-    clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => store.save(s), 400)
-  }
+  // Always from the session itself: it can change while a file is read, and from another device (#324).
   function patch(part: Partial<Shared>) {
-    commit({ ...draft, ...part, files: draft.files })
+    s.context = { ...s.context, ...part }
+    if (s.title === 'New session' && s.context.brief.trim()) s.title = titleFrom(s.context.brief)
+    store.save(s)
   }
+  const add = (item: Attachment) => patch({ files: [...(s.context.files || []), item] })
   async function addFiles(list: FileList | File[]) {
     if (view) return
-    const files = [...(draft.files || [])]
     // A copy: the picker empties its own list as soon as it is reset.
     for (const item of [...list]) {
       try {
         const read = await readFile(item)
-        const problem = tooMuch([...(s.attachments || []), ...files, read.item])
+        const problem = tooMuch([...(s.attachments || []), ...(s.context.files || []), read.item])
         if (problem) throw Error(problem)
-        files.push(read.item)
-        if (read.data) {
-          s.images = { ...s.images, [read.item.id]: read.data }
-        }
+        if (read.data) s.images = { ...s.images, [read.item.id]: read.data }
+        add(read.item)
       } catch (e) {
         store.toast((e as Error).message)
       }
     }
-    commit({ ...draft, files })
   }
   function addLink() {
     if (view || !link?.trim()) return
-    const files = [...(draft.files || [])]
     try {
-      files.push(linkAttachment(link))
+      add(linkAttachment(link))
       setLink(null)
-      commit({ ...draft, files })
     } catch (e) {
       store.toast((e as Error).message)
     }
   }
   function remove(item: Attachment) {
-    const files = (draft.files || []).filter((file) => file.id !== item.id)
+    const files = s.context.files?.filter((file) => file.id !== item.id)
     const stillUsed = [s, ...s.messages].some((turn) =>
       turn.attachments?.some((file) => file.id === item.id),
     )
     if (!stillUsed && s.images && item.kind === 'image') delete s.images[item.id]
-    commit({ ...draft, files })
+    patch({ files: files?.length ? files : undefined })
   }
   // Older sessions can hold an audience and constraints. They stay editable until they are empty.
   const [older] = useState(() => ({
@@ -344,7 +319,7 @@ export function ContextPanel({ store }: { store: Store }) {
           className="context-note"
           aria-label="Note for every model"
           maxLength={8000}
-          value={draft.brief}
+          value={s.context.brief}
           disabled={view}
           placeholder="Anything every model should know. What you’re doing, what you like, what to avoid."
           onChange={(e) => patch({ brief: e.target.value })}
@@ -355,7 +330,7 @@ export function ContextPanel({ store }: { store: Store }) {
             <textarea
               rows={1}
               maxLength={2000}
-              value={draft.audience}
+              value={s.context.audience}
               disabled={view}
               onChange={(e) => patch({ audience: e.target.value })}
             />
@@ -367,7 +342,7 @@ export function ContextPanel({ store }: { store: Store }) {
             <textarea
               rows={1}
               maxLength={4000}
-              value={draft.constraints}
+              value={s.context.constraints}
               disabled={view}
               onChange={(e) => patch({ constraints: e.target.value })}
             />
@@ -454,9 +429,9 @@ export function ContextPanel({ store }: { store: Store }) {
               <p>Models see the address, not the page behind it.</p>
             </form>
           )}
-          {draft.files?.length ? (
+          {s.context.files?.length ? (
             <ul className="context-files">
-              {draft.files.map((item) => (
+              {s.context.files.map((item) => (
                 <li key={item.id}>
                   {item.kind === 'image' ? (
                     <img alt="" src={imageSource(s, item.id)} />
