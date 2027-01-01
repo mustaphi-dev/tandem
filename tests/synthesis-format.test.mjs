@@ -45,8 +45,27 @@ test('another format rewrites the draft from the whole conversation and keeps ed
 test('new messages change only what they are about', () => {
   const text = prompt(session('Action plan', [version('Action plan')], ['It costs £7']))
   assert.match(text, /Copy each line that the new turns do not change word for word/)
-  assert.doesNotMatch(text, /Plan a free trial/)
+  // The earlier messages are there to look things up, apart from the new ones (#300).
+  assert.match(text, /Earlier conversation\nYou — Plan a free trial[^]*New turns\nYou — It costs £7/)
   assert.ok(!text.includes(shapes['Action plan']))
+})
+test('a long list reaches the synthesis whole: the first time, on an update and on a rewrite', () => {
+  const items = Array.from({ length: 60 }, (_, i) => `${i + 1}. tool-${i + 1}: ` + 'why it helps '.repeat(15))
+  const list = items.join('\n')
+  assert.ok(list.length > 10000)
+  const first = session('Outline')
+  first.messages.push({ id: 'list', author: 'GPT', text: list, time: 3, live: true })
+  const draft = { ...version('Outline', '# Tools'), at: first.messages.length }
+  const rewrite = { ...first, versions: [draft] }
+  const update = structuredClone(rewrite)
+  update.messages.push({ id: 'more', author: 'You', text: 'Add every tool', time: 4 })
+  for (const s of [first, rewrite, update]) assert.ok(prompt(s).includes(list))
+  assert.match(prompt(rewrite), /The previous draft may be incomplete/)
+  // A chat with more than fits stays within the limit, and the newest message is never the one cut.
+  for (let i = 0; i < 12; i++)
+    first.messages.push({ id: 'x' + i, author: 'GPT', text: 'x'.repeat(9000), time: 5, live: true })
+  first.messages.push({ id: 'end', author: 'GPT', text: list, time: 6, live: true })
+  assert.ok(prompt(first).length <= 60000 && prompt(first).includes(list))
 })
 test('Rewrite with nothing new writes the format again', () => {
   const text = prompt(session('Summary', [version('Summary')]))

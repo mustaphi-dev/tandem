@@ -34,6 +34,7 @@ test('a GitHub link that leads nowhere becomes text, in every way a model writes
     [`<${hub}a/b>`, 'github.com/a/b (link not found)'],
     [`[${hub}a/b](${hub}a/b)`, 'github.com/a/b (link not found)'],
     [`| [A](${hub}a/b) | 1 |`, '| A (link not found) | 1 |'],
+    [`URL: \`${hub}a/b\``, 'URL: github.com/a/b (link not found)'],
   ])
     assert.equal(await mark(before), after)
   const code = `\`git clone ${hub}you/repo\`\n\`\`\`sh\ngit clone ${hub}you/repo.git\n\`\`\``

@@ -1,8 +1,9 @@
 import type { Session } from './types.ts'
 
-// Code is matched first and left alone: an address there is often an example to fill in.
+// Code is matched first and left alone, as an address there is often an example to fill in. One that
+// stands alone in code marks is a link that the model dressed up.
 const pattern =
-  /```[\s\S]*?(?:```|$)|\[((?:[^[\]\n]|\[[^\]\n]*\])*)\]\(\s*<?(https?:\/\/(?:www\.)?github\.com\/[^\s)>]+)>?[^)\n]*\)|`[^`\n]+`|<?(https?:\/\/(?:www\.)?github\.com\/[^\s<>()[\]"'`|*]*[\w/-])>?/gi
+  /```[\s\S]*?(?:```|$)|\[((?:[^[\]\n]|\[[^\]\n]*\])*)\]\(\s*<?(https?:\/\/(?:www\.)?github\.com\/[^\s)>]+)>?[^)\n]*\)|`(https?:\/\/(?:www\.)?github\.com\/[^\s`]+)`|`[^`\n]+`|<?(https?:\/\/(?:www\.)?github\.com\/[^\s<>()[\]"'`|*]*[\w/-])>?/gi
 /** Which of these addresses lead nowhere. */
 export type FindMissing = (urls: string[]) => Promise<string[]>
 
@@ -26,8 +27,8 @@ export const given = (s: Session) =>
 /** Models give GitHub links from memory, and many lead nowhere (#288). Those become plain text with a note. */
 export async function markMissingLinks(text: string, session: Session, find?: FindMissing) {
   const urls = new Set<string>()
-  for (const [, , linked, bare] of text.matchAll(pattern)) {
-    const url = linked || bare
+  for (const [, , linked, coded, bare] of text.matchAll(pattern)) {
+    const url = linked || coded || bare
     if (url && URL.canParse(url)) urls.add(url)
   }
   if (!find || !urls.size) return text
@@ -36,9 +37,9 @@ export async function markMissingLinks(text: string, session: Session, find?: Fi
   if (!unsure.length) return text
   // A check that fails says nothing about the links, so they stay.
   const missing = new Set(await find(unsure).catch(() => []))
-  return text.replace(pattern, (whole, label?: string, linked?: string, bare?: string) =>
-    missing.has(linked || bare || '')
-      ? (label || linked || bare)!.replace(/https?:\/\//gi, '') + ' (link not found)'
+  return text.replace(pattern, (whole, label?: string, linked?: string, coded?: string, bare?: string) =>
+    missing.has(linked || coded || bare || '')
+      ? (label || linked || coded || bare)!.replace(/https?:\/\//gi, '') + ' (link not found)'
       : whole,
   )
 }
