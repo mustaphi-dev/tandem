@@ -37,7 +37,7 @@ import { AttachmentList, AttachmentMenu, LinkedTools, useAttachments } from './A
 import { Avatar } from './Avatar'
 import { Recorder } from './Recorder'
 import { IconButton } from './ui/button'
-function Picker({ store, close }: { store: ComposerStore; close: () => void }) {
+export function Picker({ store, close }: { store: ComposerStore; close: () => void }) {
   const s = store.session,
     pool = store.pool,
     names: string[] = sessionNames(s, pool)
@@ -135,12 +135,15 @@ function Picker({ store, close }: { store: ComposerStore; close: () => void }) {
           (m) => !pool.team.some((a) => isModel(a, m)),
         ),
   )
+  // The ones selected when the list opened come first, in the order they answer. A tick moves nothing.
+  const [top] = useState(names)
+  const place = (a: Agent) => (top.includes(a.handle) ? top.indexOf(a.handle) : top.length)
   // With a photo attached, only models that can read it are offered. Ticked ones stay, to untick.
   const photo = s.attachments?.some((a) => a.kind === 'image')
   const reads = (m: { accountId?: string; modelId?: string }) => !photo || supportsImages(m)
-  const ready = pool.team.filter(
-    (a) => match(a) && (reads(a) || names.includes(a.handle)) && !more.some((m) => isModel(a, m)),
-  )
+  const ready = pool.team
+    .filter((a) => match(a) && (reads(a) || names.includes(a.handle)) && !more.some((m) => isModel(a, m)))
+    .toSorted((a, b) => place(a) - place(b))
   const extra = more.filter(
     (m) =>
       (reads(m) || pool.team.some((a) => isModel(a, m) && names.includes(a.handle))) &&

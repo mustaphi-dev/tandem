@@ -6,6 +6,7 @@ import {
   MessageCircleDashed,
   PanelLeft,
   PanelRight,
+  X,
   FolderOpen,
   Plug,
   Search,
@@ -284,13 +285,13 @@ export function App({ store }: { store: Store }) {
                 </IconButton>
               )
             )}
-            {canEdit && (
+            {(canEdit || store.contextOpen) && (
               <IconButton
-                label="Shared context"
+                label={store.contextOpen ? 'Close shared context' : 'Shared context'}
                 aria-expanded={store.contextOpen}
                 onClick={() => store.showContext(!store.contextOpen)}
               >
-                <BookOpen />
+                {store.contextOpen ? <X /> : <BookOpen />}
               </IconButton>
             )}
             <IconButton

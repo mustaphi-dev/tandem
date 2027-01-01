@@ -173,8 +173,3 @@
 .context-panel form p {
   width: 100%;
 }
-@media (max-width: 820px) {
-  .context-open .doc-head .close-doc {
-    display: inline-flex;
-  }
-}

@@ -324,14 +324,6 @@ export function ContextPanel({ store }: { store: Store }) {
     <>
       <header className="doc-head">
         <h2>Shared context</h2>
-        <span className="spacer" />
-        <IconButton
-          label="Close shared context"
-          className="iconbtn close-doc"
-          onClick={() => store.showContext(false)}
-        >
-          <X />
-        </IconButton>
       </header>
       <div
         className={'context-panel' + (over ? ' over' : '')}
