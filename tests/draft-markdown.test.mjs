@@ -35,3 +35,17 @@ test('markup leftovers are removed before the draft is shown', () => {
   assert.match(broken, /mandate to ensure compliant student settlement/)
   assert.doesNotMatch(broken, /\|----------\|/)
 })
+
+test('a picture keeps its place and size in the saved text (#311)', async () => {
+  const { placeImages, readLayout, withLayout, withoutLayout } = await import('../core/images.ts')
+  for (const layout of [{ align: 'center' }, { align: 'right', width: 320 }, { align: 'left', width: 90 }, { align: 'left' }])
+    assert.deepEqual(readLayout(withLayout('A {big} dog', layout)), { name: 'A {big} dog', ...layout })
+  assert.equal(withLayout('Dog', { align: 'left' }), 'Dog')
+  assert.deepEqual(readLayout(withLayout('', { align: 'center' })), { name: '', align: 'center' })
+
+  const line = '![Dog {right 320}](images/abcdef0123456789)'
+  assert.equal(storedMarkdown(line.replace('{', '\\{').replace('}', '\\}'), new Map()), line)
+  assert.equal(withoutLayout('Hi {left}\n\n' + line), 'Hi {left}\n\n![Dog](images/abcdef0123456789)')
+  // A model that writes the text again can't move it.
+  assert.equal(placeImages('New\n\n![A dog](images/abcdef0123456789)', [], 'Old\n\n' + line), 'New\n\n' + line)
+})

@@ -1,3 +1,4 @@
+import { withoutLayout } from '../core/images.ts'
 import type { ToolId } from '../server/tools.ts'
 import { readFile } from './documents.ts'
 import { request, signIn } from './openrouter.ts'
@@ -74,7 +75,8 @@ export async function pickFromDrive(signal: AbortSignal) {
 }
 
 // Pictures live in Tandem, so Notion could not open them.
-const forNotion = (text: string) => text.replace(/!\[([^\]\n]*)\]\(images\/[a-f0-9]{16}\)/g, '$1').trim()
+const forNotion = (text: string) =>
+  withoutLayout(text).replace(/!\[([^\]\n]*)\]\(images\/[a-f0-9]{16}\)/g, '$1').trim()
 export async function saveToNotion(parent: string, title: string, text: string) {
   const markdown = forNotion(text)
   const response = await request('tools/notion/save', { parent, title: title.slice(0, 200), markdown })

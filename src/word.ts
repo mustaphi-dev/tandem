@@ -17,6 +17,7 @@ import {
   type ParagraphChild,
 } from 'docx'
 import { lexer, type Token, type Tokens } from 'marked'
+import { readLayout } from '../core/images.ts'
 import { codeMaths, mathsToCode } from '../core/maths.ts'
 import { tidyMarkdown } from './draft-markdown.ts'
 import { wordMaths } from './word-maths.ts'
@@ -27,6 +28,7 @@ type Style = Pick<IRunOptions, 'bold' | 'italics' | 'strike' | 'font' | 'style'>
 type Options = { title: string; cover?: Picture; pictures?: Map<string, Picture>; ai?: boolean }
 
 const pageWidth = 600
+const sides = { left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT }
 const headings = [
   HeadingLevel.HEADING_1,
   HeadingLevel.HEADING_2,
@@ -39,8 +41,8 @@ const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 const plain = (s: string) => s.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, name) => entities[name])
 const safe = (href: string) => /^(https?:|mailto:)/i.test(href)
 
-function image({ data, width, height }: Picture, alt = '') {
-  const scale = Math.min(1, pageWidth / width)
+function image({ data, width, height }: Picture, alt = '', wanted = width) {
+  const scale = Math.min(wanted, pageWidth) / width
   return new ImageRun({
     type: 'png',
     data,
@@ -77,10 +79,11 @@ export function wordDocument(markdown: string, { title, cover, pictures, ai }: O
           : inline(t.tokens, style)
       if (t.type === 'image') {
         const picture = pictures?.get(t.href)
+        const { name, width } = readLayout(t.text)
         return picture
-          ? [image(picture, t.text)]
-          : t.text
-            ? [new TextRun({ ...style, text: t.text })]
+          ? [image(picture, name, width)]
+          : name
+            ? [new TextRun({ ...style, text: name })]
             : []
       }
       if (t.tokens) return inline(t.tokens, style)
@@ -116,7 +119,6 @@ export function wordDocument(markdown: string, { title, cover, pictures, ai }: O
   }
 
   function table(t: Tokens.Table) {
-    const align = { left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT }
     const row = (cells: Tokens.TableCell[], head = false) =>
       new TableRow({
         tableHeader: head,
@@ -126,7 +128,7 @@ export function wordDocument(markdown: string, { title, cover, pictures, ai }: O
               margins: { top: 80, bottom: 80, left: 120, right: 120 },
               children: [
                 new Paragraph({
-                  alignment: t.align[i] ? align[t.align[i]] : undefined,
+                  alignment: t.align[i] ? sides[t.align[i]] : undefined,
                   children: inline(cell.tokens, head ? { bold: true } : {}),
                 }),
               ],
@@ -177,7 +179,9 @@ export function wordDocument(markdown: string, { title, cover, pictures, ai }: O
             : blocks([part], level, left + 360),
         )
       const children = t.tokens ? inline(t.tokens) : t.type === 'html' ? [] : inline([t])
-      return children.length ? [new Paragraph({ indent, children })] : []
+      // A picture on its own line stands where it was put in the editor.
+      const alone = t.tokens?.length === 1 && t.tokens[0].type === 'image' ? readLayout(t.tokens[0].text).align : 'left'
+      return children.length ? [new Paragraph({ indent, alignment: sides[alone], children })] : []
     })
   }
 

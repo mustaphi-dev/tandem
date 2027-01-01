@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, lazy, Suspense } from 'react'
 import { ChevronDown, Copy, Maximize2, Minimize2, Pencil, X } from 'lucide-react'
-import { coverSource, savedCover } from '../../core/images.ts'
+import { coverSource, savedCover, withoutLayout } from '../../core/images.ts'
 import { tidyMarkdown } from '../draft-markdown.ts'
 import { commitDraft, beginEdit, discardDraft, synthesisState } from '../editor.ts'
 import { FormatPicker, SynthesisAction } from './SynthesisAction'
@@ -154,7 +154,7 @@ export function DraftPanel({ store }: { store: Store }) {
               <IconButton
                 label="Copy synthesis"
                 onClick={() =>
-                  void navigator.clipboard.writeText(v.text).then(() => store.toast('Copied'))
+                  void navigator.clipboard.writeText(withoutLayout(v.text)).then(() => store.toast('Copied'))
                 }
               >
                 <Copy />
