@@ -16,7 +16,7 @@ export function safeSources(value: unknown): Source[] {
       .trim()
       .slice(0, 180)
     const snippet = String(record.snippet || '')
-      .replace(/<[^>]+>/g, '')
+      .replace(/<[^<>]+>/g, '')
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 280)
