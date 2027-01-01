@@ -1,4 +1,5 @@
-// Clears files deleted before #224 from old synthesis versions and drafts (ADR-0028).
+// Clears files deleted before #224 from old synthesis versions and drafts, and photos that guests deleted
+// while the picture itself was still kept (ADR-0028).
 //   node scripts/clear-deleted-files.ts            counts them and changes nothing
 //   node scripts/clear-deleted-files.ts --write    clears them, for good
 // Take a backup first. Run it at a quiet time: someone with a changed session open must reload before
@@ -15,10 +16,11 @@ const write = process.argv.includes('--write')
 const db = await postgres()
 const { AMPLIFY_BACKEND_BRANCH_ARN: branch, AMPLIFY_DATABASE_HOST: host, AMPLIFY_BACKEND_URL: local } = process.env
 console.log('Database: ' + (branch ? `${host}, deployed branch ${branch}` : 'local stack ' + local))
-const { sessions, versions, drafts, left, leftIn, skipped, unreadable } = await clearDeletedFiles(db, write)
+const { sessions, versions, drafts, pictures, left, leftIn, skipped, unreadable } = await clearDeletedFiles(db, write)
 console.log(
   `${write ? 'Cleared' : 'Would clear'} ${versions} versions and ${drafts} drafts in ${sessions} sessions.`,
 )
+console.log(`${write ? 'Deleted' : 'Would delete'} ${pictures} photos that guests had deleted.`)
 if (left)
   console.log(
     `Left ${left} deleted files that a guest had sent. Their text is still in old versions or drafts of these sessions (owner/session). Only the session’s owner can delete those, in the app:\n` +
