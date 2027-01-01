@@ -14,6 +14,8 @@ export type Order =
   { type: 'start' | 'ahead'; known: string[] } | { type: 'sound'; sound: Float32Array } | { type: 'stop' }
 export type Answer = { take: number } & (
   | { type: 'load'; share: number }
+  // A piece of sound was worked through.
+  | { type: 'heard' }
   | { type: 'done'; text: string; language?: string }
   | { type: 'broken'; reason: string }
 )
@@ -22,6 +24,8 @@ export const voiceWorks = () =>
   'AudioWorkletNode' in globalThis && 'DecompressionStream' in globalThis && !!navigator.mediaDevices
 
 const LAST = 'tandem.spoken'
+/** After a recording, a slow phone can need long for one piece. Without any sign of work for this long, it is stuck. */
+const PATIENCE = 90_000
 let worker: Worker | undefined,
   rest: ReturnType<typeof setTimeout> | undefined,
   takes = 0
@@ -61,7 +65,9 @@ export async function recordVoice(open: Open, { write, load, end, broken }: Hand
     peak = 0,
     heard = 0,
     filtered = false,
-    over = false
+    over = false,
+    stopping = false,
+    stuck: ReturnType<typeof setTimeout> | undefined
 
   function hear(sound: Float32Array) {
     let power = 0
@@ -97,6 +103,7 @@ export async function recordVoice(open: Open, { write, load, end, broken }: Hand
   }
   function close() {
     over = true
+    clearTimeout(stuck)
     mic?.close()
     engine.removeEventListener('message', answer)
     engine.removeEventListener('error', fault)
@@ -107,15 +114,27 @@ export async function recordVoice(open: Open, { write, load, end, broken }: Hand
       worker = undefined
     }, 180_000)
   }
-  function fault() {
+  function quit() {
     close()
     clearTimeout(rest)
     engine.terminate()
     worker = undefined
+  }
+  function fault() {
+    quit()
     broken()
+  }
+  function wait() {
+    clearTimeout(stuck)
+    stuck = setTimeout(() => {
+      quit()
+      end('Tandem couldn’t write your words. Record them again.')
+    }, PATIENCE)
   }
   function answer({ data }: MessageEvent<Answer>) {
     if (data.take !== take) return
+    if (stopping) wait()
+    if (data.type === 'heard') return
     if (data.type === 'load') load(data.share)
     else if (data.type === 'broken') {
       console.warn('Voice:', data.reason)
@@ -136,12 +155,12 @@ export async function recordVoice(open: Open, { write, load, end, broken }: Hand
     close()
     throw error
   }
-  let stopping = false
   return {
     level: () => loud,
     stop() {
       if (stopping) return
       stopping = true
+      wait()
       // The end of the last word is still on its way.
       setTimeout(() => {
         if (over) return
