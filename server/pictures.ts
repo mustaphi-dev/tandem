@@ -104,6 +104,26 @@ const kept = (link: unknown) => {
   if (!ours) throw failed('file address', url?.host || 'none')
   return url
 }
+// OpenRouter's own link can pass the download on to its storage, so a redirect from there may go to any
+// public HTTPS site. Never to an IP address or another port. No key: the link itself opens the picture.
+async function download(link: unknown, signal: AbortSignal) {
+  let url = kept(link)
+  for (let hop = 0; hop < 4; hop++) {
+    const file = await fetch(url, { redirect: 'manual', signal }).catch((error) =>
+      String(error?.cause?.code || error?.name),
+    )
+    if (typeof file !== 'string' && file.ok) return file
+    const to = typeof file !== 'string' && file.status < 400 && file.headers.get('location')
+    if (!to || !URL.canParse(to, url)) {
+      failed('download from ' + url.host, typeof file === 'string' ? file : file.status)
+      throw new PictureError('OpenRouter is unreachable or timed out.', 503)
+    }
+    url = new URL(to, url)
+    if (url.protocol !== 'https:' || url.port || !/\.[a-z][a-z0-9-]*$/.test(url.hostname))
+      throw failed('redirect to ' + url.host, 502)
+  }
+  throw failed('redirects', 502)
+}
 /** The finished picture, or nothing while the job still runs. */
 export async function collect(key: string, job: string, signal: AbortSignal) {
   const [host, id] = job.split('/')
@@ -117,13 +137,7 @@ export async function collect(key: string, job: string, signal: AbortSignal) {
   const { status, error, urls, usage } = await answer.json()
   if (status === 'failed') throw failed('job', 'failed', String(error || ''))
   if (status !== 'completed') return
-  // No key: the link itself opens the picture.
-  const file = await fetch(kept(urls?.[0]), { redirect: 'error', signal }).catch(() => null)
-  if (!file?.ok) {
-    failed('download', file?.status || 'no answer')
-    throw new PictureError('OpenRouter is unreachable or timed out.', 503)
-  }
-  const picture = await readCapped(file, largest, 'This picture is too large.')
+  const picture = await readCapped(await download(urls?.[0], signal), largest, 'This picture is too large.')
   return { ...checked(picture), tokens: tokensOf(usage) }
 }
 

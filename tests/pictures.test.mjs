@@ -84,6 +84,7 @@ async function setup(t, job = () => ({ status: 'completed', urls: [stored] })) {
       return sse('I would paint it red.')
     }
     if (url.startsWith('/api/')) return api.request(url, init, env)
+    if (world.hops?.[url]) return new Response(null, { status: 302, headers: { Location: world.hops[url] } })
     if (url.startsWith(stored)) {
       sent.keys.push(init.headers)
       return new Response(world.file, { headers: { 'Content-Type': 'application/octet-stream' } })
@@ -175,6 +176,27 @@ test('a job is checked on the server that runs it, and any kind of picture is kn
   await assert.rejects(make(), /couldn’t make this picture/)
   world.refuse = at('openrouter.ai.example.com')
   await assert.rejects(make(), /couldn’t make this picture/, 'the key goes only to OpenRouter')
+})
+
+test('a link that passes on to storage is followed, but only to a public site over HTTPS', async (t) => {
+  const { sent, world } = await setup(t)
+  const link = 'https://openrouter.ai/api/v1/images/content/abc'
+  world.job = () => ({ status: 'completed', urls: [link] })
+  world.hops = { [link]: '/moved', 'https://openrouter.ai/moved': stored }
+  assert.equal((await make()).type, 'image/png')
+  assert.deepEqual(sent.keys, [undefined])
+  t.mock.method(console, 'error', () => {})
+  for (const to of [
+    'http://storage.googleapis.com/openrouter-generated-media-us/x',
+    'https://169.254.169.254/latest',
+    'https://[::1]/x',
+    'https://localhost/x',
+    'https://example.com:8443/x',
+    link,
+  ]) {
+    world.hops = { [link]: to }
+    await assert.rejects(make(), /couldn’t make this picture/, to)
+  }
 })
 
 test('a picture is fetched only from where OpenRouter keeps them', async (t) => {
