@@ -36,6 +36,8 @@ export type Runner = {
     show: () => void,
   ) => Promise<Drawn | undefined>
   sees?: (agent: Agent) => boolean
+  /** How many characters a model can be given. */
+  reads?: (agent: Agent, session: Session) => number
 }
 // A model's last line when it is asked for the synthesis. It is a signal to Tandem, not part of the reply.
 const offer = /(?:^|\s)[*_]*Synthesis[*_]*\s*:[*_\s]*write[*_.]*\s*(?=\n|$)/i
@@ -144,7 +146,7 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
       const stream = agent.accountId
         ? options.live({
             agent,
-            prompt: buildPrompt(view, agent, 'reply', options.person),
+            prompt: buildPrompt(view, agent, 'reply', options.person, '', [], options.reads?.(agent, view)),
             kind: 'reply',
             signal,
             check:
@@ -251,6 +253,7 @@ export async function synthesize(
   wanted?: string,
   missing?: FindMissing,
   pictures: string[] = [],
+  reads?: Runner['reads'],
 ): Promise<Version> {
   const previous = session.versions.at(-1)
   const base = {
@@ -263,7 +266,7 @@ export async function synthesize(
   for await (const chunk of stream({
     kind: 'synthesis',
     agent,
-    prompt: buildPrompt(session, agent, 'synthesis', '', wanted, pictures),
+    prompt: buildPrompt(session, agent, 'synthesis', '', wanted, pictures, reads?.(agent, session)),
     signal,
     onEvent: (event) => {
       if ('text' in event) text = event.text

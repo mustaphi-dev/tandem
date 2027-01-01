@@ -4,6 +4,8 @@ type Model = {
   name?: string
   pricing?: Agent['pricing']
   architecture?: { output_modalities?: string[]; input_modalities?: string[] }
+  context_length?: number
+  top_provider?: { context_length?: number | null }
   // Set by our server for a model that makes pictures.
   drawing?: Shapes
 }
@@ -202,6 +204,7 @@ export function liveModels(data: Model[]) {
           (x) => key.toLowerCase().includes(x.family.toLowerCase()) && x.family !== 'GPT',
         ) || providerModels[0]
       const [, maker, name = m.name || key] = m.name?.match(/^(.{1,30}?):\s(.+)/) || []
+      const sizes = [m.context_length, m.top_provider?.context_length].filter((n) => !!n) as number[]
       const family = def?.family || 'AI-' + slug.replace(/[^a-z0-9]/gi, '').slice(0, 14)
       return {
         family,
@@ -213,6 +216,8 @@ export function liveModels(data: Model[]) {
         vision: m.architecture?.input_modalities?.includes('image') === true,
         writes: writes(m),
         ...(m.drawing && { drawing: m.drawing }),
+        // How much it reads and writes in one request, in tokens.
+        ...(sizes.length && { context: Math.min(...sizes) }),
       }
     })
 }

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sentBody } from './sent-body.mjs'
-import { BUDGET } from '../core/prompt.ts'
+import { BUDGET, mostRead } from '../core/prompt.ts'
 import { createHash } from 'node:crypto'
 import { authorization, start, finish, loadKey } from '../server/oauth.ts'
 import { memoryDatabase } from '../server/memory.ts'
@@ -134,7 +134,7 @@ test('each model call uses its own account and the server refuses an oversized p
     [8000, 16000],
   )
   assert.equal(
-    (await post('reply', { accountId: 'work', model: 'google/gemini-test', prompt: 'x'.repeat(BUDGET + 1) }))
+    (await post('reply', { accountId: 'work', model: 'google/gemini-test', prompt: 'x'.repeat(mostRead + 1) }))
       .status,
     400,
   )

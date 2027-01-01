@@ -2,8 +2,8 @@ import { photosTogether } from './images.ts'
 import { liveModels } from './models.ts'
 import { safeSources, sourcesText } from '../core/search.ts'
 import { maxPhotos } from '../core/attachments.ts'
-import { BUDGET, crop } from '../core/prompt.ts'
-import { builtin, type SearchEvent, type Source, type Stream } from '../core/types.ts'
+import { BUDGET, crop, mostRead } from '../core/prompt.ts'
+import { builtin, type SearchEvent, type Session, type Source, type Stream } from '../core/types.ts'
 import { accessToken } from './account.ts'
 let sessionEnded = () => {}
 // What the right PIN gave. Kept only in this tab's memory, and needed for locked sessions (ADR-0038).
@@ -260,6 +260,27 @@ const mostPhotos = (a: { modelId?: string }) => (a.modelId?.startsWith('mistrala
 export const supportsImages = (a: { accountId?: string; modelId?: string }, count = 1) =>
   !!variant(a)?.vision && count <= mostPhotos(a)
 
+/** Room kept for the answer, in tokens. Less for a model that reads little, or its provider refuses the request. */
+const answerRoom = (size: number) => Math.min(16000, Math.floor(size / 4))
+/**
+ * How many characters a model can be given. A connected one gets what it can read. Included ones stay at
+ * BUDGET, because every token comes from the person's one-time allowance.
+ */
+export function readsUpTo(a: { accountId?: string; modelId?: string }, s: Session) {
+  const size = a.accountId === builtin.id ? 0 : variant(a)?.context
+  if (!size) return BUDGET
+  const text = [
+    ...s.messages.map((m) => m.text),
+    ...[...(s.context.files || []), ...s.messages.flatMap((m) => m.attachments || [])].map((item) =>
+      'text' in item ? item.text : '',
+    ),
+  ].join('')
+  // Measured low, to be safe: 2.5 characters to a token in Latin script, and 0.8 in others.
+  const other = 1 - text.replace(/[^\0-\u024f]+/g, '').length / (text.length || 1)
+  const tokens = other / 0.8 + (1 - other) / 2.5
+  return Math.round(Math.min(mostRead, Math.max(24000, ((size - answerRoom(size)) * 0.9) / tokens)))
+}
+
 /** The request again, for the rest of a reply that was cut off. What it found and wrote so far is kept. */
 export function resume(prompt: string, text: string, sources: Source[]) {
   const found = sources.length
@@ -271,7 +292,9 @@ export function resume(prompt: string, text: string, sources: Source[]) {
       text.slice(-20000) +
       '\n</reply>\nThe person already sees it. Write only what comes next, and finish it. Repeat nothing, and do not mention the break.'
     : '\n\nYour last try took too long. Answer now, briefly and without a web search.'
-  return crop(prompt, BUDGET - found.length - rest.length) + found + rest
+  // Nothing written yet: a shorter prompt is answered sooner.
+  const most = text.trim() ? Math.max(BUDGET, prompt.length) : BUDGET
+  return crop(prompt, most - found.length - rest.length) + found + rest
 }
 // Models start an unfinished line again instead of going on inside it, so only whole lines are kept, or
 // whole sentences while there is one line.
@@ -284,6 +307,7 @@ export const complete: Stream = async function* ({ agent, kind, prompt, signal, 
   if (images?.length && !supportsImages(agent))
     throw Error('@' + agent.handle + ' does not support photos.')
   const data = images?.length ? await photosTogether(images.slice(0, mostPhotos(agent))) : undefined
+  const size = agent.accountId === builtin.id ? undefined : variant(agent)?.context
   let text = ''
   let sources: Source[] = []
   for (let part = 1; ; part++) {
@@ -291,18 +315,25 @@ export const complete: Stream = async function* ({ agent, kind, prompt, signal, 
     const first = part === 1
     let last = text.trim().split('\n').at(-1)!
     let held = ''
-    const response = await request(
-      kind,
-      {
-        accountId: agent.accountId,
-        model: agent.modelId,
-        prompt: first ? prompt : resume(prompt, text, sources),
-        images: data,
-        search: first && kind === 'reply',
-        check: first && check,
-      },
-      signal,
-    )
+    const send = (prompt: string) =>
+      request(
+        kind,
+        {
+          accountId: agent.accountId,
+          model: agent.modelId,
+          prompt: first ? prompt : resume(prompt, text, sources),
+          images: data,
+          search: first && kind === 'reply',
+          check: first && check,
+          longest: size && answerRoom(size),
+        },
+        signal,
+      )
+    const response = await send(prompt).catch((e) => {
+      // Its provider can count more tokens than we did, or the balance covers only a shorter prompt.
+      if (!first || prompt.length <= BUDGET || signal.aborted || e?.status !== 502) throw e
+      return send((prompt = crop(prompt, BUDGET)))
+    })
     if (!response.body) throw Error('No stream received.')
     const watch = (event: SearchEvent) => {
       if ('sources' in event) sources = safeSources([...sources, ...event.sources])

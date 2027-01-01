@@ -62,7 +62,7 @@ Models search the web when a question needs it, at most twice a reply, and list 
 
 The privacy notice is `public/privacy.html`; update it when Tandem stores or sends something new. People can delete their account in **Settings**, which removes their data and then their sign-in.
 
-Tandem limits each prompt to 60,000 UTF-16 code units. When a chat passes about 30,000 characters, the older messages are folded into a short running summary after each round, and models get that summary with the recent messages. All messages stay in the session. Prompts and photos for included models go to Amazon Bedrock in the deployment's AWS account. Bedrock does not store them or use them for training. When an included model decides to search the web, the search text it writes goes to AWS AgentCore Web Search in the same account. Sessions are saved to the server.
+A connected model gets as much of a chat and its files as it can read, up to 1,000,000 characters. Included models get up to 120,000, because every token comes from the person's allowance. When a chat passes about 80,000 characters, the older messages are folded into a short running summary after each round. Models get that summary with the recent messages, and as many of the older ones as fit when they have more room. All messages stay in the session. Prompts and photos for included models go to Amazon Bedrock in the deployment's AWS account. Bedrock does not store them or use them for training. When an included model decides to search the web, the search text it writes goes to AWS AgentCore Web Search in the same account. Sessions are saved to the server.
 
 ## Implementation and hosting
 

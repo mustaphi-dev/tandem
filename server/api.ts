@@ -49,7 +49,7 @@ import {
   setPin,
   unlockSession,
 } from './locks.ts'
-import { BUDGET } from '../core/prompt.ts'
+import { BUDGET, mostRead } from '../core/prompt.ts'
 import { accountHistory, countTokens, recordAccount } from './account-usage.ts'
 import {
   estimate,
@@ -826,7 +826,9 @@ async function picture<T extends { accountId: string }>(
 const completion = z.object({
   accountId: identifier,
   model: z.string().min(3).max(256),
-  prompt: z.string().min(1).max(BUDGET),
+  prompt: z.string().min(1).max(mostRead),
+  // Room for the answer in tokens, for a model that reads and writes little in one request.
+  longest: z.number().int().min(256).max(16000).optional(),
   images: z
     .array(z.string().refine((value) => !!imageMime(value)))
     .max(maxPhotos)
@@ -855,6 +857,7 @@ for (const kind of ['reply', 'synthesis', 'models']) {
       const languageModel = model(input.model)
       if (!languageModel) return c.json({ error: 'This model is no longer included.' }, 400)
       const { prompt, images } = request.data!
+      if (prompt.length > BUDGET) return c.json({ error: 'Invalid model or prompt size.' }, 400)
       // For one request. The browser asks for the rest of a longer reply (ADR-0056).
       const longest = 8000
       const held = await reserve(db, owner, estimate(prompt, images) + longest)
@@ -912,7 +915,7 @@ for (const kind of ['reply', 'synthesis', 'models']) {
             : JSON.stringify({
                 model: input.model,
                 // Room for models that think before they answer. The person's own key limit caps the cost.
-                max_tokens: kind === 'reply' ? 8000 : 16000,
+                max_tokens: Math.min(kind === 'reply' ? 8000 : 16000, request.data!.longest ?? 16000),
                 stream: true,
                 ...(search && { tools: [openRouterSearch] }),
                 messages: [
