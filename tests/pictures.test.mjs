@@ -430,14 +430,16 @@ test('a picture goes into the synthesis as it is, also without a model that writ
   assert.equal(s.versions.length, 2)
   assert.ok(s.versions[1].text.startsWith(s.versions[0].text + '\n\n!['))
 
-  // Text needs a model that writes.
+  // Text comes from a model that writes, which stands in for this one (#309).
   store.choose([Flux])
   wants(world, 'none', 'yes')
+  world.draft = '# Whales'
   await say(store, 'write the synthesis')
   await settled(store)
   assert.equal(sent.jobs.length, 2)
-  assert.match(s.messages.at(-1).text, /Add a model that writes/)
-  assert.equal(s.versions.length, 2)
+  assert.equal(s.messages.at(-1).author, 'GPT')
+  assert.equal(sent.drafts.length, 1)
+  assert.deepEqual(s.team.map((a) => a.handle), [Flux])
 })
 
 test('a written synthesis holds the pictures it was asked for and no made-up ones (#307)', async (t) => {
@@ -467,6 +469,49 @@ test('a written synthesis holds the pictures it was asked for and no made-up one
   const turns = s.messages.map((m, i) => (i ? m : { ...m, attachments: [photo] }))
   const both = '![A kite](images/' + item.id + ')\n\n![My child](images/' + photo.id + ')'
   assert.equal(publicPage(s, turns, both, { id: 'ada', name: 'Ada' }).synthesis, '![A kite](images/' + item.id + ')')
+})
+
+test('a question gets an answer, also when only an image model is chosen (#309)', async (t) => {
+  const { store, sent, world, Flux } = await studio(t)
+  const s = store.session
+  store.choose([Flux])
+  world.wish = 'PICTURE: no\nSHAPE: none'
+  await say(store, 'How do kites fly?')
+  assert.equal(sent.jobs.length, 0)
+  assert.equal(s.messages.at(-1).author, 'GPT')
+  assert.equal(s.messages.at(-1).text, 'I would paint it red.')
+  assert.deepEqual(s.messages[0].recipients, ['GPT'])
+  assert.deepEqual(s.team.map((a) => a.handle), [Flux], 'the choice of models stays')
+
+  // Trying again asks the same model, which is not in the session.
+  store.redo(s.messages.at(-1))
+  await settled(store)
+  assert.equal(s.messages.at(-1).author, 'GPT')
+  assert.equal(s.messages.at(-1).error, undefined)
+  assert.equal(sent.prompts.length, 2)
+
+  // A question about a picture goes to a model that can see it.
+  world.wish = 'PICTURE: new\nSHAPE: none'
+  await say(store, 'a kite')
+  world.wish = 'PICTURE: no\nSHAPE: none'
+  await say(store, 'which colour is it?')
+  assert.notEqual(s.messages.at(-1).author, Flux)
+  assert.equal(sent.prompts.at(-1).images.length, 1)
+  assert.equal(sent.jobs.length, 1)
+})
+
+test('a photo is read by another model when the chosen one cannot (#309)', async (t) => {
+  const { store, sent, world } = await studio(t)
+  world.wish = 'PICTURE: no\nSHAPE: none'
+  const s = store.session
+  store.choose(['GPT'])
+  s.images = { '0123456789abcdef': webp }
+  s.attachments = [{ kind: 'image', id: '0123456789abcdef', name: 'Shop' }]
+  await say(store, 'What is this?')
+  assert.equal(sent.prompts.at(-1).images.length, 1)
+  assert.notEqual(s.messages.at(-1).author, 'GPT')
+  assert.equal(s.messages.at(-1).error, undefined)
+  assert.deepEqual(s.team.map((a) => a.handle), ['GPT'])
 })
 
 test('a model that also writes draws only when asked', async (t) => {
