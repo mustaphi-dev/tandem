@@ -1,6 +1,9 @@
 // Roles decide who answers and in what order, and what each model does (ADR-0054, issue #270).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createServer } from 'vite'
 import { sentBody } from './sent-body.mjs'
 import { buildPrompt } from '../core/prompt.ts'
 import { recipients, runRound } from '../core/runner.ts'
@@ -277,6 +280,20 @@ test('Shared context shows the model a new session starts with, and a role adds 
   assert.deepEqual(team(s), ['GPT'])
   assert.equal(s.roles.GPT.name, 'Critic')
   assert.equal(store.upcoming, s)
+})
+test('the model list starts with the selected ones, in the order they answer (#318)', async (t) => {
+  const { store } = await workspace(t, () => answer('1'))
+  const vite = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
+  t.after(() => vite.close())
+  const { Picker } = await vite.ssrLoadModule('/src/components/Composer.tsx')
+  const rows = () =>
+    [...renderToStaticMarkup(createElement(Picker, { store, close() {} })).matchAll(/aria-label="([^"]+)" aria-checked="(\w+)"/g)]
+      .map(([, name, on]) => name.split(' ')[0] + (on === 'true' ? ' on' : ''))
+      .slice(0, 3)
+  store.choose(['GPT'])
+  assert.deepEqual(rows(), ['GPT-OSS on', 'DeepSeek', 'Mistral'])
+  store.choose(['Mistral', 'DeepSeek'])
+  assert.deepEqual(rows(), ['Mistral on', 'DeepSeek on', 'GPT-OSS'])
 })
 test('a new session begins with the models chosen last, without their roles, and keeps following changes', async (t) => {
   const { store } = await workspace(t, () => answer('2, 1', '2', '1'))
