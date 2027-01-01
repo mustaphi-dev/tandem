@@ -16,7 +16,10 @@ async function workspace(t) {
   const fake = {
     matchMedia: () => ({ matches: false }),
     addEventListener() {},
-    document: { addEventListener() {} },
+    requestAnimationFrame: () => 1,
+    location: { hash: '', origin: 'http://localhost' },
+    history: { pushState() {} },
+    document: { addEventListener() {}, hidden: false },
     sessionStorage: { getItem: (key) => tab.get(key), setItem: (key, id) => tab.set(key, id) },
   }
   for (const [key, value] of Object.entries(fake)) {
@@ -87,6 +90,29 @@ test('renaming and removing another session leave the active chat selected acros
     (await load()).history.map((s) => s.title),
     ['First'],
   )
+})
+
+test('deleting the session on screen opens an empty one, never a pinned or older chat', async (t) => {
+  const store = await (await workspace(t))()
+  const [pinned, open, other] = ['Pinned', 'Open', 'Other'].map((title) => {
+    const s = freshSession()
+    s.title = title
+    add(s, 'You', 'Hello')
+    store.db.sessions.push(s)
+    store.save(s)
+    return s
+  })
+  pinned.pinned = true
+  store.use(open)
+  store.deleteSession(other)
+  assert.equal(store.session, open, 'deleting another one changes nothing on screen')
+  for (const s of [open, pinned]) {
+    store.use(s)
+    store.deleteSession(s)
+    assert.equal(store.session.messages.length, 0)
+    assert.equal(store.db.sessions.filter((item) => !item.messages.length).length, 1, 'one empty session')
+  }
+  await store.writer.flush()
 })
 
 test('removing the last session in Settings preserves the page and creates a clean session', async (t) => {

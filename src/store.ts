@@ -743,16 +743,22 @@ export class Store {
     if (s !== this.session) return
     if (!this.right || this.contextOpen) this.toggle('right')
   }
-  create = (text = '', mode?: string, idea: Partial<Idea> = {}, sure = false) => {
-    if (!sure && this.asks(() => this.create(text, mode, idea, true))) return
-    const { handles = [], attachments, images } = idea
+  /** The empty session. There is only one. */
+  private blank() {
     let s = this.db.sessions.find(isUntouched)
     if (!s) {
       s = newSession(this.db.defaults)
       this.db.sessions.unshift(s)
     }
     // Models ticked in it long ago give way to the ones chosen last.
-    else if (s !== this.session && !Object.values(s.roles).some(hasRole)) selectModels(s, this.pool, [])
+    else if (s.id !== this.db.active && !Object.values(s.roles).some(hasRole))
+      selectModels(s, { team: [], roles: {} }, [])
+    return s
+  }
+  create = (text = '', mode?: string, idea: Partial<Idea> = {}, sure = false) => {
+    if (!sure && this.asks(() => this.create(text, mode, idea, true))) return
+    const { handles = [], attachments, images } = idea
+    const s = this.blank()
     if (mode) applyDefaults(s, { ...this.db.defaults, mode })
     this.use(s, true)
     const ready = handles.filter((name) => member(this.pool, name))
@@ -779,9 +785,9 @@ export class Store {
   private forget(s: Session) {
     this.db.sessions = this.db.sessions.filter((item) => item !== s)
   }
+  // The session on screen is gone. Another chat that nobody asked for could get the next message (#304).
   private reopen() {
-    if (!this.db.sessions.length) this.db.sessions.push(newSession(this.db.defaults))
-    const next = this.history[0] ?? this.db.sessions[0]
+    const next = this.blank()
     if (!this.directory) return this.use(next)
     this.selectSession(next)
     this.setup = undefined
