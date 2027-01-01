@@ -567,7 +567,9 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
           } catch (reading) {
             e = reading as Error
           }
-        } else if (!(e instanceof RequestError)) cursors.set(id, { ...cursor, sent: written })
+          // No answer, or one that says nothing about whether it was stored (#329).
+        } else if (!(e instanceof RequestError) || e.status >= 500)
+          cursors.set(id, { ...cursor, sent: written })
         failed.set(id, value)
         problem ||=
           e instanceof RequestError && e.status === 409

@@ -36,6 +36,8 @@ Option 1. After a 409 the tab reads the record (`GET /api/records/:id`), combine
 
 When a tab comes to the front it asks for the list of revisions (`GET /api/records`) and reads only what changed.
 
+A save can be stored and still come back with a 5xx answer. The tab then treats it like a save without an answer, so it knows its own change when it sees it (added 2027-01-01, #329).
+
 ## Consequences
 
 - Good: no message in ordinary use, and Retry is only shown when it can work.
