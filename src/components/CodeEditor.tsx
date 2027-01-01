@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import type { PartialBlock } from '@blocknote/core'
 import { BlockNoteView } from '@blocknote/mantine'
 import { SuggestionMenuController, useCreateBlockNote } from '@blocknote/react'
 import { flip, offset, shift, size } from '@floating-ui/react'
 import { PanelTop } from 'lucide-react'
 import type { Session } from '../../core/types.ts'
-import { imageSource } from '../../core/images.ts'
+import { imageSource, readLayout, withLayout } from '../../core/images.ts'
 import { encodeImage, fileTypes } from '../images.ts'
 import { displayMarkdown, markdownToHtml, storedMarkdown, tidyMarkdown } from '../draft-markdown.ts'
 import '@blocknote/core/fonts/inter.css'
@@ -91,12 +92,39 @@ export default function CodeEditor({
     [session.id],
   )
 
+  // The editor's own Markdown leaves out where a picture stands and how wide it is. It writes one with a caption
+  // as HTML, which the saved text doesn't keep, so the caption becomes a line under it.
+  type Block = (typeof editor.document)[number]
+  const placed = (blocks: Block[]): PartialBlock[] =>
+    blocks.flatMap((block): PartialBlock[] => {
+      const children = placed(block.children)
+      if (block.type !== 'image') return [{ ...block, children } as PartialBlock]
+      const { name, caption, textAlignment, previewWidth } = block.props
+      const align = textAlignment === 'justify' ? 'left' : textAlignment
+      const props = { ...block.props, caption: '', name: withLayout(name, { align, width: previewWidth }) }
+      const picture: PartialBlock = { type: 'image', props, children }
+      return caption ? [picture, { type: 'paragraph', content: caption }] : [picture]
+    })
+  const unplaced = (blocks: Block[]): Block[] =>
+    blocks.map((block) => {
+      const children = unplaced(block.children)
+      if (block.type !== 'image') return { ...block, children }
+      const { name, align, width } = readLayout(block.props.name)
+      return {
+        ...block,
+        children,
+        props: { ...block.props, name, textAlignment: align, previewWidth: width ?? block.props.previewWidth },
+      }
+    })
+  const markdownNow = () =>
+    storedMarkdown(editor.blocksToMarkdownLossy(placed(editor.document)), urls.current)
+
   function load(markdown: string) {
     loading.current = true
     const blocks = editor.tryParseHTMLToBlocks(
       markdownToHtml(displayMarkdown(tidyMarkdown(markdown), resolve, urls.current)),
     )
-    if (blocks.length) editor.replaceBlocks(editor.document, blocks)
+    if (blocks.length) editor.replaceBlocks(editor.document, unplaced(blocks as Block[]))
     emitted.current = markdown
     loading.current = false
   }
@@ -127,7 +155,7 @@ export default function CodeEditor({
       sessionRef.current.images ??= {}
       sessionRef.current.images[id] = data
       sessionRef.current.draftCover = id
-      onChange(storedMarkdown(editor.blocksToMarkdownLossy(), urls.current))
+      onChange(markdownNow())
     } catch (error) {
       if (live.current) notify((error as Error).message)
     } finally {
@@ -179,7 +207,7 @@ export default function CodeEditor({
         aria-label={preview ? 'Synthesis preview' : 'Draft'}
         onChange={() => {
           if (loading.current) return
-          const next = storedMarkdown(editor.blocksToMarkdownLossy(), urls.current)
+          const next = markdownNow()
           if (next === emitted.current) return
           emitted.current = next
           onChange(next)

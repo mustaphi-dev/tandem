@@ -1,6 +1,6 @@
 import { markAsAI } from '../core/ai-mark.ts'
 import { maxImageBytes } from '../core/attachments.ts'
-import { imageLimit, imageSource, savedCover, coverSource } from '../core/images.ts'
+import { imageLimit, imageSource, savedCover, coverSource, withoutLayout } from '../core/images.ts'
 import type { Session, Version } from '../core/types.ts'
 
 export const fileTypes = 'image/png,image/jpeg,image/webp'
@@ -76,7 +76,7 @@ export async function exportImages(s: Session) {
 export async function portableMarkdown(s: Session, v?: Version, intro = '') {
   const cover = v && coverSource(s, savedCover(s, v))
   const banner = cover ? '![Cover](' + (await portable(cover)) + ')\n\n' : ''
-  let text = intro + banner + (v?.text || '')
+  let text = intro + banner + withoutLayout(v?.text || '')
   const ids = new Set(Array.from(text.matchAll(/!\[[^\]\n]*\]\(images\/([a-f0-9]{16})\)/g), (m) => m[1]))
   for (const id of ids) {
     // Also one from someone else's message, which is not in s.images.

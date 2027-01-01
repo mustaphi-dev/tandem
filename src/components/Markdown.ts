@@ -4,7 +4,7 @@ import gfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import type { Session } from '../../core/types.ts'
-import { imageId, imageSource } from '../../core/images.ts'
+import { imageId, imageSource, readLayout } from '../../core/images.ts'
 import { codeMaths, mathsToCode } from '../../core/maths.ts'
 import { beforeTag } from '../models.ts'
 import { commandMode } from '../workspace.js'
@@ -96,9 +96,10 @@ export const Markdown = memo(function Markdown({
     img: ({ src, alt }) => {
       const id = typeof src === 'string' ? imageId(src) : undefined
       const url = id && (images ? images + id : session && imageSource(session, id))
+      const { name, align, width } = readLayout(alt)
       return url
-        ? createElement('img', { src: url, className: 'draft-image', alt, loading: 'lazy' })
-        : createElement('span', null, alt)
+        ? createElement('img', { src: url, className: 'draft-image', 'data-align': align, width, alt: name, loading: 'lazy' })
+        : createElement('span', null, name)
     },
   }
   return createElement(

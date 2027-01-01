@@ -93,8 +93,14 @@
   max-width: 100%;
   height: auto;
   border-radius: 10px;
-  margin: 12px auto;
+  margin: 12px 0;
   object-fit: contain;
+}
+.draft-image[data-align='center'] {
+  margin-inline: auto;
+}
+.draft-image[data-align='right'] {
+  margin-left: auto;
 }
 .cover-action {
   height: 32px;

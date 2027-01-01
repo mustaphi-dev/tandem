@@ -55,6 +55,11 @@ test('unsafe links become text, a missing picture its description, and a saved o
   const xml = await body(text, { pictures })
   // 600 pixels wide at most, with its shape kept.
   assert.match(xml, /<wp:extent cx="5715000" cy="2857500"/)
+  // Where it was put in the editor, and as wide as it was made there.
+  const placed = await body(`![Map {center 300}](${id})`, { pictures })
+  assert.match(placed, /<w:jc w:val="center"\/>/)
+  assert.match(placed, /<wp:extent cx="2857500" cy="1428750"/)
+  assert.doesNotMatch(placed, /\{center/)
 })
 test('a document with AI text says so in its details', async () => {
   const name = /^docProps\/core\.xml$/

@@ -18,10 +18,29 @@ export function imageId(src: string) {
 /** A picture as a synthesis holds it. */
 export const imageLine = ({ id, name }: { id: string; name: string }) =>
   '![' + name.replace(/[[\]\\\s]+/g, ' ').trim() + '](images/' + id + ')'
+type Layout = { align: 'left' | 'center' | 'right'; width?: number }
+/** How a picture was placed in the editor, kept at the end of its name: "Dog {center 320}". Left needs no mark. */
+export function readLayout(alt = ''): Layout & { name: string } {
+  const [mark, align, width] = /\s*\{(left|center|right)(?: (\d{1,4}))?\}$/.exec(alt) || ['']
+  return {
+    name: alt.slice(0, alt.length - mark.length),
+    align: (align as Layout['align']) || 'left',
+    ...(Number(width) && { width: Number(width) }),
+  }
+}
+export const withLayout = (name: string, { align, width }: Layout) =>
+  align === 'left' && !width ? name : `${name} {${align}${width ? ' ' + Math.round(width) : ''}}`.trim()
+/** For a file or another app, where the mark means nothing. */
+export const withoutLayout = (markdown: string) =>
+  markdown.replace(/!\[([^\]\n]*)\](?=\()/g, (_, alt) => '![' + readLayout(alt).name + ']')
 /** Takes out pictures a model made up, and adds the ones it was asked for and left out. */
 export function placeImages(text: string, lines: string[], before = '') {
   const known = before + lines.join()
-  const kept = text.replace(/!\[[^\]\n]*\]\((images\/[^)\s]*)\)/g, (line, at) => (known.includes('(' + at + ')') ? line : ''))
+  // One that was there stays as it was, with its place and size.
+  const was = before.match(/!\[[^\]\n]*\]\(images\/[^)\s]*\)/g) || []
+  const kept = text.replace(/!\[[^\]\n]*\]\((images\/[^)\s]*)\)/g, (line, at) =>
+    known.includes('(' + at + ')') ? was.find((old) => old.endsWith('(' + at + ')')) || line : '',
+  )
   return [kept.trim(), ...lines.filter((line) => !kept.includes(line.slice(line.lastIndexOf('(')))) ].join('\n\n')
 }
 export function imageSource(s: Session, id: string) {
