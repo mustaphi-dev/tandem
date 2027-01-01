@@ -92,6 +92,8 @@ function dropDeleted(s: Session, { gone, dropped }: Partial<Session>) {
       Object.assign(s, forgetFile(s, id), { messages: s.messages.map((m) => withoutFile(m, id)) })
   if (dropped?.length) Object.assign(s, withoutVersions(s, dropped))
 }
+/** Shared context as the server last sent it, to see what this tab changed since. */
+const contexts = new WeakMap<Session, Session['context']>()
 // `pending` means this tab has a save in flight, so a review or draft must stay as the
 // person left it. `keepModels` means they are the ones changing the selection.
 export function applyShared(
@@ -128,8 +130,15 @@ export function applyShared(
     for (const version of data.versions) if (!known.has(version.number)) s.versions.push(version)
     s.versions.sort((a, b) => a.number - b.number)
   }
-  if (!s.workingDraft && !s.proposal && data.metadata.context)
-    s.context = { ...s.context, ...data.metadata.context }
+  if (!s.workingDraft && !s.proposal && data.metadata.context) {
+    const theirs = { ...data.metadata.context }
+    // What was changed here and is not saved yet stays (#324).
+    s.context =
+      options.pending && contexts.has(s)
+        ? combine(contexts.get(s), s.context, theirs)
+        : { ...s.context, ...theirs }
+    contexts.set(s, theirs)
+  }
   if (s.guest && !s.workingDraft && data.metadata.title) s.title = String(data.metadata.title)
   if (!options.keepModels) {
     const models = sharedTeam(data.metadata)

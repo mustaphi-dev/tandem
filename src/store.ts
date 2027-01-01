@@ -695,12 +695,14 @@ export class Store {
     this.polling = true
     try {
       const path = sharedPath(s.guest?.owner || this.db.user, s.id)
+      // Saved or not when this is read: an answer from before the save can arrive after it.
+      const pending = this.writer.pending()
       // request() shows sign-in when the server says the sign-in ended (ADR-0008).
       const response = await request(path + '?after=' + (this.remote.get(s.id) ?? 0))
       const data: SharedData = await response.json()
       this.remote.set(s.id, data.total)
       if (this.writer.received(s, data.messages)) s.updated = Date.now()
-      applyShared(s, data, { pending: this.writer.pending(), keepModels: this.writer.modelsPending(s) })
+      applyShared(s, data, { pending: pending || this.writer.pending(), keepModels: this.writer.modelsPending(s) })
       this.refresh()
     } catch (e) {
       if (e instanceof RequestError && e.status === 404 && s.guest) {
