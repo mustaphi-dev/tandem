@@ -121,7 +121,8 @@ test('a long chat gets a summary after the round, and a failed one changes nothi
   const send = async (message) => {
     store.input(message)
     store.send()
-    await settled(() => !store.run && s.messages.at(-1).author !== 'You')
+    const before = asked.length
+    await settled(() => !store.run && s.messages.at(-1).author !== 'You' && asked.length > before)
     await new Promise((r) => setTimeout(r, 50))
   }
   await send('Go on')
@@ -129,6 +130,7 @@ test('a long chat gets a summary after the round, and a failed one changes nothi
   assert.equal(s.summary, undefined)
   ok = true
   await send('Go on')
+  await settled(() => s.summary)
   assert.equal(s.summary.text, text)
   const at = s.messages.findIndex((m) => m.id === s.summary.through)
   assert.ok(at > 10 && at < 60)

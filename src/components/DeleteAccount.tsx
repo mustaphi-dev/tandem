@@ -11,7 +11,7 @@ export function DeleteForm({
   store,
   close,
 }: {
-  store: Pick<Store, 'backup' | 'run'>
+  store: Pick<Store, 'backup' | 'runs'>
   close: () => void
 }) {
   const [typed, setTyped] = useState('')
@@ -19,7 +19,7 @@ export function DeleteForm({
   const [error, setError] = useState('')
   async function remove() {
     // A reply still arriving would be counted after the account is gone.
-    if (store.run) return setError('A model is still replying. Stop it or wait, then try again.')
+    if (store.runs.size) return setError('A model is still replying. Stop it or wait, then try again.')
     setBusy(true)
     setError('')
     try {

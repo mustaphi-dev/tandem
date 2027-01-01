@@ -172,7 +172,6 @@ test('the format named in a message is used for the synthesis, and only for that
   form = 'none'
   await say('update the synthesis')
   assert.equal(store.session.context.format, 'Outline', 'without a format the menu keeps its own')
-  // Nothing is written over changes that still wait for a review.
   store.session.proposal = undefined
   form = 'Blog post'
   await say('make the synthesis a blog post')

@@ -412,6 +412,16 @@ test('a picture goes into the synthesis as it is, also without a model that writ
   assert.equal(s.versions[0].at, 0, 'the chat is still to be written up')
   assert.equal(sent.drafts.length, 0)
 
+  // While the person edits, it goes into both, so neither Cancel nor Save changes loses it (#313).
+  const version = s.versions.pop()
+  s.workingDraft = '# My words'
+  await say(store, 'add the image to the synthesis')
+  await settled(store)
+  assert.ok(s.workingDraft.startsWith('# My words\n\n![') && s.workingDraft.includes(item.id))
+  assert.equal(s.versions.length, 1)
+  assert.equal(s.versions[0].text, version.text)
+  delete s.workingDraft
+
   // Once is enough.
   await say(store, 'add the image to the synthesis')
   await settled(store)

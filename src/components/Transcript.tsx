@@ -242,7 +242,7 @@ function LiveReply({
   follow: Follow
 }) {
   // Each step is a new object, so a search or its links repaint the bubble before any text does.
-  const read = () => store.active?.steps.get(index)
+  const read = () => store.run?.steps.get(index)
   const step = useSyncExternalStore(store.watchStream, read, read)
   const text = step?.text ?? ''
   const agent = step?.agent
@@ -309,9 +309,9 @@ export function Transcript({ store }: { store: Store }) {
   const [opened, setOpened] = useState('')
   const view = accessOf(s) === 'view'
   const messages = current(s.messages)
-  const redo = store.active?.redo
-  const pending = redo ? [] : [...(store.active?.steps.values() || [])]
-  const latest = store.active || view ? [] : latestRound(s.messages)
+  const redo = store.run?.redo
+  const pending = redo ? [] : [...(store.run?.steps.values() || [])]
+  const latest = store.run || view ? [] : latestRound(s.messages)
   const names = modelNames(s)
   const shown = labels(s)
   const label = (handle: string) => shown.get(handle) || handle
@@ -362,7 +362,7 @@ export function Transcript({ store }: { store: Store }) {
     <LiveReply key={agent.handle} store={store} index={index} follow={follow} />
   )
   const message = (m: Turn) => {
-    if (redo === m.id && store.active?.steps.size) return writing(store.active.steps.get(0)!)
+    if (redo === m.id && store.run?.steps.size) return writing(store.run.steps.get(0)!)
     // Messages from collaborators in a shared session carry their name.
     const guest = m.author === 'You' && !!m.byId && m.byId !== store.db.user
     return (
@@ -500,7 +500,7 @@ export function Transcript({ store }: { store: Store }) {
                               >
                                 {open ? <Minimize2 /> : <Maximize2 />}
                               </button>
-                              {reply && !view && turns.length > 1 && !store.active && (
+                              {reply && !view && turns.length > 1 && !store.run && (
                                 <button
                                   type="button"
                                   className="retry"
@@ -519,9 +519,9 @@ export function Transcript({ store }: { store: Store }) {
                   </Fragment>
                 )
               })}
-              {store.active?.reading && (
+              {store.run?.reading && (
                 <p className="comparing" role="status">
-                  Reading {store.active.reading}…
+                  Reading {store.run.reading}…
                 </p>
               )}
             </div>

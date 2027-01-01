@@ -15,7 +15,7 @@ export function DraftPanel({ store }: { store: Store }) {
     v = s.versions.at(-1),
     working = s.workingDraft,
     writing = working !== undefined,
-    generating = store.active?.draft,
+    generating = store.run?.draft,
     state = useMemo(() => synthesisState(s), [s, s.messages.length, s.context, v, writing])
   const review = useReview(s)
   const [preview, setPreview] = useState(false)
@@ -188,8 +188,6 @@ export function DraftPanel({ store }: { store: Store }) {
               />
             </Suspense>
           </div>
-        ) : s.proposal ? (
-          <Review store={store} />
         ) : generating !== undefined ? (
           <div className="paper prose document">
             <p role="status">
@@ -197,6 +195,8 @@ export function DraftPanel({ store }: { store: Store }) {
             </p>
             <Markdown text={generating} />
           </div>
+        ) : s.proposal ? (
+          <Review store={store} />
         ) : v ? (
           <div className="paper" ref={paper}>
             {cover}

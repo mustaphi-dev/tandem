@@ -53,7 +53,7 @@ import { suggestTitle } from './title.ts'
 import { comparable, compareReplies } from './compare.ts'
 import { maySynthesize, onlySynthesis, readFiling, readKind, readMessage, readRoles, type Reading } from './addressed.ts'
 import { summarise, unsummarised } from './summary.ts'
-import { combineTakeaways } from './editor.ts'
+import { combineTakeaways, commitDraft, discardDraft } from './editor.ts'
 import { apply, changes, compare } from '../core/review.ts'
 import {
   availableModels,
@@ -144,6 +144,18 @@ export function panelStart() {
     return !compact()
   }
 }
+type Run = {
+  id: string
+  controller: AbortController
+  steps: Map<number, Step>
+  draft?: string
+  agents: Agent[]
+  frame?: number
+  // The reply being tried again.
+  redo?: string
+  // The linked repository or page being read before the first reply.
+  reading?: string
+}
 export class Store {
   db: Workspace
   writer: ReturnType<typeof createWriter>
@@ -199,18 +211,8 @@ export class Store {
   activeRole = ''
   picker: string | null = null
   pendingMention?: Setup['mention']
-  run?: {
-    id: string
-    controller: AbortController
-    steps: Map<number, Step>
-    draft?: string
-    agents: Agent[]
-    frame?: number
-    // The reply being tried again.
-    redo?: string
-    // The linked repository or page being read before the first reply.
-    reading?: string
-  }
+  // One for each session that is getting replies or having its synthesis written.
+  runs = new Map<string, Run>()
   // Turns already read from the server for each shared session.
   private remote = new Map<string, number>()
   private polling = false
@@ -262,7 +264,7 @@ export class Store {
       }
     })
     addEventListener('beforeunload', (e) => {
-      if (this.writer.pending() || this.run || this.losing) {
+      if (this.writer.pending() || this.runs.size || this.losing) {
         flush()
         e.preventDefault()
         e.returnValue = true
@@ -288,7 +290,7 @@ export class Store {
     this.lock.pin = true
   }
   lockSession = async (s: Session) => {
-    if (this.run?.id === s.id) return this.toast('Wait for the reply to finish, then lock this session.')
+    if (this.runs.has(s.id)) return this.toast('Wait for the reply to finish, then lock this session.')
     if (!this.lock.pin) {
       this.locking = s
       return this.show('lock')
@@ -333,7 +335,7 @@ export class Store {
   /** Takes locked sessions out of this tab again. Waits for a reply or a save that is still going. */
   closeLocked = async () => {
     if (!this.lockOpen) return
-    if (this.run && this.unlocked.has(this.run.id)) return this.toast('Wait for the reply to finish.')
+    if ([...this.runs.keys()].some((id) => this.unlocked.has(id))) return this.toast('Wait for the reply to finish.')
     await this.writer.flush()
     if (this.writer.pending()) return
     const active = this.unlocked.has(this.db.active)
@@ -397,8 +399,23 @@ export class Store {
     for (const handle of Object.keys(s.roles)) s.roles[handle] = { name: '', task: '' }
     return true
   }
-  get active() {
-    return this.run?.id === this.db.active ? this.run : undefined
+  /** What is running in the session on screen. Others can be running too. */
+  get run() {
+    return this.runs.get(this.session.id)
+  }
+  private start(s: Session, agents: Agent[], more: Partial<Run> = {}) {
+    const run: Run = { id: s.id, controller: new AbortController(), steps: new Map(), agents, ...more }
+    this.runs.set(s.id, run)
+    return run
+  }
+  private changed() {
+    return new Promise<void>((done) => {
+      const off = this.subscribe(() => (off(), done()))
+    })
+  }
+  /** False once it was stopped or is over. */
+  private going(run: Run) {
+    return this.runs.get(run.id) === run
   }
   /** Records where a reply's text for Notion went, or that it was cancelled. */
   file(id: string, url: string) {
@@ -556,7 +573,7 @@ export class Store {
     this.hello++
     const switching = s.id !== this.db.active
     if (this.temporary && s !== this.temporary) {
-      if (this.run?.id === this.temporary.id) this.stop()
+      this.stopIn(this.temporary)
       this.temporary = undefined
     }
     this.db.active = s.id
@@ -634,7 +651,7 @@ export class Store {
   }
   /** When this tab comes back to the front: what was changed in another tab or on another device. */
   private catchUp = async () => {
-    if (this.run) return
+    if (this.runs.size) return
     await this.writer.check()
     this.refresh()
   }
@@ -786,7 +803,7 @@ export class Store {
     }
   }
   deleteSession = (s: Session) => {
-    if (this.run?.id === s.id || !this.holds(s)) return
+    if (this.runs.has(s.id) || !this.holds(s)) return
     if (s === this.temporary) return this.create('', undefined, {}, true)
     if (s.guest)
       void request(sharedPath(s.guest.owner, s.id) + '/member', undefined, undefined, 'DELETE').catch(
@@ -1019,7 +1036,7 @@ export class Store {
     else if (added) this.toast(added > 1 ? added + ' files added.' : 'File added.')
   }
   deleteFile = async (copies: Saved[]) => {
-    if (this.run) return this.toast('Wait for the replies to finish.')
+    if (copies.some((file) => this.runs.has(file.session.id))) return this.toast('Wait for the replies to finish.')
     try {
       for (const { session: s, item } of copies.filter((file) => canDelete(file, this.db.user))) {
         if (s.library) {
@@ -1128,17 +1145,10 @@ export class Store {
     void this.again(s, view, turn, agent)
   }
   private again = async (s: Session, view: Session, asked: Turn, agent: Agent, old?: Turn) => {
-    if (this.run) return
+    if (this.runs.has(s.id)) return
     view.announce = this.announced.has(asked.id)
     view.artists = s.team.filter((a) => asked.recipients?.includes(a.handle) && drawsOnly(a)).map((a) => a.handle)
-    const run = (this.run = {
-      id: s.id,
-      controller: new AbortController(),
-      steps: new Map<number, Step>(),
-      agents: [agent],
-      frame: 0,
-      redo: old?.id,
-    })
+    const run = this.start(s, [agent], { redo: old?.id })
     this.refresh()
     let done: Turn | undefined
     try {
@@ -1152,7 +1162,7 @@ export class Store {
         solo: true,
         person: (asked.by || this.db.name).trim().split(/\s+/)[0],
         onStep: (event) => {
-          if (run !== this.run) return
+          if (!this.going(run)) return
           if (event.done) done = event.done
           else this.paint(run, event)
         },
@@ -1173,7 +1183,7 @@ export class Store {
       void this.compare(s, asked.request || asked.text, latestRound(s.messages).slice(1), s.team)
     if (done.synthesis) void this.writeAsked(s, asked, [done])
   }
-  private readLinks = async (run: NonNullable<Store['run']>, view: Session, agent: Agent) => {
+  private readLinks = async (run: Run, view: Session, agent: Agent) => {
     const found = await readLinks(view, {
       me: this.db.user,
       agent,
@@ -1189,7 +1199,7 @@ export class Store {
     }
     return found
   }
-  private paint = (run: NonNullable<Store['run']>, event: Step) => {
+  private paint = (run: Run, event: Step) => {
     const started = !run.steps.has(event.index)
     run.steps.set(event.index, event)
     // The first piece mounts the live bubble. Later pieces paint only that text.
@@ -1232,14 +1242,8 @@ export class Store {
     added: Turn[] = [],
     names: string[] = [],
   ) => {
-    if (this.run || !agents.every((a) => isReady(a, this.db.library))) return
-    const run = (this.run = {
-      id: s.id,
-      controller: new AbortController(),
-      steps: new Map<number, Step>(),
-      agents,
-      frame: 0,
-    })
+    if (this.runs.has(s.id) || !agents.every((a) => isReady(a, this.db.library))) return
+    const run = this.start(s, agents)
     const subject = (user.text ? user.request : user.attachments?.[0]?.name || user.request) || ''
     // The word-trimmed title shows at once. A model title replaces it later, unless the user renamed it.
     let fallback = ''
@@ -1351,7 +1355,7 @@ export class Store {
         ...this.drawing(s, user),
         person: (user.by || this.db.name).trim().split(/\s+/)[0],
         onStep: (event) => {
-          if (run !== this.run) return
+          if (!this.going(run)) return
           if (event.done) {
             if (run.frame) cancelAnimationFrame(run.frame)
             run.frame = 0
@@ -1445,7 +1449,8 @@ export class Store {
       (asked.synthesis ? replies.at(-1) : undefined)
     const agent = by && this.writerOf(s, by)
     if (asked.synthesis === false || accessOf(s) === 'view') return
-    if (this.written.has(asked.id) || s.versions.some((v) => v.time > asked.time)) return
+    // What the person saved themselves meanwhile does not count as having written it.
+    if (this.written.has(asked.id) || s.versions.some((v) => v.time > asked.time && v.tag !== 'Manual edit')) return
     const placing = asked.synthesis ? this.placings.get(asked.id) : undefined
     const made = placing?.made ? allPictures(turns.flatMap((t) => (t && !t.error ? [t] : []))) : []
     const items = [...(placing?.pictures || []), ...made]
@@ -1456,10 +1461,13 @@ export class Store {
       this.readings.get(asked.id) || readMessage(asked.text, [labelOf(s, agent.handle)], agent),
       this.kinds.get(asked.id) || readKind(asked.text, agent),
     ])
-    if (!(asked.synthesis || reading?.synthesis) || this.run) return this.toast('Open Synthesis to have it written.')
-    if (s.workingDraft !== undefined || s.proposal)
-      return this.toast('Finish the open draft first, then press Update synthesis.')
+    if (!(asked.synthesis || reading?.synthesis)) return this.toast('Open Synthesis to have it written.')
     this.written.add(asked.id)
+    // The person may have sent the next message already.
+    while (this.runs.has(s.id)) await this.changed()
+    if (accessOf(s) === 'view' || !this.holds(s)) return
+    // An open edit is saved as a version first, so the model builds on it and nothing is lost.
+    if (s.workingDraft !== undefined && !commitDraft(s)) discardDraft(s)
     if (kind && kind.toLowerCase() !== s.context.format.toLowerCase()) s.context = { ...s.context, format: kind }
     if (s === this.session) {
       this.contextOpen = false
@@ -1467,19 +1475,26 @@ export class Store {
     }
     await this.writeDraft(s, agent, asked.request || asked.text, items.map(imageLine))
   }
+  /** Closes what is open over the session, but never over another one that is on screen. */
+  private onScreen(s: Session) {
+    if (s === this.session) this.show(null)
+    else this.refresh()
+  }
   /** Puts pictures at the end of the synthesis. Nothing else changes, so no model writes and there is nothing to review. */
   private place = (s: Session, asked: Turn, items: ReturnType<typeof allPictures>) => {
     if (!items.length) return this.toast('No picture was made, so the synthesis stays as it is.')
-    if (s.workingDraft !== undefined || s.proposal)
-      return this.toast('Finish the open draft first, then ask again to add the picture.')
     this.written.add(asked.id)
     const last = s.versions.at(-1)
-    const text = placeImages(last?.text || '', items.map(imageLine), last?.text)
+    const added = (text = '') => placeImages(text, items.map(imageLine), text)
+    const text = added(last?.text)
+    // Also in an open edit or a rewrite that waits for review, so saving either one keeps the picture.
+    if (s.workingDraft !== undefined) s.workingDraft = added(s.workingDraft)
+    if (s.proposal) s.proposal = { ...s.proposal, text: added(s.proposal.text) }
     if (s === this.session) {
       this.contextOpen = false
       this.right = true
     }
-    if (text === last?.text.trim()) return this.toast('The picture is already in the synthesis.')
+    if (text === last?.text.trim() && s.workingDraft === undefined) return this.toast('The picture is already in the synthesis.')
     // It holds no more of the chat than before, so Update synthesis still reads the newer messages.
     // “Synthesis” in front shows the AI label, which a person's own photo does not need.
     snapshot(s, text, items.some((i) => i.ai) ? 'Synthesis · Picture added' : 'Picture added', {
@@ -1488,7 +1503,7 @@ export class Store {
       cover: savedCover(s),
     })
     this.save(s)
-    this.show(null)
+    this.onScreen(s)
   }
   private summarising = new Set<string>()
   // Also runs after the round. Until it is done, models get the older messages cut short, as before.
@@ -1507,15 +1522,16 @@ export class Store {
     s.summary = { text, through: turns.at(-1)!.id }
     this.save(s)
   }
-  finish = (run: NonNullable<Store['run']>) => {
-    if (this.run !== run) return
+  finish = (run: Run) => {
+    if (!this.going(run)) return
     if (run.frame) cancelAnimationFrame(run.frame)
-    this.run = undefined
+    this.runs.delete(run.id)
     this.reconcile()
     this.refresh()
   }
-  stop = () => {
-    const run = this.run
+  stop = () => this.stopIn(this.session)
+  private stopIn(s: Session) {
+    const run = this.runs.get(s.id)
     if (!run) return
     run.controller.abort()
     this.finish(run)
@@ -1523,7 +1539,7 @@ export class Store {
   restore = (version: Version) => {
     const s = this.session
     if (accessOf(s) !== 'owner') return this.toast('Only the owner can restore a version.')
-    if (this.active || s.workingDraft !== undefined || s.proposal)
+    if (this.run || s.workingDraft !== undefined || s.proposal)
       return this.toast('Finish the open draft before restoring a version.')
     if (version.number === s.versions.at(-1)?.number) return
     snapshot(s, version.text, 'Restored v' + version.number, {
@@ -1562,7 +1578,7 @@ export class Store {
     s.versions.push({ ...version, number: nextVersion(s) })
     s.updated = version.time
     this.save(s)
-    this.show(null)
+    this.onScreen(s)
   }
   decide = (index: number, accepted: boolean | null) => {
     if (this.viewOnly()) return
@@ -1630,18 +1646,18 @@ export class Store {
     void this.writeDraft(s, a)
   }
   writeDraft = async (s: Session, a: Agent, wanted?: string, pictures?: string[]) => {
-    if (this.run || !isReady(a, this.db.library)) return
-    const run = (this.run = {
-      id: s.id,
-      controller: new AbortController(),
-      steps: new Map(),
-      draft: '',
-      agents: [a],
-    })
-    this.show(null)
+    if (this.runs.has(s.id) || !isReady(a, this.db.library)) return
+    const run = this.start(s, [a], { draft: '' })
+    this.onScreen(s)
     try {
+      // Changes that still wait for review are built on, without the ones that were rejected.
+      const last = s.versions.at(-1)
+      const waiting = last && s.proposal && {
+        ...s.proposal,
+        text: apply(compare(last.text, s.proposal.text), s.decisions),
+      }
       const v = await synthesize(
-        s,
+        waiting ? { ...s, versions: [...s.versions, waiting] } : s,
         a,
         complete,
         run.controller.signal,
@@ -1653,7 +1669,7 @@ export class Store {
         missingLinks,
         pictures,
       )
-      if (run !== this.run || accessOf(s) === 'view') return
+      if (!this.going(run) || accessOf(s) === 'view') return
       const previous = s.versions.at(-1)
       if (!previous || !changes(compare(previous.text, v.text))) return this.publish(s, v)
       // A rewrite of an existing draft waits for the user to accept or reject each change.

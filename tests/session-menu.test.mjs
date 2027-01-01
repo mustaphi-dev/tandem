@@ -79,10 +79,10 @@ test('renaming and removing another session leave the active chat selected acros
   assert.equal(restored.session.id, first.id)
   const renamed = restored.db.sessions.find((s) => s.id === second.id)
   assert.equal(renamed.title, 'Renamed')
-  restored.run = { id: second.id }
+  restored.runs.set(second.id, { id: second.id })
   restored.deleteSession(renamed)
   assert.equal(restored.history.length, 2)
-  restored.run = undefined
+  restored.runs.delete(second.id)
   restored.deleteSession(renamed)
   await restored.writer.flush()
   assert.equal(restored.session.id, first.id)
@@ -154,12 +154,12 @@ test('a session answered in the background shows it in the sidebar', async (t) =
   asked.title = 'Launch plan'
   const row = (session, store) =>
     renderToStaticMarkup(createElement(SessionMenu, { store, session, sidebar: true }))
-  const run = { id: asked.id }
+  const runs = new Map([[asked.id, { id: asked.id }]])
   const shows = /aria-label="Launch plan, replying".*<svg[^>]*replying"/
-  assert.match(row(asked, { run, session: other }), shows)
-  assert.match(row(asked, { run, session: asked, directory: true }), shows)
+  assert.match(row(asked, { runs, session: other }), shows)
+  assert.match(row(asked, { runs, session: asked, directory: true }), shows)
   // On screen, the conversation shows it already.
-  assert.doesNotMatch(row(asked, { run, session: asked }), /replying/)
-  assert.doesNotMatch(row(other, { run, session: asked }), /replying/)
-  assert.doesNotMatch(row(asked, { session: other }), /replying/)
+  assert.doesNotMatch(row(asked, { runs, session: asked }), /replying/)
+  assert.doesNotMatch(row(other, { runs, session: asked }), /replying/)
+  assert.doesNotMatch(row(asked, { runs: new Map(), session: other }), /replying/)
 })
