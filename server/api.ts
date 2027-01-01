@@ -11,6 +11,8 @@ import { z } from 'zod'
 import { patchSchema, readWorkspace, wellFormedJson, writeRecord, type Database } from './database.ts'
 import { start, finish, loadKey, unlink, SignInError, usableSecret } from './oauth.ts'
 import {
+  access,
+  addImage,
   appendTurns,
   invite,
   inviteLink,
@@ -60,6 +62,7 @@ import {
   usage,
   usageHistory,
 } from './bedrock.ts'
+import { collect, draw, jobId, PictureError, withPictures } from './pictures.ts'
 import { webSearch } from './search.ts'
 import { longestReply, steady } from './steady.ts'
 import { unpack } from './unpack.ts'
@@ -91,7 +94,12 @@ const isChart = (text: string) => {
 }
 const file = { id: z.string(), name: z.string() }
 const sharedAttachment = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('image'), ...file, from: lenient(z.string()) }),
+  z.object({
+    kind: z.literal('image'),
+    ...file,
+    from: lenient(z.string()),
+    ai: lenient(z.literal(true)),
+  }),
   z.object({ kind: z.literal('deleted'), ...file }),
   z.object({ kind: z.literal('file'), ...file, text: z.string() }),
   // Without a table there is nothing to draw, so it is kept as a file.
@@ -411,11 +419,11 @@ api.post('/links', async (c) => {
   if (!input.success) return c.json({ error: 'Send up to 20 links.' }, 400)
   return c.json({ missing: await missingOnGitHub(input.data.urls, c.req.raw.signal) })
 })
-api.get('/images/:session/:id', async (c) => {
-  const { session, id } = c.req.param()
+api.get('/images/:session/:id', (c) => sendImage(c, c.env.owner, c.req.param('session'), c.req.param('id')))
+async function sendImage(c: Call, owner: string, session: string, id: string) {
   if (!identifier.safeParse(session).success || !imageKey.test(id)) return c.notFound()
   const [[row]] = await c.env.db.atomic([
-    sql`select data from tandem.draft_images where owner=${c.env.owner} and session=${session} and id=${id}`,
+    sql`select data from tandem.draft_images where owner=${owner} and session=${session} and id=${id}`,
   ])
   const data = String(row?.data || '')
   const mime = imageMime(data)
@@ -424,7 +432,7 @@ api.get('/images/:session/:id', async (c) => {
   c.header('X-Content-Type-Options', 'nosniff')
   c.header('Cross-Origin-Resource-Policy', 'same-origin')
   return c.body(Uint8Array.from(atob(data.slice(data.indexOf(',') + 1)), (char) => char.charCodeAt(0)))
-})
+}
 // What a tab that was away compares with its own copy, and then reads again (ADR-0059).
 api.get('/records', async (c) => {
   const [records] = await c.env.db.atomic([
@@ -650,6 +658,21 @@ api.post('/shared/:owner/:id/draft', async (c) => {
   if (saved == null) return c.json({ error: 'You no longer have access to this session.' }, 404)
   return c.json({ saved: true, versions: saved.versions })
 })
+api.get('/shared/:owner/:id/images/:image', async (c) => {
+  const key = shared(c)
+  return key && (await access(c.env.db, key.owner, key.id, c.env.owner))
+    ? sendImage(c, key.owner, key.id, c.req.param('image'))
+    : c.notFound()
+})
+api.post('/shared/:owner/:id/images/:image', async (c) => {
+  const key = shared(c)
+  const id = c.req.param('image')
+  const { data } = await c.req.json()
+  if (!key || !imageKey.test(id) || typeof data !== 'string' || !imageMime(data))
+    return c.json({ error: 'Unsupported picture.' }, 400)
+  await addImage(c.env.db, key.owner, key.id, c.env.owner, id, data)
+  return c.json({ saved: true })
+})
 api.delete('/shared/:owner/:id/files/:file', async (c) => {
   const key = shared(c)
   const file = c.req.param('file')
@@ -747,6 +770,59 @@ api.get('/accounts/:id/limits', async (c) => {
     isFreeTier: data.is_free_tier,
   })
 })
+// A picture from an image model, on the person's own account (ADR-0063). Most take longer than one request
+// may, so the browser starts a job and asks until it is done.
+const pictureRequest = z.object({
+  accountId: identifier,
+  model: z.string().min(3).max(256),
+  prompt: z.string().min(1).max(8000),
+  shape: z
+    .string()
+    .regex(/^[\d.]{1,5}:[\d.]{1,5}$/)
+    .optional(),
+  references: z
+    .array(z.string().refine((value) => !!imageMime(value)))
+    .max(maxAttachments)
+    .optional(),
+})
+const pictureJob = z.object({ accountId: identifier, job: z.string().regex(jobId) })
+api.post('/pictures', (c) => picture(c, pictureRequest, draw))
+api.post('/pictures/job', (c) => picture(c, pictureJob, (key, { job }, signal) => collect(key, job, signal)))
+async function picture<T extends { accountId: string }>(
+  c: Call,
+  fields: z.ZodType<T>,
+  act: (
+    key: string,
+    input: T,
+    signal: AbortSignal,
+  ) => Promise<{ job: string } | { picture: Uint8Array<ArrayBuffer>; type: string; tokens: number } | undefined>,
+) {
+  const input = fields.safeParse(await c.req.json())
+  if (!input.success) return c.json({ error: 'Invalid model or prompt size.' }, 400)
+  const { db, owner, secret } = c.env
+  const { accountId } = input.data
+  const key = await loadKey(db, owner, accountId, secret)
+  if (!key) return c.json({ error: 'Sign in to OpenRouter.' }, 401)
+  try {
+    const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(longestReply)])
+    const made = await act(key.value, input.data, signal)
+    if (!made || 'job' in made) return c.json(made || { working: true })
+    if (made.tokens) await recordAccount(db, owner, accountId, made.tokens)
+    return new Response(made.picture, {
+      headers: {
+        'Content-Type': made.type,
+        'Content-Disposition': 'attachment',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    })
+  } catch (e) {
+    if (e instanceof LinkError) return c.json({ error: e.message }, 502)
+    if (!(e instanceof PictureError)) throw e
+    if (e.status === 401) await unlink(db, owner, accountId, key.sealed)
+    return c.json({ error: e.message }, e.status as 502)
+  }
+}
 const completion = z.object({
   accountId: identifier,
   model: z.string().min(3).max(256),
@@ -883,7 +959,7 @@ for (const kind of ['reply', 'synthesis', 'models']) {
       c.header('X-Accel-Buffering', 'no')
     }
     const body = models
-      ? result.body
+      ? JSON.stringify({ data: await withPictures((await result.json()).data || [], signal) })
       : steady(
           countTokens(result.body, (tokens) => recordAccount(db, owner, input.accountId, tokens)),
           input.model,

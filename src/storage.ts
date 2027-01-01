@@ -487,6 +487,14 @@ export function createWriter(records: RecordData[], report: (msg: string) => voi
             await request(path + '/turns', { messages: part, name: guestName })
             for (const message of part) cursor.messages.add(message.id)
           }
+          // The message names its pictures, so it goes first. What is sent has an empty value from then on.
+          for (const { attachments } of messages)
+            for (const { kind, id: key } of attachments || []) {
+              const data = kind === 'image' && session.images?.[key]
+              if (!data) continue
+              await request(path + '/images/' + key, { data })
+              session.images![key] = ''
+            }
           if (drafted instanceof Error) throw drafted
           // A selection made while this save was in flight still has to go out.
           if (shareModels && !queue.has(id)) modelEdits.delete(session)

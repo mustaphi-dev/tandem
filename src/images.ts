@@ -1,3 +1,4 @@
+import { markAsAI } from '../core/ai-mark.ts'
 import { maxImageBytes } from '../core/attachments.ts'
 import { imageLimit, imageSource, savedCover, coverSource } from '../core/images.ts'
 import type { Session, Version } from '../core/types.ts'
@@ -6,6 +7,18 @@ export const fileTypes = 'image/png,image/jpeg,image/webp'
 export async function encodeImage(file: File) {
   if (!fileTypes.split(',').includes(file.type)) throw Error('Choose a PNG, JPEG or WebP image.')
   if (file.size > maxImageBytes) throw Error('Choose an image under 15 MB.')
+  return (await shrink(file)).data
+}
+/** A picture a model made, in the size Tandem keeps, marked as made by AI. */
+export async function keepPicture(file: Blob) {
+  const { data, width, height } = await shrink(file).catch(() => {
+    throw Error('The model sent a picture that can’t be opened. Try again.')
+  })
+  return markAsAI(data, width, height)
+}
+// The AI mark is added after this, so a little room is left for it.
+const room = imageLimit - 2000
+async function shrink(file: Blob) {
   const source = URL.createObjectURL(file)
   const image = new Image()
   try {
@@ -22,7 +35,8 @@ export async function encodeImage(file: File) {
       canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
       ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
       const value = canvas.toDataURL('image/webp', 0.88)
-      if (value.length <= imageLimit && value.startsWith('data:image/')) return value
+      if (value.length <= room && value.startsWith('data:image/'))
+        return { data: value, width: canvas.width, height: canvas.height }
     }
     throw Error()
   } catch {
@@ -50,6 +64,12 @@ export async function portable(src?: string) {
 export async function exportImages(s: Session) {
   const images: Record<string, string> = {}
   for (const id of Object.keys(s.images || {})) images[id] = await portable(imageSource(s, id))
+  // Pictures that came with someone else's message. One that is gone must not stop the download.
+  for (const { kind, id } of s.messages.flatMap((m) => m.attachments || []))
+    if (kind === 'image' && !Object.hasOwn(images, id)) {
+      const data = await Promise.resolve(imageSource(s, id)).then(portable).catch(() => '')
+      if (data) images[id] = data
+    }
   return images
 }
 

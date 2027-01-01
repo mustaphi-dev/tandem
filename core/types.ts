@@ -23,7 +23,8 @@ export type Context = {
 }
 export type Attachment =
   // `from` is the file this one was copied from, so the copies count as one file.
-  | { kind: 'image'; id: string; name: string; from?: string }
+  // `ai` marks a picture a model made here. The size keeps its place while it loads.
+  | { kind: 'image'; id: string; name: string; from?: string; ai?: true }
   // What stays in a message after its file is deleted (ADR-0028).
   | { kind: 'deleted'; id: string; name: string }
   | { kind: 'file' | 'chart'; id: string; name: string; text: string }
@@ -89,10 +90,14 @@ export type PublicPage = {
     earlier?: boolean
     text: string
     files?: number
+    // Made by a model, so shown. What people attached stays private.
+    pictures?: { id: string; name: string }[]
     sources?: { title: string; url: string }[]
   }[]
   // By the position of the round's last reply.
   comparisons: Record<string, Comparison>
+  // Every picture this page may show.
+  pictures?: string[]
   synthesis?: string
   // Set when only the synthesis is public (ADR-0037).
   document?: { ai: boolean; cover?: Cover; images: string[] }
@@ -142,6 +147,8 @@ export type Session = Team & {
   quoteId?: string
   // For one round, never saved: the reply only says that the synthesis is about to be written.
   announce?: boolean
+  // For one round, never saved: who makes a picture in it.
+  artists?: string[]
   cover?: boolean
   draftCover?: Cover
   // Values contain pending uploads only. Saved files use an empty string and load on demand.
@@ -198,5 +205,7 @@ export type Call = {
   check?: boolean
 }
 export type Stream = (request: Call) => AsyncIterable<string>
+// What an image model offers: shapes as width:height, and how many pictures it takes to work from.
+export type Shapes = { shapes: string[]; references: number }
 // Saved with a failed reply, so the conversation can offer the way forward.
 export const tokensSpent = 'You’ve used all your included tokens. Connect your own account to continue.'

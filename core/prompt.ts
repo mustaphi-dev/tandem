@@ -258,6 +258,9 @@ export function buildPrompt(
   void person
   if (kind === 'reply' && session.announce)
     return announce(session.messages.findLast((m) => m.author === 'You')?.text || '')
+  const drawers = (session.artists || [])
+    .filter((name) => name !== agent.handle)
+    .map((name) => labelOf(session, name))
   // Models read the names the person sees.
   agent = { ...agent, handle: labelOf(session, agent.handle) }
   session = relabel(session)
@@ -270,7 +273,7 @@ export function buildPrompt(
   const quote = messages.find((m) => m.id === session.quoteId)
   const request = kind === 'reply' ? messages.findLast((m) => m.author === 'You') : undefined
   // One model writes the synthesis. Before the others knew, each of them said that it would (#302).
-  const first = request?.synthesis && request.recipients?.[0]
+  const first = request?.synthesis && request.recipients?.find((name) => !drawers.includes(name))
   const writer = first && first !== agent.handle ? first : ''
   const label = (turn: Turn) => {
     const mine = kind === 'reply' && turn.author === agent.handle
@@ -493,9 +496,17 @@ export function buildPrompt(
       writer +
       ' writes it after your reply, and it will have your answer. Reply as if the person had asked only the rest. Do not mention the synthesis, the document or an update, and ask nobody to write it.'
     : ''
+  // Others wrote SVG code, or said that they cannot draw, next to the picture.
+  const picture =
+    kind === 'reply' && drawers.length && !drawers.includes(agent.handle)
+      ? '\n\nAbout the picture\n' +
+        drawers.join(' and ') +
+        ' makes the picture in this round, as a real image, and can read your reply if it comes first. Do not make the picture yourself in any form, such as SVG, code or text art, and do not say that you cannot. If no picture is there yet, give what it needs in a few sentences: what to show, the style, colours and any words in it. Words in it may state only what the person said: never make up a time, address, price, name, contact or web address, and ask for what is missing. If it is there, say what you think of it only as far as your role or the message asks. Answer the rest of the message as usual.'
+      : ''
   const room =
     BUDGET -
     leave.length -
+    picture.length -
     rules.length -
     (team ? team.text.length + team.verdict.length : 0) -
     450 -
@@ -538,6 +549,7 @@ export function buildPrompt(
     [...block(9), ...block(10)].map((text) => '\n\n' + text).join('') +
     leave +
     (team?.verdict || '') +
+    picture +
     notion +
     form
   const firstNew = updating ? range.find((m) => fresh.includes(m)) : undefined

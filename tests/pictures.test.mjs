@@ -1,0 +1,501 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { sql } from 'drizzle-orm'
+import { markAsAI } from '../core/ai-mark.ts'
+import { buildPrompt } from '../core/prompt.ts'
+import { api } from '../server/api.ts'
+import { memoryDatabase } from '../server/memory.ts'
+import { finish, start } from '../server/oauth.ts'
+import { publicRoute, publish, servePublic } from '../server/public.ts'
+import { keepModel } from '../src/library.js'
+import { liveModels } from '../src/models.ts'
+import { drawsOnly, makePicture, refreshAccount } from '../src/openrouter.ts'
+import { fitShape, parseWish, pictureName } from '../src/pictures.ts'
+import { openWorkspace } from '../src/storage.ts'
+import { Store } from '../src/store.ts'
+import { freshSession } from '../src/workspace.js'
+import { sentBody } from './sent-body.mjs'
+
+// The smallest file that reads as WebP. The browser's own drawing is replaced below.
+const webp =
+  'data:image/webp;base64,' + Buffer.from('RIFF\x0c\0\0\0WEBPVP8 \0\0\0\0', 'latin1').toString('base64')
+const png = Buffer.from('\x89PNG\r\n\x1a\n picture', 'latin1')
+const stored = 'https://storage.googleapis.com/openrouter-generated-media-us/v1/x'
+const both = { input_modalities: ['text', 'image'], output_modalities: ['text', 'image'] }
+const only = { input_modalities: ['text', 'image'], output_modalities: ['image'] }
+const shapes = (...values) => ({
+  aspect_ratio: { type: 'enum', values: [...values, 'auto'] },
+  input_references: { max: 2 },
+})
+const sse = (text) =>
+  new Response(
+    'data: ' + JSON.stringify({ choices: [{ delta: { content: text } }] }) + '\n\ndata: [DONE]\n\n',
+  )
+
+/** Tandem's own server with a made-up OpenRouter behind it. */
+async function setup(t, job = () => ({ status: 'completed', urls: [stored] })) {
+  const db = await memoryDatabase()
+  const secret = Buffer.alloc(32, 1).toString('base64')
+  const env = { db, owner: 'ada', display: 'Ada', secret }
+  const tab = new Map()
+  const canvas = { getContext: () => ({ drawImage() {} }), toDataURL: () => webp }
+  const fake = {
+    matchMedia: () => ({ matches: false }),
+    addEventListener() {},
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame() {},
+    location: { hash: '', origin: 'http://localhost' },
+    history: { pushState() {} },
+    document: {
+      addEventListener() {},
+      hidden: false,
+      getElementById: () => null,
+      createElement: () => canvas,
+    },
+    sessionStorage: { getItem: (k) => tab.get(k) ?? null, setItem: (k, v) => tab.set(k, v) },
+    FileReader: class {
+      async readAsDataURL(blob) {
+        this.result =
+          'data:' + blob.type + ';base64,' + Buffer.from(await blob.arrayBuffer()).toString('base64')
+        this.onload()
+      }
+    },
+    Image: class {
+      naturalWidth = 1600
+      naturalHeight = 900
+      decode = async () => {}
+    },
+  }
+  for (const [key, value] of Object.entries(fake)) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+    t.after(() => (original ? Object.defineProperty(globalThis, key, original) : delete globalThis[key]))
+  }
+  const sent = { jobs: [], images: [], prompts: [], keys: [] }
+  const world = { job, wish: 'PICTURE: new\nSHAPE: 16:9', refuse: undefined, inline: undefined, file: png }
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    url = String(url)
+    if (url === '/api/reply') {
+      const { prompt, images } = sentBody(init)
+      if (prompt.includes('PICTURE: new, change or no')) return sse(world.wish)
+      if (prompt.includes('An image model now makes the picture')) return sse('A red kite over a green hill.')
+      if (/ASKED:|synthesis to be|Reply with the title only/.test(prompt)) return sse('none')
+      sent.prompts.push({ prompt, images })
+      return sse('I would paint it red.')
+    }
+    if (url.startsWith('/api/')) return api.request(url, init, env)
+    if (world.hops?.[url]) return new Response(null, { status: 302, headers: { Location: world.hops[url] } })
+    if (url.startsWith(stored)) {
+      sent.keys.push(init.headers)
+      return new Response(world.file, { headers: { 'Content-Type': 'application/octet-stream' } })
+    }
+    if (url.startsWith('https://eu.openrouter.ai/api/v1/images/jobs/gen-img-1-abc'))
+      return Response.json(world.job())
+    const path = url.replace('https://openrouter.ai/api/v1/', '')
+    if (path === 'auth/keys') return Response.json({ key: 'key' })
+    if (path === 'models/user')
+      return Response.json({
+        data: [
+          { id: 'google/banana', name: 'Google: Banana', architecture: both },
+          {
+            id: 'x/writer',
+            name: 'X: Writer',
+            architecture: { input_modalities: ['text'], output_modalities: ['text'] },
+          },
+        ],
+      })
+    if (path === 'images/models')
+      return Response.json({
+        data: [
+          {
+            id: 'google/banana',
+            name: 'Google: Banana',
+            architecture: both,
+            supported_parameters: shapes('1:1', '16:9'),
+          },
+          {
+            id: 'bfl/flux',
+            name: 'BFL: Flux',
+            architecture: only,
+            supported_parameters: shapes('1:1', '4:5', '16:9'),
+          },
+        ],
+      })
+    if (path === 'images/jobs') {
+      sent.jobs.push(JSON.parse(init.body))
+      return world.refuse?.() || Response.json({ id: 'gen-img-1-abc', status: 'pending' }, { status: 202 })
+    }
+    if (path === 'images') {
+      sent.images.push(JSON.parse(init.body))
+      return world.inline()
+    }
+    if (path.startsWith('images/jobs/')) return Response.json(world.job())
+    throw Error('Unexpected address: ' + url)
+  })
+  const state = new URL(await start(db, 'ada', 'own', 'https://example.org')).searchParams.get('state')
+  await finish(db, 'ada', secret, 'own', state)
+  await refreshAccount('own')
+  return { db, env, sent, world }
+}
+const agent = { accountId: 'own', modelId: 'bfl/flux' }
+const go = new AbortController().signal
+const make = (extra, signal = go) => makePicture(agent, { prompt: 'A kite', ...extra }, signal, 1)
+
+test('a slow job is asked about until its picture is there', async (t) => {
+  let asked = 0
+  const { sent } = await setup(t, () =>
+    ++asked < 4 ? { status: 'in_progress' } : { status: 'completed', urls: [stored] },
+  )
+  const picture = await make({ shape: '16:9' })
+  assert.equal(picture.type, 'image/png')
+  assert.equal(asked, 4)
+  assert.deepEqual(sent.jobs, [{ model: 'bfl/flux', prompt: 'A kite', aspect_ratio: '16:9' }])
+  assert.deepEqual(sent.keys, [undefined], 'the key never goes to where pictures are stored')
+})
+
+test('a job is checked on the server that runs it, and any kind of picture is known by its content', async (t) => {
+  const { world } = await setup(t)
+  const at = (host) => () =>
+    Response.json({
+      id: 'gen-img-1-abc',
+      polling_url: 'https://' + host + '/api/v1/images/jobs/gen-img-1-abc',
+    })
+  world.refuse = at('eu.openrouter.ai')
+  const svg = '<?xml version="1.0"?>\n<!-- made -->\n<svg xmlns="http://www.w3.org/2000/svg"/>'
+  for (const [file, type] of [
+    [png, 'image/png'],
+    [Buffer.from([0xff, 0xd8, 0xff, 0xe0]), 'image/jpeg'],
+    ['GIF89a', 'image/gif'],
+    [svg, 'image/svg+xml'],
+  ]) {
+    world.file = file
+    assert.equal((await make()).type, type)
+  }
+  t.mock.method(console, 'error', () => {})
+  world.file = '<html>Not found</html>'
+  await assert.rejects(make(), /couldn’t make this picture/)
+  world.refuse = at('openrouter.ai.example.com')
+  await assert.rejects(make(), /couldn’t make this picture/, 'the key goes only to OpenRouter')
+})
+
+test('a link that passes on to storage is followed, but only to a public site over HTTPS', async (t) => {
+  const { sent, world } = await setup(t)
+  const link = 'https://openrouter.ai/api/v1/images/content/abc'
+  world.job = () => ({ status: 'completed', urls: [link] })
+  world.hops = { [link]: '/moved', 'https://openrouter.ai/moved': stored }
+  assert.equal((await make()).type, 'image/png')
+  assert.deepEqual(sent.keys, [undefined])
+  t.mock.method(console, 'error', () => {})
+  for (const to of [
+    'http://storage.googleapis.com/openrouter-generated-media-us/x',
+    'https://169.254.169.254/latest',
+    'https://[::1]/x',
+    'https://localhost/x',
+    'https://example.com:8443/x',
+    link,
+  ]) {
+    world.hops = { [link]: to }
+    await assert.rejects(make(), /couldn’t make this picture/, to)
+  }
+})
+
+test('a picture is fetched only from where OpenRouter keeps them', async (t) => {
+  const { world } = await setup(t)
+  for (const url of [
+    'https://example.com/x.png',
+    'http://storage.googleapis.com/openrouter-generated-media-us/x',
+    'https://storage.googleapis.com/someone-else/x',
+    'https://storage.googleapis.com/openrouter-generated-media-us/../someone-else/x',
+    'https://storage.googleapis.com@example.com/openrouter-generated-media-us/x',
+    undefined,
+  ]) {
+    world.job = () => ({ status: 'completed', urls: [url] })
+    await assert.rejects(make(), /couldn’t make this picture/, String(url))
+  }
+})
+
+test('a failure says why, and never repeats what OpenRouter wrote', async (t) => {
+  const { world } = await setup(t)
+  t.mock.method(console, 'error', () => {})
+  world.job = () => ({ status: 'failed', error: 'Flagged by moderation <b>x</b>' })
+  await assert.rejects(make(), {
+    message: 'The model refused this under its own rules. Ask for it in another way.',
+  })
+  const answers = [
+    [402, 'Insufficient credits', /balance and key limit/],
+    [403, '{"error":{"metadata":{"limit_source":"openrouter_key_limit"}}}', /balance and key limit/],
+    [403, 'no', /Access denied/],
+    [404, 'no', /no longer offers/],
+    [429, 'slow down', /Rate limited/],
+    [500, 'oops', /couldn’t make this picture/],
+  ]
+  for (const [status, text, expected] of answers) {
+    world.refuse = world.inline = () => new Response(text, { status })
+    await assert.rejects(make(), expected, String(status))
+  }
+  world.refuse = world.inline = () =>
+    new Response('No endpoints match your data policy for Secret Kite', { status: 404 })
+  await assert.rejects(make(), /privacy settings don’t allow/)
+  const log = console.error.mock.calls.map((call) => call.arguments.join(' '))
+  assert.equal(log.at(-1), 'Tandem picture failed: at once 404 endpoints policy')
+  assert.doesNotMatch(log.join(), /kite|oops|<b>/i)
+})
+
+test('an account that cannot use jobs gets its picture in one request', async (t) => {
+  const { sent, world } = await setup(t)
+  world.refuse = () => Response.json({ error: { message: 'Jobs need stored URLs' } }, { status: 400 })
+  world.inline = () =>
+    Response.json({ data: [{ b64_json: btoa('RIFF1234WEBPnow') }], usage: { total_tokens: 7 } })
+  assert.equal(await (await make({ references: [webp] })).text(), 'RIFF1234WEBPnow')
+  assert.deepEqual(sent.images[0].input_references, [{ type: 'image_url', image_url: { url: webp } }])
+  world.inline = () => Response.json({ data: [{ b64_json: btoa('<script>'), media_type: 'text/html' }] })
+  await assert.rejects(make(), /couldn’t make this picture/)
+  world.inline = () => new Response('violates our content policy', { status: 400 })
+  await assert.rejects(make(), /refused this under its own rules/)
+})
+
+test('Stop ends the wait at once', async (t) => {
+  await setup(t, () => ({ status: 'pending' }))
+  const stop = new AbortController()
+  const waiting = makePicture(agent, { prompt: 'A kite' }, stop.signal, 60_000)
+  setTimeout(() => stop.abort(), 30)
+  await assert.rejects(waiting, { name: 'AbortError' })
+})
+
+test('models that draw are listed with their shapes, and the rest stay as they were', async (t) => {
+  await setup(t)
+  const models = liveModels([
+    { id: 'a/b', architecture: only },
+    { id: 'a/c', architecture: only, drawing: { shapes: [], references: 0 } },
+    { id: 'a/d' },
+  ])
+  assert.deepEqual(
+    models.map((m) => [m.modelId, m.writes, !!m.drawing]),
+    [
+      ['a/c', false, true],
+      ['a/d', true, false],
+    ],
+  )
+  assert.equal(drawsOnly(agent), true)
+  assert.equal(drawsOnly({ accountId: 'own', modelId: 'google/banana' }), false)
+})
+
+test('a message says whether it wants a picture, and in which shape', () => {
+  assert.deepEqual(parseWish('**PICTURE:** New\nSHAPE: 9:16'), { picture: 'new', shape: '9:16' })
+  assert.deepEqual(parseWish('PICTURE： change\nSHAPE： 1：1'), { picture: 'change', shape: '1:1' })
+  assert.deepEqual(parseWish('PICTURE: no\nSHAPE: none'), { picture: 'no', shape: '' })
+  assert.deepEqual(parseWish('PICTURE: new\nSHAPE: 0:9'), { picture: 'new', shape: '' })
+  assert.equal(parseWish('I cannot help'), undefined)
+  const can = { shapes: ['1:1', '4:5', '16:9'], references: 0 }
+  assert.deepEqual(fitShape('1920:1080', can), { shape: '16:9', exact: true })
+  assert.deepEqual(fitShape('5:7', can), { shape: '4:5', exact: false })
+  assert.deepEqual(fitShape('', can), { shape: '', exact: true })
+  assert.deepEqual(fitShape('1:1', { shapes: [], references: 0 }), { shape: '', exact: false })
+  assert.equal(pictureName('A "red"\nkite/hill'), 'A red kite hill')
+})
+
+test('a picture file says that AI made it', () => {
+  const marked = Buffer.from(markAsAI(webp, 1600, 900).split(',')[1], 'base64')
+  assert.equal(marked.readUInt32LE(4), marked.length - 8)
+  assert.equal(marked.subarray(8, 16).toString(), 'WEBPVP8X')
+  assert.equal(marked[20] & 4, 4)
+  assert.deepEqual([marked.readUIntLE(24, 3) + 1, marked.readUIntLE(27, 3) + 1], [1600, 900])
+  assert.match(marked.toString(), /digitalsourcetype\/trainedAlgorithmicMedia/)
+})
+
+const say = async (store, text) => {
+  store.input(text)
+  store.send()
+  for (let i = 0; i < 1000 && store.run; i++) await new Promise((r) => setTimeout(r, 5))
+  await store.writer.flush()
+}
+async function studio(t, temporary = false) {
+  const all = await setup(t)
+  const store = new Store(await openWorkspace())
+  store.db.accounts.push({ id: 'own', name: 'OpenRouter' })
+  const names = {}
+  for (const model of ['Flux', 'Banana']) {
+    names[model] = keepModel(store.db.library, store.session, {
+      family: model,
+      accountId: 'own',
+      modelId: model === 'Flux' ? 'bfl/flux' : 'google/banana',
+      name: model,
+    })
+  }
+  if (temporary) await store.toggleTemporary()
+  return { ...all, store, ...names }
+}
+const images = async (db) => (await db.atomic([sql`select id,data from tandem.draft_images`]))[0]
+
+test('a model that only draws makes a picture, and the others can see it', async (t) => {
+  const { db, store, sent, world, Flux } = await studio(t)
+  store.choose([Flux])
+  await say(store, 'a kite, 16:9')
+  const [asked, ...replies] = store.session.messages
+  const drawn = replies.find((m) => m.author === Flux)
+  assert.equal(drawn.error, undefined)
+  assert.equal(drawn.text, '')
+  const [item] = drawn.attachments
+  assert.deepEqual({ ...item, id: '' }, { kind: 'image', id: '', name: item.name, ai: true })
+  assert.equal(sent.jobs[0].prompt, 'a kite, 16:9', 'a first message is sent as it was written')
+  assert.deepEqual(asked.recipients, [Flux])
+  const [row] = await images(db)
+  assert.equal(row.id, item.id)
+  assert.match(atob(row.data.split(',')[1]), /trainedAlgorithmicMedia/)
+
+  // Next to a model that writes: that one leaves the picture to it, and its words go into the description.
+  store.choose(['GPT', Flux])
+  world.wish = 'PICTURE: new\nSHAPE: none'
+  await say(store, 'another one for the beach')
+  assert.match(sent.prompts.at(-1).prompt, /About the picture\nFlux makes the picture/)
+  assert.equal(sent.jobs.at(-1).prompt, 'A red kite over a green hill.')
+  assert.equal(sent.jobs.at(-1).input_references, undefined, 'a new picture does not start from the last one')
+
+  // A change takes the last picture along, and a shape the model lacks is said.
+  world.wish = 'PICTURE: change\nSHAPE: 5:7'
+  await say(store, '@' + Flux + ' taller, and a red sky')
+  const changed = store.session.messages.at(-1)
+  assert.equal(sent.jobs[2].input_references.length, 1)
+  assert.equal(sent.jobs[2].aspect_ratio, '4:5')
+  assert.equal(sent.jobs[2].prompt, 'A red kite over a green hill.')
+  assert.match(changed.text, /can’t make 5:7, so this is 4:5/)
+
+  // Small talk is not worth a picture, unless the model was named.
+  store.choose(['GPT', Flux])
+  world.wish = 'PICTURE: no\nSHAPE: none'
+  await say(store, 'thanks')
+  assert.equal(sent.jobs.length, 3)
+  assert.deepEqual(store.session.messages.findLast((m) => m.author === 'You').recipients, ['GPT'])
+
+  // Deleting the file removes the picture itself.
+  assert.equal((await images(db)).length, 3)
+  await store.deleteFile([{ session: store.session, item, by: [] }])
+  const left = (await images(db)).map((r) => r.id)
+  assert.equal(left.length, 2)
+  assert.ok(left.includes(changed.attachments[0].id) && !left.includes(item.id))
+})
+
+test('a model that also writes draws only when asked', async (t) => {
+  const { store, sent, world, Banana } = await studio(t)
+  store.choose([Banana])
+  world.wish = 'PICTURE: no\nSHAPE: none'
+  await say(store, 'What is a kite?')
+  assert.equal(sent.jobs.length, 0)
+  assert.equal(store.session.messages.at(-1).text, 'I would paint it red.')
+  world.wish = 'PICTURE: new\nSHAPE: none'
+  await say(store, 'Draw one')
+  assert.equal(sent.jobs.length, 1)
+  assert.equal('aspect_ratio' in sent.jobs[0], false)
+  assert.equal(store.session.messages.at(-1).attachments.length, 1)
+})
+
+test('a temporary session keeps its pictures out of the database', async (t) => {
+  const { db, store, Flux } = await studio(t, true)
+  store.choose([Flux])
+  await say(store, 'a kite')
+  assert.equal(store.session.messages.at(-1).attachments.length, 1)
+  assert.equal((await images(db)).length, 0)
+  store.stop()
+})
+
+test('a failed picture leaves a reply that can be tried again', async (t) => {
+  const { store, world, Flux } = await studio(t)
+  store.choose([Flux])
+  world.refuse = () => new Response('', { status: 402 })
+  await say(store, 'a kite')
+  const reply = store.session.messages.at(-1)
+  assert.match(reply.error, /balance and key limit/)
+  assert.equal(reply.attachments, undefined)
+  world.refuse = undefined
+  store.redo(reply)
+  for (let i = 0; i < 1000 && store.run; i++) await new Promise((r) => setTimeout(r, 5))
+  assert.equal(store.session.messages.at(-1).attachments.length, 1)
+})
+
+test('people in a shared session see its pictures, and a guest’s picture stays', async () => {
+  const db = await memoryDatabase()
+  const call = (owner, method, path, body) =>
+    api.request(
+      '/api/' + path,
+      {
+        method,
+        headers: { 'X-Tandem': '1', 'Content-Type': 'application/json' },
+        body: body && JSON.stringify(body),
+      },
+      { db, owner, display: owner, secret: '' },
+    )
+  const save = (revision, metadata, rest) =>
+    call('ada', 'PUT', 'records/s1', { revision, metadata, messages: [], versions: [], ...rest })
+  const [hers, his, photo] = ['a', 'b', 'c'].map((c) => c.repeat(16))
+  const picture = (id) => ({ kind: 'image', id, name: 'Kite', ai: true })
+  const team = [{ family: 'Flux', handle: 'Flux' }]
+  const metadata = { title: 'Trip', team, context: {}, images: { [hers]: '', [photo]: '' } }
+  const reply = (id, file) => ({ id, author: 'Flux', text: '', time: 1, attachments: [file] })
+  const first = await save('', metadata, {
+    uploads: { [hers]: webp, [photo]: webp },
+    messages: [
+      {
+        id: 'q',
+        author: 'You',
+        text: 'a kite',
+        time: 1,
+        attachments: [{ kind: 'image', id: photo, name: 'Me' }],
+      },
+      reply('m1', picture(hers)),
+    ],
+  })
+  const { revision } = await first.json()
+  const { token } = await (
+    await call('ada', 'POST', 'sessions/s1/invite', { name: 'Ada', role: 'edit' })
+  ).json()
+  const at = 'shared/ada/s1/images/'
+  assert.equal((await call('bea', 'GET', at + hers)).status, 404, 'not a member yet')
+  await call('bea', 'POST', 'join', { token, name: 'Bea' })
+  assert.equal((await call('bea', 'GET', at + hers)).headers.get('content-type'), 'image/webp')
+  await call('bea', 'POST', at + his, { data: webp })
+  assert.equal((await call('bea', 'GET', at + his)).status, 404, 'no message has it')
+  // A guest's message that names the owner's photo does not make it public.
+  const messages = [reply('m2', picture(his)), reply('m3', picture(photo))]
+  assert.equal((await call('bea', 'POST', 'shared/ada/s1/turns', { messages, name: 'Bea' })).status, 200)
+  await call('bea', 'POST', at + his, { data: webp })
+  assert.equal((await call('mal', 'POST', at + hers, { data: webp })).status, 200)
+  assert.equal((await call('mal', 'GET', at + hers)).status, 404)
+  // The owner's tab does not know the guest's picture yet, and its save leaves it there.
+  assert.equal((await save(revision, metadata)).status, 200)
+  assert.equal((await call('bea', 'GET', at + his)).status, 200)
+
+  const page = await publish(db, 'ada', 's1', 'Ada')
+  const open = (path) => {
+    const [, key, part] = publicRoute.exec('/api/public/' + page.token + path)
+    return servePublic(db, new Request('https://example.org/'), key, part)
+  }
+  const shown = await (await open('')).json()
+  assert.deepEqual(shown.pictures.toSorted(), [hers, his])
+  assert.deepEqual(
+    shown.messages.map((m) => [m.files, m.pictures?.length]),
+    [
+      [1, undefined],
+      [undefined, 1],
+      [undefined, 1],
+      [1, undefined],
+    ],
+  )
+  assert.equal((await open('/images/' + hers)).status, 200)
+  assert.equal((await open('/images/' + photo)).status, 404)
+})
+
+test('the model beside an image model is told not to draw', () => {
+  const s = {
+    ...freshSession(),
+    team: [
+      { family: 'GPT', handle: 'GPT' },
+      { family: 'Flux', handle: 'Flux' },
+    ],
+    messages: [{ id: 'q', author: 'You', text: 'Draw a kite', time: 1, recipients: ['GPT', 'Flux'] }],
+  }
+  assert.doesNotMatch(buildPrompt(s, s.team[0], 'reply'), /About the picture/)
+  assert.match(
+    buildPrompt({ ...s, artists: ['Flux'] }, s.team[0], 'reply'),
+    /Flux makes the picture in this round/,
+  )
+})

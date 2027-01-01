@@ -1,0 +1,124 @@
+/* The one placeholder for anything still on its way. */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--hover);
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--ink) 6%, transparent) 50%,
+    transparent 70%
+  );
+  transform: translateX(-100%);
+  animation: shimmer 1.8s ease-in-out infinite;
+}
+@keyframes shimmer {
+  60%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+/* The app's own rule does not reach ::after. */
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: none;
+  }
+}
+.picture-made {
+  margin: 0;
+}
+.picture {
+  display: block;
+  width: 220px;
+  height: 220px;
+  margin: 4px 0 8px;
+  padding: 0;
+  border-radius: var(--radius-lg);
+}
+button.picture {
+  cursor: zoom-in;
+}
+.picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  transition: opacity 0.3s ease-out;
+}
+.picture.skeleton img {
+  opacity: 0;
+}
+.picture-gone {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.picture-overlay {
+  background: rgb(0 0 0 / 0.84);
+}
+.picture-view {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 101;
+  transform: translate(-50%, -50%);
+  outline: none;
+}
+.picture-view > img {
+  display: block;
+  max-width: 94vw;
+  max-height: 92dvh;
+  border-radius: var(--radius-xl);
+}
+.picture-view > div {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 8px;
+}
+.picture-view .iconbtn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-md);
+  background: rgb(20 20 28 / 0.4);
+  color: #ffffff;
+  backdrop-filter: blur(8px);
+}
+.picture-view .iconbtn:hover {
+  background: rgb(20 20 28 / 0.64);
+}
+/* A finger needs more room than the button shows. */
+.picture-view .iconbtn::after {
+  content: '';
+  position: absolute;
+  inset: -9px -4px;
+}
+.picture-view .iconbtn svg {
+  filter: drop-shadow(0 0 1.5px rgb(0 0 0 / 0.6));
+}
+.text-wait {
+  display: grid;
+  gap: 10px;
+  padding: 6px 0;
+}
+.text-wait i {
+  width: min(100%, 520px);
+  height: 10px;
+  border-radius: 5px;
+}
+.text-wait i:nth-child(2) {
+  width: min(88%, 460px);
+}
+.text-wait i:nth-child(3) {
+  width: min(54%, 280px);
+}

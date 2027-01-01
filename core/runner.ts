@@ -1,9 +1,9 @@
-import { imageInputs } from './attachments.ts'
+import { imageInputs, maxAttachments, picturesLately } from './attachments.ts'
 import { nextVersion } from './files.ts'
 import { markMissingLinks, type FindMissing } from './links.ts'
 import { splitDisagreements } from './review.ts'
 import { buildPrompt, takeaway } from './prompt.ts'
-import type { Agent, Session, Source, Stream, Turn, Version } from './types.ts'
+import type { Agent, Attachment, Session, Source, Stream, Turn, Version } from './types.ts'
 import { hasRole, labelOf, member, mentionedModels, mentions, route, stepOf } from '../src/models.ts'
 // searching: the query a model is searching for, until its next text arrives.
 export type Step = {
@@ -12,8 +12,11 @@ export type Step = {
   text: string
   searching?: string
   sources?: Source[]
+  // The shape of the picture being made, as width:height.
+  drawing?: boolean
   done?: Turn
 }
+export type Drawn = { item: Attachment; data: string; text: string }
 export type Runner = {
   live: Stream
   simulate?: (session: Session, agent: Agent, signal: AbortSignal) => AsyncIterable<string>
@@ -23,6 +26,14 @@ export type Runner = {
   solo?: boolean
   person?: string
   missing?: FindMissing
+  // Makes a picture, or returns nothing when this model should write instead.
+  draw?: (
+    session: Session,
+    agent: Agent,
+    signal: AbortSignal,
+    show: () => void,
+  ) => Promise<Drawn | undefined>
+  sees?: (agent: Agent) => boolean
 }
 // A model's last line when it is asked for the synthesis. It is a signal to Tandem, not part of the reply.
 const offer = /(?:^|\s)[*_]*Synthesis[*_]*\s*:[*_\s]*write[*_.]*\s*(?=\n|$)/i
@@ -100,9 +111,32 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
       turn.replyTo = peer.id
       turn.note = 'Continuing ' + peer.author + '’s work'
     }
+    const finish = () => {
+      turn.time = Date.now()
+      if (!turn.error && context.mode !== 'Parallel') context.messages.push(turn)
+      onStep?.({ agent, index, text: turn.text, done: turn })
+      return turn
+    }
     onStep?.({ agent, index, text })
     try {
       if (!agent.accountId && !options.simulate) throw new Error('Connect a model in Integrations.')
+      // Without a way to draw there is nothing to wait for, so models side by side start in order.
+      const drawn =
+        agent.accountId && options.draw
+          ? await options.draw(view, agent, signal, () => onStep?.({ agent, index, text, drawing: true }))
+          : undefined
+      if (signal.aborted) return
+      if (drawn) {
+        turn.attachments = [drawn.item]
+        turn.text = drawn.text
+        context.images = { ...context.images, [drawn.item.id]: drawn.data }
+        return finish()
+      }
+      const asked = view.messages.findLast((m) => m.author === 'You')
+      const images = [
+        ...(imageInputs(view, asked) || []),
+        ...(options.sees?.(agent) ? picturesLately(view) : []),
+      ].slice(0, maxAttachments)
       const stream = agent.accountId
         ? options.live({
             agent,
@@ -115,10 +149,7 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
               view.messages
                 .slice(view.messages.findLastIndex((m) => m.author === 'You') + 1)
                 .some((m) => !m.error && m.author !== agent.handle),
-            images: imageInputs(
-              view,
-              view.messages.findLast((m) => m.author === 'You'),
-            ),
+            images: images.length ? images : undefined,
             onEvent: (event) => {
               if (signal.aborted) return
               if ('text' in event) text = event.text
@@ -163,10 +194,7 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
       turn.text = text.trim()
     }
     if (sources.length) turn.sources = sources
-    turn.time = Date.now()
-    if (!turn.error && context.mode !== 'Parallel') context.messages.push(turn)
-    onStep?.({ agent, index, text: turn.text, done: turn })
-    return turn
+    return finish()
   }
   if (context.mode === 'Parallel') return Promise.all(agents.map((agent, index) => step(agent, index)))
   const queue = agents.slice()

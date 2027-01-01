@@ -49,7 +49,7 @@
   color: #ffffff;
 }
 /* Black logos need inverting on a dark surface. */
-[data-theme='dark'] .avatar:is(.GPT, .Grok, .GLM, .Codex, .OpenRouter):not(#welcome *) img {
+[data-theme='dark'] .avatar:is(.GPT, .Grok, .GLM, .Codex, .OpenRouter, [class*=' AI-']):not(#welcome *) img {
   filter: invert(1);
 }
 [data-theme='dark'] .avatar.Kimi:not(#welcome *) img {

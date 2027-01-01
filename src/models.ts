@@ -1,9 +1,11 @@
-import { steps, type Agent, type Session, type Team, type Turn, type Role, type Step } from '../core/types.ts'
+import { steps, type Agent, type Shapes, type Session, type Team, type Turn, type Role, type Step } from '../core/types.ts'
 type Model = {
   id: string
   name?: string
   pricing?: Agent['pricing']
   architecture?: { output_modalities?: string[]; input_modalities?: string[] }
+  // Set by our server for a model that makes pictures.
+  drawing?: Shapes
 }
 type Named = Team & { messages?: Turn[]; labels?: Map<string, string> }
 type Pool = Named & { setup?: { agent: Agent }[]; attachments?: unknown[] }
@@ -180,6 +182,8 @@ export function removeMember(s: Team, handle: string) {
   migrate(s)
 }
 
+const writes = (m: Model) =>
+  !m.architecture?.output_modalities || m.architecture.output_modalities.includes('text')
 export function liveModels(data: Model[]) {
   return data
     .filter(
@@ -187,7 +191,7 @@ export function liveModels(data: Model[]) {
         typeof m?.id === 'string' &&
         m.id.includes('/') &&
         m.id !== 'openrouter/auto' &&
-        (!m.architecture?.output_modalities || m.architecture.output_modalities.includes('text')) &&
+        (writes(m) || !!m.drawing) &&
         (!m.architecture?.input_modalities || m.architecture.input_modalities.includes('text')),
     )
     .map((m) => {
@@ -197,16 +201,18 @@ export function liveModels(data: Model[]) {
         providerModels.find(
           (x) => key.toLowerCase().includes(x.family.toLowerCase()) && x.family !== 'GPT',
         ) || providerModels[0]
-      const name = (m.name || key).replace(/^.{1,30}:\s/, '')
+      const [, maker, name = m.name || key] = m.name?.match(/^(.{1,30}?):\s(.+)/) || []
       const family = def?.family || 'AI-' + slug.replace(/[^a-z0-9]/gi, '').slice(0, 14)
       return {
         family,
         modelId: m.id,
         name,
-        provider: def?.provider || slug,
+        provider: def?.provider || maker || slug,
         role: def?.role || 'Researcher',
         pricing: m.pricing,
         vision: m.architecture?.input_modalities?.includes('image') === true,
+        writes: writes(m),
+        ...(m.drawing && { drawing: m.drawing }),
       }
     })
 }
