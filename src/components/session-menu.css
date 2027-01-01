@@ -152,10 +152,10 @@ input.title-rename {
 .public-link .stop-sharing {
   margin: 0 0 0 auto;
 }
-.publish {
+:is(.publish, .paneltoggle) {
   position: relative;
 }
-:is(.publish, .share .iconbtn) .share-on {
+:is(.publish, .share .iconbtn, .paneltoggle) .share-on {
   position: absolute;
   top: 5px;
   right: 5px;

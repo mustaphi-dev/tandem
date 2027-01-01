@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Globe, Link2, Users } from 'lucide-react'
 import { request } from '../openrouter.ts'
 import { accessOf } from '../session.ts'
+import type { Session } from '../../core/types.ts'
 import type { Store } from '../store.ts'
 import { Button } from './ui/button'
 import './session-menu.css'
@@ -91,9 +92,8 @@ function PublicLink({ store, page, setPage }: PublicLinkProps) {
       ) : (
         <>
           <p>
-            Anyone can read this chat and its saved synthesis without an account, with first names only.
-            Pictures that models made are included. Shared context, files you attach and later messages stay
-            private.
+            Anyone with the link can read this chat and its synthesis, with first names only. Shared context,
+            attached files and later messages stay private.
           </p>
           <Button variant="outline" disabled={busy || !!store.run} onClick={() => void publish(true)}>
             <Globe size={16} /> Create public link
@@ -104,15 +104,10 @@ function PublicLink({ store, page, setPage }: PublicLinkProps) {
   )
 }
 
-export function ShareMenu({ store }: { store: Store }) {
-  const s = store.session
-  const access = accessOf(s)
-  const [open, setOpen] = useState(false)
-  const [linkRole, setLinkRole] = useState<'view' | 'edit'>('view')
+/** Whether the session is public, and in words how it is shared. Sharing goes on until it is turned off. */
+export function usePublicPage(s: Session) {
   const [page, setPage] = useState<Published | null>(null)
-  const panel = useRef<HTMLDivElement>(null)
-  // The button says whether the session is public, so this is read before the panel opens.
-  const saved = access === 'owner' && s.messages.length > 0
+  const saved = accessOf(s) === 'owner' && s.messages.length > 0
   useEffect(() => {
     setPage(null)
     if (!saved) return
@@ -125,6 +120,16 @@ export function ShareMenu({ store }: { store: Store }) {
       live = false
     }
   }, [s.id, saved])
+  const on = !s.guest && [s.shared && 'invite link', page?.token && 'public link'].filter(Boolean).join(' and ')
+  return { page, setPage, sharing: on ? on + ' on' : '' }
+}
+
+export function ShareMenu({ store, page, setPage, sharing }: PublicLinkProps & { sharing: string }) {
+  const s = store.session
+  const access = accessOf(s)
+  const [open, setOpen] = useState(false)
+  const [linkRole, setLinkRole] = useState<'view' | 'edit'>('view')
+  const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
     void store.poll()
@@ -156,20 +161,16 @@ export function ShareMenu({ store }: { store: Store }) {
         : s.shared
           ? 'Shared'
           : 'Share'
-  // Sharing goes on until it is turned off, so the button keeps a mark for as long as it does.
-  const on =
-    !s.guest && [s.shared && 'invite link', page?.token && 'public link'].filter(Boolean).join(' and ')
-  const ShareIcon = page?.token ? Globe : Users
   return (
     <div className="share" ref={panel}>
       <button
         type="button"
         className={people.length ? 'context' : 'iconbtn muted'}
         aria-expanded={open}
-        aria-label={[label === 'Share' ? label : 'Sharing, ' + label, on && on + ' on']
+        aria-label={[label === 'Share' ? label : 'Sharing, ' + label, sharing]
           .filter(Boolean)
           .join(', ')}
-        title={on ? on[0].toUpperCase() + on.slice(1) + ' on' : label}
+        title={sharing ? sharing[0].toUpperCase() + sharing.slice(1) : label}
         onClick={() => setOpen((value) => !value)}
       >
         {people.length ? (
@@ -182,9 +183,9 @@ export function ShareMenu({ store }: { store: Store }) {
             {people.length > 3 && <span className="share-face more">+{people.length - 3}</span>}
           </span>
         ) : (
-          <ShareIcon />
+          <Users />
         )}
-        {on && <i className="share-on" aria-hidden="true" />}
+        {sharing && <i className="share-on" aria-hidden="true" />}
       </button>
       {open && (
         <div className="share-panel" role="dialog" aria-label="Sharing">

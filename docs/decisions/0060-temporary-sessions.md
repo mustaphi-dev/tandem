@@ -23,6 +23,7 @@ The browser already holds the whole session and sends each prompt itself. The se
 Option 1. The store holds it in `temporary`, outside the list of sessions, so lists, search, Files, the workspace download and syncing never see it. `save` is the one place that writes a session, and it writes only sessions in that list. So nothing that finishes late can store a temporary session after it was left, or a deleted one again (changed 2027-01-01, #321).
 
 - It starts with GPT-OSS, whatever the person usually uses, and any model can be chosen in it (changed 2027-01-01, #302). What they choose in it is not remembered.
+- Its button is always in the top bar. In a session that has messages it opens a new temporary one and leaves that session as it is (changed 2027-01-01, #343).
 - Refreshing, closing the tab or opening another session ends it. If something was written, the page asks first.
 - "Keep session" puts it in the list and saves it whole.
 - Sharing, public pages and locks need a saved session, so they are not offered until it is kept.

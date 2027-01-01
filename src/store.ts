@@ -545,9 +545,9 @@ export class Store {
     this.refresh()
   }
   toggle = (panel: string) => {
+    // Shared context is in the same panel, so it closes with it.
     if (panel === 'right' && this.contextOpen) {
-      this.contextOpen = false
-      this.right = true
+      this.contextOpen = this.right = false
       return this.refresh()
     }
     const next = panelState(panel, this.left, this.right)
@@ -746,8 +746,12 @@ export class Store {
     this.leaving = next
     return true
   }
-  /** Turns the empty session on screen into one that is never saved, or back. What is typed comes along. */
+  /**
+   * Turns the empty session on screen into one that is never saved, or back. What is typed comes along.
+   * Any other session stays as it is, and a new one opens.
+   */
   toggleTemporary = async () => {
+    if (!this.temporary && !isStarting(this.session)) this.create()
     const s = this.session
     if (s.guest || this.run || !isStarting(s)) return
     const on = !this.temporary
@@ -798,7 +802,9 @@ export class Store {
     this.use(s)
     // A temporary session is still open, and the person is asked first.
     if (s !== this.session) return
-    if (!this.right || this.contextOpen) this.toggle('right')
+    this.contextOpen = false
+    if (this.right) this.refresh()
+    else this.toggle('right')
   }
   /** The empty session. There is only one. */
   private blank() {
