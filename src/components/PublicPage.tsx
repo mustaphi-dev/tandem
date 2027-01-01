@@ -134,7 +134,6 @@ export function PublicPage({ token }: { token: string }) {
               {new Date(page.created).toLocaleDateString(undefined, {
                 dateStyle: 'long',
               })}
-              {(!page.document || page.document.ai) && ' · Includes content made with AI'}
             </p>
             {page.document ? (
               <article className="prose document public-doc">
