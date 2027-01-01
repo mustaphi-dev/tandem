@@ -34,10 +34,14 @@ async function workspace(t) {
   }
   const prompts = []
   const paths = []
+  let held
+  // From here on, model calls wait until the test lets them go.
+  const hold = () => (held = [])
   t.mock.method(globalThis, 'fetch', async (path, init) => {
     paths.push(path)
     if (path !== '/api/reply') return api.request(path, init, env)
     prompts.push(sentBody(init).prompt)
+    if (held) await new Promise((go) => held.push(go))
     return sse('Secret answer.')
   })
   const load = async () => new Store(await openWorkspace())
@@ -52,7 +56,7 @@ async function workspace(t) {
     assert.ok(tables.length > 5)
     return rows.flat().map(({ row }) => row).join('\n')
   }
-  return { store: await load(), load, prompts, paths, stored, events }
+  return { store: await load(), load, prompts, paths, stored, events, hold }
 }
 const say = async (store, text) => {
   store.input(text)
@@ -186,4 +190,85 @@ test('deleting a temporary session opens an empty one', async (t) => {
   assert.equal(store.temporary, undefined)
   assert.deepEqual(store.session.messages, [])
   assert.equal(store.modal, null)
+})
+
+// Shared context saves what was typed once more when it closes, and it closes after the session is gone (#321).
+test('closing Shared context after a temporary session ended stores nothing', async (t) => {
+  const { store, stored } = await workspace(t)
+  await say(store, 'An ordinary question')
+  const old = store.session
+  store.create()
+  await store.toggleTemporary()
+  await say(store, 'Secret question')
+  const s = store.temporary
+  store.showContext(true)
+  s.context = { ...s.context, brief: 'Secret brief' }
+  store.save(s)
+  store.use(old, true)
+  store.save(s)
+  await store.writer.flush()
+  assert.equal(store.session, old)
+  assert.equal(store.error, '')
+  assert.doesNotMatch(await stored(), /secret (question|brief|plan)/i)
+})
+
+/** Sends a message and waits until it is being read, before any model answers. `go` ends the reading. */
+async function reading(store, text, held) {
+  store.input(text)
+  store.send()
+  const run = store.run
+  for (let i = 0; i < 200 && !held.length; i++) await new Promise((r) => setTimeout(r, 5))
+  assert.ok(run && held.length, 'the message is being read')
+  return async () => {
+    for (const go of held.splice(0)) go()
+    await new Promise((r) => setTimeout(r, 50))
+    await store.writer.flush()
+  }
+}
+
+test('leaving a temporary session while a message is being read stores nothing', async (t) => {
+  const { store, stored, hold } = await workspace(t)
+  await say(store, 'An ordinary question')
+  const old = store.session
+  store.create()
+  await store.toggleTemporary()
+  const go = await reading(store, 'Secret plan. Write the synthesis', hold())
+  store.use(old, true)
+  await go()
+  assert.equal(store.error, '')
+  assert.doesNotMatch(await stored(), /secret (question|brief|plan)/i)
+})
+
+test('a deleted session stays deleted when Shared context closes after it', async (t) => {
+  const { store, load, stored } = await workspace(t)
+  await say(store, 'Secret question')
+  const s = store.session
+  store.showContext(true)
+  s.context = { ...s.context, brief: 'Secret brief' }
+  store.save(s)
+  await store.writer.flush()
+  assert.match(await stored(), /Secret brief/)
+  store.deleteSession(s)
+  store.save(s)
+  await store.writer.flush()
+  assert.equal(store.error, '')
+  assert.doesNotMatch(await stored(), /secret (question|brief|plan)/i)
+  assert.deepEqual((await load()).history, [])
+})
+
+test('a session deleted right after Stop stays deleted', async (t) => {
+  for (const sent of [false, true]) {
+    const { store, load, stored, hold } = await workspace(t)
+    await say(store, 'Secret question')
+    const s = store.session
+    const go = await reading(store, 'Secret plan. Write the synthesis', hold())
+    store.stop()
+    store.deleteSession(s)
+    // The delete can be on the server before the reading ends, or still wait.
+    if (sent) await store.writer.flush()
+    await go()
+    assert.equal(store.error, '')
+    assert.doesNotMatch(await stored(), /secret (question|brief|plan)/i)
+    assert.deepEqual((await load()).history, [])
+  }
 })
