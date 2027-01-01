@@ -162,7 +162,7 @@ test('someone who deletes their account while the owner publishes is not named o
   db.atomic = async (queries) => {
     const results = await atomic(queries)
     // The account goes after publishing has read the messages and before it stores the page.
-    if (!gone && queries.length === 3) {
+    if (!gone && queries.length === 4) {
       gone = true
       await deleteAccount(db, 'bea', admin)
     }
@@ -180,7 +180,7 @@ test('a message that arrives while the owner publishes does not stop it', async 
   let reads = 0
   db.atomic = async (queries) => {
     const results = await atomic(queries)
-    if (queries.length === 3)
+    if (queries.length === 4)
       await atomic([
         sql`insert into tandem.turns(owner,session,id,body) values ('ada','s1',${'late' + ++reads},${JSON.stringify({ id: 'late' + reads, author: 'You', text: 'LATER', time: 2 })})`,
       ])
@@ -201,7 +201,7 @@ test('a synthesis whose versions change while it is published follows the change
     db.atomic = async (queries) => {
       const results = await atomic(queries)
       // After publishing has read the versions and before it stores the page.
-      if (!changed && queries.length === 3) {
+      if (!changed && queries.length === 4) {
         changed = true
         await change({ ...db, atomic }, revision)
       }

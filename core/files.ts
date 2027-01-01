@@ -99,7 +99,8 @@ function withoutContextFile(text: string, id: string) {
 }
 /** The same record without the file's picture links, its use as a cover, and its copy in a saved context. */
 export function withoutCopies<T>(value: T, id: string): T {
-  const link = new RegExp('!\\[[^\\]\\n]*\\]\\(images/' + id + '\\)', 'g')
+  // A name stops at the next ![, so that text full of them is read only once.
+  const link = new RegExp('!\\[(?:(?!!\\[)[^\\]\\n])*\\]\\(images/' + id + '\\)', 'g')
   return JSON.parse(
     JSON.stringify(value, (key, v) =>
       (key === 'cover' || key === 'draftCover') && v === id

@@ -1,7 +1,6 @@
-import { marked } from 'marked'
+import { Marked } from 'marked'
+import { imageId } from '../core/images.ts'
 import { replaceMaths } from '../core/maths.ts'
-
-marked.use({ gfm: true, breaks: false })
 
 // The editor shows images, while the saved draft keeps the short images/<id> form.
 export function displayMarkdown(
@@ -167,10 +166,28 @@ function breakLoose(markdown: string) {
     .join('\n')
 }
 
-export function markdownToHtml(markdown: string) {
+const escaped = (text: string) =>
+  text.replace(/[&<>"]/g, (sign) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[sign]!)
+
+/**
+ * For the editor, which loads every address it gets. `own` says whether an address is one of the draft's own
+ * pictures. Any other picture becomes a link, and HTML is shown as text (ADR-0010).
+ */
+export function markdownToHtml(markdown: string, own = (_src: string) => false) {
   const text = replaceMaths(tidyMarkdown(markdown), (tex, display) => {
     const sign = display ? '$$' : '$'
     return '`' + sign + tex + sign + '`'
+  })
+  const marked = new Marked({
+    gfm: true,
+    renderer: {
+      html: ({ text }) => escaped(text).replace(/&lt;br&gt;/g, '<br>'),
+      image({ href, text }) {
+        // false: as usual. An images/<id> address is one that is not known yet.
+        if (own(href) || imageId(href)) return false
+        return /^https?:/i.test(href) ? `<a href="${escaped(href)}">${escaped(text || href)}</a>` : escaped(text)
+      },
+    },
   })
   return marked.parse(text) as string
 }

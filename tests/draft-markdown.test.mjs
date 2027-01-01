@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { displayMarkdown, storedMarkdown, tidyMarkdown } from '../src/draft-markdown.ts'
+import { displayMarkdown, markdownToHtml, storedMarkdown, tidyMarkdown } from '../src/draft-markdown.ts'
 
 test('image ids survive a trip through the visual editor', () => {
   const urls = new Map()
@@ -48,4 +48,28 @@ test('a picture keeps its place and size in the saved text (#311)', async () => 
   assert.equal(withoutLayout('Hi {left}\n\n' + line), 'Hi {left}\n\n![Dog](images/abcdef0123456789)')
   // A model that writes the text again can't move it.
   assert.equal(placeImages('New\n\n![A dog](images/abcdef0123456789)', [], 'Old\n\n' + line), 'New\n\n' + line)
+})
+
+test('the editor gets no picture from outside, in Markdown or HTML', () => {
+  const own = '/api/images/s1/0123456789abcdef'
+  const html = (text) => markdownToHtml(text, (src) => src === own)
+  const outside = 'https://example.org/track?words=secret'
+  for (const text of [
+    `![Lake](${outside})`,
+    `![Lake][1]\n\n[1]: ${outside}`,
+    `| a |\n| --- |\n| ![Lake](${outside}) |`,
+    `[![Lake](${outside})](https://example.org)`,
+    `<img src="${outside}">`,
+    `Text <img\nsrc="${outside}"\nonerror="alert(1)">`,
+    `<video\nsrc="${outside}"></video>`,
+    `<picture\n><source\nsrcset="${outside}"></picture>`,
+    `<div\nstyle="background:url(${outside})">x</div>`,
+    '![Lake](//example.org/a.png)',
+    '![Lake](data:image/svg+xml,<svg/>)',
+  ])
+    assert.doesNotMatch(html(text), /<(?!\/?(p|a|blockquote|table|thead|tbody|tr|th|td)\b)/, text)
+  assert.match(html(`![Lake](${outside})`), /<a href="https:\/\/example.org[^"]*">Lake<\/a>/, 'it is a link instead')
+  assert.match(html(`![Lake](${own})`), /<img src="\/api\/images\/s1\/0123456789abcdef" alt="Lake">/)
+  assert.match(html('![Lake](images/0123456789abcdef)'), /<img src="images\/0123456789abcdef"/, 'not loaded yet')
+  assert.match(html('| a | b | c |\n| --- | --- | --- |\n| • x<br>• y | 1 | 2 |'), /• x<br>• y/)
 })

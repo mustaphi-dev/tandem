@@ -165,6 +165,6 @@ test('collaborators share one summary, and it never reaches a public page', asyn
   assert.deepEqual(await read(), summary)
   assert.equal((await save(null)).status, 200)
   assert.equal(await read(), undefined)
-  const page = publicPage({ title: 'Trip', summary }, chat(1), undefined, { id: 'ada', name: 'Ada' })
+  const page = publicPage({ title: 'Trip', summary }, chat(1), undefined, { id: 'ada', name: 'Ada' }, new Set())
   assert.ok(!JSON.stringify(page).includes('Hidden summary'))
 })

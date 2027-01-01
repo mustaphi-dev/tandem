@@ -38,13 +38,13 @@ export async function deleteFile(
     const holding = mine ? all : all.filter((turn) => turn.byId === user)
     if (!mine && !holding.length) return all.length ? 'forbidden' : null
     // A guest's message can name any ID, so it is no proof of who added the file. Every other copy
-    // stays, and then `gone` must not tell open tabs to drop it.
+    // stays, and then `gone` must not tell open tabs to drop it. A picture that nothing else names
+    // came with that message, so it goes too.
     const elsewhere =
       all.length > holding.length ||
       versions.length ||
-      images.length ||
       JSON.stringify({ ...metadata, gone: undefined }).includes(id)
-    if (!holding.length && !elsewhere) return null
+    if (!holding.length && !elsewhere && !images.length) return null
     // A new revision makes the owner's other tabs reload before they save, so an old copy of the
     // file cannot come back. A guest keeps the revision, or the owner's open tab could not save.
     const revision = mine ? crypto.randomUUID() : String(record.revision)
@@ -74,7 +74,7 @@ export async function deleteFile(
               sql`update tandem.versions set body=${wellFormedJson(withoutCopies(JSON.parse(String(row.body)), id))} where owner=${owner} and session=${session} and number=${Number(row.number)}::int and ${guard}`,
           )
         : []),
-      ...(mine
+      ...(mine || !elsewhere
         ? [
             sql`delete from tandem.draft_images where owner=${owner} and session=${session} and id=${id} and ${guard}`,
           ]
@@ -119,13 +119,15 @@ export async function deleteVersion(db: Database, owner: string, session: string
  * Clears files deleted before #224 from the copies in saved versions and drafts. Counts what it
  * would change, and changes it only when `write` is true. Safe to run again. `left` counts deleted
  * files a guest sent, in the sessions `leftIn`: nothing records who deleted those, and a guest's
- * delete leaves versions alone.
+ * delete leaves versions alone. `pictures` counts photos that guests deleted while the picture itself
+ * was still kept: a message marks them as deleted, and nothing else names them.
  */
 export async function clearDeletedFiles(db: Database, write = false) {
   const found = {
     sessions: 0,
     versions: 0,
     drafts: 0,
+    pictures: 0,
     left: 0,
     leftIn: [] as string[],
     skipped: 0,
@@ -176,6 +178,12 @@ export async function clearDeletedFiles(db: Database, write = false) {
     found.versions += old.length
     if (draft) found.drafts++
   }
+  const mark = sql`'"kind":"deleted","id":"' || i.id || '"'`
+  const turns = sql`select 1 from tandem.turns t where t.owner=i.owner and t.session=i.session`
+  const [pictures] = await db.atomic([
+    sql`${sql.raw(write ? 'delete' : 'select i.id')} from tandem.draft_images i where exists (${turns} and position(${mark} in t.body)>0) and not exists (${turns} and position(i.id in replace(t.body,${mark},''))>0) and not exists (select 1 from tandem.versions v where v.owner=i.owner and v.session=i.session and position(i.id in v.body)>0) and not exists (select 1 from tandem.sessions s where s.owner=i.owner and s.id=i.session and position(i.id in s.metadata)>0) ${sql.raw(write ? 'returning i.id' : '')}`,
+  ])
+  found.pictures = pictures.length
   return found
 }
 type Row = Record<string, unknown>

@@ -208,6 +208,8 @@ api.use('*', async (c, next) => {
   c.req.raw = unpack(c.req.raw)
   await next()
 })
+const sessionFull =
+  'This session is full, so this isn’t saved. Ask its owner to delete some files from it, or start a new session.'
 const tooLarge = 'That’s more than 8 MB, so it can’t be saved. Remove a large file and try again.'
 api.on(
   ['POST', 'PUT', 'DELETE'],
@@ -551,6 +553,7 @@ api.post('/shared/:owner/:id/turns', async (c) => {
   if (!key || !body.success) return c.json({ error: 'Unsupported message.' }, 400)
   const saved = await appendTurns(c.env.db, key.owner, key.id, c.env.owner, name, body.data)
   if (saved === 'view') return c.json({ error: 'You can view this session.' }, 403)
+  if (saved === 'full') return c.json({ error: sessionFull }, 413)
   if (saved == null) return c.json({ error: 'You no longer have access to this session.' }, 404)
   // Skipped turns answer 200, never 400: a guest's sync requeues the whole batch on any error.
   return c.json({ saved: true, skipped: saved.skipped })
@@ -654,6 +657,7 @@ api.post('/shared/:owner/:id/draft', async (c) => {
   if (!key || !patch.success) return c.json({ error: 'Unsupported draft.' }, 400)
   const saved = await saveDraft(c.env.db, key.owner, key.id, c.env.owner, patch.data)
   if (saved === 'forbidden') return c.json({ error: 'You can view this session.' }, 403)
+  if (saved === 'full') return c.json({ error: sessionFull }, 413)
   if (saved === 'restore') return c.json({ error: 'Only the owner can restore a version.' }, 403)
   if (saved == null) return c.json({ error: 'You no longer have access to this session.' }, 404)
   return c.json({ saved: true, versions: saved.versions })
