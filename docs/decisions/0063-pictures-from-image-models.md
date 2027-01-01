@@ -2,6 +2,7 @@
 
 Status: accepted
 Date: 2027-01-01
+Changed by: ADR-0069, which makes several pictures in one reply
 
 ## Context
 

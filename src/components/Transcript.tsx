@@ -294,7 +294,15 @@ function LiveReply({
           )}
           <StreamTail text={tail} code={code} />
         </div>
-        {step.drawing ? <div className="picture skeleton" /> : !text && <TextWait />}
+        {step.drawing ? (
+          <div className="pictures">
+            {Array.from({ length: step.drawing }, (_, i) => (
+              <div key={i} className="picture skeleton" />
+            ))}
+          </div>
+        ) : (
+          !text && <TextWait />
+        )}
         <Sources sources={roundSources(store, undefined, step?.sources)} />
       </div>
     </article>

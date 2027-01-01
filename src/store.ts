@@ -2,13 +2,15 @@ import { readFile } from './documents.ts'
 import { exportImages, keepPicture, pngPictures, portable, portableMarkdown } from './images.ts'
 import {
   allPictures,
-  describePicture,
+  describePictures,
   fitShape,
-  lastPicture,
+  lastPictures,
+  mostPictures,
   pictureName,
   readPlacing,
   readWish,
   type Placing,
+  type Plan,
   type Wish,
 } from './pictures.ts'
 import { accessToken } from './account.ts'
@@ -1283,7 +1285,7 @@ export class Store {
         this.placings.set(user.id, { pictures: placed, made: placing.made, text: placing.text })
       // “Add the image to the synthesis” is read as changing that image, by 26 of 28 (#307).
       if (reading?.synthesis && !placing?.made && (alone || placed.length))
-        this.wishes.set(user.id, Promise.resolve({ picture: 'no', shape: '' }))
+        this.wishes.set(user.id, Promise.resolve({ picture: 'no', shape: '', count: 1 }))
       // An attached file may hold more to answer, unless it is the picture to add.
       // Tandem does this itself, so any model can say so.
       const adds = !!placed.length && !placing?.text && !placing?.made
@@ -1390,7 +1392,7 @@ export class Store {
   private wish = (view: Session, asked: Turn, agent: Agent) => {
     const known = this.wishes.get(asked.id)
     if (known) return known
-    const reading = readWish(asked.request || asked.text, lastPicture(view.messages)?.name || '', agent)
+    const reading = readWish(asked.request || asked.text, lastPictures(view.messages).map((p) => p.name), agent)
     this.wishes.set(asked.id, reading)
     return reading
   }
@@ -1401,39 +1403,77 @@ export class Store {
     draw: async (view, agent, signal, show) => {
       const can = drawingOf(agent)
       if (!can) return
-      if (drawsOnly(agent) && !asked.synthesis) show()
+      if (drawsOnly(agent) && !asked.synthesis) show(1)
       const wish = await this.wish(view, asked, agent)
       if (!drawsOnly(agent) && (!wish || wish.picture === 'no')) return
       const placing = this.placings.get(asked.id)
       if (placing && !placing.text && !placing.made) return { text: 'I’ll add it to the synthesis.' }
       const { shape, exact } = fitShape(wish?.shape || '', can)
-      show()
+      const count = Math.min(wish?.count ?? 1, mostPictures)
+      show(count || 1)
       const since = view.messages.slice(view.messages.findIndex((m) => m.id === asked.id) + 1)
-      // Its own picture from this round: another model sent it back to be changed.
-      const mine = lastPicture(since.filter((m) => m.author === agent.handle))
-      const before = mine || (wish?.picture === 'change' ? lastPicture(view.messages) : undefined)
-      const from = can.references && before ? imageSource(view, before.id) : undefined
-      const sources = [from, ...(imageInputs(view, asked) || [])].filter((src) => !!src).slice(0, can.references)
-      const prompt = await describePicture(view, asked, !!from, (m) => (m.author === 'You' ? m.by || 'Person' : labelOf(view, m.author)), agent)
-      const file = await makePicture(
+      // Its own pictures from this round: another model sent them back to be changed.
+      const mine = lastPictures(since.filter((m) => m.author === agent.handle))
+      const last = lastPictures(view.messages)
+      const meant = count === 1 && last[wish?.which?.[0] ?? -1]
+      const before = mine.length ? mine : wish?.picture !== 'change' ? [] : meant ? [meant] : last
+      // One picture starts from one. For several, their descriptions say which each starts from.
+      const earlier = can.references
+        ? before.filter((p) => imageSource(view, p.id)).slice(count === 1 ? -1 : 0)
+        : []
+      const plans = await describePictures(
+        view,
+        asked,
+        earlier.map((p) => p.name),
+        count,
+        (m) => (m.author === 'You' ? m.by || 'Person' : labelOf(view, m.author)),
         agent,
-        {
-          prompt,
-          ...(shape && { shape }),
-          ...(sources.length && { references: await Promise.all(sources.map((src) => portable(src))) }),
-        },
-        signal,
+        earlier.length === last.length && !mine.length ? wish?.which : undefined,
       )
-      const data = await keepPicture(file)
+      const wanted = Math.max(wish?.count || 0, plans.length)
+      plans.splice(mostPictures)
+      if (plans.length !== count) show(plans.length)
+      const make = async ({ prompt, from }: Plan) => {
+        const start = from === undefined ? undefined : imageSource(view, earlier[from].id)
+        const sources = [start, ...(imageInputs(view, asked) || [])].filter((src) => !!src).slice(0, can.references)
+        const file = await makePicture(
+          agent,
+          {
+            prompt,
+            ...(shape && { shape }),
+            ...(sources.length && { references: await Promise.all(sources.map((src) => portable(src))) }),
+          },
+          signal,
+        )
+        const data = await keepPicture(file)
+        return { item: { kind: 'image' as const, id: newKey(), name: pictureName(prompt), ai: true as const }, data }
+      }
+      const made: PromiseSettledResult<Awaited<ReturnType<typeof make>>>[] = []
+      // Four at a time. Each asks the server every two seconds whether it is ready.
+      let next = 0
+      const work = async () => {
+        while (next < plans.length && !signal.aborted) {
+          const i = next++
+          ;[made[i]] = await Promise.allSettled([make(plans[i])])
+        }
+      }
+      await Promise.all([work(), work(), work(), work()])
       signal.throwIfAborted()
-      const item = { kind: 'image' as const, id: newKey(), name: pictureName(prompt), ai: true as const }
-      s.images = { ...s.images, [item.id]: data }
-      const text = exact
+      const pictures = made.flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
+      const failed = made.find((r) => r.status === 'rejected')
+      if (failed && !pictures.length) throw failed.reason
+      s.images = { ...s.images, ...Object.fromEntries(pictures.map(({ item, data }) => [item.id, data])) }
+      const shaped = exact
         ? ''
         : shape
           ? labelOf(s, agent.handle) + ' can’t make ' + wish!.shape + ', so this is ' + shape + '.'
           : labelOf(s, agent.handle) + ' chooses the shape itself.'
-      return { item, data, text }
+      const text = [
+        failed && pictures.length + ' of ' + plans.length + ' pictures were made. The others failed: ' + failed.reason.message,
+        wanted > mostPictures && 'One reply holds ' + mostPictures + ' pictures, so ask again for the rest.',
+        shaped,
+      ]
+      return { pictures, text: text.filter(Boolean).join(' ') }
     },
   })
   // A model writes the synthesis only when the person's message asks for it, once for each message.

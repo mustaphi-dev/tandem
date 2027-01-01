@@ -13,12 +13,12 @@ export type Step = {
   text: string
   searching?: string
   sources?: Source[]
-  // The shape of the picture being made, as width:height.
-  drawing?: boolean
+  // How many pictures are being made.
+  drawing?: number
   done?: Turn
 }
 // Without a picture, the text says why there is none.
-export type Drawn = { item?: Attachment; data?: string; text: string }
+export type Drawn = { pictures?: { item: Attachment; data: string }[]; text: string }
 export type Runner = {
   live: Stream
   simulate?: (session: Session, agent: Agent, signal: AbortSignal) => AsyncIterable<string>
@@ -28,12 +28,12 @@ export type Runner = {
   solo?: boolean
   person?: string
   missing?: FindMissing
-  // Makes a picture, or returns nothing when this model should write instead.
+  // Makes pictures, or returns nothing when this model should write instead.
   draw?: (
     session: Session,
     agent: Agent,
     signal: AbortSignal,
-    show: () => void,
+    show: (count: number) => void,
   ) => Promise<Drawn | undefined>
   sees?: (agent: Agent) => boolean
   /** How many characters a model can be given. */
@@ -127,14 +127,17 @@ export async function runRound(session: Session, agents: Agent[], options: Runne
       // Without a way to draw there is nothing to wait for, so models side by side start in order.
       const drawn =
         agent.accountId && options.draw
-          ? await options.draw(view, agent, signal, () => onStep?.({ agent, index, text, drawing: true }))
+          ? await options.draw(view, agent, signal, (drawing) => onStep?.({ agent, index, text, drawing }))
           : undefined
       if (signal.aborted) return
       if (drawn) {
         turn.text = drawn.text
-        if (drawn.item) {
-          turn.attachments = [drawn.item]
-          context.images = { ...context.images, [drawn.item.id]: drawn.data! }
+        if (drawn.pictures) {
+          turn.attachments = drawn.pictures.map(({ item }) => item)
+          context.images = {
+            ...context.images,
+            ...Object.fromEntries(drawn.pictures.map(({ item, data }) => [item.id, data])),
+          }
         }
         return finish()
       }

@@ -175,11 +175,15 @@ export function PublicPage({ token }: { token: string }) {
                               <Markdown text={shapeReply(m.text)} />
                             </div>
                           )}
-                          {m.pictures?.map((p) => (
-                            <Picture key={p.id} {...p} src={'/api/public/' + token + '/images/' + p.id}>
-                              Made with AI
-                            </Picture>
-                          ))}
+                          {m.pictures && (
+                            <div className="pictures">
+                              {m.pictures.map((p) => (
+                                <Picture key={p.id} {...p} src={'/api/public/' + token + '/images/' + p.id}>
+                                  Made with AI
+                                </Picture>
+                              ))}
+                            </div>
+                          )}
                           {!!m.files && (
                             <p className="public-files">
                               {m.files === 1 ? '1 file, not shared' : m.files + ' files, not shared'}
