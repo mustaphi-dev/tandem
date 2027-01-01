@@ -297,13 +297,13 @@ export async function saveDraft(
   throw new Error('Draft save lost to concurrent writes')
 }
 
-/** Keeps a picture from a member's message. Only a message that is already there can name it. */
+/** Keeps a picture from a member's message. Only one that a message there has attached, and that was not deleted. */
 export async function addImage(db: Database, owner: string, session: string, user: string, id: string, data: string) {
   const role = await roleOf(db, owner, session, user)
   if (role !== 'edit' && role !== 'owner') return
   await db.atomic([
     lockSession(owner, session),
-    sql`insert into tandem.draft_images(owner,session,id,data) select ${owner}::text,${session}::text,${id}::text,${data}::text where exists (select 1 from tandem.turns where owner=${owner} and session=${session} and position(${id} in body)>0) and ${allowed(owner, session, user)} on conflict do nothing`,
+    sql`insert into tandem.draft_images(owner,session,id,data) select ${owner}::text,${session}::text,${id}::text,${data}::text where exists (select 1 from tandem.turns where owner=${owner} and session=${session} and position(${id} in body)>0 and jsonb_path_exists(body::jsonb, '$.attachments[*] ? (@.kind == "image" && @.id == $id)', jsonb_build_object('id',${id}::text))) and ${allowed(owner, session, user)} on conflict do nothing`,
   ])
 }
 export async function appendTurns(

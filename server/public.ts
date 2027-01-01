@@ -30,6 +30,8 @@ export function publicPage(
   turns: Turn[],
   synthesis: string | undefined,
   owner: { id: string; name: string },
+  // The pictures that exist now. One that is added later under a name in a message was never seen by the owner.
+  stored: Set<string>,
 ): Omit<PublicPage, 'created'> {
   const everything = current(turns)
   const aside = setAside(everything, metadata.picks)
@@ -49,7 +51,7 @@ export function publicPage(
   const messages = shown.map((m) => {
     const person = m.author === 'You'
     const pictures = (m.attachments || []).flatMap((a) =>
-      !person && !m.manual && a.kind === 'image' && a.ai && imageKey.test(a.id) && !own.has(a.id)
+      !person && !m.manual && a.kind === 'image' && a.ai && stored.has(a.id) && !own.has(a.id)
         ? { id: a.id, name: String(a.name).slice(0, 150) }
         : [],
     )
@@ -110,11 +112,12 @@ export function publicDocument(
   title: unknown,
   versions: Pick<Version, 'text' | 'tag' | 'cover'>[],
   by: string,
+  stored: Set<string>,
 ): Omit<PublicPage, 'created'> | null {
   const latest = versions.at(-1)
   if (!latest?.text.trim()) return null
   const images = Array.from(latest.text.matchAll(/\(images\/([a-f0-9]{16})\)/g), (m) => m[1])
-  if (typeof latest.cover === 'string' && imageKey.test(latest.cover)) images.push(latest.cover)
+  if (typeof latest.cover === 'string') images.push(latest.cover)
   return {
     title: String(title || 'Synthesis').slice(0, 200),
     by,
@@ -124,8 +127,8 @@ export function publicDocument(
     document: {
       // Text a model wrote keeps its label after someone edits it.
       ai: versions.some((v) => v.tag?.startsWith('Synthesis')),
-      ...(latest.cover ? { cover: latest.cover } : {}),
-      images: [...new Set(images)],
+      ...(latest.cover && (latest.cover === true || stored.has(latest.cover)) ? { cover: latest.cover } : {}),
+      images: [...new Set(images)].filter((id) => stored.has(id)),
     },
   }
 }
@@ -145,24 +148,27 @@ export async function publish(
   // is not on the page (ADR-0004), and a synthesis without versions, which has no button to turn its
   // page off, gets none (ADR-0039). Messages that arrived since do not matter.
   for (let tries = 0; tries < 3; tries++) {
-    const [[record], turns, versions] = await db.atomic([
+    const [[record], turns, versions, pictures] = await db.atomic([
       sql`select metadata from tandem.sessions where owner=${owner} and id=${session} and metadata is not null`,
       sql`select body,seq from tandem.turns where owner=${owner} and session=${session} order by seq`,
       sql`select body from tandem.versions where owner=${owner} and session=${session} order by number`,
+      sql`select id from tandem.draft_images where owner=${owner} and session=${session}`,
     ])
     if (!record) return null
+    const stored = new Set(pictures.map((row) => String(row.id)))
     const metadata = JSON.parse(String(record.metadata))
     const saved: Version[] = versions.map((v) => JSON.parse(String(v.body)))
     const by = firstName(name)
     const page =
       kind === 'document'
-        ? publicDocument(metadata.title, saved, by)
+        ? publicDocument(metadata.title, saved, by, stored)
         : turns.length
           ? publicPage(
               metadata,
               turns.map((t) => JSON.parse(String(t.body))),
               saved.at(-1)?.text,
               { id: owner, name: by },
+              stored,
             )
           : null
     if (!page) return null

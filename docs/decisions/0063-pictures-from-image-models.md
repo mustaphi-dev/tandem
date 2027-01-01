@@ -29,6 +29,7 @@ AWS ends every request after 60 seconds, and a picture can take longer.
 **Shared sessions.** Members can load the pictures and photos in the session, and a guest's own are now uploaded. Before this, guests saw none and their photos were lost.
 
 **Public pages.** A picture a model made has no label of its own. It had "Made with AI" below it until the owner had that removed on 2027-01-01. So did "Includes content made with AI" under the title of every public page. "AI can be wrong." stays at the bottom, and each reply still has its model's name and logo. What people attached stays private, also if a message calls it a model's picture.
+A page shows only the pictures that existed when the owner published or updated it. So nobody can name a picture in a message and add it after the owner has looked. The server keeps a picture only if a message has it attached and it was not deleted.
 
 **Marking.** Every picture is saved with the IPTC value `trainedAlgorithmicMedia` in its XMP data.
 
