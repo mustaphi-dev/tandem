@@ -167,6 +167,15 @@ type DraftAgent = {
   name?: string
   pricing?: { prompt?: string | number; completion?: string | number }
 }
+// The owner's browser loads every session at once, so one that guests could fill without end would stop the
+// owner from opening Tandem. Past this size, in bytes of text, guests can only read and delete. The owner has
+// no limit. One request can go over it by what it holds, at most 8 MB.
+export const guestLimit = 25_000_000
+const room = (owner: string, session: string, user: string) =>
+  user === owner
+    ? sql`true`
+    : sql`(select coalesce(sum(size),0) from (select octet_length(metadata) as size from tandem.sessions where owner=${owner} and id=${session} union all select octet_length(body) from tandem.turns where owner=${owner} and session=${session} union all select octet_length(body) from tandem.versions where owner=${owner} and session=${session}) parts) < ${guestLimit}::int`
+
 // Keep only the fields the picker understands. An editor can change the shared
 // selection; they cannot attach arbitrary metadata to a model.
 function cleanTeam(team: DraftAgent[], roles: Record<string, Role> | undefined, lead = '') {
@@ -274,17 +283,22 @@ export async function saveDraft(
       metadata.target = 'all'
     }
     const written = JSON.stringify(metadata)
+    const space = room(owner, session, user)
     const queries = [
-      sql`update tandem.sessions set metadata=${written}, updated=${Date.now()}::bigint where owner=${owner} and id=${session} and metadata=${read} returning id`,
+      lockSession(owner, session),
+      sql`select ${space} as ok`,
+      sql`update tandem.sessions set metadata=${written}, updated=${Date.now()}::bigint where owner=${owner} and id=${session} and metadata=${read} and ${space} returning id`,
     ]
     // Versions land only with the draft they belong to. A retry repeats them harmlessly.
     const dropped = Array.isArray(metadata.dropped) ? metadata.dropped : []
     const versions = patch.versions || []
     // The others were deleted by the owner while this copy was on its way.
     const kept = versions.filter((version) => !dropped.includes(version.number))
-    const guard = sql`exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata=${written})`
+    const guard = sql`exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata=${written}) and ${space}`
     for (const version of kept) queries.push(insertVersion(owner, session, version, dropped, guard))
-    const [updated, ...added] = await db.atomic(queries)
+    const [, [free], updated, ...added] = await db.atomic(queries)
+    // Also when the versions before one filled the session. A retry finds those saved.
+    if (!free.ok || added.some((rows) => updated.length && !rows.length)) return 'full'
     if (updated.length)
       return {
         versions: versions.map((version) => {
@@ -369,11 +383,14 @@ export async function appendTurns(
         ...((m.author === 'You' || m.manual === true) && { by: name, byId: user }),
       })),
     )
-    const [held, inserted] = await db.atomic([
+    const space = room(owner, session, user)
+    const [held, [free], inserted] = await db.atomic([
       // One save at a time, so turns become visible in the order of `seq`, which readShared counts on.
       sql`select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata=${read} for update`,
-      sql`insert into tandem.turns(owner,session,id,body) select ${owner}::text,${session}::text,t.value->>'id',t.value::text from json_array_elements(${rows}::json) with ordinality as t(value,n) where exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata=${read}) and ${allowed(owner, session, user)} order by t.n on conflict do nothing returning id`,
+      sql`select ${space} as ok`,
+      sql`insert into tandem.turns(owner,session,id,body) select ${owner}::text,${session}::text,t.value->>'id',t.value::text from json_array_elements(${rows}::json) with ordinality as t(value,n) where exists (select 1 from tandem.sessions where owner=${owner} and id=${session} and metadata=${read}) and ${allowed(owner, session, user)} and ${space} order by t.n on conflict do nothing returning id`,
     ])
+    if (!free.ok) return 'full'
     if (held.length) return { saved: inserted.length, skipped }
   }
   throw new Error('Messages lost to concurrent writes')

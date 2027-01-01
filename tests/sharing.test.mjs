@@ -565,3 +565,46 @@ test('guests receive only the fields their role needs (ADR-0051)', async () => {
   assert.deepEqual(await read(bea), { ...everyone, ...editors })
   assert.deepEqual(await read(ada), { ...everyone, ...editors, ...mine })
 })
+
+test('guests cannot fill a session until its owner can no longer open it (ADR-0070)', async () => {
+  const db = await memoryDatabase()
+  const call = (owner, method, path, body) =>
+    api.request(
+      '/api/' + path,
+      { method, headers: { 'X-Tandem': '1', 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) },
+      { db, owner, display: owner, secret: '' },
+    )
+  const save = (revision, extra) =>
+    call('ada', 'PUT', 'records/s1', { revision, metadata: { title: 'Trip', context: {} }, messages: [], versions: [], ...extra })
+  const { revision } = await (await save('')).json()
+  const { token } = await (await call('ada', 'POST', 'sessions/s1/invite', { name: 'Ada', role: 'edit' })).json()
+  await call('bea', 'POST', 'join', { token, name: 'Bea' })
+  const at = 'shared/ada/s1/'
+  const file = 'a'.repeat(16)
+  const turn = (id, size) => ({
+    id,
+    author: 'You',
+    text: 'Hi',
+    time: 1,
+    attachments: [{ kind: 'file', id: id === 't0' ? file : 'b'.repeat(16), name: 'a.txt', text: 'x'.repeat(size) }],
+  })
+  const send = async (id, size) => (await call('bea', 'POST', at + 'turns', { messages: [turn(id, size)], name: 'Bea' })).status
+  const version = (number) => ({ number, tag: 'Draft', time: number, text: 'V' + number })
+  const draft = async (...numbers) => (await call('bea', 'POST', at + 'draft', { versions: numbers.map(version) })).status
+  for (let i = 0; i < 4; i++) assert.equal(await send('t' + i, 7_000_000), 200)
+  // 28 MB are there now.
+  assert.equal(await send('t4', 1), 413)
+  assert.equal(await draft(1), 413)
+  assert.equal((await call('bea', 'POST', at + 'draft', { workingDraft: 'more' })).status, 413)
+  const full = await (await call('bea', 'POST', at + 'turns', { messages: [turn('t4', 1)], name: 'Bea' })).json()
+  assert.match(full.error, /session is full/)
+  // The owner still opens it and adds to it.
+  const [record] = (await (await call('ada', 'GET', 'workspace')).json()).records
+  assert.deepEqual(record.messages.map((m) => m.id), ['t0', 't1', 't2', 't3'])
+  assert.deepEqual([record.versions.length, record.metadata.workingDraft], [0, undefined])
+  assert.equal((await save(revision, { messages: [turn('mine', 10)] })).status, 200)
+  // Deleting a file makes room.
+  assert.equal((await call('bea', 'DELETE', at + 'files/' + file)).status, 200)
+  assert.equal(await send('t4', 1), 200)
+  assert.equal(await draft(1, 2), 200)
+})
