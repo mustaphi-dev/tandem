@@ -36,6 +36,8 @@ Option 1. After a 409 the tab reads the record (`GET /api/records/:id`), combine
 
 When a tab comes to the front it asks for the list of revisions (`GET /api/records`) and reads only what changed.
 
+In a shared session, a check for changes does the same for Shared context while something here is not saved yet. Before, the server's copy replaced what was being typed (added 2027-01-01, #324).
+
 ## Consequences
 
 - Good: no message in ordinary use, and Retry is only shown when it can work.
