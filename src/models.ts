@@ -39,6 +39,9 @@ export const catalogue = [
 export const offered = catalogue.filter((x) => x.family !== 'Copilot')
 const definitions = new Map(catalogue.map((x) => [x.family, x]))
 export const definition = (family: string) => definitions.get(family)
+/** A name Tandem gives to a model by itself, such as “GPT” or “GPT-2”. */
+export const isModelName = (handle: string) => definitionNames.test(handle)
+const definitionNames = new RegExp('^(' + catalogue.map((x) => x.family).join('|') + ')(-\\d+)?$', 'i')
 export const all = 'all'
 export const memberNames = (s: Team) => s.team.map((item) => item.handle)
 export const member = (s: Team, handle?: string) => s.team.find((item) => item.handle === handle)

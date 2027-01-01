@@ -234,17 +234,22 @@ test('a turn is stored only as You, under a handle in the saved team, or as impo
       turn('team', 'GPT'),
       turn('team-case', 'gpt'),
       turn('sarah', 'Sarah', 'Hand-written text'),
+      // A model that stood in for the team (ADR-0068).
+      turn('stood-in', 'Mistral'),
+      turn('stood-in-2', 'mistral-2'),
+      turn('almost', 'Mistral-Sarah'),
+      turn('almost-2', 'Mistral2'),
       { ...turn('imported', 'Sarah'), manual: true },
       { ...turn('mine', 'You'), by: 'Ada', byId: 'ada' },
     ],
   })
   assert.equal(sent.status, 200)
-  assert.deepEqual(await sent.json(), { saved: true, skipped: 1 })
-  assert.deepEqual(await ids(ada), ['t1', 'team', 'team-case', 'imported', 'mine'])
+  assert.deepEqual(await sent.json(), { saved: true, skipped: 3 })
+  assert.deepEqual(await ids(ada), ['t1', 'team', 'team-case', 'stood-in', 'stood-in-2', 'imported', 'mine'])
   const mine = (await (await call(ada, 'GET', 'shared/ada/s1')).json()).messages.at(-1)
   assert.deepEqual([mine.by, mine.byId], ['Bea', 'bea'])
   // The log line names the count and the session, never the author or the text.
-  assert.deepEqual(warn.mock.calls.at(-1).arguments, ['Tandem shared turns: skipped', 1, 'in session', 's1'])
+  assert.deepEqual(warn.mock.calls.at(-1).arguments, ['Tandem shared turns: skipped', 3, 'in session', 's1'])
 })
 
 test('an import is stamped with the member who sent it, and forged by/byId on other turns is dropped (ADR-0012)', async () => {

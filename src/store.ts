@@ -68,6 +68,7 @@ import {
   starterTeam,
 } from './library.js'
 import {
+  isModelName,
   arrange,
   hasRole,
   labelOf,
@@ -920,7 +921,9 @@ export class Store {
       name,
       accountId: builtin.id,
     }))
-    return [...this.pool.team, ...included].find(can)
+    // The server refuses a guest's replies under other names (ADR-0068), and they would be lost.
+    const kept = (a: Agent) => !this.session.guest || isModelName(a.handle)
+    return [...this.pool.team, ...included].find((a) => kept(a) && can(a))
   }
   /** Who wrote a reply, also when that model stood in or has left the session since. */
   private writerOf = (s: Session, { author, originalModel }: Turn) =>

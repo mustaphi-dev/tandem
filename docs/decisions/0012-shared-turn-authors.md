@@ -4,6 +4,7 @@
 - Date: 2026-12-19
 - Deciders: owner (to accept), builder agent (proposed)
 - Issue: #70 (from the PR #63 review, "Human messages never labelled")
+- Changed by: ADR-0068, which also stores replies from models that stood in
 
 ## Context
 
