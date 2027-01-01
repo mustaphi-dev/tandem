@@ -37,7 +37,7 @@ import { Integrations } from './components/Integrations'
 import { SettingsPage } from './components/SettingsPage'
 import { SessionList } from './components/SessionList'
 import { SessionMenu } from './components/SessionMenu'
-import { ShareMenu } from './components/ShareMenu'
+import { ShareMenu, usePublicPage } from './components/ShareMenu'
 import { Usage } from './components/Usage'
 import { Dialogs } from './components/Dialogs'
 import { LockDialog } from './components/LockDialog'
@@ -147,6 +147,7 @@ export function App({ store }: { store: Store }) {
   const empty = !s.messages.length
   const canEdit = accessOf(s) !== 'view'
   const temporary = s === store.temporary
+  const { page, setPage, sharing } = usePublicPage(s)
   useLayoutEffect(() => {
     const el = (key: string) => document.getElementById(key)!
     splitController({
@@ -240,10 +241,11 @@ export function App({ store }: { store: Store }) {
   useEffect(() => {
     if (location.hash) document.title = store.pageTitle + ' · Tandem'
   }, [store.pageTitle])
+  const open = store.right || store.contextOpen
   const layout = [
     empty ? 'first-turn' : '',
     store.left ? 'show-side' : 'collapsed',
-    store.right || store.contextOpen ? 'doc-tab' : 'hide-doc',
+    open ? 'doc-tab' : 'hide-doc',
     store.expanded && !store.contextOpen ? 'expanded' : '',
     store.directory ? 'directory' : '',
     store.page === 'settings' ? 'settings-page' : '',
@@ -267,7 +269,19 @@ export function App({ store }: { store: Store }) {
           </IconButton>
           <SessionMenu key={s.id} store={store} session={s} />
           <div className="top-actions">
-            {!store.unlocked.has(s.id) && !temporary && <ShareMenu store={store} />}
+            {/* These two come with the panel. First, so the icons that were there don't move. */}
+            {open && !store.unlocked.has(s.id) && !temporary && (
+              <ShareMenu key={s.id} store={store} page={page} setPage={setPage} sharing={sharing} />
+            )}
+            {open && (canEdit || store.contextOpen) && (
+              <IconButton
+                label={store.contextOpen ? 'Close shared context' : 'Shared context'}
+                aria-expanded={store.contextOpen}
+                onClick={() => store.showContext(!store.contextOpen)}
+              >
+                {store.contextOpen ? <X /> : <BookOpen />}
+              </IconButton>
+            )}
             {/* One place, two uses: start or end an unsaved session while it is empty, then keep it. */}
             {temporary && !isStarting(s) ? (
               <IconButton label="Keep session" onClick={store.keep}>
@@ -285,22 +299,21 @@ export function App({ store }: { store: Store }) {
                 </IconButton>
               )
             )}
-            {(canEdit || store.contextOpen) && (
-              <IconButton
-                label={store.contextOpen ? 'Close shared context' : 'Shared context'}
-                aria-expanded={store.contextOpen}
-                onClick={() => store.showContext(!store.contextOpen)}
-              >
-                {store.contextOpen ? <X /> : <BookOpen />}
-              </IconButton>
-            )}
             <IconButton
               className="paneltoggle"
-              label={store.right && !store.contextOpen ? 'Hide synthesis' : 'Show synthesis'}
-              aria-expanded={store.right && !store.contextOpen}
+              label={
+                open
+                  ? store.contextOpen
+                    ? 'Hide shared context'
+                    : 'Hide synthesis'
+                  : 'Show synthesis' + (sharing && ', ' + sharing)
+              }
+              aria-expanded={open}
               onClick={() => store.toggle('right')}
             >
               <PanelRight />
+              {/* While the panel is open, Share itself has this mark. */}
+              {!open && sharing && <i className="share-on" aria-hidden="true" />}
             </IconButton>
           </div>
         </header>
@@ -316,6 +329,12 @@ export function App({ store }: { store: Store }) {
                 }}
               >
                 {label}
+                {!!i && !open && sharing && (
+                  <>
+                    <i className="share-on" aria-hidden="true" />
+                    <span className="sr-only">, {sharing}</span>
+                  </>
+                )}
               </button>
             ))}
           </div>

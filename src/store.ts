@@ -531,9 +531,9 @@ export class Store {
     this.refresh()
   }
   toggle = (panel: string) => {
+    // Shared context is in the same panel, so it closes with it.
     if (panel === 'right' && this.contextOpen) {
-      this.contextOpen = false
-      this.right = true
+      this.contextOpen = this.right = false
       return this.refresh()
     }
     const next = panelState(panel, this.left, this.right)
@@ -775,7 +775,9 @@ export class Store {
     this.use(s)
     // A temporary session is still open, and the person is asked first.
     if (s !== this.session) return
-    if (!this.right || this.contextOpen) this.toggle('right')
+    this.contextOpen = false
+    if (this.right) this.refresh()
+    else this.toggle('right')
   }
   /** The empty session. There is only one. */
   private blank() {

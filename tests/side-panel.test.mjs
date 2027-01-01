@@ -23,7 +23,10 @@ test('a refresh leaves the side panel as it was on a wide window, and closed on 
   const fake = {
     matchMedia: () => ({ matches: narrow }),
     addEventListener() {},
-    document: { addEventListener() {} },
+    document: { addEventListener() {}, getElementById: () => null },
+    location: { hash: '#workspace', origin: 'http://localhost' },
+    history: { pushState() {} },
+    requestAnimationFrame: () => 1,
     sessionStorage: { getItem: (k) => session.get(k) ?? null, setItem: (k, v) => session.set(k, v) },
     localStorage: storage(),
   }
@@ -46,6 +49,19 @@ test('a refresh leaves the side panel as it was on a wide window, and closed on 
   page.toggle('right')
   page = await refresh()
   assert.equal(page.left, false, 'the other panel changes nothing')
+
+  // Shared context is in the same panel (#343): the toggle closes it, and Synthesis takes its place.
+  const shown = () => [page.right, page.contextOpen]
+  page.toggle('right')
+  page.showContext(true)
+  page.toggle('right')
+  assert.deepEqual(shown(), [false, false])
+  page.showContext(true)
+  page.openSynthesis(page.session)
+  assert.deepEqual(shown(), [true, false])
+  page.openSynthesis(page.session)
+  assert.deepEqual(shown(), [true, false], 'it stays open')
+  page.toggle('right')
 
   narrow = true
   page = await refresh()
