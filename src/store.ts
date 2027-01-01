@@ -75,6 +75,7 @@ import {
   member,
   memberNames,
   needsReading,
+  nextHandle,
   relabel,
   route,
   type Range,
@@ -883,6 +884,22 @@ export class Store {
     this.settings()
     this.choose([...names, handle])
   }
+  /** A model the person already has, for what nobody in the session can do (#309). It gives one reply, and
+   * their selection stays as it is. Their own models come first, then the included ones. */
+  standIn = (can: (agent: Agent) => boolean): Agent | undefined => {
+    const known = { team: [...this.db.library.team, ...this.session.team], roles: {} }
+    const included = accountModels(builtin.id).map(({ family, modelId, name }) => ({
+      handle: nextHandle(known, family),
+      family,
+      modelId,
+      name,
+      accountId: builtin.id,
+    }))
+    return [...this.pool.team, ...included].find(can)
+  }
+  /** Who wrote a reply, also when that model stood in or has left the session since. */
+  private writerOf = (s: Session, { author, originalModel }: Turn) =>
+    member(s, author) || this.standIn((a) => a.handle === author && a.name === originalModel)
   configured = (handle: string, setup?: Setup) => {
     if (setup) {
       if (this.viewOnly()) return
@@ -939,15 +956,9 @@ export class Store {
     if (s.attachments?.some((item) => item.kind === 'image')) {
       const skipped = agents.filter((a) => !supportsImages(a))
       agents = agents.filter((a) => supportsImages(a))
-      if (!agents.length) {
-        this.toast(
-          shown(skipped) + ' can’t read photos. Choose another model.',
-        )
-        this.picker = ''
-        this.refresh()
-        return
-      }
-      if (skipped.length)
+      const reader = agents.length ? undefined : this.standIn((a) => supportsImages(a) && !drawsOnly(a))
+      if (reader) agents = [reader]
+      else if (skipped.length)
         this.toast(
           shown(skipped) + ' can’t read photos, so they skip this message.',
         )
@@ -1085,7 +1096,7 @@ export class Store {
   redo = (turn: Turn) => {
     const s = this.session
     if (this.viewOnly() || this.run) return
-    const agent = member(s, turn.author)
+    const agent = this.writerOf(s, turn)
     if (!agent || !isReady(agent, this.db.library))
       return this.toast('Add ' + labelOf(s, turn.author) + ' to this session to try again.')
     const messages = current(s.messages)
@@ -1268,7 +1279,9 @@ export class Store {
       if (reading?.synthesis && !placing?.made && (alone || placed.length))
         this.wishes.set(user.id, Promise.resolve({ picture: 'no', shape: '' }))
       // An attached file may hold more to answer, unless it is the picture to add.
-      const only = alone && !placing?.made && (!user.attachments?.length || (!!placed.length && !placing?.text))
+      // Tandem does this itself, so any model can say so.
+      const adds = !!placed.length && !placing?.text && !placing?.made
+      const only = alone && !placing?.made && (!user.attachments?.length || adds)
       const chosen = (reading?.asked || []).flatMap(
         (label) => agents.find((a) => labelOf(s, a.handle) === label) ?? [],
       )
@@ -1285,7 +1298,8 @@ export class Store {
       }
       // There is nothing to answer, so one model says what it will write, and then writes it.
       if (reading?.synthesis && only) {
-        agents = run.agents = [agents.find((a) => !drawsOnly(a)) || agents[0]]
+        const writer = agents.find((a) => !drawsOnly(a)) || (!adds && this.standIn((a) => !drawsOnly(a)))
+        agents = run.agents = [writer || agents[0]]
         user.recipients = [agents[0].handle]
         user.parallel = undefined
         view.announce = true
@@ -1303,12 +1317,22 @@ export class Store {
       }
     }
     const picture = (await (wish && this.wish(view, user, agents[0])))?.picture
-    // Nobody wants a picture of “thanks”. Named, a model that only draws still makes one.
-    const writers = agents.filter((a) => !drawsOnly(a))
-    if (picture === 'no' && !names.length && writers.length && writers.length < agents.length) {
-      agents = run.agents = writers
-      user.recipients = writers.map((a) => a.handle)
-      user.parallel = (user.parallel && writers.length > 1) || undefined
+    if (picture === 'no') {
+      const writers = agents.filter((a) => !drawsOnly(a))
+      let others: Agent[] = []
+      // Nobody wants a picture of “thanks”. Named next to one that writes, a model that only draws still makes one.
+      if (writers.length) others = names.length ? [] : writers
+      else if (!this.announced.has(user.id)) {
+        // Best one that can see the pictures in the chat, when there are any to ask about.
+        const sees = allPictures(current(s.messages)).length && this.standIn((a) => !drawsOnly(a) && supportsImages(a))
+        const other = sees || this.standIn((a) => !drawsOnly(a))
+        if (other) others = [other]
+      }
+      if (others.length && (others.length < agents.length || others[0] !== agents[0])) {
+        agents = run.agents = others
+        user.recipients = others.map((a) => a.handle)
+        user.parallel = (user.parallel && others.length > 1) || undefined
+      }
     }
     view.artists = agents
       .filter((a) => drawsOnly(a) || (drawingOf(a) && picture && picture !== 'no'))
@@ -1374,13 +1398,7 @@ export class Store {
       const wish = await this.wish(view, asked, agent)
       if (!drawsOnly(agent) && (!wish || wish.picture === 'no')) return
       const placing = this.placings.get(asked.id)
-      if (asked.synthesis && wish?.picture === 'no')
-        return {
-          text:
-            placing && !placing.text
-              ? 'I’ll add it to the synthesis.'
-              : 'I only make pictures. Add a model that writes, then ask again.',
-        }
+      if (placing && !placing.text && !placing.made) return { text: 'I’ll add it to the synthesis.' }
       const { shape, exact } = fitShape(wish?.shape || '', can)
       show()
       const since = view.messages.slice(view.messages.findIndex((m) => m.id === asked.id) + 1)
@@ -1425,7 +1443,7 @@ export class Store {
       (asked.synthesis && replies.find((t) => t.author === asked.recipients?.find(writes))) ||
       replies.find((t) => t.synthesis) ||
       (asked.synthesis ? replies.at(-1) : undefined)
-    const agent = by && member(s, by.author)
+    const agent = by && this.writerOf(s, by)
     if (asked.synthesis === false || accessOf(s) === 'view') return
     if (this.written.has(asked.id) || s.versions.some((v) => v.time > asked.time)) return
     const placing = asked.synthesis ? this.placings.get(asked.id) : undefined
