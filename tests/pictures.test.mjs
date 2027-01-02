@@ -270,6 +270,8 @@ test('Stop ends the wait at once', async (t) => {
   const waiting = makePicture(agent, { prompt: 'A kite' }, stop.signal, 60_000)
   setTimeout(() => stop.abort(), 30)
   await assert.rejects(waiting, { name: 'AbortError' })
+  // Also when it is pressed before the wait begins.
+  await assert.rejects(makePicture(agent, { prompt: 'A kite' }, AbortSignal.abort(), 60_000), { name: 'AbortError' })
 })
 
 test('models that draw are listed with their shapes, and the rest stay as they were', async (t) => {
