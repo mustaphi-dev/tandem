@@ -8,7 +8,7 @@ import grok from '@lobehub/icons-static-svg/icons/grok.svg'
 import mistral from '@lobehub/icons-static-svg/icons/mistral.svg'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Bot } from '../Bot'
-import { motionOn, useScroll, useSeen } from '../motion.ts'
+import { motionOn, useMotion, useScroll, useSeen } from '../motion.ts'
 import { tools } from '../tools.ts'
 
 const vars = (v: Record<string, string | number>) => v as CSSProperties
@@ -269,39 +269,98 @@ function Lock() {
   )
 }
 
-/** A row that scrolls sideways. Your message runs along the thread below it, to show how far you are. */
+/**
+ * A row of cards that the page's own scrolling moves sideways. The page holds still on it until the last card shows, then
+ * goes on. Your message runs along the thread below, to show how far you are. Where the row doesn't fit the window, or
+ * motion is off, the page doesn't hold and the row scrolls sideways by hand.
+ */
 function Reel({ children }: { children: ReactNode }) {
   const reel = useRef<HTMLDivElement>(null)
+  const stage = useRef<HTMLDivElement>(null)
   const row = useRef<HTMLUListElement>(null)
-  const [end, setEnd] = useState<'first' | 'last' | ''>('first')
-  function place() {
-    const { scrollLeft, scrollWidth, clientWidth } = row.current!
-    const far = scrollWidth - clientWidth
-    reel.current!.style.setProperty('--along', String(far > 0 ? Math.min(1, Math.max(0, scrollLeft / far)) : 0))
-    setEnd(scrollLeft < 2 ? 'first' : scrollLeft > far - 2 ? 'last' : '')
+  // Where the page last put the row. Any other place is the visitor's doing: a swipe, or the keyboard.
+  const put = useRef(0)
+  const motion = useMotion()
+  const [end, setEnd] = useState({ first: true, last: false })
+  const far = () => row.current!.scrollWidth - row.current!.clientWidth
+  const holds = () => 'holds' in reel.current!.dataset
+  /** Page pixels for each pixel the row moves. A short way takes most of a window's scrolling, so it doesn't flash past. */
+  const pace = () => Math.max(1, (document.documentElement.clientHeight * 0.9) / far())
+  /** How far the page has scrolled since it reached the row. Below 0 before that. */
+  const gone = () => parseFloat(getComputedStyle(stage.current!).top) - reel.current!.getBoundingClientRect().top
+  const scrollPage = (to: number, behavior: ScrollBehavior) => scrollBy({ top: to - gone(), behavior })
+
+  useEffect(() => {
+    const [box, held, list] = [reel.current!, stage.current!, row.current!]
+    let frame = 0
+    function follow() {
+      frame = 0
+      if (!holds()) return
+      const at = gone()
+      // Before and after the hold, a sideways swipe has nothing to move.
+      list.style.overflowX = at >= 0 && at <= box.offsetHeight - held.offsetHeight ? '' : 'hidden'
+      put.current = Math.min(far(), Math.max(0, at / pace()))
+      if (Math.abs(list.scrollLeft - put.current) >= 1) list.scrollLeft = put.current
+    }
+    function measure() {
+      const room = document.documentElement.clientHeight - 64 // the bar at the top
+      const fits = motion && far() > 0 && held.offsetHeight <= room
+      box.toggleAttribute('data-holds', fits)
+      box.style.setProperty('--far', (fits ? far() * pace() : 0) + 'px')
+      held.style.top = 64 + Math.max(0, room - held.offsetHeight) / 2 + 'px'
+      if (!fits) list.style.overflowX = ''
+      follow()
+    }
+    const ask = () => void (frame ||= requestAnimationFrame(follow))
+    const observer = new ResizeObserver(measure)
+    observer.observe(held)
+    addEventListener('resize', measure)
+    addEventListener('scroll', ask, { passive: true })
+    measure()
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      removeEventListener('resize', measure)
+      removeEventListener('scroll', ask)
+    }
+  }, [motion])
+
+  function moved() {
+    const { scrollLeft } = row.current!
+    reel.current!.style.setProperty('--along', String(far() > 0 ? Math.min(1, Math.max(0, scrollLeft / far())) : 0))
+    const [first, last] = [scrollLeft < 2, scrollLeft > far() - 2]
+    setEnd((was) => (was.first === first && was.last === last ? was : { first, last }))
+    if (!holds() || Math.abs(scrollLeft - put.current) < 2) return
+    put.current = scrollLeft
+    scrollPage(scrollLeft * pace(), 'instant')
   }
   function go(way: 1 | -1) {
     const list = row.current!
-    const stops = Array.from(list.children, (card) => (card as HTMLElement).offsetLeft - (list.firstElementChild as HTMLElement).offsetLeft)
+    const cards = Array.from(list.children) as HTMLElement[]
+    const stops = cards.map((card) => Math.min(far(), card.offsetLeft - cards[0].offsetLeft))
     const next = way > 0 ? stops.find((x) => x > list.scrollLeft + 8) : stops.findLast((x) => x < list.scrollLeft - 8)
-    if (next !== undefined) list.scrollTo({ left: next, behavior: motionOn() ? 'smooth' : 'instant' })
+    if (next === undefined) return
+    if (holds()) scrollPage(next * pace(), 'smooth')
+    else list.scrollTo({ left: next, behavior: motionOn() ? 'smooth' : 'instant' })
   }
   return (
     <div className="yours-reel" ref={reel}>
       <i className="yours-in" data-thread-in="" />
-      <ul className="yours-row" ref={row} onScroll={place}>
-        {children}
-      </ul>
-      <div className="yours-along">
-        <button aria-label="Previous" aria-disabled={end === 'first'} onClick={() => go(-1)}>
-          <ArrowLeft size={20} strokeWidth={2} aria-hidden />
-        </button>
-        <button aria-label="Next" aria-disabled={end === 'last'} onClick={() => go(1)}>
-          <ArrowRight size={20} strokeWidth={2} aria-hidden />
-        </button>
-        <div className="yours-track" aria-hidden="true">
-          <i />
-          <span data-thread-out="" />
+      <div className="yours-stage" ref={stage}>
+        <ul className="yours-row" ref={row} onScroll={moved}>
+          {children}
+        </ul>
+        <div className="yours-along">
+          <button aria-label="Previous" aria-disabled={end.first} onClick={() => go(-1)}>
+            <ArrowLeft size={20} strokeWidth={2} aria-hidden />
+          </button>
+          <button aria-label="Next" aria-disabled={end.last} onClick={() => go(1)}>
+            <ArrowRight size={20} strokeWidth={2} aria-hidden />
+          </button>
+          <div className="yours-track" aria-hidden="true">
+            <i />
+            <span data-thread-out="" />
+          </div>
         </div>
       </div>
     </div>

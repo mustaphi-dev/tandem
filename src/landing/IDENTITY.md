@@ -32,7 +32,7 @@ Session name everywhere: **Dinner for twelve**. Facts everywhere: Saturday 13 Ma
 | Ask | You ask once. / They all answer. | "Dinner for twelve, two of them vegetarian. £210 and one oven. What do I cook?" Three answers, one clash (one oven), settled: two roast chickens and a mushroom pie |
 | Modes | You choose how. / They work it out together. | Four ways to work on the same dinner |
 | Document | You have the last word. / They do the writing. | The plan for the dinner, with their changes to accept or reject |
-| Yours | You hold the keys. / They come when invited. | Which AIs, which tools, which people, and a lock, in a row that scrolls sideways. Your message on the thread below shows how far you are |
+| Yours | You hold the keys. / They come when invited. | Which AIs, which tools, which people, and a lock, in a row. The page holds still while your scrolling moves the row sideways to its last card. Your message on the thread below shows how far you are |
 | Close | You go first. / They're ready when you are. | The dinner is filed; the next folder is yours |
 
 ## Measures
