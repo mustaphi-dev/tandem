@@ -6,7 +6,7 @@ import type { Provider } from '../core/providers.ts'
 type Service = {
   chat: string
   list: string
-  headers: (key: string) => Record<string, string>
+  headers: (key: string, listing: boolean) => Record<string, string>
   /** What comes before the model's own name in our IDs, as at OpenRouter. */
   slug: string
   /** The name of the answer's limit. */
@@ -62,7 +62,8 @@ const services: Record<Provider['id'], Service> = {
   google: {
     chat: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
     list: 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000',
-    headers: (key) => ({ ...bearer(key), 'x-goog-api-key': key }),
+    // Google's own list takes a bearer for a Google sign-in and refuses it, even beside a good key.
+    headers: (key, listing) => (listing ? { 'x-goog-api-key': key } : bearer(key)),
     slug: 'google',
     limit: 'max_tokens',
     models: ({ models }) =>
@@ -113,7 +114,7 @@ async function call(provider: Provider, key: string, url: string, signal: AbortS
     response = await fetch(url, {
       method: body ? 'POST' : 'GET',
       redirect: 'error',
-      headers: { ...services[provider.id].headers(key), 'Content-Type': 'application/json' },
+      headers: { ...services[provider.id].headers(key, !body), 'Content-Type': 'application/json' },
       signal,
       body: body && JSON.stringify(body),
     })

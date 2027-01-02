@@ -52,6 +52,10 @@ async function setup(t, answer) {
   const calls = []
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     calls.push({ url: new URL(url), ...options })
+    // As Google answers: its list refuses a bearer, even beside a good key, and its chat needs one.
+    const { pathname, hostname } = new URL(url)
+    if (hostname === hosts.google && !!options.headers.Authorization !== pathname.includes('/openai/'))
+      return Response.json({ error: { code: 401 } }, { status: 401 })
     return answer(new URL(url), options)
   })
   const call = (method, path, body, owner = 'ada') =>
