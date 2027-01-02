@@ -21,10 +21,6 @@
   font-size: 1.2rem;
   gap: 8px;
 }
-.wordmark .brand-mark {
-  width: 26px;
-  height: 26px;
-}
 /* The start screen. Tokens, .title and .button come from landing/brand.css, the bots and thread from auth.css. */
 #welcome {
   position: fixed;
@@ -177,19 +173,18 @@
     bottom: 4px;
   }
 }
-[data-motion='off'] .welcome-inner :is(.bot-svg, .bot-eyes circle, .auth-thread circle) {
-  animation: none;
+[data-motion='off'] .auth-thread circle {
   transition: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .brand-mark use {
+  .mark > * {
     transform-origin: 50% 91%;
     animation: tandem-arrive 510ms cubic-bezier(.22,.75,.28,1) backwards;
   }
-  .brand-mark use:nth-child(2) {
+  .mark > *:nth-child(2) {
     animation-delay: 95ms;
   }
-  .brand-mark use:nth-child(3) {
+  .mark > *:nth-child(3) {
     animation-delay: 190ms;
   }
   @keyframes tandem-arrive {

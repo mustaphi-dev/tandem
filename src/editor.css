@@ -232,7 +232,7 @@
   overflow-anchor: none;
 }
 .bn-root {
-  --bn-font-family: Inter, system-ui, sans-serif;
+  --bn-font-family: 'Google Sans Flex', Inter, system-ui, sans-serif;
 }
 .paper .bn-container,
 .paper .bn-editor {

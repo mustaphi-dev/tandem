@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { accessOf, isStarting } from './session.ts'
 import { panelStart, Store } from './store.ts'
-import { BrandMark } from './components/BrandMark'
+import { Mark } from './landing/Mark'
 import { Files } from './components/Files'
 import { takeIdea } from './idea.ts'
 import { mountWelcome } from './welcome.js'
@@ -58,7 +58,7 @@ function Sidebar({ store }: { store: Store }) {
             location.hash = ''
           }}
         >
-          <BrandMark />
+          <Mark />
           Tandem
         </button>
         <IconButton

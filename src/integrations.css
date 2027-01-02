@@ -550,6 +550,7 @@ body:has(#integrations, #files) #toast {
   margin-top: 16px;
 }
 .key-choices button {
+  border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   justify-content: flex-start;

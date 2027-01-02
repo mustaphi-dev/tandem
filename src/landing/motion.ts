@@ -3,7 +3,8 @@ import { remember } from '../remember.ts'
 
 // The same choice the current landing page saves.
 const key = 'tandem.motion'
-const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+// Tests render these components without a browser, or with a simple stand-in for one.
+const reduced = typeof matchMedia === 'undefined' ? undefined : matchMedia('(prefers-reduced-motion: reduce)')
 const listeners = new Set<() => void>()
 let paused = false
 try {
@@ -13,22 +14,23 @@ function apply() {
   document.documentElement.dataset.motion = motionOn() ? 'on' : 'off'
   for (const tell of listeners) tell()
 }
-export const motionOn = () => !paused && !reduced.matches
-export const reducedMotion = () => reduced.matches
+export const motionOn = () => !paused && !reduced?.matches
+export const reducedMotion = () => !!reduced?.matches
 export function toggleMotion() {
   paused = !paused
   remember(key, paused ? 'off' : 'on')
   apply()
 }
-reduced.addEventListener('change', apply)
-// Tests render the sign-in page without a document.
-if (typeof document !== 'undefined') apply()
+if (globalThis.document?.documentElement) {
+  reduced?.addEventListener('change', apply)
+  apply()
+}
 const subscribe = (tell: () => void) => {
   listeners.add(tell)
   return () => void listeners.delete(tell)
 }
 /** False when the visitor paused the page or asked their system for less motion. */
-export const useMotion = () => useSyncExternalStore(subscribe, motionOn)
+export const useMotion = () => useSyncExternalStore(subscribe, motionOn, motionOn)
 
 /** Sets data-seen once, when the element first scrolls into view. Style from there. */
 export function useSeen<T extends Element>(margin = '0px 0px -18% 0px') {

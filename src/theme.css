@@ -1,28 +1,28 @@
 /* Dark values for the tokens in style.css. Component rules belong next to their light ones. */
 [data-theme='dark'] {
   color-scheme: dark;
-  --paper: #1d1d1f;
-  --bg: #161618;
-  --raised: #28282b;
-  --field: #232326;
-  --hover: #2c2c30;
-  --active: #38383d;
-  --bubble: #2b2b2f;
-  --segment: #48484f;
-  --stroke: #313135;
-  --stroke-strong: #45454b;
-  --field-line: #7d7d87;
-  --ink: #ededf0;
-  --text: #d8d8dd;
-  --muted: #a3a3ad;
-  --primary: #ededf0;
-  --primary-hover: #d2d2d8;
-  --on-primary: #1b1b20;
-  --accent: #7859ee;
-  --accent-hover: #6a49e4;
-  --lav: #322b4e;
-  --accent-ink: #cabffc;
-  --link: #ab9bf6;
+  --paper: #0c0c0e;
+  --bg: #070708;
+  --raised: #18181b;
+  --field: #101012;
+  --hover: #1e1e22;
+  --active: #2a2a2f;
+  --bubble: #1d1d21;
+  --segment: #3a3a41;
+  --stroke: #232327;
+  --stroke-strong: #3a3a41;
+  --field-line: #77777f;
+  --ink: #ffffff;
+  --text: #dcdce0;
+  --muted: #a0a0a8;
+  --primary: #ffffff;
+  --primary-hover: #e0e0e4;
+  --on-primary: #070708;
+  --accent: #ffffff;
+  --accent-hover: #e0e0e4;
+  --lav: #2a2a2f;
+  --accent-ink: #ffffff;
+  --link: #ffffff;
   --live: #4db39a;
   --connected: #3ecf74;
   --warn-text: #e0b060;
@@ -32,20 +32,30 @@
   --added-line: #3f8f62;
   --removed-bg: #3a2428;
   --removed-line: #a85a5a;
-  --chart-line: #313135;
+  --chart-line: #232327;
   --code-keyword: #d6a4f0;
   --code-string: #9bd3a0;
   --code-number: #f0b27a;
   --code-title: #8fbcf7;
-  --focus: #957ff5;
+  --focus: #3b7bf8;
   --shadow-raised: 0 1px 3px rgb(0 0 0 / 0.25);
   --shadow-menu: 0 0 0 1px rgb(255 255 255 / 0.09), 0 10px 32px rgb(0 0 0 / 0.45);
   --shadow-dialog: 0 0 0 1px rgb(255 255 255 / 0.09), 0 24px 70px rgb(0 0 0 / 0.55);
   --scrim: rgb(0 0 0 / 0.55);
   color: var(--ink);
+  --on-accent: #070708;
+  --part-2: #45c16b;
+  --part-3: #fb7631;
+  --mark-back: #8e8e96;
+  --mark-middle: #c6c6cc;
+  --mark-eyes: #070708;
+}
+/* The cream bot needs a deeper paper to show on white. */
+[data-theme='light'] :is(.intro-crew, .lock-crew) {
+  --ghost: #f2d9b6;
 }
 [data-theme='dark'] ::selection {
-  background: #4d4376;
+  background: #27406f;
   color: #ffffff;
 }
 /* Black logos need inverting on a dark surface. */
@@ -57,18 +67,7 @@
 }
 /* Raised surfaces are lighter, so their hover, selected and pressed fills step up too. */
 [data-theme='dark'] :is(.dialog, .action-menu, .attachment-flyout, .share-panel, #pop, #composer #mentions, .rail-list, .writebox) {
-  --hover: #35353a;
-  --active: #404046;
-  --segment: #55555d;
-}
-/* The start screen is always dark, in the landing page's colours: black card, and white for what you press. */
-#welcome .home-box {
-  --raised: #18181b;
-  --stroke: #34343a;
-  --muted: #a6a6ae;
-  --primary: #ffffff;
-  --accent: #ffffff;
-  --accent-hover: #e8e8ea;
-  --on-accent: #070708;
-  --focus: #ffffff;
+  --hover: #28282d;
+  --active: #34343a;
+  --segment: #45454d;
 }

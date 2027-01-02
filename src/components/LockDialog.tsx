@@ -3,6 +3,7 @@ import { currentUser } from '../account.ts'
 import type { Store } from '../store.ts'
 import { Button } from './ui/button'
 import { Dialog } from './ui/dialog'
+import { Onlookers } from './Onlookers'
 import './lock.css'
 
 function Pin({
@@ -92,6 +93,9 @@ export function LockDialog({ store }: { store: Store }) {
           void submit()
         }}
       >
+        <div className="lock-crew tandem">
+          <Onlookers eyes={pin || again || password ? 'shut' : 'open'} />
+        </div>
         <div className="modal-body">
           {creating && <p>You’ll need it to open locked sessions.</p>}
           <Pin

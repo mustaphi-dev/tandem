@@ -6,7 +6,7 @@ import { tidyMarkdown } from '../draft-markdown.ts'
 import { shapeReply } from '../prose.ts'
 import { AIBadge } from './AIBadge'
 import { Avatar } from './Avatar'
-import { BrandMark } from './BrandMark'
+import { Mark } from '../landing/Mark'
 import { Picture } from './Picture'
 import { Compare } from './Compare'
 import { Markdown } from './Markdown.ts'
@@ -91,7 +91,7 @@ export function PublicPage({ token }: { token: string }) {
     <div id="workspace" className="public">
       <header>
         <a href="/" className="public-brand">
-          <BrandMark />
+          <Mark />
           Tandem
         </a>
         <a href="/" className="public-try">

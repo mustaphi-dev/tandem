@@ -1,3 +1,20 @@
+/* The bots stand behind the card you type on, and shut their eyes while you do. */
+.lock-crew {
+  container-type: inline-size;
+  flex: none;
+  width: min(78%, 20rem);
+  margin: 6px auto 0;
+}
+.lock-form > .modal-body {
+  position: relative;
+  margin: 0 12px;
+  padding: 18px 16px 10px;
+  border-radius: 16px;
+  background: var(--bg);
+}
+.pin:first-child {
+  margin-top: 0;
+}
 .pin {
   display: grid;
   gap: 6px;

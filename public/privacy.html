@@ -7,61 +7,62 @@
     <title>Privacy notice · Tandem</title>
     <style>
       @font-face {
-        font-family: Inter;
-        src: url('/assets/inter.woff2') format('woff2');
-        font-weight: 100 900;
+        font-family: 'Google Sans Flex';
+        src: url('/assets/google-sans-flex-latin.woff2') format('woff2');
+        font-weight: 1 1000;
         font-display: swap;
       }
       :root {
+        color-scheme: dark;
+        --bg: #070708;
+        --ink: #fff;
+        --text: #dcdce0;
+        --muted: #a0a0a8;
+        --card: #18181b;
+      }
+      :root[data-theme='light'] {
         color-scheme: light;
         --bg: #fff;
-        --ink: #202028;
-        --muted: #5f5f6b;
-        --stroke: #e7e7ee;
-        --accent: #6846e9;
-        --focus: #947cf6;
-      }
-      :root[data-theme='dark'] {
-        color-scheme: dark;
-        --bg: #151515;
-        --ink: #f2f2f2;
-        --muted: #a3a3a3;
-        --stroke: #373737;
-        --accent: #a895f5;
-        --focus: #a895f5;
+        --ink: #0b0b0d;
+        --text: #2c2c31;
+        --muted: #62626a;
+        --card: #eeeeef;
       }
       body {
         margin: 0;
         background: var(--bg);
-        color: var(--ink);
-        font: 1rem/1.6 Inter, system-ui, sans-serif;
+        color: var(--text);
+        font: 1.0625rem/1.6 'Google Sans Flex', system-ui, sans-serif;
         -webkit-font-smoothing: antialiased;
       }
       main {
         max-width: 42rem;
         margin: 0 auto;
-        padding: 32px 20px 64px;
+        padding: 28px 20px 80px;
       }
       h1,
       h2,
       h3 {
-        line-height: 1.25;
-        letter-spacing: -0.02em;
+        color: var(--ink);
+        font-weight: 560;
+        line-height: 1.15;
+        letter-spacing: -0.03em;
         text-wrap: balance;
       }
       h1 {
-        font-size: 2rem;
-        margin: 24px 0 4px;
+        font-size: clamp(2.4rem, 7vw, 3.75rem);
+        line-height: 1.04;
+        letter-spacing: -0.04em;
+        margin: clamp(40px, 9vh, 88px) 0 10px;
       }
       h2 {
-        font-size: 1.375rem;
-        margin: 40px 0 8px;
-        padding-top: 24px;
-        border-top: 1px solid var(--stroke);
+        font-size: 1.625rem;
+        margin: 64px 0 10px;
       }
       h3 {
-        font-size: 1.0625rem;
-        margin: 24px 0 4px;
+        font-size: 1.1875rem;
+        letter-spacing: -0.015em;
+        margin: 28px 0 4px;
       }
       p,
       ul {
@@ -74,11 +75,11 @@
         margin-top: 4px;
       }
       a {
-        color: var(--accent);
+        color: var(--ink);
         text-underline-offset: 3px;
       }
       :focus-visible {
-        outline: 2px solid var(--focus);
+        outline: 3px solid #3b7bf8;
         outline-offset: 2px;
       }
       code {
@@ -91,17 +92,22 @@
       }
       [data-cookies] {
         min-height: 44px;
-        padding: 0 20px;
+        padding: 0 22px;
+        border: 0;
+        border-radius: 99px;
+        background: var(--ink);
+        color: var(--bg);
         font: inherit;
+        font-weight: 560;
         cursor: pointer;
       }
     </style>
     <script>
-      // Light like the home page, unless the person chose otherwise in Settings.
+      // Dark like the home page, unless the person chose otherwise in Settings.
       try {
         const theme = localStorage.getItem('tandem.theme')
-        if (theme === 'Dark' || (theme === 'System' && matchMedia('(prefers-color-scheme: dark)').matches))
-          document.documentElement.dataset.theme = 'dark'
+        if (theme === 'Light' || (theme === 'System' && !matchMedia('(prefers-color-scheme: dark)').matches))
+          document.documentElement.dataset.theme = 'light'
       } catch {}
     </script>
   </head>

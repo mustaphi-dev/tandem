@@ -259,10 +259,14 @@
     gap: 14px;
   }
 }
-[data-motion='off'] .auth-page :is(.bot-svg, .bot-eyes circle) {
+[data-motion='off'] .onlookers :is(.bot-svg, .bot-eyes circle) {
   animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
+  .onlookers * {
+    transition: none;
+    animation: none;
+  }
   .auth-page *:not(.auth-spin) {
     transition: none;
     animation: none;

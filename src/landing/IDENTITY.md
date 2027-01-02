@@ -56,3 +56,17 @@ reads along while you write, and your message moves down the thread to the Plann
 
 The opening animation (`public/assets/opening.svg`, used by `index.html` and public pages) is the message going from bot to
 bot. Its outlines are copies of the ones in `Bot.tsx`, so it can show before the app loads. Change them together.
+
+## The workspace
+
+The workspace keeps its own tokens (`style.css` for light, `theme.css` for dark), because people can choose a theme there.
+The same rules hold:
+
+- **You are white, or black in the light theme:** your buttons, switches, ticks and links. There is no accent colour.
+- **Colour is theirs:** the bots, the AI companies' logos, and one bot colour per account in the usage charts. Red, green
+  and amber stay for errors, saved and warnings. Keyboard focus is blue everywhere.
+- **The cast appears where there is nothing to read yet:** over the message box in a new session, and over the PIN. They shut
+  their eyes while you type a PIN, and in a session that won't be saved. They never sit beside a conversation.
+- **Type:** Google Sans Flex everywhere. Inter is only for alphabets it lacks.
+
+The privacy notice and `connected.html` are plain files in `public/`, so they carry copies of the colours.
