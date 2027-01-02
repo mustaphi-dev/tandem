@@ -135,7 +135,7 @@ const narrow: typeof wide = {
     ['cloud', 250, 130, 0.58, [-0.2, -0.6]],
     ['circle', 335, 275, 0.74, [-0.5, -0.7]],
     ['hexagon', 55, 262, 0.74, [0.6, -0.6]],
-    ['ghost', 195, 252, 0.7, [0, -0.8]],
+    ['ghost', 195, 268, 0.74, [0, -0.8]],
   ],
 }
 const phone = matchMedia('(max-width: 600px)')

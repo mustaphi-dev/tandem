@@ -22,6 +22,7 @@
   --paper-radius: 6px;
   --paper: #fff8ee;
   --thread: #85858c;
+  --lead: clamp(1.5rem, 3vw, 3rem);
   --sub: clamp(1.5rem, 2.1vw, 2.1rem);
   --body: clamp(1.0625rem, 1rem + 0.25vw, 1.25rem);
   --note: clamp(0.9375rem, 0.9rem + 0.12vw, 1rem);

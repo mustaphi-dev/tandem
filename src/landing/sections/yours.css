@@ -90,7 +90,7 @@
   width: 35em;
   height: 22em;
   transform-style: preserve-3d;
-  transform: translateY(0.4em) rotateX(-20deg) rotateY(34deg) rotateZ(9deg);
+  transform: translateY(2.2em) scale(0.92) rotateX(-20deg) rotateY(34deg) rotateZ(9deg);
   transition: --yours-turn 1.1s cubic-bezier(0.6, 0, 0.15, 1);
 }
 .yours-deck .yours-slab {

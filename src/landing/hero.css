@@ -1,4 +1,7 @@
 .hero {
+  /* Pulling a bot must never highlight the words around it. */
+  -webkit-user-select: none;
+  user-select: none;
   position: relative;
   min-height: min(100svh, 72vw);
   display: grid;
@@ -148,6 +151,9 @@
   }
   .hero h1 {
     font-size: clamp(2.75rem, 14.2vw, 6rem);
+  }
+  .crew-name {
+    font-size: 34px;
   }
   .crew {
     width: 100%;

@@ -130,10 +130,10 @@ const pie = (
 )
 const lasagne = (
   <>
-    <Cut d="M-66-96H66V-20H-66Z" fill="var(--hexagon)" />
-    <path d="M-66-72q16.5-14 33 0t33 0 33 0 33 0M-66-50q16.5-14 33 0t33 0 33 0 33 0" className="modes-pasta" />
-    <Cut d="M0-94C-34-90-42-112-40-126C-18-126-2-114 0-94ZM0-94C0-112 14-124 36-122C36-106 24-92 0-94Z" fill="var(--triangle)" />
-    <Cut d="M-88-36H88V-22H74L68 0H-68L-74-22H-88Z" fill="var(--circle)" />
+    <Cut d="M-60-80H60V-20H-60Z" fill="var(--hexagon)" />
+    <path d="M-60-64q15-11 30 0t30 0 30 0 30 0M-60-45q15-11 30 0t30 0 30 0 30 0" className="modes-pasta" />
+    <Cut d="M0-78C-24-75-30-90-29-101C-13-101-1-92 0-78ZM0-78C0-91 10-100 26-98C26-87 17-77 0-78Z" fill="var(--triangle)" />
+    <Cut d="M-82-34H82V-22H70L64 0H-64L-70-22H-82Z" fill="var(--circle)" />
   </>
 )
 const cooks: { kind: Kind; x: number; scale: number; look: [number, number]; dish: ReactNode }[] = [
@@ -172,7 +172,7 @@ function Parallel({ playing }: SceneProps) {
           </g>
         </g>
       ))}
-      <Cut d="M205 48A8 8 0 0 1 221 48V600H205ZM419 48A8 8 0 0 1 435 48V600H419Z" />
+      <Cut d="M205 48A8 8 0 0 1 221 48V586H205ZM419 48A8 8 0 0 1 435 48V586H419Z" />
     </>
   )
 }
