@@ -1,9 +1,10 @@
+import { remember } from './remember.ts';
 // Split preferences are independent from a session's content.
 export function splitController({divider,panel,panes,onResize}){
   const key='tandem.split.v1';
   let preferences={};
   try{preferences=JSON.parse(localStorage.getItem(key))||{};}catch{}
-  const save=()=>{try{localStorage.setItem(key,JSON.stringify(preferences));}catch{}};
+  const save=()=>remember(key,JSON.stringify(preferences));
   const min=326;
   const max=width=>Math.min(width-390,width*.66);
   let drag=null;

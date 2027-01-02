@@ -89,6 +89,12 @@
         color: var(--muted);
         margin-top: 0;
       }
+      [data-cookies] {
+        min-height: 44px;
+        padding: 0 20px;
+        font: inherit;
+        cursor: pointer;
+      }
     </style>
     <script>
       // Light like the home page, unless the person chose otherwise in Settings.
@@ -113,7 +119,7 @@
         }
       </script>
       <h1>Privacy notice</h1>
-      <p class="updated">Last updated: 1 January 2027</p>
+      <p class="updated">Last updated: 2 January 2027</p>
 
       <h2 id="who">Who we are</h2>
       <p>
@@ -230,11 +236,21 @@
         providers OpenRouter uses in your OpenRouter privacy settings
         (<a href="https://openrouter.ai/docs/guides/privacy/logging">OpenRouter provider logging</a>).
       </p>
+      <h3 id="keys">OpenAI, Anthropic, Google or xAI, with your own API key</h3>
+      <p>
+        If you connect one of these companies with an API key and pick one of its models, your messages,
+        shared context, files and photos go straight to that company, and it bills you. Its own API terms
+        say how long it keeps them and whether it trains on them. Tandem stores your key encrypted, uses it
+        only with the company it belongs to, and never shows it again. Disconnect deletes it from Tandem’s
+        database, and it can stay in backups for up to 1 day. It keeps working until you also delete it at
+        the company.
+      </p>
       <h3>Web search</h3>
       <p>
         When a model needs current information, it writes a short search text, which can include words
         from your messages and files. For included models the search runs inside AWS. For models you
-        connect, OpenRouter sends the search text to <a href="https://exa.ai/privacy-policy">Exa</a>.
+        connect through OpenRouter, it sends the search text to
+        <a href="https://exa.ai/privacy-policy">Exa</a>. Models on your own API key don’t search the web.
       </p>
       <h3>Google and GitHub</h3>
       <p>
@@ -362,8 +378,9 @@
 
       <h2 id="storage">Cookies and browser storage</h2>
       <p>
-        Tandem stores a few items in your browser, only to keep you signed in and remember your
-        choices, so there’s nothing to accept or refuse.
+        Tandem always stores what it needs to keep you signed in and to finish what you started. It
+        remembers your choices on this device only if you accept that. No ads, no analytics and no
+        tracking.
       </p>
       <h3>Keeping you signed in</h3>
       <ul>
@@ -390,7 +407,36 @@
           its files and models
         </li>
       </ul>
-      <h3>Your choices on this device</h3>
+      <h3>Your choices on this device, if you accept</h3>
+      <p id="chosen" role="status"></p>
+      <p>
+        <button type="button" data-cookies="no">Reject</button>
+        <button type="button" data-cookies="yes">Accept</button>
+      </p>
+      <script>
+        // The same choice as the question in the app (src/remember.ts).
+        const kept = ['tandem.split.v1', 'tandem.sidebar', 'tandem.panel', 'tandem.theme', 'tandem.motion', 'tandem.spoken']
+        const tell = () => {
+          let now
+          try {
+            now = localStorage.getItem('tandem.cookies')
+          } catch {}
+          document.getElementById('chosen').textContent =
+            now === 'yes' ? 'You accepted these.' : now === 'no' ? 'You rejected these.' : 'You haven’t chosen yet.'
+        }
+        for (const button of document.querySelectorAll('[data-cookies]'))
+          button.onclick = () => {
+            try {
+              localStorage.setItem('tandem.cookies', button.dataset.cookies)
+              if (button.dataset.cookies === 'no') {
+                for (const name of kept) localStorage.removeItem(name)
+                if (window.caches) caches.delete('tandem-voice').catch(() => {})
+              }
+            } catch {}
+            tell()
+          }
+        tell()
+      </script>
       <ul>
         <li><code>tandem.split.v1</code>: your panel sizes</li>
         <li><code>tandem.sidebar</code>: how your session list is sorted</li>
@@ -403,6 +449,14 @@
         <li>
           <code>tandem-voice</code>: the files that turn speech into text, about 40 MB for a language. On
           a computer they’re stored when you open your workspace, so recording works without a wait.
+        </li>
+      </ul>
+      <h3>Whatever you choose</h3>
+      <ul>
+        <li><code>tandem.cookies</code>: whether you accepted or rejected, so you aren’t asked again</li>
+        <li>
+          <code>tandem-voice</code>: if you record a message, the same speech files are stored then, because
+          recording needs them
         </li>
       </ul>
 

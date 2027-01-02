@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { ChevronDown, ChevronLeft, Search, Plug, X, Layers, Menu, Shapes } from 'lucide-react'
+import { ChevronDown, ChevronLeft, KeyRound, Search, Plug, X, Layers, Menu, Shapes } from 'lucide-react'
 import {
   addMember,
   catalogue,
@@ -13,6 +13,7 @@ import {
   accountName,
   connect,
   connected,
+  connectKey,
   disconnect,
   keyLimit,
   refreshAccount,
@@ -22,6 +23,7 @@ import { role, roles } from '../workspace.js'
 import { connectedModels, profileStatus } from '../library.js'
 import type { Store } from '../store.ts'
 import { builtin, type Agent, type Account } from '../../core/types.ts'
+import { providerOf, providers, type Provider } from '../../core/providers.ts'
 import { rate } from '../../core/prompt.ts'
 import { Avatar } from './Avatar'
 import { Tools } from './Tools'
@@ -69,7 +71,10 @@ export function Integrations({ store }: { store: Store }) {
   )
   const [pending, setPending] = useState<AbortController>(),
     [error, setError] = useState('')
-  const [left, setLeft] = useState(false)
+  // Where the key of an account that was just disconnected can be deleted.
+  const [left, setLeft] = useState<{ name: string; keys: string }>()
+  // The account whose API key is being typed.
+  const [typing, setTyping] = useState<Account>()
   const [selecting, setSelecting] = useState(!!setup)
   // Adding a model that is already added, under a second name.
   const [again, setAgain] = useState(false)
@@ -103,8 +108,8 @@ export function Integrations({ store }: { store: Store }) {
   // Which connected account has a model family. The rest need an account of the person's own.
   const holder = (family: string) =>
     online.find((a) => accountModels(a.id).some((m) => m.family === family))
-  // Connecting again would not add a family that a connected account does not have.
-  const others = own.some((a) => connected(a.id))
+  // OpenRouter has them all, so connecting again would not add a family that it does not have.
+  const others = own.some((a) => connected(a.id) && !providerOf(a.id))
     ? []
     : offered.filter((m) => !holder(m.family) && found(m) && fits(m))
   const placeholder = models ? 'Search models' : 'Search tools'
@@ -119,7 +124,8 @@ export function Integrations({ store }: { store: Store }) {
     setLimit(36)
     setSelecting(false)
     setError('')
-    setLeft(false)
+    setLeft(undefined)
+    setTyping(undefined)
     page.current?.scrollTo(0, 0)
   }
   function browse(id: string, family = '') {
@@ -140,20 +146,33 @@ export function Integrations({ store }: { store: Store }) {
     setFamilyFilter(family)
     void authorize({ id: crypto.randomUUID(), name: accountName(accounts) }, family)
   }
+  function typeKey({ id, name }: Provider, family = '') {
+    change('Accounts')
+    setFamilyFilter(family)
+    setTyping({ id: id + '-' + crypto.randomUUID(), name: accountName(accounts, name) })
+  }
   const problem = error && (
     <p className="hub-error" role="alert">
       {error}
     </p>
   )
-  async function authorize(a: Account, family = familyFilter) {
+  /** Opens OpenRouter's sign-in, or asks for the API key of an account that has one. */
+  async function authorize(a: Account, family = familyFilter, key = '') {
     if (pending) return
+    const provider = providerOf(a.id)
+    if (provider && !key) {
+      change('Accounts')
+      setFamilyFilter(family)
+      return setTyping(a)
+    }
     const controller = new AbortController()
     setTab('Accounts')
     setPending(controller)
     setError('')
-    setLeft(false)
+    setLeft(undefined)
     try {
-      await connect(a.id, controller.signal)
+      await (provider ? connectKey(a.id, key, controller.signal) : connect(a.id, controller.signal))
+      setTyping(undefined)
       // Saved before its models load, so a connected account always shows.
       if (!account(a.id)) accounts.push(a)
       store.settings()
@@ -367,6 +386,63 @@ export function Integrations({ store }: { store: Store }) {
       </div>
     </section>
   )
+  function keyForm(a: Account, { name, family, plan, keys }: Provider) {
+    return (
+      <form
+        className="key-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void authorize(a, familyFilter || family, String(new FormData(e.currentTarget).get('key')).trim())
+        }}
+      >
+        <h2 className="catalog-heading">Connect {name}</h2>
+        <ol>
+          <li>
+            <a href={keys} target="_blank" rel="noreferrer">
+              Create a key at {name}
+            </a>
+            . Set a spending limit there if you can.
+          </li>
+          <li>Paste it here.</li>
+        </ol>
+        <div className="connect-form">
+          <label>
+            {name} API key
+            <input
+              name="key"
+              type="password"
+              required
+              autoFocus
+              autoComplete="off"
+              spellCheck={false}
+              aria-describedby="key-hint"
+            />
+          </label>
+          <Button type="submit" disabled={!!pending}>
+            {pending ? 'Checking…' : 'Connect'}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              pending?.abort()
+              change('Accounts')
+            }}
+          >
+            Cancel
+          </Button>
+        </div>
+        {problem}
+        <p id="key-hint" className="account-hint">
+          {name} gets what you send and bills you for it. Your {plan} subscription isn’t used. Tandem
+          stores the key encrypted and never shows it again.{' '}
+          <a href="/privacy.html#keys" target="_blank" rel="noreferrer">
+            Details
+          </a>
+        </p>
+      </form>
+    )
+  }
   function modelPages() {
     return (
       <>
@@ -430,6 +506,15 @@ export function Integrations({ store }: { store: Store }) {
                   <Plug size={16} />
                   {holder(detail.family) ? 'Browse ' + detail.family + ' models' : 'Connect OpenRouter'}
                 </Button>
+                {!holder(detail.family) &&
+                  providers
+                    .filter((p) => p.family === detail.family)
+                    .map((p) => (
+                      <Button key={p.id} variant="outline" onClick={() => typeKey(p, detail.family)}>
+                        <KeyRound size={16} />
+                        Use your {p.name} API key
+                      </Button>
+                    ))}
               </div>
             ) : matches(detail).length && !selecting && !again ? (
               <Button variant="ghost" className="add-another" onClick={() => setAgain(true)}>
@@ -471,12 +556,13 @@ export function Integrations({ store }: { store: Store }) {
           <div className="hub-section accounts">
             {own.map((a) => (
               <div className="account-row" key={a.id}>
-                <Avatar family="OpenRouter" />
+                <Avatar family={providerOf(a.id)?.family ?? 'OpenRouter'} />
                 <div className="team-text">
                   <strong>{a.name}</strong>
                   <small>
                     {connected(a.id) ? 'Connected' : 'Signed out'}
-                    {connected(a.id) && <KeyLimit id={a.id} />}
+                    {connected(a.id) &&
+                      (providerOf(a.id) ? ' · Your API key' : <KeyLimit id={a.id} />)}
                   </small>
                 </div>
                 {!connected(a.id) && (
@@ -492,7 +578,7 @@ export function Integrations({ store }: { store: Store }) {
                       if (connected(a.id)) {
                         await disconnect(a.id)
                         setError('')
-                        setLeft(true)
+                        setLeft(providerOf(a.id) ?? { name: 'OpenRouter', keys: 'https://openrouter.ai/keys' })
                       } else {
                         if (library.team.some((m) => m.accountId === a.id))
                           return setError('Remove this account’s models in Explore first.')
@@ -511,14 +597,16 @@ export function Integrations({ store }: { store: Store }) {
             ))}
             {left && (
               <p role="status" className="account-hint">
-                Disconnected. The key still exists on OpenRouter until you{' '}
-                <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">
+                Disconnected. The key still exists at {left.name} until you{' '}
+                <a href={left.keys} target="_blank" rel="noreferrer">
                   delete it there
                 </a>
                 .
               </p>
             )}
-            {pending ? (
+            {typing ? (
+              keyForm(typing, providerOf(typing.id)!)
+            ) : pending ? (
               <div className="connect-form">
                 <span role="status">Waiting for OpenRouter…</span>
                 <Button variant="outline" onClick={() => pending.abort()}>
@@ -542,6 +630,22 @@ export function Integrations({ store }: { store: Store }) {
                     </a>
                   </p>
                 )}
+                <h2 className="catalog-heading">Or use your own API key</h2>
+                <p className="account-hint">
+                  For people who pay a company for its API. A ChatGPT, Claude or Gemini subscription
+                  doesn’t include one: API use is billed separately.
+                </p>
+                <div className="key-choices">
+                  {providers.map((p) => (
+                    <Button key={p.id} variant="outline" onClick={() => typeKey(p)}>
+                      <Avatar family={p.family} />
+                      <span>
+                        {p.family}
+                        <small>{p.name}</small>
+                      </span>
+                    </Button>
+                  ))}
+                </div>
               </>
             )}
           </div>

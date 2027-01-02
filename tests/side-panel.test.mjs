@@ -41,6 +41,8 @@ test('a refresh leaves the side panel as it was on a wide window, and closed on 
   t.mock.method(globalThis, 'fetch', (path, init) => api.request(path, init, runtime))
   const refresh = async () => new Store(await openWorkspace())
 
+  // The person accepted that this browser remembers such choices (ADR-0072).
+  localStorage.setItem('tandem.cookies', 'yes')
   let page = await refresh()
   assert.equal(page.left, true, 'open the first time')
   page.toggle('left')

@@ -64,7 +64,7 @@ function Deck() {
             <button className="yours-face" aria-pressed={!behind} onClick={() => setPicked(picked + behind)}>
               <span className="yours-name">{name}</span>
               <span className="yours-get">{included ? 'Included' : 'Connect'}</span>
-              <span className="yours-how">{included ? 'Free in a new account' : 'With one OpenRouter account'}</span>
+              <span className="yours-how">{included ? 'Free in a new account' : 'OpenRouter or your API key'}</span>
             </button>
           </li>
         )
@@ -225,7 +225,7 @@ export default function Yours() {
         <Panel
           name="models"
           title="Bring in the AIs"
-          text="Three are included, free from your first message. Connect an OpenRouter account once to add Claude, Gemini, Grok and more."
+          text="Three are included, free from your first message. Add Claude, Gemini, Grok and more with an OpenRouter account or your own API key."
         >
           <Deck />
         </Panel>

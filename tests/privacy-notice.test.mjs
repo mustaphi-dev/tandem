@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { kept } from '../src/remember.ts'
 import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -53,8 +54,15 @@ test('the privacy notice names every recipient and browser storage key', () => {
     'tandem.split.v1',
     'tandem.motion',
     'tandem.theme',
+    'tandem.cookies',
   ])
     assert.ok(notice.includes('<code>' + key + '</code>'), key)
+})
+
+test('rejecting on the privacy page clears the same items as rejecting in the app', () => {
+  const list = /const kept = \[(.*?)\]/.exec(notice)[1].match(/[\w.]+(?=')/g)
+  assert.deepEqual(list, kept)
+  for (const key of kept) assert.ok(notice.includes('<code>' + key + '</code>'), key)
 })
 
 test('the privacy notice says what deletion keeps', () => {

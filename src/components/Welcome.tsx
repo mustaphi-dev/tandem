@@ -4,6 +4,7 @@ import { typed, typeMs, type HomeDraft } from '../home.ts'
 import { BrandMark } from './BrandMark'
 import { Composer } from './Composer'
 import { Workshop } from '../space/Workshop'
+import { remember } from '../remember.ts'
 
 const prompts = [
   'What should we work on together?',
@@ -60,9 +61,7 @@ export function Welcome({ home, enter }: Props) {
 
   function toggleMotion() {
     setPaused(!paused)
-    try {
-      localStorage.setItem(motionKey, paused ? 'on' : 'off')
-    } catch {}
+    remember(motionKey, paused ? 'on' : 'off')
   }
   const motionLabel = paused ? 'Play animation' : 'Pause animation'
 

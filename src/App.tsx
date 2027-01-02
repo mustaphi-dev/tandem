@@ -28,6 +28,7 @@ import {
 } from './shortcuts.js'
 import { splitController } from './split.js'
 import { readyVoice } from './voice.ts'
+import { onChoice, remember } from './remember.ts'
 import { readyTools } from './tools.ts'
 import { ContextPanel } from './components/Context'
 import { Transcript } from './components/Transcript'
@@ -131,9 +132,7 @@ function useTheme(theme: 'Light' | 'Dark' | 'System') {
     }
     apply()
     // The privacy notice is a plain page outside the app, so it reads the choice from here.
-    try {
-      localStorage.setItem('tandem.theme', theme)
-    } catch {}
+    remember('tandem.theme', theme)
     if (theme !== 'System') return
     const query = matchMedia('(prefers-color-scheme: dark)')
     query.addEventListener('change', apply)
@@ -236,7 +235,11 @@ export function App({ store }: { store: Store }) {
   useEffect(() => {
     void readyTools()
     const timer = setTimeout(() => void readyVoice(), 5000)
-    return () => clearTimeout(timer)
+    const stop = onChoice(() => void readyVoice())
+    return () => {
+      clearTimeout(timer)
+      stop()
+    }
   }, [])
   useEffect(() => {
     if (location.hash) document.title = store.pageTitle + ' · Tandem'

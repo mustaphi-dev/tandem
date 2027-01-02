@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react'
+import { remember } from '../remember.ts'
 
 // The same choice the current landing page saves.
 const key = 'tandem.motion'
@@ -16,9 +17,7 @@ export const motionOn = () => !paused && !reduced.matches
 export const reducedMotion = () => reduced.matches
 export function toggleMotion() {
   paused = !paused
-  try {
-    localStorage.setItem(key, paused ? 'off' : 'on')
-  } catch {}
+  remember(key, paused ? 'off' : 'on')
   apply()
 }
 reduced.addEventListener('change', apply)

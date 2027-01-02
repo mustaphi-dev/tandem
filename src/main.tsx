@@ -28,6 +28,7 @@ import { currentUser } from './account.ts'
 import { onSessionEnded, request } from './openrouter.ts'
 import { AuthPage } from './components/AuthPage'
 import { RecoveryPage } from './components/RecoveryPage'
+import { Cookies } from './components/Cookies'
 import { mountWelcome } from './welcome.js'
 
 // The workspace is most of the app's code, so visitors to the landing page do not wait for it.
@@ -137,3 +138,6 @@ document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark
   ? 'dark'
   : 'light'
 void start()
+// Apart from the page, so it is asked on every one of them and stays while they change.
+const asked = document.body.appendChild(document.createElement('div'))
+createRoot(asked).render(<Cookies />)

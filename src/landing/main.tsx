@@ -9,6 +9,7 @@ import Modes from './sections/Modes'
 import Document from './sections/Document'
 import Yours from './sections/Yours'
 import Close from './sections/Close'
+import { Cookies } from '../components/Cookies'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -24,5 +25,6 @@ createRoot(document.getElementById('root')!).render(
         <Close />
       </main>
     </div>
+    <Cookies />
   </StrictMode>,
 )

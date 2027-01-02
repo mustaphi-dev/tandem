@@ -113,6 +113,7 @@ import {
 import { panelState } from './shortcuts.js'
 import type { Idea } from './idea.ts'
 import { chatTurns } from './imports/chat.ts'
+import { remember } from './remember.ts'
 export type ConnectedModel = ReturnType<typeof accountModels>[number] & { accountId: string }
 export type Setup = { agent: Agent; status: string; mention?: Range & { draft: string } }
 export type Modal = 'search' | 'history' | 'help' | 'mode' | 'importInfo' | 'lock' | 'leave'
@@ -553,10 +554,7 @@ export class Store {
     const next = panelState(panel, this.left, this.right)
     this.left = next.left
     this.right = next.right
-    if (!compact())
-      try {
-        localStorage.setItem(panelKey, this.left ? 'open' : 'closed')
-      } catch {}
+    if (!compact()) remember(panelKey, this.left ? 'open' : 'closed')
     if (panel !== 'left') this.expanded = false
     if (mobile() && this.left && panel !== 'right') this.right = false
     this.refresh()

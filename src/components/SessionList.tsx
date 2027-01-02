@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react'
 import type { Session } from '../../core/types.ts'
 import { readView, sorts, type Sort, type View } from '../session.ts'
 import type { Store } from '../store.ts'
+import { remember } from '../remember.ts'
 import { SessionMenu } from './SessionMenu'
 
 // How this browser shows the sidebar. Not synced, like the start screen's motion setting.
@@ -21,9 +22,7 @@ export function SessionList({ store }: { store: Store }) {
   function change(next: Partial<View>) {
     const value = { ...view, ...next }
     setView(value)
-    try {
-      localStorage.setItem(key, JSON.stringify(value))
-    } catch {}
+    remember(key, JSON.stringify(value))
   }
   const pinned = store.history.filter((s) => s.pinned)
   // The new session on screen is marked above, and joins the list once it has a message.
