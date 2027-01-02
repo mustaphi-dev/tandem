@@ -6,11 +6,15 @@ import gemini from '@lobehub/icons-static-svg/icons/gemini.svg'
 import deepseek from '@lobehub/icons-static-svg/icons/deepseek.svg'
 import grok from '@lobehub/icons-static-svg/icons/grok.svg'
 import mistral from '@lobehub/icons-static-svg/icons/mistral.svg'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Bot } from '../Bot'
-import { motionOn, useScroll, useSeen } from '../motion.ts'
+import { motionOn, useMotion, useScroll, useSeen } from '../motion.ts'
+import { tools } from '../tools.ts'
 
 const vars = (v: Record<string, string | number>) => v as CSSProperties
 const mod = (a: number, n: number) => ((a % n) + n) % n
+/** How far a card has come into view, 0 to 1, by the page and by the row: whichever has further to go. */
+const shown = (progress: number, box: DOMRect) => Math.min(progress, (1.3 * (innerWidth - box.left)) / innerWidth)
 
 /** A dark panel holding one paper object, with its words underneath. Turns its object a little towards the mouse, or with the scroll on touch. */
 function Panel({ name, title, text, children }: { name: string; title: string; text: string; children: ReactNode }) {
@@ -43,40 +47,93 @@ function Panel({ name, title, text, children }: { name: string; title: string; t
 const Rim = ({ layers }: { layers: number }) =>
   Array.from({ length: layers }, (_, i) => <i key={i} className="yours-rim" style={vars({ '--z': (i + 1) / layers })} />)
 
-// Included means free and ready in a new account.
-const cards: [name: string, logo: string, included: boolean, edge: string][] = [
-  ['Claude', claude, false, 'var(--cloud)'],
-  ['GPT', gpt, true, 'var(--triangle)'],
-  ['Gemini', gemini, false, 'var(--ghost)'],
-  ['DeepSeek', deepseek, true, 'var(--hexagon)'],
-  ['Grok', grok, false, 'var(--circle)'],
-  ['Mistral', mistral, true, 'var(--thread)'],
+// What each one is doing for the dinner while its card is in front.
+const cards: [name: string, logo: string, doing: string, edge: string][] = [
+  ['Claude', claude, 'Writing the menu', 'var(--cloud)'],
+  ['GPT', gpt, 'Pricing the shopping', 'var(--triangle)'],
+  ['Gemini', gemini, 'Timing the oven', 'var(--ghost)'],
+  ['DeepSeek', deepseek, 'Checking the plan', 'var(--hexagon)'],
+  ['Grok', grok, 'Arguing for the pie', 'var(--circle)'],
+  ['Mistral', mistral, 'Choosing the wine', 'var(--thread)'],
 ]
 function Deck() {
   const ref = useRef<HTMLUListElement>(null)
   const [picked, setPicked] = useState(0)
   const [passed, setPassed] = useState(0)
+  // The cards fan out as they come into view. Then scrolling deals them, down the page or along the row.
   useScroll(ref, (progress) => {
-    if (motionOn()) setPassed(progress < 0.48 ? 0 : progress < 0.64 ? 1 : 2)
+    const t = motionOn() ? Math.min(1, Math.max(0, (progress - 0.14) / 0.28)) : 1
+    ref.current!.style.setProperty('--open', (1 - (1 - t) ** 3).toFixed(4))
+    if (!motionOn()) return
+    const along = ref.current!.closest('.yours-row')!.scrollLeft / ref.current!.closest('li')!.offsetWidth
+    setPassed(Math.max(progress < 0.48 ? 0 : progress < 0.64 ? 1 : 2, along < 0.1 ? 0 : along < 0.35 ? 1 : 2))
   })
   const turn = picked + passed
   return (
     <ul className="yours-deck" ref={ref} style={vars({ '--yours-turn': turn })}>
-      {cards.map(([name, logo, included, edge], i) => {
+      {cards.map(([name, logo, doing, edge], i) => {
         const behind = mod(i - turn, cards.length)
         return (
           <li key={name} className="yours-slab" style={vars({ '--i': i, '--edge': edge })}>
             <Rim layers={6} />
-            <button className="yours-face" aria-pressed={!behind} onClick={() => setPicked(picked + behind)}>
+            <button
+              className="yours-face"
+              aria-pressed={!behind}
+              onClick={() => setPicked(picked + behind)}
+              // One card is always on its way out of sight, so the keyboard brings its card to the front.
+              onFocus={(e) => e.currentTarget.matches(':focus-visible') && setPicked(picked + behind)}
+            >
               <span className="yours-logo" style={vars({ '--logo': `url("${logo}")` })} />
               <span className="yours-name">{name}</span>
-              <span className="yours-get">{included ? 'Included' : 'Connect'}</span>
-              <span className="yours-how">{included ? 'Free in a new account' : 'OpenRouter or your API key'}</span>
+              <span className="yours-get">{behind ? 'Ready' : 'Running'}</span>
+              <span className="yours-how">{doing}</span>
             </button>
           </li>
         )
       })}
     </ul>
+  )
+}
+
+// Each tool is a paper tile on a string, and the bot holds the strings. Tap one and it sends something down.
+function Strings() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [sent, setSent] = useState({ from: 1, times: 0 })
+  const string = ({ x, y }: { x: number; y: number }) => `M${x} ${y}C${x} ${y + 9} 0 ${y + 9} 0 9`
+  // The tiles rise out of the bot as the page scrolls.
+  useScroll(ref, (progress, box) => {
+    const t = motionOn() ? Math.min(1, Math.max(0, (shown(progress, box) - 0.14) / 0.3)) : 1
+    const up = 1 - (1 - t) ** 3
+    ref.current!.style.setProperty('--up', up.toFixed(4))
+    ref.current!.querySelectorAll(':scope > svg:first-child path').forEach((path, i) => {
+      const { x, y } = tools[i]
+      path.setAttribute('d', string({ x: x * up, y: 9 + (y - 9) * up }))
+    })
+  })
+  const { x } = tools[sent.from]
+  return (
+    <div className="yours-strings" ref={ref}>
+      <svg viewBox="-20 -20 40 40" aria-hidden="true">
+        {tools.map((tool) => (
+          <path key={tool.name} d={string(tool)} />
+        ))}
+        {!!sent.times && <circle key={sent.times} r={0.6} style={{ offsetPath: `path('${string(tools[sent.from])}')` }} />}
+      </svg>
+      <ul>
+        {tools.map(({ name, mark, ...at }, i) => (
+          <li key={name} className="yours-slab yours-tile" style={vars({ '--tx': at.x, '--ty': at.y, '--turn': at.turn + 'deg' })}>
+            <Rim layers={5} />
+            <button className="yours-face" onClick={() => setSent({ from: i, times: sent.times + 1 })}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d={mark} />
+              </svg>
+              {name}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Bot className="yours-holder" kind="cloud" look={[x / 14, -0.9]} track={false} />
+    </div>
   )
 }
 
@@ -91,8 +148,8 @@ function Invitation() {
     thread.current!.setAttribute('d', `M34 ${y}C130 ${y - 34} 150 62 42 56`)
   }
   useEffect(() => draw(0), [])
-  useScroll(ref, (progress) => {
-    const t = motionOn() ? Math.min(1, Math.max(0, (progress - 0.16) / 0.32)) : 1
+  useScroll(ref, (progress, box) => {
+    const t = motionOn() ? Math.min(1, Math.max(0, (shown(progress, box) - 0.16) / 0.32)) : 1
     draw((1 - t) ** 2)
   })
   return (
@@ -219,6 +276,104 @@ function Lock() {
   )
 }
 
+/**
+ * A row of cards that the page's own scrolling moves sideways. The page holds still on it until the last card shows, then
+ * goes on. Your message runs along the thread below, to show how far you are. Where the row doesn't fit the window, or
+ * motion is off, the page doesn't hold and the row scrolls sideways by hand.
+ */
+function Reel({ children }: { children: ReactNode }) {
+  const reel = useRef<HTMLDivElement>(null)
+  const stage = useRef<HTMLDivElement>(null)
+  const row = useRef<HTMLUListElement>(null)
+  // Where the page last put the row. Any other place is the visitor's doing: a swipe, or the keyboard.
+  const put = useRef(0)
+  const motion = useMotion()
+  const [end, setEnd] = useState({ first: true, last: false })
+  const far = () => row.current!.scrollWidth - row.current!.clientWidth
+  const holds = () => 'holds' in reel.current!.dataset
+  /** Page pixels for each pixel the row moves. A short way takes most of a window's scrolling, so it doesn't flash past. */
+  const pace = () => Math.max(1, (document.documentElement.clientHeight * 0.9) / far())
+  /** How far the page has scrolled since it reached the row. Below 0 before that. */
+  const gone = () => parseFloat(getComputedStyle(stage.current!).top) - reel.current!.getBoundingClientRect().top
+  const scrollPage = (to: number, behavior: ScrollBehavior) => scrollBy({ top: to - gone(), behavior })
+
+  useEffect(() => {
+    const [box, held, list] = [reel.current!, stage.current!, row.current!]
+    let frame = 0
+    function follow() {
+      frame = 0
+      if (!holds()) return
+      const at = gone()
+      // Before and after the hold, a sideways swipe has nothing to move.
+      list.style.overflowX = at >= 0 && at <= box.offsetHeight - held.offsetHeight ? '' : 'hidden'
+      put.current = Math.min(far(), Math.max(0, at / pace()))
+      if (Math.abs(list.scrollLeft - put.current) >= 1) list.scrollLeft = put.current
+    }
+    function measure() {
+      const room = document.documentElement.clientHeight - 64 // the bar at the top
+      const fits = motion && far() > 0 && held.offsetHeight <= room
+      box.toggleAttribute('data-holds', fits)
+      box.style.setProperty('--far', (fits ? far() * pace() : 0) + 'px')
+      held.style.top = 64 + Math.max(0, room - held.offsetHeight) / 2 + 'px'
+      if (!fits) list.style.overflowX = ''
+      follow()
+    }
+    const ask = () => void (frame ||= requestAnimationFrame(follow))
+    const observer = new ResizeObserver(measure)
+    observer.observe(held)
+    addEventListener('resize', measure)
+    addEventListener('scroll', ask, { passive: true })
+    measure()
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      removeEventListener('resize', measure)
+      removeEventListener('scroll', ask)
+    }
+  }, [motion])
+
+  function moved() {
+    const { scrollLeft } = row.current!
+    reel.current!.style.setProperty('--along', String(far() > 0 ? Math.min(1, Math.max(0, scrollLeft / far())) : 0))
+    const [first, last] = [scrollLeft < 2, scrollLeft > far() - 2]
+    setEnd((was) => (was.first === first && was.last === last ? was : { first, last }))
+    if (!holds() || Math.abs(scrollLeft - put.current) < 2) return
+    put.current = scrollLeft
+    scrollPage(scrollLeft * pace(), 'instant')
+  }
+  function go(way: 1 | -1) {
+    const list = row.current!
+    const cards = Array.from(list.children) as HTMLElement[]
+    const stops = cards.map((card) => Math.min(far(), card.offsetLeft - cards[0].offsetLeft))
+    const next = way > 0 ? stops.find((x) => x > list.scrollLeft + 8) : stops.findLast((x) => x < list.scrollLeft - 8)
+    if (next === undefined) return
+    if (holds()) scrollPage(next * pace(), 'smooth')
+    else list.scrollTo({ left: next, behavior: motionOn() ? 'smooth' : 'instant' })
+  }
+  return (
+    <div className="yours-reel" ref={reel}>
+      <i className="yours-in" data-thread-in="" />
+      <div className="yours-stage" ref={stage}>
+        <ul className="yours-row" ref={row} onScroll={moved}>
+          {children}
+        </ul>
+        <div className="yours-along">
+          <button aria-label="Previous" aria-disabled={end.first} onClick={() => go(-1)}>
+            <ArrowLeft size={20} strokeWidth={2} aria-hidden />
+          </button>
+          <button aria-label="Next" aria-disabled={end.last} onClick={() => go(1)}>
+            <ArrowRight size={20} strokeWidth={2} aria-hidden />
+          </button>
+          <div className="yours-track" aria-hidden="true">
+            <i />
+            <span data-thread-out="" />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function Yours() {
   const head = useSeen<HTMLDivElement>()
   return (
@@ -228,13 +383,20 @@ export default function Yours() {
           You hold the keys. <span>They come when invited.</span>
         </h2>
       </div>
-      <ul className="yours-row">
+      <Reel>
         <Panel
           name="models"
-          title="Bring in the AIs"
-          text="Three are included, free from your first message. Add Claude, Gemini, Grok and more with an OpenRouter account or your own API key."
+          title="Run the AIs you like"
+          text="Several run free from your first message. Add the rest with an OpenRouter account or your own API key."
         >
           <Deck />
+        </Panel>
+        <Panel
+          name="tools"
+          title="Connect your tools"
+          text="Pick files from Google Drive, read and save in Notion, and read your code on GitHub. More are on the way."
+        >
+          <Strings />
         </Panel>
         <Panel
           name="people"
@@ -248,14 +410,9 @@ export default function Yours() {
           title="Lock what’s private"
           text="Put a 4-digit PIN on a session. It leaves search, Files and backups until you enter it."
         >
-          <svg className="yours-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M50 0V45M70 80C70 92 90 86 90 100" />
-          </svg>
-          <i className="yours-in" data-thread-in="" />
-          <i className="yours-out" data-thread-out="" />
           <Lock />
         </Panel>
-      </ul>
+      </Reel>
     </section>
   )
 }

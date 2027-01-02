@@ -19,8 +19,8 @@
 | cloud, purple | Storyteller | Floats, arrives late with an idea |
 
 The bots are named by their jobs, never after an AI company or its model. In the product any model can take any of these
-jobs. The companies' logos appear in one place, the "Bring in the AIs" cards, in white beside the name (the owner's
-choice).
+jobs. The companies' logos appear in one place, the "Run the AIs you like" cards, in white beside the name (the owner's
+choice). The tools people connect show their marks in black on paper.
 
 ## The story: dinner for twelve
 
@@ -32,7 +32,7 @@ Session name everywhere: **Dinner for twelve**. Facts everywhere: Saturday 13 Ma
 | Ask | You ask once. / They all answer. | "Dinner for twelve, two of them vegetarian. £210 and one oven. What do I cook?" Three answers, one clash (one oven), settled: two roast chickens and a mushroom pie |
 | Modes | You choose how. / They work it out together. | Four ways to work on the same dinner |
 | Document | You have the last word. / They do the writing. | The plan for the dinner, with their changes to accept or reject |
-| Yours | You hold the keys. / They come when invited. | Which AIs, which people, and a lock |
+| Yours | You hold the keys. / They come when invited. | Which AIs, which tools, which people, and a lock, in a row. The page holds still while your scrolling moves the row sideways to its last card. Your message on the thread below shows how far you are |
 | Close | You go first. / They're ready when you are. | The dinner is filed; the next folder is yours |
 
 ## Measures
@@ -66,7 +66,7 @@ The same rules hold:
 
 - **You are white, or black in the light theme:** your buttons, switches, ticks and links. There is no accent colour.
 - **Colour is theirs:** the bots, the AI companies' logos, and one bot colour per account in the usage charts. Red, green
-  and amber stay for errors, saved and warnings. Keyboard focus is blue everywhere.
+  and amber stay for errors, saved and warnings. Keyboard focus is white, or black in the light theme. On the landing page it is blue, because it has to show on black and on paper.
 - **The cast appears where there is nothing to read yet:** over the message box in a new session, and over the PIN. They shut
   their eyes while you type a PIN, and in a session that won't be saved. They never sit beside a conversation.
 - **Type:** Google Sans Flex everywhere. Inter is only for alphabets it lacks.
