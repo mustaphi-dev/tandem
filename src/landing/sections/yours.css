@@ -16,7 +16,6 @@
   padding-inline: var(--margin);
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
   scroll-padding-inline: var(--margin);
   scrollbar-width: none;
 }
@@ -24,7 +23,6 @@
   flex: none;
   width: 36vw;
   scroll-snap-align: start;
-  transition: transform 1.1s var(--out);
 }
 .yours-tools {
   width: 34vw;
@@ -35,9 +33,11 @@
 .yours-pin {
   width: 32vw;
 }
-/* They arrive from the side they scroll to. */
-[data-motion='on'] .yours-reel:not([data-seen]) .yours-card {
-  transform: translateX(22vw);
+/* Only where one card fills the screen. With more in view, snapping pulls the row back from wherever a hand leaves it. */
+@media (max-width: 560px) {
+  .yours-row {
+    scroll-snap-type: x mandatory;
+  }
 }
 .yours-panel {
   container-type: size;

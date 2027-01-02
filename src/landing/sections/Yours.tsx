@@ -271,7 +271,7 @@ function Lock() {
 
 /** A row that scrolls sideways. Your message runs along the thread below it, to show how far you are. */
 function Reel({ children }: { children: ReactNode }) {
-  const reel = useSeen<HTMLDivElement>()
+  const reel = useRef<HTMLDivElement>(null)
   const row = useRef<HTMLUListElement>(null)
   const [end, setEnd] = useState<'first' | 'last' | ''>('first')
   function place() {
