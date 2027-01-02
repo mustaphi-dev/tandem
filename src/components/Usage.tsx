@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { builtin } from '../../core/types.ts'
+import { providerOf } from '../../core/providers.ts'
 import { connected, keyLimit, request } from '../openrouter.ts'
 import type { Store } from '../store.ts'
 
@@ -32,7 +33,8 @@ export function useUsage(store: Store) {
   const [limits, setLimits] = useState(lastLimits)
   const running = !!store.runs.size
   const own = store.db.accounts.filter((a) => a.id !== builtin.id && connected(a.id))
-  const ids = own.map((a) => a.id).join(' ')
+  // Only OpenRouter says what a key has spent.
+  const ids = own.filter((a) => !providerOf(a.id)).map((a) => a.id).join(' ')
   useEffect(() => {
     if (running) return
     let live = true
@@ -76,6 +78,7 @@ export function useUsage(store: Store) {
     },
     ...own.map((a) => {
       const key = limits[a.id]
+      const provider = providerOf(a.id)
       const amount = !key ? '' : key.limit ? key.spent + ' of ' + key.limit : key.spent
       return {
         id: a.id,
@@ -83,7 +86,7 @@ export function useUsage(store: Store) {
         share: key?.share ?? 0,
         amount,
         exact: amount,
-        note: !key ? 'Usage unavailable' : key.limit ? key.left + ' left' : 'No spending limit',
+        note: provider ? 'Billed by ' + provider.name : !key ? 'Usage unavailable' : key.limit ? key.left + ' left' : 'No spending limit',
         page: 'accounts' as const,
       }
     }),

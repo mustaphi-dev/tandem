@@ -33,8 +33,17 @@ A designed email that never arrives is worse than the built-in email. The templa
 
 ## Security and UK compliance impact
 
-The templates add no new personal data and no tracking pixel. They are account emails, not marketing. Connecting SMTP later sends the recipient's address and the reset link through that mail provider, which needs a processor contract and a transfer check. That step is not taken in this change.
+The templates add no new personal data and no tracking pixel. (See the update below about the logo.) They are account emails, not marketing. Connecting SMTP later sends the recipient's address and the reset link through that mail provider, which needs a processor contract and a transfer check. That step is not taken in this change.
 
 ## How we will know it was right
 
 `tests/email-templates.test.mjs` checks the subjects, required links, and Tandem colours. After SMTP is connected, one password-reset email should arrive with the Tandem layout, and a wrong SMTP password should be treated as a failed send, not a silent fallback.
+
+## Update, 2027-01-02: dark design and a logo image
+
+The owner asked for the emails to match the new landing page and to use the Tandem mark in shades of white.
+
+- Email apps such as Gmail do not show SVG, so the mark is a PNG, `public/assets/mark-white.png`, loaded from the production site. Amplify gives templates no variable for the site's address, so it is written out. If the site moves to another domain, change it in both files.
+- The address is the same for every reader and carries no token. Still, when an email app loads it, our host can see an IP address and a time, as with any request to the site. It is not recorded against a person or used to measure opens.
+- The name "Tandem" is text beside the mark, so the email makes sense with images blocked.
+- Deploy the site before turning on SMTP. Until then the image address does not exist.

@@ -1,10 +1,3 @@
-@font-face {
-  font-family: Fraunces;
-  src: url('@fontsource/fraunces/files/fraunces-latin-400-italic.woff2') format('woff2');
-  font-display: swap;
-  font-weight: 400;
-  font-style: italic;
-}
 #workspace[inert] {
   visibility: hidden;
 }
@@ -28,123 +21,93 @@
   font-size: 1.2rem;
   gap: 8px;
 }
-.wordmark .brand-mark {
-  width: 26px;
-  height: 26px;
-}
-#welcome,
-.auth-page {
-  --night: #19191f;
-  --violet: #6542dc;
-  --margin: clamp(22px, 4vw, 72px);
-  color-scheme: light;
-  color: var(--night);
-  background: #fff;
-}
+/* The start screen. Tokens, .title and .button come from landing/brand.css, the bots and thread from auth.css. */
 #welcome {
   position: fixed;
   inset: 0;
   overflow: auto;
   z-index: 10;
+  background: #070708;
 }
 .welcome-inner {
   position: relative;
-  isolation: isolate;
   height: 100%;
   min-height: 540px;
   overflow: hidden;
   container-type: size;
-}
-.scene {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-}
-.scene svg {
-  display: block;
-  width: 100%;
-  height: 100%;
+  color: var(--ink);
+  font: 400 var(--body) / 1.5 'Google Sans Flex', system-ui, sans-serif;
+  letter-spacing: 0;
 }
 .welcome-nav {
+  position: relative;
   display: flex;
   align-items: center;
-}
-.welcome-nav,
-.auth-nav {
-  position: relative;
-  padding: max(clamp(20px, 3.6dvh, 44px), env(safe-area-inset-top)) var(--margin) 0;
+  gap: 6px;
+  padding: max(clamp(18px, 2.6vw, 44px), env(safe-area-inset-top)) var(--margin) 0;
 }
 .welcome-nav .wordmark {
+  gap: 0.45em;
   margin-right: auto;
+  font-size: clamp(1.3rem, 2.3vw, 2.3rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.welcome-nav .mark {
+  width: 1.4em;
 }
 .welcome-nav button {
-  padding: 0 15px;
-  min-height: 34px;
-  font-size: 0.82rem;
-  font-weight: 555;
-  border-radius: 24px;
-}
-.welcome-nav .welcome-login {
-  margin-right: 6px;
-}
-#resume,
-.motion {
-  border: 1px solid #e4e4ea;
-  background: white;
-  box-shadow: 0 2px 4px #18152607;
-}
-#welcome :is(.welcome-nav button, .motion):hover:not(:disabled) {
-  background: #f6f6f9;
-  color: var(--night);
+  min-height: 44px;
+  padding: 0 1.25em;
+  border-radius: 99px;
+  font-size: var(--note);
+  font-weight: 560;
 }
 #welcome #resume {
-  border-color: var(--night);
-  background: var(--night);
-  color: #fff;
+  background: var(--ink);
+  color: var(--bg);
 }
-#welcome #resume:hover:not(:disabled) {
-  background: #34343d;
-  color: #fff;
+#welcome #resume:hover {
+  background: #e8e8ea;
+}
+#welcome :is(.welcome-login, .motion):hover {
+  background: var(--card-3);
+  color: var(--ink);
 }
 .welcome-copy {
   position: absolute;
   /* Centred without a transform, which would trap the popups that are fixed to the screen. */
-  inset: 0 0 3%;
+  inset: 0 0 2%;
   margin: auto;
   height: fit-content;
-  width: min(var(--column), calc(100% - 40px));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: clamp(24px, 4.1cqh, 42px);
+  width: min(46rem, calc(100% - 2 * var(--margin)));
   z-index: 2;
 }
-.welcome-copy h1,
-.auth-heading h1 {
+.welcome-words {
+  position: relative;
+}
+/* From your half of the heading, over theirs, to the Planner: it goes first. */
+.welcome-words .auth-thread {
+  display: block;
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 42%;
   margin: 0;
-  color: var(--night);
-  font-weight: 555;
-  letter-spacing: -0.064em;
-  word-spacing: 0.025em;
-  line-height: 1.08;
 }
-.welcome-copy h1 {
-  font-size: clamp(3rem, min(7.6vw, 9.8cqh), 5.75rem);
-  white-space: nowrap;
-  text-align: center;
+/* Its own container, so the message box's popups are not trapped in it. Smaller on short screens. */
+.welcome-crew {
+  position: relative;
+  container-type: inline-size;
+  width: min(100%, 92cqh);
+  margin: clamp(10px, 4cqh, 40px) 0 0 auto;
 }
-.welcome-copy h1 em,
-.auth-heading h1 em {
-  font-family: Fraunces, Georgia, serif;
-  font-weight: 400;
-  font-size: 1.04em;
-  letter-spacing: -0.055em;
-  color: var(--violet);
+.welcome-crew i:hover {
+  transform: translateY(-5cqw);
 }
-/* The workspace message box, at the width of this page. */
+/* The workspace message box. */
 .home-box {
-  width: 100%;
+  position: relative;
   font-size: var(--text-ui);
 }
 .home-box #composer {
@@ -152,127 +115,76 @@
   max-width: none;
   padding-bottom: 0;
 }
-.home-box #composer::before,
-.home-box .ai-note {
+.home-box #composer::before {
   display: none;
 }
 .home-box .writebox {
-  box-shadow:
-    0 14px 40px -10px #24144c16,
-    0 3px 9px #21173907;
+  padding: 10px;
+  box-shadow: none;
 }
-.motion {
-  color: #62626f;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  position: absolute;
-  bottom: max(24px, env(safe-area-inset-bottom));
-  right: var(--margin);
+.home-box .writebox:focus-within {
+  border-color: #85858c;
 }
+.motion,
 .welcome-privacy {
   position: absolute;
-  left: var(--margin);
-  bottom: max(24px, env(safe-area-inset-bottom));
+  bottom: max(20px, env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
-  min-height: 38px;
-  color: #62626f;
-  font-size: 0.84rem;
-  text-underline-offset: 3px;
+  min-height: 44px;
+  color: var(--soft);
+  font-size: var(--note);
 }
-@media (max-width: 1030px) {
-  .welcome-copy {
-    width: min(36rem, calc(100% - 40px));
-  }
+.motion {
+  right: calc(var(--margin) - 14px);
+  width: 44px;
+  border-radius: 50%;
 }
-@media (max-width: 720px) {
-  #welcome,
-  .auth-page {
-    --margin: 19px;
-  }
+.welcome-privacy {
+  left: var(--margin);
+  text-underline-offset: 0.25em;
+}
+.welcome-inner > :focus-visible,
+.welcome-nav :focus-visible {
+  outline: 3px solid var(--circle);
+  outline-offset: 3px;
+}
+@media (max-width: 340px) {
   .welcome-nav button {
-    padding: 0 14px;
-    min-height: 38px;
-  }
-  .welcome-nav .welcome-login {
-    margin-right: 2px;
-  }
-  .welcome-copy {
-    gap: 3.5cqh;
-    width: min(34rem, calc(100% - 32px));
-  }
-  .welcome-copy h1 {
-    font-size: clamp(2rem, min(11.55vw, 9.7cqh), 4rem);
-  }
-  .motion {
-    bottom: max(14px, env(safe-area-inset-bottom));
-    width: 34px;
-    height: 34px;
-  }
-  .welcome-privacy {
-    bottom: max(14px, env(safe-area-inset-bottom));
-    min-height: 34px;
+    padding: 0 0.8em;
   }
 }
-@media (max-width: 365px) {
-  #welcome,
-  .auth-page {
-    --margin: 15px;
-  }
-  .welcome-nav button {
-    padding: 0 11px;
-  }
-}
-@media (max-width: 319px) {
-  .welcome-nav .welcome-login {
-    padding: 0 7px;
-  }
-}
-@media (max-height: 650px) {
-  .welcome-nav {
-    padding-top: max(14px, env(safe-area-inset-top));
-  }
-  .welcome-copy {
-    gap: 17px;
-    width: min(calc(100% - 32px), 31rem);
-  }
-}
-@media (min-width: 620px) and (max-height: 519px) {
+/* A phone on its side */
+@media (max-height: 519px) {
   .welcome-inner {
-    min-height: 350px;
+    min-height: 340px;
   }
   .welcome-nav {
-    padding: 10px 18px 0;
+    padding-top: 10px;
   }
   .welcome-copy {
-    width: min(60%, 31rem);
-    gap: 14px;
+    inset: 24px 0 0;
   }
-  .welcome-copy h1 {
-    font-size: clamp(2.25rem, 10cqh, 3rem);
+  .welcome-copy .title {
+    font-size: 1.9rem;
   }
-  .motion {
-    bottom: 12px;
-    right: 16px;
-    width: 32px;
-    height: 32px;
-  }
+  .motion,
   .welcome-privacy {
-    bottom: 12px;
-    left: 16px;
-    min-height: 32px;
+    bottom: 4px;
   }
+}
+[data-motion='off'] .auth-thread circle {
+  transition: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .brand-mark use {
+  .mark > * {
     transform-origin: 50% 91%;
     animation: tandem-arrive 510ms cubic-bezier(.22,.75,.28,1) backwards;
   }
-  .brand-mark use:nth-child(2) {
+  .mark > *:nth-child(2) {
     animation-delay: 95ms;
   }
-  .brand-mark use:nth-child(3) {
+  .mark > *:nth-child(3) {
     animation-delay: 190ms;
   }
   @keyframes tandem-arrive {

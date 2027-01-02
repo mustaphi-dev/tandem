@@ -1,5 +1,6 @@
 // Records the microphone and has it turned into text on this device (ADR-0058). The sound stays in the browser.
 import { RATE } from './voice-engine.ts'
+import { choice, remember } from './remember.ts'
 
 type Open = (sound: MediaTrackConstraints) => Promise<MediaStream>
 type Handlers = {
@@ -42,9 +43,9 @@ export const roomy = (touch: boolean, line: Connection = {}, free = Infinity) =>
   line.type !== 'cellular' &&
   (line.effectiveType ?? '4g') === '4g' &&
   free > 500_000_000
-/** Downloads the person's language before they first record, so that nobody waits for it. */
+/** Downloads the person's language before they first record, so that nobody waits for it. Only if they accepted. */
 export async function readyVoice() {
-  if (!voiceWorks()) return
+  if (!voiceWorks() || choice() !== 'yes') return
   const { quota = Infinity, usage = 0 } = (await navigator.storage?.estimate?.().catch(() => undefined)) ?? {}
   const { connection } = navigator as { connection?: Connection }
   if (roomy(matchMedia('(pointer: coarse)').matches, connection, quota - usage))
@@ -141,7 +142,7 @@ export async function recordVoice(open: Open, { write, load, end, broken }: Hand
       fault()
     } else {
       close()
-      if (data.language) localStorage.setItem(LAST, data.language)
+      if (data.language) remember(LAST, data.language)
       if (data.text) write(data.text)
       end(data.text ? undefined : 'Didn’t hear anything. Try again.')
     }

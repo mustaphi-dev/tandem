@@ -6,7 +6,7 @@ import { tidyMarkdown } from '../draft-markdown.ts'
 import { shapeReply } from '../prose.ts'
 import { AIBadge } from './AIBadge'
 import { Avatar } from './Avatar'
-import { BrandMark } from './BrandMark'
+import { Mark } from '../landing/Mark'
 import { Picture } from './Picture'
 import { Compare } from './Compare'
 import { Markdown } from './Markdown.ts'
@@ -91,7 +91,7 @@ export function PublicPage({ token }: { token: string }) {
     <div id="workspace" className="public">
       <header>
         <a href="/" className="public-brand">
-          <BrandMark />
+          <Mark />
           Tandem
         </a>
         <a href="/" className="public-try">
@@ -110,9 +110,12 @@ export function PublicPage({ token }: { token: string }) {
             {failed !== 404 && <Button onClick={load}>Try again</Button>}
           </div>
         ) : !page ? (
-          // The same character as index.html shows, so nothing jumps between the two.
+          // The same animation as index.html shows, so nothing jumps between the two.
           <div className="boot-agent" role="status" aria-label="Opening the page">
-            <i aria-hidden="true" />
+            <picture>
+              <source media="(prefers-reduced-motion: reduce)" srcSet="/assets/opening.svg#still" />
+              <img src="/assets/opening.svg" alt="" />
+            </picture>
           </div>
         ) : (
           <>

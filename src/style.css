@@ -1,3 +1,4 @@
+/* Inter covers the alphabets Google Sans Flex (landing/brand.css) does not have. Browsers fetch it only then. */
 @font-face {
   font-family: Inter;
   src: url('/assets/inter.woff2') format('woff2');
@@ -11,27 +12,27 @@
  */
 :root {
   --paper: #ffffff; /* reading surface */
-  --bg: #f7f7f8; /* sidebar and quiet fills */
+  --bg: #f6f6f7; /* sidebar and quiet fills */
   --raised: #ffffff; /* menus, dialogs, composer */
   --field: #ffffff;
-  --hover: #efeff1;
-  --active: #e6e6ea; /* selected rows and pressed segments */
-  --bubble: #f2f2f4;
-  --stroke: #e7e7ea;
-  --stroke-strong: #d3d3da;
-  --field-line: #8c8c97; /* edge of tick boxes: 3:1 */
-  --ink: #1b1b20;
-  --text: #33333b; /* long-form text */
-  --muted: #656570;
-  --primary: #1b1b20;
-  --primary-hover: #37373f;
+  --hover: #eeeeef;
+  --active: #e3e3e6; /* selected rows and pressed segments */
+  --bubble: #f1f1f3;
+  --stroke: #e6e6e9;
+  --stroke-strong: #d2d2d7;
+  --field-line: #8a8a92; /* edge of tick boxes: 3:1 */
+  --ink: #0b0b0d;
+  --text: #2c2c31; /* long-form text */
+  --muted: #62626a;
+  --primary: #070708;
+  --primary-hover: #2f2f35;
   --on-primary: #ffffff;
-  --accent: #6846e9;
-  --accent-hover: #5635d0;
+  --accent: #070708;
+  --accent-hover: #2f2f35;
   --on-accent: #ffffff;
-  --lav: #f0ecff; /* accent tint */
-  --accent-ink: #5434c4; /* text on the accent tint */
-  --link: #6746df;
+  --lav: #e9e9ec; /* accent tint */
+  --accent-ink: #0b0b0d; /* text on the accent tint */
+  --link: #0b0b0d;
   --live: #146f5b;
   --connected: #1a7f45;
   --warn-text: #8d611b;
@@ -43,12 +44,12 @@
   --added-line: #7cc49a;
   --removed-bg: #fdf1f1;
   --removed-line: #dc9a9a;
-  --chart-line: #e7e7ea;
+  --chart-line: #e6e6e9;
   --code-keyword: #86309c;
   --code-string: #1d6b3c;
   --code-number: #96480a;
   --code-title: #2355b5;
-  --focus: #7d5ff0;
+  --focus: #3b7bf8;
   --shadow-raised: 0 1px 2px rgb(20 20 30 / 0.05), 0 4px 16px rgb(20 20 30 / 0.05);
   --shadow-menu: 0 0 0 1px rgb(20 20 30 / 0.06), 0 8px 28px rgb(20 20 30 / 0.12);
   --shadow-dialog: 0 0 0 1px rgb(20 20 30 / 0.06), 0 24px 64px rgb(20 20 30 / 0.2);
@@ -62,17 +63,23 @@
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 12px;
-  --radius-xl: 16px;
+  --radius-xl: 22px;
   --radius-composer: 28px;
   --column: 41.5rem; /* reading width shared by the homepage, conversation, composer and context */
   --pad: clamp(16px, 2.2vw, 32px);
   --inset: 24px;
   --head: 52px;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: 'Google Sans Flex', Inter, system-ui, sans-serif;
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
   font-synthesis: none;
+  --part-1: #3b7bf8;
+  --part-2: #2c9a51;
+  --part-3: #dd5a18;
+  --mark-back: #b9b9c0;
+  --mark-middle: #7c7c85;
+  --mark-eyes: #ffffff;
 }
 * {
   box-sizing: border-box;
@@ -146,7 +153,7 @@ button:disabled {
   outline: none;
 }
 ::selection {
-  background: #dcd3fb;
+  background: #cfdffd;
 }
 hr {
   border: 0;
@@ -155,7 +162,7 @@ hr {
 }
 kbd {
   font:
-    500 var(--text-xs) Inter,
+    500 var(--text-xs) 'Google Sans Flex',
     sans-serif;
   color: var(--muted);
   letter-spacing: 0;
@@ -201,8 +208,9 @@ a {
 .bordered,
 .basic {
   position: relative;
-  height: 32px;
-  padding: 0 12px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 99px;
   font-size: var(--text-sm);
 }
 .primary {
@@ -388,7 +396,7 @@ main,
   color: var(--ink);
   background: none;
 }
-#sidebar .brand-mark {
+#sidebar .mark {
   width: 20px;
   height: 20px;
 }
@@ -559,17 +567,17 @@ main,
 .usage-parts > i,
 .usage-pop button,
 .usage-list li {
-  --part: var(--accent);
+  --part: var(--part-1);
 }
 .usage-parts > :nth-child(2),
 .usage-pop button:nth-child(2),
 .usage-list li:nth-child(2) {
-  --part: var(--live);
+  --part: var(--part-2);
 }
 .usage-parts > :nth-child(n + 3),
 .usage-pop button:nth-child(n + 3),
 .usage-list li:nth-child(n + 3) {
-  --part: var(--warn-text);
+  --part: var(--part-3);
 }
 .usage-bar {
   display: block;
@@ -1656,49 +1664,27 @@ button.note {
   overflow: visible;
 }
 .intro {
-  text-align: center;
-  padding: 0 20px 24px;
+  width: 100%;
+  max-width: calc(var(--column) + var(--pad) * 2);
+  margin: 0 auto;
+  padding: 0 var(--pad);
 }
 .intro h1 {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  font-size: clamp(1.5rem, 2.4vw, 1.875rem);
-  font-weight: 500;
-  letter-spacing: -0.03em;
-  line-height: 1.25;
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  font-weight: 560;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
   text-wrap: balance;
 }
 .intro p {
   margin-top: 8px;
   color: var(--muted);
-  text-wrap: balance;
 }
-.hello-mark {
-  display: flex;
-  flex: none;
-}
-.hello-mark .brand-mark {
-  width: 1.05em;
-  height: 1.05em;
-  overflow: visible;
-}
-/* The three layers hop one after another. On load they arrive as on the homepage. */
-.hello-mark.hop use {
-  animation-name: hop;
-  animation-duration: 560ms;
-}
-@keyframes hop {
-  25% {
-    transform: translateY(1px) scale(1.07, 0.88);
-  }
-  55% {
-    transform: translate(1px, -7px) scale(0.96, 1.06);
-  }
-  80% {
-    transform: scale(1.03, 0.95);
-  }
+/* The bots look over the message box. Smaller where there is less height for them. */
+.intro-crew {
+  container-type: inline-size;
+  width: min(100%, 84dvh);
+  margin: clamp(8px, 3dvh, 28px) 0 0 auto;
 }
 .first-turn #composer::before {
   display: none;

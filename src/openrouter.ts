@@ -15,10 +15,10 @@ const catalogues = new Map<string, Variant[]>()
 export const connected = (id: string) => catalogues.has(id)
 export const accountModels = (id: string) => catalogues.get(id) || []
 /** "OpenRouter", then "OpenRouter 2" and so on, skipping names already in use. */
-export function accountName(accounts: { name: string }[]) {
+export function accountName(accounts: { name: string }[], service = 'OpenRouter') {
   const used = new Set(accounts.map((a) => a.name.toLowerCase()))
-  let name = 'OpenRouter'
-  for (let n = 2; used.has(name.toLowerCase()); n++) name = 'OpenRouter ' + n
+  let name: string = service
+  for (let n = 2; used.has(name.toLowerCase()); n++) name = service + ' ' + n
   return name
 }
 export class RequestError extends Error {
@@ -94,6 +94,9 @@ export async function disconnect(id: string) {
   await request('accounts/' + encodeURIComponent(id), undefined, undefined, 'DELETE')
   catalogues.delete(id)
 }
+/** Connects an account with the person's own API key. The key is not kept in the browser. */
+export const connectKey = (id: string, key: string, signal: AbortSignal) =>
+  request('accounts/' + encodeURIComponent(id) + '/key', { key }, signal, 'PUT')
 export const connect = (id: string, signal: AbortSignal) =>
   signIn({
     start: 'oauth/start',
@@ -177,6 +180,8 @@ export async function* readStream(
 ) {
   const reader = body.pipeThrough(new TextDecoderStream()).getReader()
   let buffer = ''
+  // Not every company sends [DONE] after the end of a reply.
+  let ended = false
   try {
     for (;;) {
       const { value, done } = await reader.read().catch((e) => {
@@ -213,7 +218,9 @@ export async function* readStream(
           throw Error('Model stream interrupted.')
         if (typeof choice?.delta?.content === 'string') yield choice.delta.content
         if (choice?.finish_reason === 'length') throw new CutOff('Reply reached the output limit.')
+        if (choice?.finish_reason) ended = true
       }
+      if (done && ended) return
       if (done) throw new CutOff('Connection closed before the response finished.')
     }
   } finally {

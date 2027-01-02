@@ -156,7 +156,7 @@ test('the SVG stage, sign-in portrait and logo have their own animatable parts',
   })
   t.after(() => vite.close())
   const { stations, Portrait } = await vite.ssrLoadModule('/src/space/Stations.tsx')
-  const { BrandMark } = await vite.ssrLoadModule('/src/components/BrandMark.tsx')
+  const { Mark } = await vite.ssrLoadModule('/src/landing/Mark.tsx')
   for (const [width, height, top, bottom, nav, boxWidth] of viewports) {
     const layout = arrange({ width, height, top, bottom, nav, boxWidth })
     for (const id of Object.keys(layout)) assert.ok(stations[id], id)
@@ -172,10 +172,9 @@ test('the SVG stage, sign-in portrait and logo have their own animatable parts',
     assert.equal(svg.match(/data-face=/g).length, count)
     assert.equal(svg.match(/data-eye=/g).length, count * 2)
   }
-  const mark = readFileSync('public/assets/mark.svg', 'utf8')
-  const layers = [...renderToStaticMarkup(BrandMark()).matchAll(/<use href="[^"]+#(\w+)"/g)].map(
-    (m) => m[1],
-  )
-  assert.deepEqual(layers, ['back', 'middle', 'front'])
-  for (const layer of layers) assert.ok(mark.includes('id="' + layer + '"'))
+  // The logo in the app and the icon in the tab are the same three shapes.
+  const icon = readFileSync('public/assets/mark.svg', 'utf8')
+  const shapes = [...renderToStaticMarkup(Mark()).matchAll(/ d="([^"]+)"/g)].map((m) => m[1])
+  assert.equal(shapes.length, 3)
+  for (const d of shapes) assert.ok(icon.includes(d))
 })

@@ -1,30 +1,83 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" /><title>Tandem</title
-  ><meta name="referrer" content="no-referrer" /><meta
-    name="viewport"
-    content="width=device-width,initial-scale=1"
-  /><style>
-    body {
-      font: 16px system-ui;
-      text-align: center;
-      margin-top: 20vh;
-      color: #242233;
-    }
-    a {
-      color: #6745e7;
-    }
-  </style>
-  <h1>Tandem</h1>
-  <p></p>
-  <a href="/#integrations">Return to integrations</a>
-  <script type="module">
-    const id = location.hash.slice(1)
-    document.querySelector('p').textContent =
-      id === 'failed'
-        ? 'Couldn’t connect. Close this tab and try again in Tandem.'
-        : 'Connected. You can close this tab.'
-    new BroadcastChannel('tandem-result').postMessage(id)
-    window.close()
-  </script>
+  <head>
+    <meta charset="utf-8" />
+    <title>Tandem</title>
+    <meta name="referrer" content="no-referrer" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#070708" />
+    <style>
+      @font-face {
+        font-family: 'Google Sans Flex';
+        src: url('/assets/google-sans-flex-latin.woff2') format('woff2');
+        font-weight: 1 1000;
+        font-display: swap;
+      }
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-height: 100svh;
+        max-width: 34rem;
+        margin: 0 auto;
+        padding: 24px;
+        background: #070708;
+        color: #fff;
+        font: 1.0625rem/1.5 'Google Sans Flex', system-ui, sans-serif;
+      }
+      img {
+        width: min(20rem, 100%);
+      }
+      h1 {
+        margin: 28px 0 14px;
+        font-size: clamp(2.1rem, 8vw, 3.25rem);
+        font-weight: 560;
+        line-height: 1.06;
+        letter-spacing: -0.035em;
+      }
+      h1 span {
+        display: block;
+        color: #9c9ca3;
+      }
+      p {
+        margin: 0 0 28px;
+        color: #c6c6cc;
+      }
+      a {
+        align-self: start;
+        padding: 0.7em 1.4em;
+        border-radius: 99px;
+        background: #fff;
+        color: #070708;
+        font-weight: 560;
+        text-decoration: none;
+      }
+      a:hover {
+        background: #e8e8ea;
+      }
+      a:focus-visible {
+        outline: 3px solid #3b7bf8;
+        outline-offset: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <img src="/assets/opening.svg#still" alt="" />
+    <h1>You’re connected. <span>They’re ready.</span></h1>
+    <p>You can close this tab.</p>
+    <a href="/#integrations">Return to integrations</a>
+    <script type="module">
+      const id = location.hash.slice(1)
+      if (id === 'failed') {
+        document.querySelector('h1').innerHTML = 'You’re not connected yet. <span>They’ll wait.</span>'
+        document.querySelector('p').textContent = 'Close this tab and try again in Tandem.'
+      }
+      new BroadcastChannel('tandem-result').postMessage(id)
+      window.close()
+    </script>
+  </body>
 </html>

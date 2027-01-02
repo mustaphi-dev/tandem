@@ -3,57 +3,33 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#070708" />
     <meta
       name="description"
-      content="Ask several AI models at once, see where they disagree, and shape one shared answer."
+      content="Ask once. Several AI models answer, challenge each other and write up one result you can use."
     />
-    <title>Tandem — AI workspace</title>
-    <link rel="icon" href="./assets/mark.svg?v=3" />
+    <title>Tandem: one chat, multiple AIs</title>
+    <link rel="icon" href="./assets/mark.svg?v=4" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="preload" href="./assets/inter.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/opening.svg" as="image" />
+    <link rel="preload" href="/assets/google-sans-flex-latin.woff2" as="font" type="font/woff2" crossorigin />
     <style>
       /* Visible before the app and fonts load. */
-      .boot-agent {position:fixed; inset:0; display:grid; place-items:center; background:white}
-      .boot-agent i, .boot-agent::before {grid-area:1/1}
-      .boot-agent i {
-        position:relative; width:52px; height:47px; border-radius:50% 50% 41% 41% / 61% 61% 38% 38%;
-        background:#7850f2;
-        transform-origin:center bottom; animation:agent-hop 1.08s infinite;
-      }
-      .boot-agent i::before,.boot-agent i::after {
-        content:"";position:absolute;top:37%;left:32%;width:5px;height:11px;border-radius:6px;
-        background:#21153e;
-        animation:agent-blink 3.24s infinite;
-      }
-      .boot-agent i::after {left:59%}
-      .boot-agent::before {
-        content:""; margin-top:49px;
-        background:#efecff;border-radius:50%;width:49px;height:7px;animation:agent-shadow 1.08s infinite;
-      }
-      @keyframes agent-hop {
-        0%,100% {transform:scale(1,1)}
-        13% {transform:scale(1.23,.72);animation-timing-function:ease-in}
-        23% {transform:translateY(-8px) scale(.88,1.15);animation-timing-function:cubic-bezier(.18,.65,.48,1)}
-        47% {transform:translateY(-38px) scale(1.06,.96) rotate(5deg);animation-timing-function:cubic-bezier(.54,0,.82,.35)}
-        70% {transform:translateY(-6px) scale(.93,1.12)}
-        78% {transform:scale(1.24,.74)}
-        90% {transform:scale(.97,1.04)}
-      }
-      @keyframes agent-shadow {0%,100% {transform:scale(1)} 47% {transform:scale(.64);opacity:.34}}
-      @keyframes agent-blink {0%,88%,94%,100% {transform:scaleY(1)} 91% {transform:scaleY(.1)}}
-      @media(prefers-color-scheme:dark) {.boot-agent {background:#1d1d1f} .boot-agent::before {background:#38344a}}
-      @media(prefers-reduced-motion:reduce) {
-        .boot-agent i,.boot-agent::before,.boot-agent i::before,.boot-agent i::after {animation:none}
-      }
+      .boot-agent {position:fixed; inset:0; display:grid; place-items:center; background:#070708}
+      .boot-agent img {width:min(330px, 70vw); aspect-ratio:83/18}
     </style>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/src/start.ts"></script>
   </head>
   <body>
     <section id="welcome" aria-labelledby="greeting" hidden></section>
     <div id="root">
-      <div class="boot-agent" role="status" aria-label="Opening Tandem"><i aria-hidden="true"></i></div>
+      <div class="boot-agent" role="status" aria-label="Opening Tandem">
+        <picture>
+          <source media="(prefers-reduced-motion: reduce)" srcset="/assets/opening.svg#still" />
+          <img src="/assets/opening.svg" alt="" />
+        </picture>
+      </div>
     </div>
-    <noscript><style>.boot-agent{display:none}</style>Tandem needs JavaScript to run the workspace.</noscript>
+    <noscript><style>.boot-agent{display:none}</style>Tandem needs JavaScript to run.</noscript>
   </body>
 </html>

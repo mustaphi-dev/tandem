@@ -62,7 +62,7 @@ export function DeleteForm({
             <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">
               openrouter.ai/keys
             </a>
-            .
+            . API keys you added keep working too, until you delete them where you made them.
           </li>
         </ul>
         <Button variant="outline" type="button" onClick={store.backup}>

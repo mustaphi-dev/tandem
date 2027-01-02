@@ -26,7 +26,6 @@ const DARK = "[data-theme='dark']"
 const light = block(rules(src('style.css')), ':root')
 const dark = { ...light, ...block(theme, DARK) }
 const raised = theme.find((r) => r.selector.includes('.action-menu'))
-const startScreen = { ...dark, ...block(theme, DARK + ' :is(#welcome, .auth-page)') }
 
 function luminance(hex) {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -91,6 +90,7 @@ const pairs = [
   ['focus', 'raised', 3],
   ['focus', 'bg', 3],
   ['accent', 'paper', 3],
+  ...['part-1', 'part-2', 'part-3'].map((p) => [p, 'paper', 3]),
 ]
 check('light', light, pairs)
 check('dark', dark, pairs)
@@ -98,12 +98,6 @@ check('dark, raised surfaces', { ...dark, ...raised.decls }, [
   ['ink', 'hover'],
   ['ink', 'active'],
   ['ink', 'segment'],
-  ['muted', 'hover'],
-])
-check('dark start screen', startScreen, [
-  ['ink', 'raised'],
-  ['muted', 'raised'],
-  ['ink', 'hover'],
   ['muted', 'hover'],
 ])
 

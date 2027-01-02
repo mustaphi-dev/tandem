@@ -121,6 +121,7 @@
   background: var(--accent);
 }
 .pref-switch[aria-checked='true']::after {
+  background: var(--on-accent);
   transform: translateX(16px);
 }
 .usage-chart figcaption {

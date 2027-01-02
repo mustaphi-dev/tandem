@@ -9,7 +9,8 @@ import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { patchSchema, readWorkspace, wellFormedJson, writeRecord, type Database } from './database.ts'
-import { start, finish, loadKey, unlink, SignInError, usableSecret } from './oauth.ts'
+import { start, finish, loadKey, saveKey, unlink, SignInError, usableSecret } from './oauth.ts'
+import { providerModels, providerReply, ProviderError } from './providers.ts'
 import {
   access,
   addImage,
@@ -69,6 +70,7 @@ import { unpack } from './unpack.ts'
 import { isDeleted, markDeleted } from './tombstone.ts'
 import { authAdmin, deleteAccount, purgeDeletionRecords } from './deletion.ts'
 import { builtin as included, steps, tokensSpent } from '../core/types.ts'
+import { providerOf } from '../core/providers.ts'
 // Replies on the included account run on this deployment's Bedrock access within a one-time allowance.
 const builtin = included.id
 export type Runtime = {
@@ -710,7 +712,7 @@ api.delete('/account', async (c) => {
 api.post('/oauth/start', async (c) => {
   const id = identifier.safeParse((await c.req.json()).id)
   // Checked first: a key OpenRouter issues but we cannot seal is left behind on the person's account.
-  if (!id.success || id.data === builtin || !usableSecret(c.env.secret))
+  if (!id.success || id.data === builtin || providerOf(id.data) || !usableSecret(c.env.secret))
     return c.json({ error: 'Connecting isn’t set up on this site yet.' }, 503)
   // The public address people return to. c.req.url is Amplify's internal one (see rejectedOrigin).
   const origin = c.req.header('origin') || new URL(c.req.url).origin
@@ -731,6 +733,27 @@ api.get('/oauth/callback', async (c) => {
     return c.redirect('/connected.html#failed', 303)
   }
 })
+// A person's own API key (ADR-0071). It is tried before it is stored, and never sent back.
+const ownKey = z.object({ key: z.string().trim().regex(/^[\x21-\x7e]{16,500}$/) })
+api.put('/accounts/:id/key', async (c) => {
+  const id = c.req.param('id')
+  const provider = identifier.safeParse(id).success && providerOf(id)
+  if (!provider) return c.json({ error: 'Account not found.' }, 404)
+  const { db, owner, secret } = c.env
+  if (!usableSecret(secret)) return c.json({ error: 'Connecting isn’t set up on this site yet.' }, 503)
+  const input = ownKey.safeParse(await c.req.json().catch(() => null))
+  if (!input.success) return c.json({ error: 'That doesn’t look like an API key. Copy the whole key.' }, 400)
+  try {
+    const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(20000)])
+    await providerModels(provider, input.data.key, signal)
+  } catch (e) {
+    if (!(e instanceof ProviderError)) throw e
+    // Not 401: nothing was connected, so nobody is signed out.
+    return c.json({ error: e.message }, e.status === 401 ? 400 : 502)
+  }
+  if (!(await saveKey(db, owner, id, secret, input.data.key))) return c.json({ error: 'Account not found.' }, 404)
+  return c.json({ connected: true })
+})
 api.delete('/accounts/:id', async (c) => {
   await unlink(c.env.db, c.env.owner, c.req.param('id'))
   return c.json({ disconnected: true })
@@ -749,7 +772,8 @@ const keyInfo = z.object({
 api.get('/accounts/:id/limits', async (c) => {
   const { db, owner, secret } = c.env
   const id = c.req.param('id')
-  const key = identifier.safeParse(id).success && (await loadKey(db, owner, id, secret))
+  // Only OpenRouter says what a key has left, and only OpenRouter's keys may go there.
+  const key = identifier.safeParse(id).success && !providerOf(id) && (await loadKey(db, owner, id, secret))
   if (!key) return c.json({ error: 'Account not found.' }, 404)
   let result
   try {
@@ -805,6 +829,7 @@ async function picture<T extends { accountId: string }>(
   if (!input.success) return c.json({ error: 'Invalid model or prompt size.' }, 400)
   const { db, owner, secret } = c.env
   const { accountId } = input.data
+  if (providerOf(accountId)) return c.json({ error: 'This account doesn’t make pictures.' }, 400)
   const key = await loadKey(db, owner, accountId, secret)
   if (!key) return c.json({ error: 'Sign in to OpenRouter.' }, 401)
   try {
@@ -848,6 +873,19 @@ const openRouterSearch = {
   type: 'openrouter:web_search',
   parameters: { engine: 'exa', max_results: 5, max_uses: 2, max_characters: 2000 },
 }
+/** A reply, sent on as it is written. */
+function answer(c: Call, body: ReadableStream<Uint8Array>) {
+  c.header('Cache-Control', 'no-cache, no-store, no-transform')
+  c.header('X-Accel-Buffering', 'no')
+  return new Response(body, {
+    headers: {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache, no-transform',
+      'X-Accel-Buffering': 'no',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  })
+}
 for (const kind of ['reply', 'synthesis', 'models']) {
   api.post('/' + kind, async (c) => {
     const models = kind === 'models'
@@ -875,9 +913,8 @@ for (const kind of ['reply', 'synthesis', 'models']) {
           429,
         )
       }
-      c.header('Cache-Control', 'no-cache, no-store, no-transform')
-      c.header('X-Accel-Buffering', 'no')
-      return new Response(
+      return answer(
+        c,
         steady(
           relay(
             languageModel,
@@ -892,20 +929,40 @@ for (const kind of ['reply', 'synthesis', 'models']) {
           ),
           input.model,
         ),
-        {
-          headers: {
-            'Content-Type': 'text/event-stream',
-            'Cache-Control': 'no-cache, no-transform',
-            'X-Accel-Buffering': 'no',
-            'X-Content-Type-Options': 'nosniff',
-          },
-        },
       )
     }
     const key = await loadKey(db, owner, input.accountId, secret)
-    if (!key) return c.json({ error: 'Sign in to OpenRouter.' }, 401)
+    const provider = providerOf(input.accountId)
+    if (!key) return c.json({ error: provider ? 'Connect ' + provider.name + ' again.' : 'Sign in to OpenRouter.' }, 401)
     // One limit for both tries.
     const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(models ? 20000 : longestReply)])
+    // Room for models that think before they answer. The person's own key limit caps the cost.
+    const most = Math.min(kind === 'reply' ? 8000 : 16000, request.data?.longest ?? 16000)
+    const messages = [
+      {
+        role: 'user',
+        content: request.data?.images?.length
+          ? [
+              { type: 'text', text: request.data.prompt },
+              ...request.data.images.map((url) => ({ type: 'image_url', image_url: { url } })),
+            ]
+          : input.prompt,
+      },
+    ]
+    const streamed = (from: ReadableStream<Uint8Array<ArrayBuffer>>) =>
+      steady(
+        countTokens(from, (tokens) => recordAccount(db, owner, input.accountId, tokens)),
+        input.model,
+      )
+    if (provider)
+      try {
+        if (models) return c.json({ data: await providerModels(provider, key.value, signal) })
+        return answer(c, streamed(await providerReply(provider, key.value, { model: input.model, messages, most }, signal)))
+      } catch (e) {
+        if (!(e instanceof ProviderError)) throw e
+        if (e.status === 401) await unlink(db, owner, input.accountId, key.sealed)
+        return c.json({ error: e.message }, e.status)
+      }
     const ask = (search: boolean) =>
       fetch(
         'https://openrouter.ai/api/v1/' + (models ? 'models/user' : 'chat/completions'),
@@ -918,24 +975,10 @@ for (const kind of ['reply', 'synthesis', 'models']) {
             ? undefined
             : JSON.stringify({
                 model: input.model,
-                // Room for models that think before they answer. The person's own key limit caps the cost.
-                max_tokens: Math.min(kind === 'reply' ? 8000 : 16000, request.data!.longest ?? 16000),
+                max_tokens: most,
                 stream: true,
                 ...(search && { tools: [openRouterSearch] }),
-                messages: [
-                  {
-                    role: 'user',
-                    content: request.data?.images?.length
-                      ? [
-                          { type: 'text', text: request.data.prompt },
-                          ...request.data.images.map((url) => ({
-                            type: 'image_url',
-                            image_url: { url },
-                          })),
-                        ]
-                      : input.prompt,
-                  },
-                ],
+                messages,
               }),
         },
       )
@@ -961,23 +1004,8 @@ for (const kind of ['reply', 'synthesis', 'models']) {
         result.status === 401 ? 401 : 502,
       )
     }
-    if (!models) {
-      c.header('Cache-Control', 'no-cache, no-store, no-transform')
-      c.header('X-Accel-Buffering', 'no')
-    }
-    const body = models
-      ? JSON.stringify({ data: await withPictures((await result.json()).data || [], signal) })
-      : steady(
-          countTokens(result.body, (tokens) => recordAccount(db, owner, input.accountId, tokens)),
-          input.model,
-        )
-    return new Response(body, {
-      headers: {
-        'Content-Type': models ? 'application/json' : 'text/event-stream',
-        'Cache-Control': models ? 'no-store' : 'no-cache, no-transform',
-        'X-Accel-Buffering': 'no',
-        'X-Content-Type-Options': 'nosniff',
-      },
-    })
+    return models
+      ? c.json({ data: await withPictures((await result.json()).data || [], signal) })
+      : answer(c, streamed(result.body))
   })
 }

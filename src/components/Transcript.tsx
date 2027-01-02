@@ -23,7 +23,7 @@ import type { Store } from '../store.ts'
 import { AIBadge } from './AIBadge'
 export { AIBadge } from './AIBadge'
 import { Avatar } from './Avatar'
-import { BrandMark } from './BrandMark'
+import { Onlookers } from './Onlookers'
 import { AttachmentList } from './Attachments'
 import { TextWait } from './Picture'
 import { Compare } from './Compare'
@@ -444,20 +444,12 @@ export function Transcript({ store }: { store: Store }) {
         {!s.messages.length ? (
           <div className="intro">
             <h1>
-              <span
-                className="hello-mark"
-                onPointerEnter={(e) => {
-                  const el = e.currentTarget
-                  el.classList.remove('hop')
-                  void el.offsetWidth
-                  el.classList.add('hop')
-                }}
-              >
-                <BrandMark />
-              </span>
-              <span>{greeting(store.db.name, new Date().getHours(), store.hello)}</span>
+              {greeting(store.db.name, new Date().getHours(), store.hello)}
             </h1>
             {s === store.temporary && <p>This session won’t be saved</p>}
+            <div className="intro-crew tandem">
+              <Onlookers eyes={s === store.temporary ? 'shut' : 'open'} reading={!!s.input} />
+            </div>
           </div>
         ) : (
           <div className="stream">

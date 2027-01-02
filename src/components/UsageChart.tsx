@@ -10,7 +10,7 @@ function formatTokens(value: number) {
 function formatDay(iso: string) {
   return new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
-const colours = ['var(--accent)', 'var(--live)', 'var(--warn-text)']
+const colours = ['var(--part-1)', 'var(--part-2)', 'var(--part-3)']
 export default function UsageChart({
   days,
   accounts,
