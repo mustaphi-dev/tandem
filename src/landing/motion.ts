@@ -53,7 +53,10 @@ export function useSeen<T extends Element>(margin = '0px 0px -18% 0px') {
  * Calls back with scroll progress while the element is near the screen: 0 when its top reaches the
  * bottom of the window, 1 when its bottom reaches the top. Write a CSS variable from it, not state.
  */
-export function useScroll(ref: RefObject<Element | null>, callback: (progress: number, box: DOMRect) => void) {
+export function useScroll(
+  ref: RefObject<Element | null>,
+  callback: (progress: number, box: DOMRect) => void,
+) {
   const latest = useRef(callback)
   latest.current = callback
   useEffect(() => {

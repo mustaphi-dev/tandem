@@ -1,0 +1,42 @@
+# Tandem: what holds it together
+
+**The idea: the page is one chat.** You ask a question at the top. By the bottom it has become a finished document, filed away. Every section is the next moment of the same session.
+
+## Five rules
+
+1. **White is you. Colour is them.** Your question, your buttons and your half of every heading are white. An AI is always one of the five colours, and nothing else on the page is coloured.
+2. **The thread is the chat.** One grey line joins the bots in the hero, runs down the page from section to section, and ends at the last picture. It always carries something from someone to someone. It is never decoration.
+3. **Everything is cut from paper.** Bots, cards, folders, the document, the lock: flat shapes, paper grain, layers. Dark things are black card. No metal, glass, glow or gradient. Depth comes from overlap and from a second flat tone on an edge.
+4. **Headings are a conversation.** First line, white: what you do. Second line, grey: what they do. "You" and "They" start them.
+5. **One cast, one job each.** They keep name, colour and temperament everywhere.
+
+| Bot | Model | Role in this session | How it behaves |
+|---|---|---|---|
+| circle, blue | GPT | Planner | Goes first, rolls in, eager |
+| hexagon, orange | Claude | Editor | Steady, holds things up, tidies |
+| triangle, green | DeepSeek | Critic | Pokes with its point, squints |
+| ghost, cream | Grok | Devil's advocate | Pops up from behind things |
+| cloud, purple | Mistral | Storyteller | Floats, arrives late with an idea |
+
+(In the product any model can take any role. These are the roles in this example.)
+
+## The story: dinner for twelve
+
+Session name everywhere: **Dinner for twelve**. Facts everywhere: Saturday 13 March, twelve people, two don't eat meat, three are driving, one oven, £210.
+
+| Section | Heading | The moment |
+|---|---|---|
+| Hero | One chat. / Multiple AIs. | The cast, and the thread |
+| Ask | You ask once. / They all answer. | "Dinner for twelve on Saturday. £210 and one oven. What do I cook?" Three answers, one clash (one oven), settled: two roast chickens and a mushroom pie |
+| Modes | You choose how. / They work it out together. | Four ways to work on the same dinner |
+| Document | You have the last word. / They do the writing. | The plan for the dinner, with their changes to accept or reject |
+| Yours | You hold the keys. / They come when invited. | Which AIs, which people, and a lock |
+| Close | You go first. / They're ready when you are. | The dinner is filed; the next folder is yours |
+
+## Measures
+
+- Everything hangs from one left edge. Headings are always left, never centred.
+- Four text sizes: `.title`, `--sub` (sub-headings), `--body`, `--note`. Nothing smaller than `--note`.
+- Two corners: `--radius` for panels, `--paper-radius` for paper. Pills are only for buttons.
+- Three surfaces: `--bg`, `--card` (black card), `--paper` (the document and every sheet).
+- Motion has two speeds: paper slides (`--out`), bots bounce (`--spring`).

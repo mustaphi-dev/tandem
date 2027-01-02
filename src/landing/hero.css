@@ -75,7 +75,7 @@
 }
 .crew-thread {
   fill: none;
-  stroke: #85858c;
+  stroke: var(--thread);
   stroke-width: 2;
   stroke-dasharray: 1;
   animation: thread 0.8s calc(0.35s + var(--i) * 0.17s) var(--out) backwards;
@@ -89,6 +89,23 @@
 }
 [data-bot]:active {
   cursor: grabbing;
+}
+.crew-name {
+  fill: var(--ink);
+  font-size: 25px;
+  font-weight: 520;
+  letter-spacing: -0.01em;
+  text-anchor: middle;
+  transition: opacity 0.35s, fill 0.35s;
+}
+[data-motion='on'] .crew-name {
+  opacity: 0;
+}
+[data-motion='on'] :is(.crew-name[data-met], [data-bot]:hover .crew-name) {
+  opacity: 1;
+}
+[data-motion='on'] .crew-name[data-met]:not([data-now]) {
+  fill: var(--soft);
 }
 .crew-pop {
   animation: pop 0.75s calc(0.1s + var(--i) * 0.17s) var(--spring) backwards;

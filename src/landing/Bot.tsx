@@ -59,14 +59,31 @@ const shapes: Record<Kind, { d: string; face: Point; tilt: number; mid: Point; r
     reach: [26, 30],
   },
   triangle: {
-    d: rounded([[11.4, -120], [117.4, 104.7], [-122.3, 80.2]], 17),
+    d: rounded(
+      [
+        [11.4, -120],
+        [117.4, 104.7],
+        [-122.3, 80.2],
+      ],
+      17,
+    ),
     face: [-22, 5],
     tilt: 25,
     mid: [-2, 18],
     reach: [26, 14],
   },
   hexagon: {
-    d: rounded([[-54, -77.2], [38.9, -87.6], [96.7, -8.4], [55.2, 78.6], [-39.2, 87.5], [-96.5, 7.3]], 22),
+    d: rounded(
+      [
+        [-54, -77.2],
+        [38.9, -87.6],
+        [96.7, -8.4],
+        [55.2, 78.6],
+        [-39.2, 87.5],
+        [-96.5, 7.3],
+      ],
+      22,
+    ),
     face: [31, -15],
     tilt: -22,
     mid: [0, 0],
@@ -136,7 +153,10 @@ export function BotShape({ kind, look, eyes = 'open', track = true }: ShapeProps
       <g className="bot-face" ref={ref}>
         <g
           className={'bot-eyes is-' + eyes}
-          style={{ transform: 'translate(' + x + 'px,' + y + 'px) rotate(' + (look ? look[0] * look[1] * 20 : tilt) + 'deg)' }}
+          style={{
+            transform:
+              'translate(' + x + 'px,' + y + 'px) rotate(' + (look ? look[0] * look[1] * 20 : tilt) + 'deg)',
+          }}
         >
           {eyes === 'open' ? (
             <>
@@ -145,11 +165,7 @@ export function BotShape({ kind, look, eyes = 'open', track = true }: ShapeProps
             </>
           ) : (
             <path
-              d={
-                eyes === 'happy'
-                  ? 'M-32 5Q-22-11-12 5M12 5Q22-11 32 5'
-                  : 'M-32 0Q-22 6-12 0M12 0Q22 6 32 0'
-              }
+              d={eyes === 'happy' ? 'M-32 5Q-22-11-12 5M12 5Q22-11 32 5' : 'M-32 0Q-22 6-12 0M12 0Q22 6 32 0'}
             />
           )}
         </g>

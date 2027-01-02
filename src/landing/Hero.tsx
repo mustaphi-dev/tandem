@@ -1,7 +1,7 @@
 import './hero.css'
 import { useEffect, useRef, type PointerEvent } from 'react'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
-import { BotShape, type Kind } from './Bot'
+import { BotShape, names, type Kind } from './Bot'
 import { useMotion } from './motion.ts'
 
 export function Mark() {
@@ -13,24 +13,33 @@ export function Mark() {
 }
 
 type Point = { x: number; y: number }
-// Positions and thread lines follow the owner's artwork (1586 by 992).
-const bots: [Kind, number, number][] = [
-  ['circle', 908.5, 457.5],
-  ['cloud', 1148.5, 269],
-  ['ghost', 1365.5, 480],
-  ['triangle', 1210.5, 718.5],
-  ['hexagon', 911, 690],
+// Positions and thread lines follow the owner's artwork (1586 by 992). The last two numbers place the name.
+const bots: [Kind, number, number, number, number][] = [
+  ['circle', 908.5, 457.5, -26, 116],
+  ['cloud', 1148.5, 269, 128, -52],
+  ['ghost', 1365.5, 480, 6, 138],
+  ['triangle', 1210.5, 718.5, -42, 134],
+  ['hexagon', 911, 690, -62, 122],
 ]
 // Each thread runs from one bot to the next, as a start point and its curves.
 const threads = [
   [935, 392, 938, 325, 970, 286, 1040, 281],
   [1186, 345, 1200, 420, 1245, 456, 1325, 459],
-  [1430, 482, 1495, 500, 1518, 565, 1490, 618, 1455, 690, 1400, 656, 1338, 655, 1305, 655, 1275, 665, 1240, 690],
+  [
+    1430, 482, 1495, 500, 1518, 565, 1490, 618, 1455, 690, 1400, 656, 1338, 655, 1305, 655, 1275, 665, 1240,
+    690,
+  ],
   [1150, 790, 1095, 850, 1000, 860, 958, 818, 940, 800, 930, 785, 922, 755],
-  [970, 732, 1056, 726, 1104, 680, 1086, 625, 1072, 585, 1058, 548, 1072, 512, 1090, 464, 1142, 455, 1162, 482, 1186, 520, 1140, 571, 1085, 570, 1040, 569, 998, 540, 955, 498],
+  [
+    970, 732, 1056, 726, 1104, 680, 1086, 625, 1072, 585, 1058, 548, 1072, 512, 1090, 464, 1142, 455, 1162,
+    482, 1186, 520, 1140, 571, 1085, 570, 1040, 569, 998, 540, 955, 498,
+  ],
 ]
 const points = threads.map((list) =>
-  Array.from({ length: list.length / 2 }, (_, i) => ({ x: list[i * 2], y: list[i * 2 + 1] })),
+  Array.from({ length: list.length / 2 }, (_, i) => ({
+    x: list[i * 2],
+    y: list[i * 2 + 1],
+  })),
 )
 // A thread follows both of its bots: each point moves by its share of the two.
 function line(list: Point[], from: Point, to: Point) {
@@ -57,6 +66,7 @@ function Crew() {
     const groups = Array.from(root.querySelectorAll<SVGGElement>('[data-bot]'))
     const paths = Array.from(root.querySelectorAll<SVGPathElement>('[data-thread]'))
     const dot = root.querySelector<SVGCircleElement>('[data-dot]')!
+    const labels = Array.from(root.querySelectorAll<SVGTextElement>('[data-name]'))
     let time = -1.5 // let the threads draw first
     let previous = 0
     let frame = 0
@@ -101,7 +111,11 @@ function Crew() {
       const landed = (step % 1) * (travel + pause) >= travel ? Math.floor(step) : -1
       if (landed >= 0 && landed !== last) {
         last = landed
-        state.current[(landed + 1) % bots.length].hop = 0
+        const next = (landed + 1) % bots.length
+        state.current[next].hop = 0
+        // Name the AI that now has the message.
+        labels.forEach((label, i) => label.toggleAttribute('data-now', i === next))
+        labels[next].setAttribute('data-met', '')
       }
       state.current.forEach((s, i) => {
         s.hop += dt
@@ -157,6 +171,7 @@ function Crew() {
 
   return (
     <svg ref={svg} className="crew" viewBox="806 158 712 700" aria-hidden="true">
+      <rect data-thread-out="" x={1296} y={790} width={12} height={12} fill="none" />
       {points.map((list, i) => (
         <path
           key={i}
@@ -168,7 +183,7 @@ function Crew() {
         />
       ))}
       <circle data-dot="" r={9} style={{ opacity: 0 }} />
-      {bots.map(([kind, x, y], i) => (
+      {bots.map(([kind, x, y, nameX, nameY], i) => (
         <g
           key={kind}
           data-bot=""
@@ -178,6 +193,9 @@ function Crew() {
           onPointerUp={drop}
           onPointerCancel={drop}
         >
+          <text data-name="" className="crew-name" x={nameX} y={nameY}>
+            {names[kind]}
+          </text>
           <g className="crew-pop" style={{ '--i': i } as React.CSSProperties}>
             <BotShape kind={kind} />
           </g>

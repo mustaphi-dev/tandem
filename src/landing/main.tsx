@@ -3,6 +3,7 @@ import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Grain } from './Bot'
 import { Hero } from './Hero'
+import { PageThread } from './PageThread'
 
 // While the sections are being built each one loads on its own: ?only=Ask shows just that one.
 const files = import.meta.glob<{ default: React.ComponentType }>('./sections/*.tsx')
@@ -16,13 +17,16 @@ const sections = (only ? [only] : order).flatMap((name) => {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Grain />
-    {!only && <Hero />}
-    <main>
-      {sections.map(([name, Section]) => (
-        <Suspense key={name} fallback={null}>
-          <Section />
-        </Suspense>
-      ))}
-    </main>
+    <div className="page">
+      <PageThread />
+      {!only && <Hero />}
+      <main>
+        {sections.map(([name, Section]) => (
+          <Suspense key={name} fallback={null}>
+            <Section />
+          </Suspense>
+        ))}
+      </main>
+    </div>
   </StrictMode>,
 )
