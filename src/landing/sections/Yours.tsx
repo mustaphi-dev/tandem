@@ -1,6 +1,6 @@
 import './yours.css'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import { Bot, names, type Kind } from '../Bot'
+import { Bot } from '../Bot'
 import { motionOn, useScroll, useSeen } from '../motion.ts'
 
 const vars = (v: Record<string, string | number>) => v as CSSProperties
@@ -37,13 +37,14 @@ function Panel({ name, title, text, children }: { name: string; title: string; t
 const Rim = ({ layers }: { layers: number }) =>
   Array.from({ length: layers }, (_, i) => <i key={i} className="yours-rim" style={vars({ '--z': (i + 1) / layers })} />)
 
-// The jobs exist in the workspace under the same names.
-const cards: [Kind, string][] = [
-  ['hexagon', 'Tightens the draft'],
-  ['circle', 'Puts the steps in order'],
-  ['triangle', 'Finds the weak points'],
-  ['ghost', 'Argues the other side'],
-  ['cloud', 'Brings it to life'],
+// Names in plain text, never the companies' logos (see IDENTITY.md). Included means free and ready in a new account.
+const cards: [name: string, included: boolean, edge: string][] = [
+  ['Claude', false, 'var(--cloud)'],
+  ['GPT', true, 'var(--triangle)'],
+  ['Gemini', false, 'var(--ghost)'],
+  ['DeepSeek', true, 'var(--hexagon)'],
+  ['Grok', false, 'var(--circle)'],
+  ['Mistral', true, 'var(--thread)'],
 ]
 function Deck() {
   const ref = useRef<HTMLUListElement>(null)
@@ -55,15 +56,15 @@ function Deck() {
   const turn = picked + passed
   return (
     <ul className="yours-deck" ref={ref} style={vars({ '--yours-turn': turn })}>
-      {cards.map(([kind, job], i) => {
+      {cards.map(([name, included, edge], i) => {
         const behind = mod(i - turn, cards.length)
         return (
-          <li key={kind} className="yours-slab" style={vars({ '--i': i, '--edge': `var(--${kind})` })}>
+          <li key={name} className="yours-slab" style={vars({ '--i': i, '--edge': edge })}>
             <Rim layers={6} />
             <button className="yours-face" aria-pressed={!behind} onClick={() => setPicked(picked + behind)}>
-              <Bot className="yours-who" kind={kind} track={false} />
-              <span className="yours-name">{names[kind]}</span>
-              <span className="yours-how">{job}</span>
+              <span className="yours-name">{name}</span>
+              <span className="yours-get">{included ? 'Included' : 'Connect'}</span>
+              <span className="yours-how">{included ? 'Free in a new account' : 'With one OpenRouter account'}</span>
             </button>
           </li>
         )
@@ -224,7 +225,7 @@ export default function Yours() {
         <Panel
           name="models"
           title="Bring in the AIs"
-          text="Give each one a job. Free models are included, and connecting OpenRouter once adds Claude, GPT, Gemini and more."
+          text="Three are included, free from your first message. Connect an OpenRouter account once to add Claude, Gemini, Grok and more."
         >
           <Deck />
         </Panel>

@@ -51,7 +51,7 @@
   font-weight: 600;
 }
 .mark {
-  width: 1.22em;
+  width: 1.4em;
 }
 .nav-signin {
   display: flex;
@@ -84,6 +84,7 @@
 .hero-copy p {
   margin-top: clamp(20px, 2.2vw, 34px);
   max-width: 25em;
+  text-wrap: balance;
   font-size: clamp(1.06rem, 1.5vw, 1.6rem);
   line-height: 1.4;
   color: #c6c6cc;

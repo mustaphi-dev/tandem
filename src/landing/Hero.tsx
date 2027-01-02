@@ -230,7 +230,7 @@ export function Hero() {
         <h1>
           <span>One chat.</span> <span>Multiple AIs.</span>
         </h1>
-        <p>Ask once. Several AIs answer, challenge each other and write up one result you can use.</p>
+        <p>Ask once. AIs like Claude, GPT and Gemini answer, challenge each other and write up one result you can use.</p>
         <a className="button hero-start" href="/#signup">
           Start a session <ArrowRight size="1.25em" strokeWidth={2} aria-hidden />
         </a>

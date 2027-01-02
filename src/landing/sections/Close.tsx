@@ -207,7 +207,7 @@ export default function Close() {
           )}
         </nav>
         <p className="close-owners">
-          Claude, GPT, Gemini and OpenRouter belong to their owners. Tandem isn’t affiliated with or endorsed by them.
+          Claude, GPT, Gemini, DeepSeek, Grok, Mistral and OpenRouter belong to their owners. Tandem isn’t affiliated with or endorsed by them.
         </p>
       </footer>
       <Crew />
