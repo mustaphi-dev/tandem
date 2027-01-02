@@ -74,8 +74,9 @@ export function useScroll(
     }
     const observer = new IntersectionObserver(
       ([entry]) => {
-        removeEventListener('scroll', ask)
-        if (entry.isIntersecting) addEventListener('scroll', ask, { passive: true })
+        removeEventListener('scroll', ask, true)
+        // Capturing also hears rows that scroll sideways inside the page.
+        if (entry.isIntersecting) addEventListener('scroll', ask, { passive: true, capture: true })
         ask()
       },
       { rootMargin: '20%' },
@@ -85,7 +86,7 @@ export function useScroll(
     return () => {
       observer.disconnect()
       cancelAnimationFrame(frame)
-      removeEventListener('scroll', ask)
+      removeEventListener('scroll', ask, true)
       removeEventListener('resize', ask)
     }
   }, [ref])

@@ -13,6 +13,8 @@ import { tools } from '../tools.ts'
 
 const vars = (v: Record<string, string | number>) => v as CSSProperties
 const mod = (a: number, n: number) => ((a % n) + n) % n
+/** How far a card has come into view, 0 to 1, by the page and by the row: whichever has further to go. */
+const shown = (progress: number, box: DOMRect) => Math.min(progress, (1.3 * (innerWidth - box.left)) / innerWidth)
 
 /** A dark panel holding one paper object, with its words underneath. Turns its object a little towards the mouse, or with the scroll on touch. */
 function Panel({ name, title, text, children }: { name: string; title: string; text: string; children: ReactNode }) {
@@ -58,8 +60,13 @@ function Deck() {
   const ref = useRef<HTMLUListElement>(null)
   const [picked, setPicked] = useState(0)
   const [passed, setPassed] = useState(0)
+  // The cards fan out as they come into view. Then scrolling deals them, down the page or along the row.
   useScroll(ref, (progress) => {
-    if (motionOn()) setPassed(progress < 0.48 ? 0 : progress < 0.64 ? 1 : 2)
+    const t = motionOn() ? Math.min(1, Math.max(0, (progress - 0.14) / 0.28)) : 1
+    ref.current!.style.setProperty('--open', (1 - (1 - t) ** 3).toFixed(4))
+    if (!motionOn()) return
+    const along = ref.current!.closest('.yours-row')!.scrollLeft / ref.current!.closest('li')!.offsetWidth
+    setPassed(Math.max(progress < 0.48 ? 0 : progress < 0.64 ? 1 : 2, along < 0.1 ? 0 : along < 0.35 ? 1 : 2))
   })
   const turn = picked + passed
   return (
@@ -94,8 +101,8 @@ function Strings() {
   const [sent, setSent] = useState({ from: 1, times: 0 })
   const string = ({ x, y }: { x: number; y: number }) => `M${x} ${y}C${x} ${y + 9} 0 ${y + 9} 0 9`
   // The tiles rise out of the bot as the page scrolls.
-  useScroll(ref, (progress) => {
-    const t = motionOn() ? Math.min(1, Math.max(0, (progress - 0.14) / 0.3)) : 1
+  useScroll(ref, (progress, box) => {
+    const t = motionOn() ? Math.min(1, Math.max(0, (shown(progress, box) - 0.14) / 0.3)) : 1
     const up = 1 - (1 - t) ** 3
     ref.current!.style.setProperty('--up', up.toFixed(4))
     ref.current!.querySelectorAll(':scope > svg:first-child path').forEach((path, i) => {
@@ -141,8 +148,8 @@ function Invitation() {
     thread.current!.setAttribute('d', `M34 ${y}C130 ${y - 34} 150 62 42 56`)
   }
   useEffect(() => draw(0), [])
-  useScroll(ref, (progress) => {
-    const t = motionOn() ? Math.min(1, Math.max(0, (progress - 0.16) / 0.32)) : 1
+  useScroll(ref, (progress, box) => {
+    const t = motionOn() ? Math.min(1, Math.max(0, (shown(progress, box) - 0.16) / 0.32)) : 1
     draw((1 - t) ** 2)
   })
   return (

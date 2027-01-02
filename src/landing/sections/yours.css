@@ -134,8 +134,8 @@
   --tone: color-mix(in srgb, #34343b, #17171a calc(max(0, var(--o)) * 25%));
   inset: 0;
   transform: translate3d(
-      calc(var(--o) * 6.2em - var(--gone) * 14em),
-      calc(var(--o) * -6.4em + var(--gone) * 34em),
+      calc(var(--o) * 6.2em * var(--open, 1) - var(--gone) * 14em),
+      calc(var(--o) * -6.4em * var(--open, 1) + var(--gone) * 34em),
       calc(var(--o) * -5.5em)
     )
     rotateZ(calc(var(--gone) * -14deg));
