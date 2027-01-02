@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from 'react'
 import { ChevronDown, ChevronLeft, KeyRound, Search, Plug, X, Layers, Menu, Shapes } from 'lucide-react'
 import {
   addMember,
-  catalogue,
   exactName,
   nextHandle,
   offered,
@@ -19,6 +18,7 @@ import {
   refreshAccount,
   type Variant,
 } from '../openrouter.ts'
+import { access, accessText, families, familyName, type Family } from '../families.ts'
 import { role, roles } from '../workspace.js'
 import { connectedModels, profileStatus } from '../library.js'
 import type { Store } from '../store.ts'
@@ -28,8 +28,7 @@ import { rate } from '../../core/prompt.ts'
 import { Avatar } from './Avatar'
 import { Tools } from './Tools'
 import { Button, IconButton } from './ui/button'
-// A model on a connected account, or a family nobody has connected yet.
-type Model = (Variant & { accountId: string }) | (typeof catalogue)[number]
+type Model = Variant & { accountId: string }
 /** What is left on the person's key. Says nothing when OpenRouter does not answer. */
 function KeyLimit({ id }: { id: string }) {
   const [text, setText] = useState('')
@@ -51,7 +50,6 @@ function KeyLimit({ id }: { id: string }) {
   }, [id])
   return <>{text && ' · ' + text}</>
 }
-const label = (m: Model) => ('name' in m ? m.name : m.family)
 export function Integrations({ store }: { store: Store }) {
   const { db, setup } = store,
     { accounts, library } = db
@@ -65,10 +63,12 @@ export function Integrations({ store }: { store: Store }) {
   const [source, setSource] = useState(setup?.agent.accountId || '')
   // Empty shows every type. A model that writes and draws is under both.
   const [type, setType] = useState<'' | 'Text' | 'Images'>('')
-  const [familyFilter, setFamilyFilter] = useState('')
-  const [detail, setDetail] = useState<Model | undefined>(
-    setup?.status === 'configure' ? catalogue.find((a) => a.family === setup.agent.family) : undefined,
+  const [everything, setEverything] = useState(false)
+  // The AI whose page is open, and the exact model of it.
+  const [family, setFamily] = useState<string | undefined>(
+    setup?.status === 'configure' ? setup.agent.family : undefined,
   )
+  const [detail, setDetail] = useState<Model>()
   const [pending, setPending] = useState<AbortController>(),
     [error, setError] = useState('')
   // Where the key of an account that was just disconnected can be deleted.
@@ -81,44 +81,37 @@ export function Integrations({ store }: { store: Store }) {
   const account = (id?: string) => accounts.find((a) => a.id === id)
   // Empty shows the models of every connected account.
   const active = source && connected(source) ? source : ''
-  const choices: Model[] = connectedModels(online.filter((a) => !active || a.id === active))
-  const draws = (m: Model) => 'drawing' in m && !!m.drawing
-  const fits = (m: Model) =>
-    !type || (type === 'Images' ? draws(m) : !('writes' in m) || m.writes)
-  const found = (a: Model) =>
-    [label(a), a.family, a.provider, 'modelId' in a && a.modelId].some(
-      (x) => x && x.toLowerCase().includes(search.toLowerCase().trim()),
-    )
+  const all: Model[] = connectedModels(online)
+  const list = families(all)
+  const open = family ? list.find((f) => f.family === family) || { family, provider: '' } : undefined
+  const words = search.toLowerCase().trim()
+  // Without a search or a filter, the page lists AIs and not their models.
+  const narrowed = !!(words || type || active)
+  const has = (...names: (string | undefined)[]) => names.some((x) => x?.toLowerCase().includes(words))
+  const draws = (m: Model) => !!m.drawing
+  const fits = (m: Model) => !type || (type === 'Images' ? draws(m) : m.writes)
   const matches = (m: Model) =>
-    library.team.filter(
-      (a) =>
-        a.family === m.family &&
-        ('modelId' in m ? a.accountId === m.accountId && a.modelId === m.modelId : !a.accountId),
-    )
+    library.team.filter((a) => a.accountId === m.accountId && a.modelId === m.modelId)
   const added = (m: Model) => matches(m).some((a) => profileStatus(a) === 'ready')
   // What is added comes first, so it is found without a list of its own.
-  const filtered = choices.filter((m) => found(m) && fits(m)).sort((a, b) => Number(added(b)) - Number(added(a)))
+  const addedFirst = (models: Model[]) => models.sort((a, b) => Number(added(b)) - Number(added(a)))
+  const filtered = addedFirst(
+    all.filter((m) => (!active || m.accountId === active) && has(m.name, m.family, m.provider, m.modelId) && fits(m)),
+  )
   // Added models that no connected account offers now have no card, so they get a row.
   const broken = library.team.filter(
     (a) =>
       profileStatus(a) !== 'ready' &&
       (!active || a.accountId === active) &&
-      [a.handle, a.name, a.family].some((x) => x?.toLowerCase().includes(search.toLowerCase().trim())),
+      has(a.handle, a.name, a.family),
   )
-  // Which connected account has a model family. The rest need an account of the person's own.
-  const holder = (family: string) =>
-    online.find((a) => accountModels(a.id).some((m) => m.family === family))
-  // OpenRouter has them all, so connecting again would not add a family that it does not have.
-  const others = own.some((a) => connected(a.id) && !providerOf(a.id))
-    ? []
-    : offered.filter((m) => !holder(m.family) && found(m) && fits(m))
   const placeholder = models ? 'Search models' : 'Search tools'
   const page = useRef<HTMLDivElement>(null)
   function change(t: string) {
     setTab(t)
+    setFamily(undefined)
     setDetail(undefined)
     setAgain(false)
-    setFamilyFilter('')
     setSearch('')
     setType('')
     setLimit(36)
@@ -128,48 +121,44 @@ export function Integrations({ store }: { store: Store }) {
     setTyping(undefined)
     page.current?.scrollTo(0, 0)
   }
-  function browse(id: string, family = '') {
+  function openFamily(name: string) {
     change('Explore')
-    setSource(id)
-    if (family) {
-      setSearch(family)
-      setSelecting(!!setup && setup.agent.family === family)
-    }
+    setFamily(name)
+    setSelecting(!!setup && setup.agent.family === name)
   }
-  function chooseAccount(family: string) {
-    const target = holder(family)
-    if (target) browse(target.id, family)
-    else connectNew(family)
+  /** Back to where the exact model was chosen: its AI, or the results of a search. */
+  function closeDetail() {
+    setDetail(undefined)
+    setAgain(false)
+    setError('')
+    page.current?.scrollTo(0, 0)
   }
-  function connectNew(family = familyFilter) {
-    change('Accounts')
-    setFamilyFilter(family)
-    void authorize({ id: crypto.randomUUID(), name: accountName(accounts) }, family)
-  }
-  function typeKey({ id, name }: Provider, family = '') {
-    change('Accounts')
-    setFamilyFilter(family)
-    setTyping({ id: id + '-' + crypto.randomUUID(), name: accountName(accounts, name) })
-  }
+  /** One OpenRouter account has every AI, so one that is signed out is used again. */
+  const connectOpenRouter = () =>
+    authorize(
+      own.find((a) => !providerOf(a.id) && !connected(a.id)) || { id: crypto.randomUUID(), name: accountName(accounts) },
+    )
+  const connectOwnKey = ({ id, name }: Provider) =>
+    authorize(
+      own.find((a) => providerOf(a.id)?.id === id) || {
+        id: id + '-' + crypto.randomUUID(),
+        name: accountName(accounts, name),
+      },
+    )
   const problem = error && (
     <p className="hub-error" role="alert">
       {error}
     </p>
   )
   /** Opens OpenRouter's sign-in, or asks for the API key of an account that has one. */
-  async function authorize(a: Account, family = familyFilter, key = '') {
+  async function authorize(a: Account, key = '') {
     if (pending) return
     const provider = providerOf(a.id)
-    if (provider && !key) {
-      change('Accounts')
-      setFamilyFilter(family)
-      return setTyping(a)
-    }
-    const controller = new AbortController()
-    setTab('Accounts')
-    setPending(controller)
     setError('')
     setLeft(undefined)
+    if (provider && !key) return setTyping(a)
+    const controller = new AbortController()
+    setPending(controller)
     try {
       await (provider ? connectKey(a.id, key, controller.signal) : connect(a.id, controller.signal))
       setTyping(undefined)
@@ -177,11 +166,10 @@ export function Integrations({ store }: { store: Store }) {
       if (!account(a.id)) accounts.push(a)
       store.settings()
       await refreshAccount(a.id, controller.signal)
-      if (setup?.agent.accountId === a.id && profileStatus(setup.agent) === 'ready') {
-        store.configured(setup.agent.handle, setup)
-        return
+      if (setup?.agent.accountId === a.id) {
+        if (profileStatus(setup.agent) === 'ready') return store.configured(setup.agent.handle, setup)
+        openFamily(setup.agent.family)
       }
-      browse(a.id, family)
       store.toast('Connected ' + a.name)
     } catch (e) {
       setError((e as Error).message)
@@ -211,7 +199,10 @@ export function Integrations({ store }: { store: Store }) {
         {status !== 'ready' && (
           <Button
             variant="outline"
-            onClick={() => (a && status === 'signin' ? authorize(a) : browse(accountId || ''))}
+            onClick={() => {
+              openFamily(family)
+              if (a && status === 'signin') void authorize(a)
+            }}
           >
             {status === 'signin' ? 'Sign in' : 'Configure'}
           </Button>
@@ -234,27 +225,35 @@ export function Integrations({ store }: { store: Store }) {
     return (
       <button
         className="model-page"
-        key={'modelId' in m ? m.accountId + ' ' + m.modelId : m.family}
+        key={m.accountId + ' ' + m.modelId}
         onClick={() => {
           setDetail(m)
           page.current?.scrollTo(0, 0)
         }}
       >
         <Avatar family={m.family} />
-        <span className="model-label">{label(m)}</span>
+        <span className="model-label">{m.name}</span>
         <span className="provider-label">
-          {m.provider}
-          {!active &&
-            online.length > 1 &&
-            'modelId' in m &&
-            ' · ' + (m.accountId === builtin.id ? 'Included' : account(m.accountId)?.name)}
+          {m.accountId === builtin.id ? 'Included' : account(m.accountId)?.name}
         </span>
         {added(m) && <small>Added</small>}
       </button>
     )
   }
+  function familyCard(f: Family) {
+    const now = access(all, f.family)
+    const mine = library.team.filter((a) => a.family === f.family && profileStatus(a) === 'ready').length
+    return (
+      <button className="model-page" key={f.family} onClick={() => openFamily(f.family)}>
+        <Avatar family={f.family} />
+        <span className="model-label">{familyName(f)}</span>
+        <span className="provider-label">{accessText(now)}</span>
+        {!!mine && <small>{mine} added</small>}
+      </button>
+    )
+  }
   function save(fields: FormData) {
-    if (!detail || !('modelId' in detail)) return
+    if (!detail) return
     const handle = String(fields.get('handle')).trim() || nextHandle(library, detail.family)
     if (!accountModels(detail.accountId).some((m) => m.modelId === detail.modelId))
       return setError('Sign in to this account again.')
@@ -269,7 +268,7 @@ export function Integrations({ store }: { store: Store }) {
     try {
       addMember(library, agent, role(String(fields.get('role') || '')))
       store.configured(handle, selecting ? setup : undefined)
-      if (!selecting) change('Explore')
+      if (!selecting) openFamily(detail.family)
     } catch (e) {
       setError((e as Error).message)
     }
@@ -316,14 +315,14 @@ export function Integrations({ store }: { store: Store }) {
                 disabled={!!pending}
                 value={search}
                 onChange={(e) => {
-                  // Searching from a model's page or from Accounts goes to the list of models.
-                  if (models && (detail || tab === 'Accounts')) change('Explore')
+                  // Searching from an AI's page or from Accounts goes to the results.
+                  if (models && (family || detail || tab === 'Accounts')) change('Explore')
                   setSearch(e.target.value)
                   page.current?.scrollTo(0, 0)
                 }}
               />
             </label>
-            {models && tab === 'Explore' && !detail && online.length > 1 && (
+            {models && tab === 'Explore' && !family && !detail && online.length > 1 && (
               <label className="catalog-source" data-on={!!active}>
                 <Layers size={16} className="icon" />
                 <select
@@ -345,7 +344,7 @@ export function Integrations({ store }: { store: Store }) {
                 <ChevronDown size={15} className="icon" />
               </label>
             )}
-            {models && tab === 'Explore' && !detail && online.some((a) => accountModels(a.id).some((m) => m.drawing)) && (
+            {models && tab === 'Explore' && !family && !detail && online.some((a) => accountModels(a.id).some((m) => m.drawing)) && (
               <label className="catalog-source" data-on={!!type}>
                 <Shapes size={16} className="icon" />
                 <select
@@ -386,13 +385,13 @@ export function Integrations({ store }: { store: Store }) {
       </div>
     </section>
   )
-  function keyForm(a: Account, { name, family, plan, keys }: Provider) {
+  function keyForm(a: Account, { name, plan, keys }: Provider) {
     return (
       <form
         className="key-form"
         onSubmit={(e) => {
           e.preventDefault()
-          void authorize(a, familyFilter || family, String(new FormData(e.currentTarget).get('key')).trim())
+          void authorize(a, String(new FormData(e.currentTarget).get('key')).trim())
         }}
       >
         <h2 className="catalog-heading">Connect {name}</h2>
@@ -426,7 +425,8 @@ export function Integrations({ store }: { store: Store }) {
             variant="ghost"
             onClick={() => {
               pending?.abort()
-              change('Accounts')
+              setTyping(undefined)
+              setError('')
             }}
           >
             Cancel
@@ -443,47 +443,150 @@ export function Integrations({ store }: { store: Store }) {
       </form>
     )
   }
-  function modelPages() {
+  function waiting() {
+    return (
+      <div className="connect-form">
+        <span role="status">Waiting for OpenRouter…</span>
+        <Button variant="outline" onClick={() => pending?.abort()}>
+          Cancel
+        </Button>
+      </div>
+    )
+  }
+  function more(count: number) {
+    if (count <= limit) return null
+    return (
+      <Button className="more-models" variant="outline" onClick={() => setLimit(limit + 36)}>
+        Show more models
+      </Button>
+    )
+  }
+  /** One AI: the models of it that are ready, and the ways to connect it that are left. */
+  function familyPage(f: Family) {
+    const name = familyName(f)
+    const ready = addedFirst(all.filter((m) => m.family === f.family))
+    const now = access(all, f.family)
+    const company = providers.find((p) => p.family === f.family)
+    // Connected accounts that don't have this AI are no way to get it.
+    const openRouter = !own.some((a) => connected(a.id) && !providerOf(a.id))
+    const key = !!company && !now.key
+    return (
+      <div className="hub-section model-detail family-page">
+        <Button variant="ghost" disabled={!!pending} onClick={() => change('Explore')}>
+          <ChevronLeft size={16} />
+          All AIs
+        </Button>
+        <div className="detail-title">
+          <Avatar family={f.family} />
+          <div>
+            <h2>{name}</h2>
+            <p>{[f.provider !== name && f.provider, accessText(now)].filter(Boolean).join(' · ')}</p>
+          </div>
+        </div>
+        {!!ready.length && <div className="catalog-grid">{ready.slice(0, limit).map(card)}</div>}
+        {more(ready.length)}
+        {typing ? (
+          keyForm(typing, providerOf(typing.id)!)
+        ) : pending ? (
+          waiting()
+        ) : (
+          <>
+            {(openRouter || key) && (
+              <>
+                <h3 className="catalog-heading">{ready.length ? 'Get more ' + name + ' models' : 'Connect ' + name}</h3>
+                <div className="connect-ways">
+                  {openRouter && (
+                    <button onClick={connectOpenRouter}>
+                      <Plug size={18} />
+                      <strong>OpenRouter</strong>
+                      {key && <em>Suggested</em>}
+                      <span>One account for {name} and most other AIs. Its models can search the web.</span>
+                    </button>
+                  )}
+                  {key && (
+                    <button onClick={() => connectOwnKey(company)}>
+                      <KeyRound size={18} />
+                      <strong>{company.name} API key</strong>
+                      <span>Pay {company.name} directly. No web search or pictures in Tandem yet.</span>
+                    </button>
+                  )}
+                </div>
+                <p className="account-hint">
+                  You pay for what you use.
+                  {company && ' A ' + company.plan + ' subscription doesn’t cover it.'}
+                  {openRouter && (
+                    <>
+                      {' '}
+                      OpenRouter and the model’s provider get what you send.{' '}
+                      <a href="/privacy.html#openrouter" target="_blank" rel="noreferrer">
+                        Details
+                      </a>
+                    </>
+                  )}
+                </p>
+              </>
+            )}
+            {!ready.length && !openRouter && !key && (
+              <p>Your OpenRouter account doesn’t offer {name} right now.</p>
+            )}
+            {problem}
+          </>
+        )}
+      </div>
+    )
+  }
+  /** Every AI, or the models that fit a search or a filter. */
+  function explore() {
+    const found = words ? list.filter((f) => has(f.family, f.provider)) : []
+    // OpenRouter adds many small makers, so those wait behind a button.
+    const first = everything ? list : list.slice(0, offered.length)
     return (
       <>
-        {tab === 'Explore' && !detail && (
+        {!!broken.length && <div className="hub-section">{broken.map((agent) => row(agent))}</div>}
+        {narrowed ? (
           <>
-            {!!broken.length && <div className="hub-section">{broken.map((agent) => row(agent))}</div>}
+            {!!found.length && <div className="catalog-grid">{found.map(familyCard)}</div>}
+            {!!found.length && !!filtered.length && <h2 className="catalog-heading">Models</h2>}
             {!!filtered.length && <div className="catalog-grid">{filtered.slice(0, limit).map(card)}</div>}
-            {!filtered.length && !others.length && !broken.length && <p className="catalog-empty">No matching models</p>}
-            {filtered.length > limit && (
-              <Button className="more-models" variant="outline" onClick={() => setLimit(limit + 36)}>
-                Show more models
-              </Button>
+            {more(filtered.length)}
+            {!found.length && !filtered.length && !broken.length && (
+              <p className="catalog-empty">No matching models</p>
             )}
-            {!!others.length && (
-              <>
-                {!!online.length && <h2 className="catalog-heading">Needs your own account</h2>}
-                <div className="catalog-grid">{others.map(card)}</div>
-              </>
+          </>
+        ) : (
+          <>
+            <div className="catalog-grid">{first.map(familyCard)}</div>
+            {first.length < list.length && (
+              <Button className="more-models" variant="outline" onClick={() => setEverything(true)}>
+                Show all {list.length} AIs
+              </Button>
             )}
           </>
         )}
+      </>
+    )
+  }
+  function modelPages() {
+    return (
+      <>
+        {tab === 'Explore' && !detail && (open ? familyPage(open) : explore())}
         {tab === 'Explore' && detail && (
           <div className="hub-section model-detail">
-            <Button variant="ghost" onClick={() => browse(active)}>
+            <Button variant="ghost" onClick={closeDetail}>
               <ChevronLeft size={16} />
-              All models
+              {open ? familyName(open) : 'Back to results'}
             </Button>
             <div className="detail-title">
               <Avatar family={detail.family} />
               <div>
-                <h2>{label(detail)}</h2>
+                <h2>{detail.name}</h2>
                 <p>
                   {[
                     detail.provider,
-                    'modelId' in detail &&
-                      detail.accountId !== builtin.id &&
-                      account(detail.accountId)?.name,
-                    'pricing' in detail &&
-                      (detail.accountId === builtin.id
-                        ? 'Uses your included tokens'
-                        : detail.writes && rate(detail.pricing)),
+                    detail.accountId !== builtin.id && account(detail.accountId)?.name,
+                    detail.accountId === builtin.id
+                      ? 'Uses your included tokens'
+                      : detail.writes && rate(detail.pricing),
                     draws(detail) && 'Makes pictures',
                   ]
                     .filter(Boolean)
@@ -492,31 +595,7 @@ export function Integrations({ store }: { store: Store }) {
               </div>
             </div>
             {matches(detail).map((agent) => row(agent, true))}
-            {!('modelId' in detail) ? (
-              <div className="model-paths">
-                {!holder(detail.family) && (
-                  <p>
-                    OpenRouter and the model’s provider get what you send, and OpenRouter bills you.{' '}
-                    <a href="/privacy.html#openrouter" target="_blank" rel="noreferrer">
-                      Details
-                    </a>
-                  </p>
-                )}
-                <Button onClick={() => chooseAccount(detail.family)}>
-                  <Plug size={16} />
-                  {holder(detail.family) ? 'Browse ' + detail.family + ' models' : 'Connect OpenRouter'}
-                </Button>
-                {!holder(detail.family) &&
-                  providers
-                    .filter((p) => p.family === detail.family)
-                    .map((p) => (
-                      <Button key={p.id} variant="outline" onClick={() => typeKey(p, detail.family)}>
-                        <KeyRound size={16} />
-                        Use your {p.name} API key
-                      </Button>
-                    ))}
-              </div>
-            ) : matches(detail).length && !selecting && !again ? (
+            {matches(detail).length && !selecting && !again ? (
               <Button variant="ghost" className="add-another" onClick={() => setAgain(true)}>
                 Add again with another role
               </Button>
@@ -607,50 +686,32 @@ export function Integrations({ store }: { store: Store }) {
             {typing ? (
               keyForm(typing, providerOf(typing.id)!)
             ) : pending ? (
-              <div className="connect-form">
-                <span role="status">Waiting for OpenRouter…</span>
-                <Button variant="outline" onClick={() => pending.abort()}>
-                  Cancel
-                </Button>
-              </div>
+              waiting()
             ) : (
               <>
+                {!own.length && <p>Nothing connected yet. Choose an AI to see how to connect it.</p>}
                 <div className="connect-form">
-                  <Button variant={own.length ? 'outline' : undefined} onClick={() => connectNew()}>
+                  {!own.length && <Button onClick={() => change('Explore')}>Choose an AI</Button>}
+                  <Button
+                    variant="outline"
+                    onClick={() => authorize({ id: crypto.randomUUID(), name: accountName(accounts) })}
+                  >
                     <Plug size={16} />
-                    {own.length ? 'Connect another account' : error ? 'Try again' : 'Connect OpenRouter'}
+                    {own.some((a) => !providerOf(a.id)) ? 'Connect another OpenRouter account' : 'Connect OpenRouter'}
                   </Button>
                 </div>
                 {problem}
-                {!own.length && (
-                  <p className="account-hint">
-                    OpenRouter and the model’s provider get what you send, and OpenRouter bills you.{' '}
-                    <a href="/privacy.html#openrouter" target="_blank" rel="noreferrer">
-                      Details
-                    </a>
-                  </p>
-                )}
-                <h2 className="catalog-heading">Or use your own API key</h2>
                 <p className="account-hint">
-                  For people who pay a company for its API. A ChatGPT, Claude or Gemini subscription
-                  doesn’t include one: API use is billed separately.
+                  OpenRouter and the model’s provider get what you send, and OpenRouter bills you.{' '}
+                  <a href="/privacy.html#openrouter" target="_blank" rel="noreferrer">
+                    Details
+                  </a>
                 </p>
-                <div className="key-choices">
-                  {providers.map((p) => (
-                    <Button key={p.id} variant="outline" onClick={() => typeKey(p)}>
-                      <Avatar family={p.family} />
-                      <span>
-                        {p.family}
-                        <small>{p.name}</small>
-                      </span>
-                    </Button>
-                  ))}
-                </div>
               </>
             )}
           </div>
         )}
-        {tab !== 'Accounts' && problem}
+        {tab === 'Explore' && (detail || !open) && problem}
       </>
     )
   }
