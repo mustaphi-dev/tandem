@@ -167,7 +167,7 @@ function Crew() {
           style={{ '--i': i } as React.CSSProperties}
         />
       ))}
-      <circle data-dot="" r={7} style={{ opacity: 0 }} />
+      <circle data-dot="" r={9} style={{ opacity: 0 }} />
       {bots.map(([kind, x, y], i) => (
         <g
           key={kind}
