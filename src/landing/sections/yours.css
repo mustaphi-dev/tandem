@@ -113,8 +113,16 @@
 .yours-deck .yours-face > * {
   position: absolute;
 }
+.yours-logo {
+  left: 1.7em;
+  top: 1.35em;
+  width: 2.9em;
+  height: 2.9em;
+  background: currentColor;
+  mask: var(--logo) center / contain no-repeat;
+}
 .yours-name {
-  left: 0.4em;
+  left: 1.75em;
   top: 0.42em;
   font-size: 3.2em;
   font-weight: 560;

@@ -1,5 +1,11 @@
 import './yours.css'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import claude from '@lobehub/icons-static-svg/icons/claude.svg'
+import gpt from '@lobehub/icons-static-svg/icons/openai.svg'
+import gemini from '@lobehub/icons-static-svg/icons/gemini.svg'
+import deepseek from '@lobehub/icons-static-svg/icons/deepseek.svg'
+import grok from '@lobehub/icons-static-svg/icons/grok.svg'
+import mistral from '@lobehub/icons-static-svg/icons/mistral.svg'
 import { Bot } from '../Bot'
 import { motionOn, useScroll, useSeen } from '../motion.ts'
 
@@ -37,14 +43,14 @@ function Panel({ name, title, text, children }: { name: string; title: string; t
 const Rim = ({ layers }: { layers: number }) =>
   Array.from({ length: layers }, (_, i) => <i key={i} className="yours-rim" style={vars({ '--z': (i + 1) / layers })} />)
 
-// Names in plain text, never the companies' logos (see IDENTITY.md). Included means free and ready in a new account.
-const cards: [name: string, included: boolean, edge: string][] = [
-  ['Claude', false, 'var(--cloud)'],
-  ['GPT', true, 'var(--triangle)'],
-  ['Gemini', false, 'var(--ghost)'],
-  ['DeepSeek', true, 'var(--hexagon)'],
-  ['Grok', false, 'var(--circle)'],
-  ['Mistral', true, 'var(--thread)'],
+// Included means free and ready in a new account.
+const cards: [name: string, logo: string, included: boolean, edge: string][] = [
+  ['Claude', claude, false, 'var(--cloud)'],
+  ['GPT', gpt, true, 'var(--triangle)'],
+  ['Gemini', gemini, false, 'var(--ghost)'],
+  ['DeepSeek', deepseek, true, 'var(--hexagon)'],
+  ['Grok', grok, false, 'var(--circle)'],
+  ['Mistral', mistral, true, 'var(--thread)'],
 ]
 function Deck() {
   const ref = useRef<HTMLUListElement>(null)
@@ -56,12 +62,13 @@ function Deck() {
   const turn = picked + passed
   return (
     <ul className="yours-deck" ref={ref} style={vars({ '--yours-turn': turn })}>
-      {cards.map(([name, included, edge], i) => {
+      {cards.map(([name, logo, included, edge], i) => {
         const behind = mod(i - turn, cards.length)
         return (
           <li key={name} className="yours-slab" style={vars({ '--i': i, '--edge': edge })}>
             <Rim layers={6} />
             <button className="yours-face" aria-pressed={!behind} onClick={() => setPicked(picked + behind)}>
+              <span className="yours-logo" style={vars({ '--logo': `url("${logo}")` })} />
               <span className="yours-name">{name}</span>
               <span className="yours-get">{included ? 'Included' : 'Connect'}</span>
               <span className="yours-how">{included ? 'Free in a new account' : 'OpenRouter or your API key'}</span>

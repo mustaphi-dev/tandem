@@ -18,9 +18,9 @@
 | ghost, cream | Devil's advocate | Pops up from behind things |
 | cloud, purple | Storyteller | Floats, arrives late with an idea |
 
-The bots are named by their jobs, never after an AI company or its model, and we never draw those companies' logos:
-their brand rules need permission for that. Say which AIs Tandem works with in plain text. In the product any model can
-take any of these jobs.
+The bots are named by their jobs, never after an AI company or its model. In the product any model can take any of these
+jobs. The companies' logos appear in one place, the "Bring in the AIs" cards, in white beside the name (the owner's
+choice).
 
 ## The story: dinner for twelve
 
