@@ -1,5 +1,5 @@
 import './hero.css'
-import { useEffect, useRef, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import { BotShape, names, type Kind } from './Bot'
 import { useMotion } from './motion.ts'
@@ -206,8 +206,24 @@ function Crew() {
 }
 
 export function Hero() {
+  const hero = useRef<HTMLDivElement>(null)
+  const [past, setPast] = useState(false)
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setPast(!entry.isIntersecting))
+    observer.observe(hero.current!)
+    return () => observer.disconnect()
+  }, [])
   return (
-    <div className="hero">
+    <div className="hero" ref={hero}>
+      <div className="bar" inert={!past}>
+        <a className="nav-home" href="#top" aria-label="Tandem, back to the top">
+          <Mark />
+          Tandem
+        </a>
+        <a className="button" href="/#signup">
+          Start a session
+        </a>
+      </div>
       <header className="nav">
         <a className="nav-home" href="#top" aria-label="Tandem, back to the top">
           <Mark />

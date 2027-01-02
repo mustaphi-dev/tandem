@@ -94,6 +94,11 @@ svg {
   letter-spacing: -0.035em;
   font-weight: 560;
 }
+@media (max-width: 480px) {
+  .title {
+    font-size: 7.3vw;
+  }
+}
 .title span {
   display: block;
   color: var(--soft);
@@ -203,7 +208,7 @@ svg {
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  *, *::before, *::after { transition-duration: 0.01ms !important; animation: none !important; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 .sr {
   position: absolute;

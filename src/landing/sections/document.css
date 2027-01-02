@@ -1,0 +1,406 @@
+.document {
+  display: grid;
+  grid-template-columns: minmax(0, 25.5%) minmax(0, 60.5%);
+  justify-content: space-between;
+  overflow-x: clip;
+  padding-bottom: 12vw;
+  --print: #1b1a18;
+  --print-soft: #6a665e;
+  text-wrap: pretty;
+}
+.document > .title {
+  grid-column: 1 / -1;
+}
+
+/* The sheet, and everyone behind it */
+.document-stage {
+  grid-column: 2;
+  grid-row: 2;
+  position: relative;
+  margin-top: 5.2vw;
+}
+.document-tilt {
+  position: relative;
+  transform-origin: 20% 0;
+}
+[data-motion='on'] .document-tilt {
+  transform: translateY(calc((1 - var(--t, 1)) * 90px)) rotate(calc((1 - var(--t, 1)) * 4deg));
+}
+.document-paper,
+.document-old {
+  /* The same grain as the bots, with a flat veil of paper over it so text stays crisp. */
+  --veil: rgb(255 248 238 / 0.66);
+  background:
+    linear-gradient(var(--veil) 0 0),
+    url(../grain.png) 0 0 / 110px,
+    var(--paper);
+  border-radius: var(--paper-radius);
+}
+.document-old {
+  position: absolute;
+  inset: 0;
+  /* The same paper in the sheet's shade. */
+  --veil: rgb(165 158 148 / 0.9);
+  transform: rotate(-1.1deg);
+}
+.document-old:nth-of-type(5) {
+  --veil: rgb(196 189 178 / 0.9);
+  transform: rotate(0.9deg);
+}
+.document-old:nth-of-type(6) {
+  --veil: rgb(224 216 204 / 0.9);
+  transform: translateY(18px) rotate(-0.25deg);
+}
+[data-motion='on'] .document-old:nth-of-type(6) {
+  animation: document-slide 0.9s var(--out) backwards;
+}
+@keyframes document-slide {
+  from { transform: none; }
+}
+.document-paper {
+  position: relative;
+  padding: clamp(36px, 4.6vw, 76px) clamp(26px, 5.6vw, 92px) 14px;
+  line-height: 1.4;
+  color: var(--print);
+}
+.document-paper[data-saved] {
+  animation: document-settle 0.8s var(--out);
+}
+@keyframes document-settle {
+  35% { transform: translateY(-16px) rotate(0.5deg); }
+}
+.document-paper h3 {
+  font-size: clamp(2.1rem, 4.1vw, 4rem);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  font-weight: 600;
+}
+.document-date {
+  margin: 0.6em 0 1.2em;
+  color: var(--print-soft);
+}
+.document-paper h4 {
+  margin: 1.5em 0 0.35em;
+  font-size: var(--sub);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+
+.document table {
+  width: 100%;
+  margin: 1.2em 0 0;
+  border-collapse: collapse;
+}
+.document th,
+.document td {
+  padding: 0.5em 0;
+  border-top: 1px solid #dcd6ca;
+  font-weight: inherit;
+  text-align: left;
+  vertical-align: top;
+}
+.document td {
+  padding-left: 1em;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.document tfoot th,
+.document tfoot td {
+  border-top: 2px solid var(--print);
+  font-size: var(--sub);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+.document tfoot p {
+  margin-top: 0.3em;
+  font-size: var(--body);
+  letter-spacing: 0;
+  font-weight: 400;
+}
+
+/* Tracked changes */
+.document-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  text-decoration: none;
+  transition: grid-template-rows 0.55s var(--out), opacity 0.35s, color 0.35s;
+}
+.document-fold > * {
+  min-height: 0;
+  overflow: hidden;
+}
+.document-fold[data-shut] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  /* Hides only once folded, but shows at once, so the buttons can take focus again. */
+  transition: grid-template-rows 0.55s var(--out), opacity 0.35s, visibility 0.55s;
+}
+.document del {
+  text-decoration: line-through;
+  color: var(--print-soft);
+}
+.document del[data-kept] {
+  text-decoration: none;
+  color: inherit;
+}
+.document mark {
+  padding: 0.1em 0.2em;
+  margin: 0 -0.2em;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--bot) 36%, var(--paper));
+  color: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-color 0.9s 0.25s;
+}
+.document ins > span {
+  padding: 0 0.2em;
+  margin: 0 -0.2em;
+}
+/* Cream on paper would vanish, so Grok's marker is a deeper cream. */
+.document .bot-ghost mark {
+  background-color: #f4dcae;
+}
+.document mark[data-done][data-done] {
+  background-color: transparent;
+}
+.document-change {
+  margin-top: 0.6em;
+}
+.document-decide {
+  display: flex;
+  align-items: center;
+  gap: 0 8px;
+}
+.document-decide p {
+  flex: 1;
+  margin: 8px 0 4px 8px;
+  font-size: var(--note);
+  line-height: 1.3;
+  color: var(--print-soft);
+}
+.document-decide button {
+  min-height: 38px;
+  margin: 8px 0 4px;
+  /* Clear of the strip that floats at the bottom of the screen. */
+  scroll-margin-bottom: 130px;
+  padding: 0 1.1em;
+  border-radius: 99px;
+  font-size: var(--note);
+  font-weight: 560;
+  box-shadow: inset 0 0 0 1.5px var(--print);
+  transition: background-color 0.2s, color 0.2s, transform 0.3s var(--out);
+}
+.document-decide button:active {
+  transform: scale(0.96);
+}
+.document-decide button:focus-visible {
+  outline-offset: -3px;
+}
+.document-decide button[data-accept],
+.document-decide button:hover {
+  background: var(--print);
+  color: var(--paper);
+}
+.document-decide button[data-accept]:hover {
+  background: #45423c;
+}
+
+/* The bots */
+.document-bot {
+  position: absolute;
+  /* The threads measure it straight after it moves. */
+  transition-property: none;
+}
+.document-bot > div {
+  transition: transform 0.9s var(--spring);
+}
+.document-bot.is-ghost {
+  --from-x: 0.84;
+  --from-y: 0.5;
+  width: 34%;
+  right: 7%;
+  top: 0;
+  margin-top: -20.5%;
+}
+.document-bot.is-hexagon {
+  --from-x: 0.34;
+  --from-y: 0.82;
+  width: 37%;
+  right: 87%;
+  top: calc(var(--line, 400px) - 21vw);
+}
+.document-bot.is-cloud {
+  --from-x: 0.02;
+  --from-y: 0.6;
+  width: 46%;
+  left: 20%;
+  bottom: 0;
+  margin-bottom: -27%;
+}
+[data-motion='on'] .document-bot.is-ghost:not([data-seen]) > div { transform: translateY(70%); }
+[data-motion='on'] .document-bot.is-hexagon:not([data-seen]) > div { transform: translateX(80%); }
+[data-motion='on'] .document-bot.is-cloud:not([data-seen]) > div { transform: translateY(-60%); }
+.document-bot svg {
+  width: 100%;
+}
+.document-bot[data-choice='accepted'] svg {
+  animation: document-hop 0.75s var(--out);
+}
+.document-bot[data-choice='rejected'] svg {
+  animation: document-shrug 0.7s 0.9s ease-in-out;
+}
+@keyframes document-hop {
+  15% { transform: scale(1.05, 0.93); }
+  45% { transform: translateY(-9%) scale(0.97, 1.04); }
+  75% { transform: scale(1.04, 0.96); }
+}
+@keyframes document-shrug {
+  30% { transform: rotate(-7deg); }
+  70% { transform: rotate(5deg); }
+}
+.document-threads {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.document-threads path {
+  fill: none;
+  stroke: var(--thread);
+  stroke-width: 2;
+  stroke-dasharray: 1;
+  transition: stroke-dashoffset 1.1s var(--out);
+}
+/* A refused line lets go of its thread. */
+.document-threads path[data-choice='rejected'],
+[data-motion='on'] .document-threads path:not([data-seen]) {
+  stroke-dashoffset: 1;
+}
+
+/* A slip of black card on the sheet: where you finish. It stays in reach until the sheet ends. */
+.document-finish {
+  position: sticky;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 76px;
+  margin: clamp(28px, 3.2vw, 52px) calc(14px - clamp(26px, 5.6vw, 92px)) 0;
+  padding: 14px 14px 14px clamp(18px, 2vw, 28px);
+  border-radius: var(--paper-radius);
+  background: var(--card);
+  /* Paper under the slip, so no half line of text shows below it. */
+  box-shadow: 0 14px 0 var(--paper);
+  color: var(--ink);
+}
+.document-finish .button {
+  flex: none;
+}
+.document-finish .button[aria-disabled='true'] {
+  background: none;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px #77777f;
+  cursor: default;
+  transform: none;
+}
+.document-again {
+  min-height: 48px;
+  padding: 0 14px;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+/* Where the page's own thread arrives and leaves. */
+.document-in,
+.document-out {
+  position: absolute;
+  top: 0;
+  left: 50%;
+}
+.document-out {
+  top: 100%;
+  left: 52%;
+  margin-top: 20.5%;
+}
+
+/* The words, pinned while the sheet goes by */
+.document-words {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: start;
+  position: sticky;
+  top: 16vh;
+  margin-top: 5.2vw;
+  color: var(--soft);
+}
+.document-words p:first-child {
+  margin-bottom: 0.7em;
+  font-size: var(--sub);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+@media (max-width: 1180px) {
+  .document-decide {
+    flex-wrap: wrap;
+  }
+  .document-decide p {
+    order: -1;
+    flex: 1 0 100%;
+    margin: 10px 0 0;
+  }
+}
+@media (max-width: 760px) {
+  .document {
+    display: block;
+  }
+  .document-bot.is-ghost {
+    width: 44%;
+    margin-top: -27%;
+  }
+  /* No room at the side: it looks over the top as well, a little lower. */
+  .document-bot.is-hexagon {
+    --from-x: 0.13;
+    --from-y: 0.5;
+    width: 46%;
+    right: 58%;
+    top: 0;
+    margin-top: -33%;
+  }
+  [data-motion='on'] .document-bot.is-hexagon:not([data-seen]) > div {
+    transform: translateY(60%);
+  }
+  .document-bot.is-cloud {
+    width: 66%;
+    left: 24%;
+    margin-bottom: -40%;
+  }
+  .document-stage {
+    margin-top: 150px;
+  }
+  .document-words {
+    position: static;
+    margin-top: 190px;
+  }
+  /* No margin to run in, and the bots sit right on the page here. */
+  .document-threads {
+    display: none;
+  }
+  .document-out {
+    left: 62%;
+    margin-top: 28%;
+  }
+  .document-decide button {
+    min-height: 44px;
+  }
+}

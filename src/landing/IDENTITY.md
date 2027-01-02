@@ -27,7 +27,7 @@ Session name everywhere: **Dinner for twelve**. Facts everywhere: Saturday 13 Ma
 | Section | Heading | The moment |
 |---|---|---|
 | Hero | One chat. / Multiple AIs. | The cast, and the thread |
-| Ask | You ask once. / They all answer. | "Dinner for twelve on Saturday. £210 and one oven. What do I cook?" Three answers, one clash (one oven), settled: two roast chickens and a mushroom pie |
+| Ask | You ask once. / They all answer. | "Dinner for twelve, two of them vegetarian. £210 and one oven. What do I cook?" Three answers, one clash (one oven), settled: two roast chickens and a mushroom pie |
 | Modes | You choose how. / They work it out together. | Four ways to work on the same dinner |
 | Document | You have the last word. / They do the writing. | The plan for the dinner, with their changes to accept or reject |
 | Yours | You hold the keys. / They come when invited. | Which AIs, which people, and a lock |

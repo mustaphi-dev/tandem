@@ -1,0 +1,238 @@
+.modes-pile {
+  /* Never much taller than the scene is wide. */
+  --tall: clamp(480px, min(70svh, 46vw), 760px);
+  --step: 20px;
+  margin-top: clamp(48px, 5.5vw, 88px);
+}
+/* Keeps the finished pile still for a moment. It adds no gap: the pile rests over it. */
+.modes-pile::after {
+  content: '';
+  display: block;
+  height: 24svh;
+}
+.modes-pile li {
+  position: sticky;
+  /* In the middle of the window, but clear of the bar at the top. */
+  top: calc(max(84px, (100svh - var(--tall) - 3 * var(--step)) / 2) + var(--i) * var(--step));
+  /* The uneven part makes all four cards let go at the same moment. */
+  margin-bottom: calc(32px + (3 - var(--i)) * var(--step));
+}
+.modes-pile li:last-child {
+  margin-bottom: 0;
+}
+.modes-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: var(--tall);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--card);
+  transform: scale(calc(1 - var(--under, 0) * 0.045));
+  transform-origin: top;
+}
+.modes-copy {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(28px, 4.4vw, 72px);
+}
+/* Only the black card darkens as it is covered. The colours stay true. */
+.modes-copy::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+  opacity: calc(var(--under, 0) * 0.16);
+  pointer-events: none;
+}
+.modes-copy h3 {
+  font-size: clamp(1.75rem, 3.1vw, 3.1rem);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-weight: 560;
+}
+.modes-copy h3 span {
+  display: block;
+  color: var(--soft);
+}
+.modes-copy p {
+  margin-top: clamp(20px, 2.2vw, 34px);
+  max-width: 27em;
+  text-wrap: pretty;
+  color: #c6c6cc;
+}
+.modes-copy .modes-ask {
+  font-size: var(--note);
+  color: var(--soft);
+}
+.modes-ask q {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--sub);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.modes-field {
+  position: relative;
+  overflow: hidden;
+}
+.modes-field svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* The scenes. Places change by transition, so a pose can be held or interrupted at any beat.
+   Every one-off move starts and ends at rest. */
+.modes-go {
+  transition: transform 0.5s var(--out);
+}
+.modes-pop {
+  transition: transform 0.45s var(--spring);
+}
+.modes .bot-face {
+  transform: rotate(var(--face, 0deg));
+}
+.modes-thread,
+.modes-lines,
+.modes-stem {
+  fill: none;
+  stroke: #070708;
+  stroke-width: 3;
+}
+.modes-lines {
+  stroke-width: 11;
+}
+.modes-pasta {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 8;
+}
+.modes-stem {
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.modes-act {
+  transform-origin: 0 90px;
+}
+.modes-cake {
+  transform-origin: 320px 572px;
+}
+.modes-sheet {
+  transform-origin: 0 150px;
+}
+.is-hop { animation: modes-hop 0.78s; }
+.is-land { animation: modes-land 0.5s var(--out); }
+.is-cheer { animation: modes-cheer 0.95s 0.1s; }
+.is-give { --to: 1; animation: modes-give 0.62s; }
+.is-take { --to: -1; animation: modes-give 0.62s; }
+.is-work { animation: modes-work calc(0.42s + var(--i) * 0.11s) infinite ease-in-out; }
+.is-squint .bot-eyes circle { animation: none; transform: scaleY(0.4); }
+.modes-arc { animation: modes-arc 0.75s; }
+.modes-swing { animation: modes-swing 0.95s ease-in-out; }
+.modes-jitter { animation: modes-jitter calc(0.3s + var(--i) * 0.07s) infinite; }
+.modes-scrap {
+  animation: modes-scrap 0.7s calc(var(--n) * 0.21s + var(--i) * 0.09s) infinite both;
+}
+@keyframes modes-hop {
+  0%, 100% { transform: none; }
+  22% { transform: scale(1.1, 0.86); }
+  48% { transform: translateY(-34px) scale(0.94, 1.08); }
+  74% { transform: scale(1.07, 0.92); }
+  88% { transform: scale(0.98, 1.02); }
+}
+@keyframes modes-land {
+  0%, 100% { transform: none; }
+  22% { transform: scale(1.07, 0.88); }
+  58% { transform: scale(0.98, 1.03); }
+}
+@keyframes modes-cheer {
+  0%, 45%, 100% { transform: none; }
+  10%, 55% { transform: scale(1.06, 0.92); }
+  26%, 70% { transform: translateY(-22px) scale(0.97, 1.04); }
+  42%, 86% { transform: scale(1.05, 0.94); }
+}
+@keyframes modes-give {
+  0%, 100% { transform: none; }
+  25% { transform: translateX(calc(var(--to) * -16px)) scale(0.94, 1.04); }
+  50% { transform: translateX(calc(var(--to) * 34px)) rotate(calc(var(--to) * 7deg)) scale(1.05, 0.97); }
+}
+@keyframes modes-work {
+  50% { transform: translateY(5px) scale(1.03, 0.96); }
+}
+@keyframes modes-arc {
+  0%, 100% { transform: none; }
+  20% { transform: translateY(16px); }
+  55% { transform: translateY(-86px) rotate(-7deg); }
+}
+@keyframes modes-swing {
+  0%, 100% { transform: none; }
+  30% { transform: rotate(15deg); }
+  65% { transform: rotate(-12deg); }
+  85% { transform: rotate(5deg); }
+}
+@keyframes modes-jitter {
+  25% { transform: translate(-3px, -4px) rotate(-1.4deg); }
+  75% { transform: translate(3px, 2px) rotate(1.2deg); }
+}
+@keyframes modes-scrap {
+  0% { transform: none; opacity: 1; }
+  45% { transform: translate(calc(var(--x) * 0.55), -58px) rotate(140deg); opacity: 1; }
+  100% { transform: translate(var(--x), 30px) rotate(320deg); opacity: 0; }
+}
+
+@media (max-width: 1100px) {
+  .modes-card {
+    grid-template-columns: 1fr 1.1fr;
+  }
+  .modes-field svg {
+    left: -2%;
+    width: 104%;
+  }
+}
+@media (max-width: 900px) {
+  .modes-pile {
+    --tall: clamp(540px, 74svh, 640px);
+    --step: 10px;
+  }
+  .modes-card {
+    grid-template: minmax(0, 1fr) auto / 1fr;
+  }
+  .modes-field {
+    order: -1;
+    min-height: 200px;
+  }
+  /* Keeps the scene below the strip that peeks out of the pile. */
+  .modes-field svg {
+    top: 14px;
+    height: calc(100% - 14px);
+  }
+  .modes-copy {
+    padding: 22px 24px 26px;
+  }
+  .modes-copy p {
+    margin-top: 12px;
+    line-height: 1.4;
+  }
+}
+/* Too short to pile up without hiding words. */
+@media (max-height: 640px), (max-width: 900px) and (max-height: 655px) {
+  .modes-pile li {
+    position: static;
+    margin-bottom: 20px;
+  }
+  .modes-pile::after,
+  .modes-copy::after {
+    content: none;
+  }
+  .modes-card {
+    transform: none;
+  }
+}

@@ -1,6 +1,38 @@
 import { useEffect, useRef } from 'react'
 import { useMotion } from './motion.ts'
 
+type Point = { x: number; y: number }
+const smooth = (t: number) => t * t * (3 - 2 * t)
+function route(a: Point, b: Point, width: number, loop: boolean) {
+  const h = b.y - a.y
+  // Phones have no room beside the words, so the line keeps to the right-hand margin.
+  if (width <= 760) {
+    const x = width - 11
+    const bend = Math.min(56, h / 2)
+    return (
+      `M${a.x} ${a.y}C${a.x} ${a.y + bend * 0.7} ${x} ${a.y + bend * 0.3} ${x} ${a.y + bend}` +
+      `L${x} ${b.y - bend}C${x} ${b.y - bend * 0.3} ${b.x} ${b.y - bend * 0.7} ${b.x} ${b.y}`
+    )
+  }
+  // An S from one to the other. The two stretches beside open space tie one loop on the way, like the thread in the hero.
+  const r = loop && h > 260 ? Math.min(40, h / 9) : 0
+  const side = b.x < a.x ? -1 : 1
+  // The loop starts and ends in the direction the line is already going there.
+  const lean = Math.atan2((b.x - a.x) * 1.485, h)
+  const [sin, cos] = [Math.sin(lean), Math.cos(lean)]
+  return Array.from({ length: 121 }, (_, i) => {
+    const t = i / 120
+    // While it ties the loop, the line hardly moves on.
+    const turn = Math.min(1, Math.max(0, (t - 0.3) / 0.4)) * Math.PI * 2
+    const on = r * Math.sin(turn)
+    const aside = side * r * (1 - Math.cos(turn))
+    const u = !r ? t : t < 0.3 ? t * 1.5 : t < 0.7 ? 0.45 + (t - 0.3) * 0.25 : 0.55 + (t - 0.7) * 1.5
+    const x = a.x + (b.x - a.x) * smooth(u) + on * sin + aside * cos
+    const y = a.y + h * u + on * cos - aside * sin
+    return (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1)
+  }).join('')
+}
+
 /**
  * The chat, running down the page. Sections mark where the line leaves and arrives with
  * data-thread-out (bottom edge), data-thread-in and data-thread-end (top edge). The value is how far
@@ -35,8 +67,9 @@ export function PageThread() {
         const b = points[i + 1]
         return a.out && b && !b.out && b.y > a.y ? [[a, b]] : []
       })
-      // The message rides a little below the middle of the window.
-      const reach = innerHeight * 0.62 - origin.top
+      // The message rides a little below the middle of the window, and catches up over the last screen.
+      const left = Math.max(0, origin.bottom - innerHeight)
+      const reach = innerHeight * (1 - 0.38 * Math.min(1, left / innerHeight)) - origin.top
       dot.style.opacity = '0'
       paths.forEach((path, i) => {
         const pair = pairs[i]
@@ -44,18 +77,8 @@ export function PageThread() {
         if (!pair) return
         const [a, b] = pair
         const h = b.y - a.y
-        const r = Math.min(46, h / 7, page.clientWidth / 14)
-        // Every other stretch ties the same loop as the thread in the hero.
-        const x = (a.x + b.x) / 2
-        const y = a.y + h * 0.5
-        path.setAttribute(
-          'd',
-          i % 2 || h < 180
-            ? `M${a.x} ${a.y}C${a.x} ${a.y + h * 0.55} ${b.x} ${b.y - h * 0.55} ${b.x} ${b.y}`
-            : `M${a.x} ${a.y}C${a.x} ${a.y + h * 0.3} ${x + r * 1.9} ${y + r} ${x} ${y + r}` +
-                `C${x - r * 1.5} ${y + r} ${x - r * 1.3} ${y - r} ${x} ${y - r}` +
-                `C${x + r * 1.5} ${y - r} ${b.x} ${y + r * 0.6} ${b.x} ${b.y}`,
-        )
+        const d = route(a, b, page.clientWidth, i === 0 || i === 2)
+        if (path.getAttribute('d') !== d) path.setAttribute('d', d)
         const done = motion ? Math.min(1, Math.max(0, (reach - a.y) / h)) : 1
         path.style.strokeDashoffset = String(1 - done)
         if (motion && done > 0 && done < 1) {

@@ -1,0 +1,455 @@
+.ask-stage {
+  position: relative;
+  margin-top: clamp(36px, 4.6vw, 72px);
+}
+/* Every version of a text shares one cell, so the tallest one holds the space for all. */
+.ask-stack {
+  display: grid;
+}
+.ask-stack > * {
+  grid-area: 1 / 1;
+}
+.ask-stack > :not([data-on]) {
+  visibility: hidden;
+}
+
+/* Black card: the bots' grain under a flat veil, so text on it stays crisp. */
+.ask-paper,
+.ask-strip::before {
+  --tone: var(--card);
+  background:
+    linear-gradient(color-mix(in srgb, var(--tone) 60%, transparent) 0 0),
+    url('../grain.png') 0 0 / 110px var(--tone);
+}
+.ask-paper {
+  border-radius: var(--radius);
+}
+.ask-field {
+  position: relative;
+  padding: clamp(22px, 2.4vw, 36px) clamp(20px, 2.4vw, 36px) clamp(14px, 1.5vw, 22px);
+}
+.ask-question {
+  font-size: clamp(1.5rem, 3vw, 3rem);
+  line-height: 1.16;
+  letter-spacing: -0.03em;
+  font-weight: 500;
+  max-width: 24em;
+  text-wrap: balance;
+}
+.ask-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-top: clamp(10px, 1.2vw, 20px);
+}
+.ask-picks {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.7em;
+}
+.ask-picks button {
+  min-height: 48px;
+  color: var(--soft);
+  transition: color 0.2s;
+}
+.ask-picks button:hover,
+.ask-picks button[aria-pressed='true'] {
+  color: var(--ink);
+}
+.ask-send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(52px, 4.6vw, 72px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+  transition: transform 0.35s var(--out);
+}
+.ask-send:hover {
+  transform: translateY(-3px);
+}
+.ask-send:active,
+[data-step='2'] .ask-send {
+  transform: scale(0.9);
+}
+
+/* The caret rides on each word while it is typed and rests after the last one. */
+.ask-question .ask-word {
+  position: relative;
+}
+.ask-question .ask-word::after {
+  content: '';
+  position: absolute;
+  left: calc(100% + 0.05em);
+  top: 0.08em;
+  width: 2px;
+  height: 1.05em;
+  background: var(--ink);
+  opacity: 0;
+}
+.ask-question .ask-word:last-of-type::after {
+  opacity: 1;
+}
+[data-motion='on'] .ask-question .ask-word:last-of-type::after {
+  animation: ask-blink 1.1s steps(1) infinite;
+}
+@keyframes ask-blink {
+  50% { opacity: 0; }
+}
+[data-motion='on'] [data-step='1'] .ask-question .ask-word {
+  animation: ask-show 1ms calc(var(--i) * 55ms) backwards;
+}
+[data-motion='on'] [data-step='1'] .ask-question .ask-word:not(:last-child)::after {
+  animation: ask-caret 55ms calc(var(--i) * 55ms);
+}
+@keyframes ask-show {
+  from { opacity: 0; }
+}
+@keyframes ask-caret {
+  from, to { opacity: 1; }
+}
+
+.ask-threads {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.ask-threads path {
+  fill: none;
+  stroke: var(--thread);
+  stroke-width: 2;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+}
+.ask-threads circle {
+  opacity: 0;
+  offset-rotate: 0deg;
+}
+.ask-stage:is([data-step='2'], [data-step='3'], [data-step='4'], [data-step='5'], [data-step='6']) .ask-drop path,
+.ask-stage:is([data-step='7'], [data-step='8']) .ask-link path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.8s cubic-bezier(0.45, 0, 0.3, 1);
+}
+/* Once the bots confer, the question's threads run out into them. */
+.ask-stage:is([data-step='7'], [data-step='8']) .ask-drop path {
+  stroke-dashoffset: -1;
+  transition: stroke-dashoffset 0.6s cubic-bezier(0.45, 0, 0.3, 1);
+}
+[data-motion='on'] [data-step='2'] .ask-drop circle {
+  animation: ask-travel 0.8s cubic-bezier(0.45, 0, 0.3, 1);
+}
+[data-motion='on'] [data-step='7'] .ask-link circle {
+  animation: ask-travel 0.7s 0.5s cubic-bezier(0.45, 0, 0.3, 1) 2 alternate;
+}
+@keyframes ask-travel {
+  from { offset-distance: 0%; opacity: 1; }
+  to { offset-distance: 100%; opacity: 1; }
+}
+
+.ask-answers {
+  display: grid;
+  grid-template-columns: 1fr 1.12fr 1fr;
+  gap: clamp(12px, 1.4vw, 22px);
+  align-items: end;
+  margin-top: clamp(170px, 16vw, 270px);
+}
+.ask-voice {
+  position: relative;
+}
+.ask-bot {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% - 4.6vw);
+  width: clamp(150px, 17vw, 300px);
+}
+.is-circle .ask-bot { left: 3%; }
+.is-hexagon .ask-bot { left: 26%; }
+.is-triangle .ask-bot { right: -3.5%; }
+.ask-bot .bot-svg {
+  width: 100%;
+  transform-origin: 50% 90%;
+  transition: transform 0.6s var(--spring);
+}
+[data-motion='on'] [data-step='3'] .ask-bot .bot-svg {
+  animation: ask-land 0.55s var(--out);
+}
+@keyframes ask-land {
+  30% { transform: scale(1.09, 0.88); }
+  60% { transform: scale(0.97, 1.04); }
+}
+/* Eyes run along the lines as they are written. */
+[data-motion='on'] .ask-bot[data-writing] .bot-face {
+  animation: ask-read 0.85s ease-in-out infinite alternate;
+}
+@keyframes ask-read {
+  from { transform: translateX(-16px); }
+  to { transform: translateX(16px); }
+}
+/* GPT rolls in the first time. */
+.is-circle .bot-svg {
+  transform-origin: 50%;
+}
+[data-motion='on'] [data-step='0'] .is-circle .bot-svg {
+  transform: translateX(-170%) rotate(-360deg);
+}
+[data-motion='on'] [data-step='2'] .is-circle .bot-svg {
+  transition: transform 0.85s var(--out);
+}
+/* DeepSeek squints at the others' answers, then pokes. */
+[data-squint] .bot-eyes circle {
+  animation: none;
+  transform: scaleY(0.42);
+}
+[data-motion='on'] [data-step='6'] .is-triangle .bot-svg {
+  animation: ask-poke 0.8s 0.25s var(--out);
+}
+@keyframes ask-poke {
+  25%, 70% { transform: translateX(-9%) rotate(-14deg); }
+  48% { transform: translateX(-3%) rotate(-7deg); }
+}
+[data-step='6'] .is-circle .bot-svg { transform: rotate(4deg); }
+[data-step='6'] .is-triangle .bot-svg { transform: rotate(-4deg); }
+[data-step='7'] .is-circle .bot-svg { transform: translateX(6%) rotate(13deg); }
+[data-step='7'] .is-triangle .bot-svg { transform: rotate(-10deg); }
+[data-motion='on'] [data-step='7'] .is-hexagon .bot-svg {
+  animation: ask-turn 2.1s var(--out);
+}
+@keyframes ask-turn {
+  20%, 42% { transform: rotate(-9deg); }
+  60%, 84% { transform: rotate(9deg); }
+}
+.ask-tab {
+  display: none;
+}
+.ask-card {
+  padding: clamp(20px, 2vw, 32px);
+  /* The strip lies over the last 28px of every card. */
+  padding-bottom: calc(clamp(16px, 1.6vw, 26px) + 28px);
+}
+.ask-name {
+  color: var(--soft);
+  text-align: right;
+  min-height: 3.9vw;
+}
+.is-triangle .ask-name {
+  text-align: left;
+}
+.ask-answer h3,
+.ask-strip h3 {
+  font-size: var(--sub);
+  line-height: 1.16;
+  letter-spacing: -0.025em;
+  font-weight: 560;
+}
+.ask-answer p {
+  margin-top: 0.6em;
+  color: #c6c6cc;
+}
+.ask-stage:is([data-step='0'], [data-step='1'], [data-step='2']) .ask-answer .ask-word {
+  opacity: 0;
+}
+[data-motion='on'] .ask-answer[data-on] .ask-word {
+  animation: ask-show 0.18s calc(var(--start) + var(--i) * var(--word)) backwards;
+}
+.ask-stage:is([data-step='0'], [data-step='1'], [data-step='2']) .ask-answer[data-on] .ask-word {
+  animation: none;
+}
+
+.ask-strip {
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  margin-top: -28px;
+  padding: clamp(20px, 2vw, 32px);
+  --tone: var(--card-2);
+  align-items: center;
+}
+.ask-strip:focus {
+  outline: none;
+}
+/* A lighter card slides up over the waiting one when the answers are in. */
+.ask-strip::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  --tone: var(--card-3);
+  transform: translateY(101%);
+}
+.ask-stage:is([data-step='6'], [data-step='7'], [data-step='8']) .ask-strip::before {
+  transform: none;
+  transition: transform 0.7s var(--out);
+}
+.ask-strip > * {
+  position: relative;
+  z-index: 1;
+  opacity: 0;
+}
+.ask-strip > [data-on] {
+  opacity: 1;
+  transition: opacity 0.4s;
+}
+.ask-differ[data-on] {
+  transition-delay: 0.3s;
+}
+/* Stays until the new card has covered it. */
+.ask-strip > .ask-waiting {
+  z-index: 0;
+  opacity: 1;
+  transition: visibility 0s;
+}
+.ask-strip > .ask-waiting:not([data-on]) {
+  transition-delay: 0.7s;
+}
+.ask-waiting p {
+  margin-top: 0.3em;
+  color: #c6c6cc;
+}
+.ask-strip h3 span {
+  display: block;
+  color: #b4b4ba;
+}
+.ask-differ {
+  display: grid;
+  grid-template-columns: 0.9fr 2.1fr auto;
+  align-items: center;
+  gap: clamp(20px, 2.6vw, 48px);
+}
+.ask-differ ul {
+  display: flex;
+  justify-content: space-around;
+  gap: clamp(16px, 2vw, 32px);
+}
+.ask-differ li {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  line-height: 1.35;
+}
+.ask-differ li p {
+  max-width: 10em;
+}
+.ask-small {
+  display: flex;
+  flex: none;
+}
+.ask-small .bot-svg {
+  width: clamp(50px, 5.8vw, 96px);
+}
+.ask-small .bot-svg + .bot-svg {
+  margin-left: -1vw;
+}
+.ask-strip .button {
+  min-width: 8.2em;
+  justify-content: center;
+}
+.ask-strip .button:disabled {
+  background: var(--card);
+  color: var(--ink);
+  cursor: default;
+}
+.ask-settled {
+  display: grid;
+  grid-template-columns: auto 1fr 1.5fr;
+  align-items: center;
+  gap: clamp(20px, 3vw, 52px);
+}
+.ask-strip p,
+.ask-answer p {
+  text-wrap: pretty;
+}
+.ask-note {
+  font-size: var(--note);
+  margin-top: 18px;
+  color: var(--soft);
+}
+
+/* On a phone the three bots stand on one card, and the tapped one shows its answer. */
+@media (max-width: 760px) {
+  .ask-answers {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0;
+    margin-top: 76px;
+  }
+  .ask-voice {
+    display: contents;
+    --col: 1;
+  }
+  .ask-voice.is-hexagon { --col: 2; }
+  .ask-voice.is-triangle { --col: 3; }
+  .ask-bot {
+    grid-area: 1 / var(--col);
+    position: relative;
+    inset: auto !important;
+    width: 118%;
+    margin: 0 -9% -27px;
+    transform: scale(0.84);
+    transform-origin: 50% 100%;
+    transition: transform 0.5s var(--spring);
+  }
+  [data-open] .ask-bot {
+    transform: none;
+  }
+  .ask-tab {
+    display: block;
+    grid-area: 2 / var(--col);
+    position: relative;
+    z-index: 1;
+    min-height: 72px;
+    padding-top: 12px;
+    line-height: 1.25;
+    color: var(--soft);
+  }
+  .ask-tab span {
+    display: block;
+    font-size: var(--note);
+    font-weight: 400;
+  }
+  .ask-tab::before {
+    content: '';
+    position: absolute;
+    inset: -100px 0 0;
+  }
+  [data-open] .ask-tab {
+    color: var(--ink);
+    font-weight: 560;
+  }
+  .ask-card {
+    grid-area: 2 / 1 / 4 / -1;
+    align-self: stretch;
+    padding-top: 82px;
+  }
+  .ask-voice:not([data-open]) .ask-card {
+    visibility: hidden;
+  }
+  .ask-voice:not([data-open]) .ask-answer {
+    visibility: hidden;
+  }
+  .ask-name {
+    display: none;
+  }
+  .ask-differ,
+  .ask-settled {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .ask-differ li p {
+    max-width: none;
+  }
+  .ask-differ ul {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .ask-settled {
+    gap: 12px;
+  }
+  .ask-waiting {
+    align-self: start;
+  }
+}
