@@ -22,6 +22,13 @@ export function mountWelcome({ open, home, title, store }) {
     const inside = routes.includes(location.hash)
     workspace.inert = !inside
     page.hidden = inside
+    // The browser's own bar follows the page. Everything before the workspace is black.
+    document
+      .querySelector('meta[name=theme-color]')
+      ?.setAttribute(
+        'content',
+        inside && store ? getComputedStyle(document.body).backgroundColor : '#070708',
+      )
     document.title = inside ? title() : 'Tandem — AI workspace'
     if (inside) {
       landing.render(null)

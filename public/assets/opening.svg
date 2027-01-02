@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="still" viewBox="0 0 1660 360">
+  <!-- The opening animation: your message goes from bot to bot. Outlines match src/landing/Bot.tsx. -->
+  <style>
+    .line { fill: none; stroke: #85858c; stroke-width: 4 }
+    .message { offset-path: path('M150 190C260 60 340 60 490 190C600 320 680 320 830 190C940 60 1020 60 1170 190C1280 320 1360 320 1510 190'); animation: pass 2.4s linear infinite }
+    .bot { transform-origin: 0 90px; animation: catch 2.4s infinite }
+    @keyframes pass { 0% { offset-distance: 0% } 66.7%, 100% { offset-distance: 100% } }
+    @keyframes catch {
+      0%, 34%, 100% { transform: none }
+      5% { transform: scale(1.13, .85) }
+      14% { transform: translateY(-34px) scale(.95, 1.06) }
+      23% { transform: scale(1.07, .93) }
+      29% { transform: scale(.99, 1.02) }
+    }
+    /* opening.svg#still, for people who ask for less motion: a picture does not always see that setting itself. */
+    svg:target :is(.bot, .message) { animation: none }
+    svg:target .message { offset-distance: 12.5% }
+  </style>
+  <path class="line" d="M150 190C260 60 340 60 490 190C600 320 680 320 830 190C940 60 1020 60 1170 190C1280 320 1360 320 1510 190"/>
+  <circle class="message" r="24" fill="#fff"/>
+  <g transform="translate(150 190)"><g class="bot" style="animation-delay:0.0s">
+    <path fill="#3b7bf8" d="M0-84A84 84 0 0 1 0 84A84 84 0 0 1 0-84Z"/>
+    <g transform="translate(28 -16) rotate(-20)"><circle cx="-22" r="9.6"/><circle cx="22" r="9.6"/></g>
+  </g></g>
+  <g transform="translate(490 190)"><g class="bot" style="animation-delay:0.4s">
+    <path fill="#a35ff3" d="M-80.3 63.9A60 60 0 0 1-57.7-53.5A67 67 0 0 1 73-23A60 60 0 1 1 53.2 95.4Z"/>
+    <g transform="translate(-8 11) rotate(19)"><circle cx="-22" r="9.6"/><circle cx="22" r="9.6"/></g>
+  </g></g>
+  <g transform="translate(830 190)"><g class="bot" style="animation-delay:0.8s">
+    <path fill="#fff0dc" d="M2.5 -100.5C8.3 -101.4 13.8 -101.4 19.5 -100.7C25.2 -100 30.8 -98.6 36.5 -96.4C42.2 -94.1 48.2 -91.4 53.6 -87C59 -82.6 65.1 -75.7 68.9 -70C72.7 -64.3 74.9 -58.7 76.7 -53C78.4 -47.3 79 -41.7 79.6 -36C80.3 -30.3 80.4 -24.8 80.6 -19C80.7 -13.1 80.3 -6.8 80.5 -1C80.7 4.8 81.2 10.3 81.9 16C82.7 21.6 83.1 27.1 84.8 33C86.6 38.8 89.1 45.1 92.6 51C96.1 56.8 104.2 62.4 105.7 68C107.1 73.5 104.9 80.5 101.4 84.2C97.8 87.8 90.3 87.2 84.5 89.9C78.7 92.5 72.3 98.5 66.5 100.2C60.7 101.9 55.2 101.5 49.5 100.3C43.9 99.1 38.4 95.1 32.5 93.1C26.7 91.1 20.4 88.2 14.5 88.6C8.7 89.1 3.1 94.2 -2.5 95.9C-8.2 97.6 -13.9 99.1 -19.6 98.9C-25.2 98.8 -30.8 98.2 -36.5 95.1C-42.2 92.1 -48.2 84.1 -53.8 80.8C-59.5 77.5 -64.9 76.2 -70.5 75C-76.1 73.9 -81.8 75.2 -87.4 73.8C-93 72.4 -100.9 70.8 -104.1 66.7C-107.3 62.5 -108.6 54 -106.6 48.8C-104.7 43.7 -97.4 40.6 -92.4 35.8C-87.5 31 -80.9 25.6 -76.7 20C-72.5 14.3 -69.8 7.8 -67.3 2C-64.8 -3.8 -63.4 -9.3 -61.7 -15C-60.1 -20.6 -58.8 -26.3 -57.4 -32C-56 -37.7 -55.4 -43.2 -53.4 -49C-51.4 -54.8 -49 -61.2 -45.5 -67C-42.1 -72.8 -37.5 -79.1 -32.5 -83.8C-27.5 -88.5 -21.3 -92.5 -15.5 -95.2C-9.7 -98 -3.3 -99.6 2.5 -100.5Z"/>
+    <g transform="translate(-17 -18) rotate(20)"><circle cx="-22" r="9.6"/><circle cx="22" r="9.6"/></g>
+  </g></g>
+  <g transform="translate(1170 190)"><g class="bot" style="animation-delay:1.2s">
+    <path fill="#45c16b" d="M-5.3 -95.0A17 17 0 0 1 24.2 -92.8L104.6 77.5A17 17 0 0 1 87.5 101.6L-94.2 83.1A17 17 0 0 1 -106.6 56.7Z"/>
+    <g transform="translate(-22 5) rotate(25)"><circle cx="-22" r="9.6"/><circle cx="22" r="9.6"/></g>
+  </g></g>
+  <g transform="translate(1510 190)"><g class="bot" style="animation-delay:1.6s">
+    <path fill="#fb7631" d="M-59.4 -66.5A22 22 0 0 1 -42.2 -78.5L26.2 -86.2A22 22 0 0 1 46.4 -77.3L89.0 -19.0A22 22 0 0 1 91.1 3.4L60.6 67.3A22 22 0 0 1 42.8 79.8L-26.6 86.3A22 22 0 0 1 -46.6 77.2L-88.8 18.1A22 22 0 0 1 -90.5 -4.6Z"/>
+    <g transform="translate(31 -15) rotate(-22)"><circle cx="-22" r="9.6"/><circle cx="22" r="9.6"/></g>
+  </g></g>
+</svg>

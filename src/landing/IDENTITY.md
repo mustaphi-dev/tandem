@@ -50,3 +50,9 @@ Tokens, headings, buttons and bots live in `brand.css`. Put `class="tandem"` on 
 Sign-in, sign-up, password reset and connection problems (`components/AuthPage.tsx`, `RecoveryPage.tsx`) keep the
 same rules: you are the white dot, the thread is your message on its way, and the cast looks over the card. They
 shut their eyes while a password is typed or shown. When Tandem can't connect, the thread is cut.
+
+The start screen (`components/Welcome.tsx`) picks up where the landing page ends. The cast looks over the message box and
+reads along while you write, and your message moves down the thread to the Planner. It is always dark, in both themes.
+
+The opening animation (`public/assets/opening.svg`, used by `index.html` and public pages) is the message going from bot to
+bot. Its outlines are copies of the ones in `Bot.tsx`, so it can show before the app loads. Change them together.

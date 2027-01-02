@@ -110,9 +110,12 @@ export function PublicPage({ token }: { token: string }) {
             {failed !== 404 && <Button onClick={load}>Try again</Button>}
           </div>
         ) : !page ? (
-          // The same character as index.html shows, so nothing jumps between the two.
+          // The same animation as index.html shows, so nothing jumps between the two.
           <div className="boot-agent" role="status" aria-label="Opening the page">
-            <i aria-hidden="true" />
+            <picture>
+              <source media="(prefers-reduced-motion: reduce)" srcSet="/assets/opening.svg#still" />
+              <img src="/assets/opening.svg" alt="" />
+            </picture>
           </div>
         ) : (
           <>

@@ -22,11 +22,12 @@ export function Onlookers({ eyes, reading = false }: { eyes: Eyes; reading?: boo
   )
 }
 
-const line = 'M8 40C8 190 250 250 300 150C330 86 236 60 226 130C212 232 400 236 600 150'
+const toCard = 'M8 40C8 190 250 250 300 150C330 86 236 60 226 130C212 232 400 236 600 150'
 /** The thread from you to the card. `sent` is how far your message has gone, from 0 to 1. */
-export function Thread({ sent, cut }: { sent: number; cut?: boolean }) {
+type ThreadProps = { sent: number; cut?: boolean; line?: string; viewBox?: string }
+export function Thread({ sent, cut, line = toCard, viewBox = '0 0 600 260' }: ThreadProps) {
   return (
-    <svg className="auth-thread" viewBox="0 0 600 260" aria-hidden="true">
+    <svg className="auth-thread" viewBox={viewBox} aria-hidden="true">
       <path d={line} pathLength={1} strokeDasharray={cut ? '0.5 0.16 1' : undefined} />
       <circle r={8} style={{ offsetPath: `path('${line}')`, offsetDistance: sent * 100 + '%' }} />
     </svg>
