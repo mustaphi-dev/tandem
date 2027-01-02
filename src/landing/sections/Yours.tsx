@@ -6,8 +6,10 @@ import gemini from '@lobehub/icons-static-svg/icons/gemini.svg'
 import deepseek from '@lobehub/icons-static-svg/icons/deepseek.svg'
 import grok from '@lobehub/icons-static-svg/icons/grok.svg'
 import mistral from '@lobehub/icons-static-svg/icons/mistral.svg'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Bot } from '../Bot'
 import { motionOn, useScroll, useSeen } from '../motion.ts'
+import { tools } from '../tools.ts'
 
 const vars = (v: Record<string, string | number>) => v as CSSProperties
 const mod = (a: number, n: number) => ((a % n) + n) % n
@@ -43,14 +45,14 @@ function Panel({ name, title, text, children }: { name: string; title: string; t
 const Rim = ({ layers }: { layers: number }) =>
   Array.from({ length: layers }, (_, i) => <i key={i} className="yours-rim" style={vars({ '--z': (i + 1) / layers })} />)
 
-// Included means free and ready in a new account.
-const cards: [name: string, logo: string, included: boolean, edge: string][] = [
-  ['Claude', claude, false, 'var(--cloud)'],
-  ['GPT', gpt, true, 'var(--triangle)'],
-  ['Gemini', gemini, false, 'var(--ghost)'],
-  ['DeepSeek', deepseek, true, 'var(--hexagon)'],
-  ['Grok', grok, false, 'var(--circle)'],
-  ['Mistral', mistral, true, 'var(--thread)'],
+// What each one is doing for the dinner while its card is in front.
+const cards: [name: string, logo: string, doing: string, edge: string][] = [
+  ['Claude', claude, 'Writing the menu', 'var(--cloud)'],
+  ['GPT', gpt, 'Pricing the shopping', 'var(--triangle)'],
+  ['Gemini', gemini, 'Timing the oven', 'var(--ghost)'],
+  ['DeepSeek', deepseek, 'Checking the plan', 'var(--hexagon)'],
+  ['Grok', grok, 'Arguing for the pie', 'var(--circle)'],
+  ['Mistral', mistral, 'Choosing the wine', 'var(--thread)'],
 ]
 function Deck() {
   const ref = useRef<HTMLUListElement>(null)
@@ -62,21 +64,69 @@ function Deck() {
   const turn = picked + passed
   return (
     <ul className="yours-deck" ref={ref} style={vars({ '--yours-turn': turn })}>
-      {cards.map(([name, logo, included, edge], i) => {
+      {cards.map(([name, logo, doing, edge], i) => {
         const behind = mod(i - turn, cards.length)
         return (
           <li key={name} className="yours-slab" style={vars({ '--i': i, '--edge': edge })}>
             <Rim layers={6} />
-            <button className="yours-face" aria-pressed={!behind} onClick={() => setPicked(picked + behind)}>
+            <button
+              className="yours-face"
+              aria-pressed={!behind}
+              onClick={() => setPicked(picked + behind)}
+              // One card is always on its way out of sight, so the keyboard brings its card to the front.
+              onFocus={(e) => e.currentTarget.matches(':focus-visible') && setPicked(picked + behind)}
+            >
               <span className="yours-logo" style={vars({ '--logo': `url("${logo}")` })} />
               <span className="yours-name">{name}</span>
-              <span className="yours-get">{included ? 'Included' : 'Connect'}</span>
-              <span className="yours-how">{included ? 'Free in a new account' : 'OpenRouter or your API key'}</span>
+              <span className="yours-get">{behind ? 'Ready' : 'Running'}</span>
+              <span className="yours-how">{doing}</span>
             </button>
           </li>
         )
       })}
     </ul>
+  )
+}
+
+// Each tool is a paper tile on a string, and the bot holds the strings. Tap one and it sends something down.
+function Strings() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [sent, setSent] = useState({ from: 1, times: 0 })
+  const string = ({ x, y }: { x: number; y: number }) => `M${x} ${y}C${x} ${y + 9} 0 ${y + 9} 0 9`
+  // The tiles rise out of the bot as the page scrolls.
+  useScroll(ref, (progress) => {
+    const t = motionOn() ? Math.min(1, Math.max(0, (progress - 0.14) / 0.3)) : 1
+    const up = 1 - (1 - t) ** 3
+    ref.current!.style.setProperty('--up', up.toFixed(4))
+    ref.current!.querySelectorAll(':scope > svg:first-child path').forEach((path, i) => {
+      const { x, y } = tools[i]
+      path.setAttribute('d', string({ x: x * up, y: 9 + (y - 9) * up }))
+    })
+  })
+  const { x } = tools[sent.from]
+  return (
+    <div className="yours-strings" ref={ref}>
+      <svg viewBox="-20 -20 40 40" aria-hidden="true">
+        {tools.map((tool) => (
+          <path key={tool.name} d={string(tool)} />
+        ))}
+        {!!sent.times && <circle key={sent.times} r={0.6} style={{ offsetPath: `path('${string(tools[sent.from])}')` }} />}
+      </svg>
+      <ul>
+        {tools.map(({ name, mark, ...at }, i) => (
+          <li key={name} className="yours-slab yours-tile" style={vars({ '--tx': at.x, '--ty': at.y, '--turn': at.turn + 'deg' })}>
+            <Rim layers={5} />
+            <button className="yours-face" onClick={() => setSent({ from: i, times: sent.times + 1 })}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d={mark} />
+              </svg>
+              {name}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Bot className="yours-holder" kind="cloud" look={[x / 14, -0.9]} track={false} />
+    </div>
   )
 }
 
@@ -219,6 +269,45 @@ function Lock() {
   )
 }
 
+/** A row that scrolls sideways. Your message runs along the thread below it, to show how far you are. */
+function Reel({ children }: { children: ReactNode }) {
+  const reel = useSeen<HTMLDivElement>()
+  const row = useRef<HTMLUListElement>(null)
+  const [end, setEnd] = useState<'first' | 'last' | ''>('first')
+  function place() {
+    const { scrollLeft, scrollWidth, clientWidth } = row.current!
+    const far = scrollWidth - clientWidth
+    reel.current!.style.setProperty('--along', String(far > 0 ? Math.min(1, Math.max(0, scrollLeft / far)) : 0))
+    setEnd(scrollLeft < 2 ? 'first' : scrollLeft > far - 2 ? 'last' : '')
+  }
+  function go(way: 1 | -1) {
+    const list = row.current!
+    const stops = Array.from(list.children, (card) => (card as HTMLElement).offsetLeft - (list.firstElementChild as HTMLElement).offsetLeft)
+    const next = way > 0 ? stops.find((x) => x > list.scrollLeft + 8) : stops.findLast((x) => x < list.scrollLeft - 8)
+    if (next !== undefined) list.scrollTo({ left: next, behavior: motionOn() ? 'smooth' : 'instant' })
+  }
+  return (
+    <div className="yours-reel" ref={reel}>
+      <i className="yours-in" data-thread-in="" />
+      <ul className="yours-row" ref={row} onScroll={place}>
+        {children}
+      </ul>
+      <div className="yours-along">
+        <button aria-label="Previous" aria-disabled={end === 'first'} onClick={() => go(-1)}>
+          <ArrowLeft size={20} strokeWidth={2} aria-hidden />
+        </button>
+        <button aria-label="Next" aria-disabled={end === 'last'} onClick={() => go(1)}>
+          <ArrowRight size={20} strokeWidth={2} aria-hidden />
+        </button>
+        <div className="yours-track" aria-hidden="true">
+          <i />
+          <span data-thread-out="" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function Yours() {
   const head = useSeen<HTMLDivElement>()
   return (
@@ -228,13 +317,20 @@ export default function Yours() {
           You hold the keys. <span>They come when invited.</span>
         </h2>
       </div>
-      <ul className="yours-row">
+      <Reel>
         <Panel
           name="models"
-          title="Bring in the AIs"
-          text="Three are included, free from your first message. Add Claude, Gemini, Grok and more with an OpenRouter account or your own API key."
+          title="Run the AIs you like"
+          text="Several run free from your first message. Add the rest with an OpenRouter account or your own API key."
         >
           <Deck />
+        </Panel>
+        <Panel
+          name="tools"
+          title="Connect your tools"
+          text="Pick files from Google Drive, read and save in Notion, and read your code on GitHub. More are on the way."
+        >
+          <Strings />
         </Panel>
         <Panel
           name="people"
@@ -248,14 +344,9 @@ export default function Yours() {
           title="Lock what’s private"
           text="Put a 4-digit PIN on a session. It leaves search, Files and backups until you enter it."
         >
-          <svg className="yours-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M50 0V45M70 80C70 92 90 86 90 100" />
-          </svg>
-          <i className="yours-in" data-thread-in="" />
-          <i className="yours-out" data-thread-out="" />
           <Lock />
         </Panel>
-      </ul>
+      </Reel>
     </section>
   )
 }
