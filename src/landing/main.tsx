@@ -11,6 +11,7 @@ import Yours from './sections/Yours'
 import Close from './sections/Close'
 import { Cookies } from '../components/Cookies'
 
+document.documentElement.classList.add('tandem')
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Grain />

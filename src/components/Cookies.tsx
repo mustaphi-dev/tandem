@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react'
 import { choice, choose, onChoice } from '../remember.ts'
-import './cookies.css'
 
 /** Asks once. Nothing optional is stored until the person accepts. */
 export function Cookies() {

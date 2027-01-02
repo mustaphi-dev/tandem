@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { Welcome } from './components/Welcome.tsx'
 import { takeIdea, keepIdea } from './idea.ts'
 import { HomeDraft } from './home.ts'
+import { inWorkspace } from './routes.ts'
 
 // Landing and workspace share the same history. Leave the workspace mounted so
 // returning home doesn't interrupt an active conversation.
@@ -14,12 +15,11 @@ export function mountWelcome({ open, home, title, store }) {
   const page = document.getElementById('welcome')
   const workspace = document.getElementById('workspace')
   const landing = createRoot(page)
-  const routes = ['#workspace', '#signup', '#integrations', '#settings', '#accounts', '#files']
   /** @type {HomeDraft | undefined} */
   let draft
 
   function render() {
-    const inside = routes.includes(location.hash)
+    const inside = inWorkspace(location.hash)
     workspace.inert = !inside
     page.hidden = inside
     // The browser's own bar follows the page. Everything before the workspace is black.

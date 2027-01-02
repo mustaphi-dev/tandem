@@ -45,6 +45,8 @@ Session name everywhere: **Dinner for twelve**. Facts everywhere: Saturday 13 Ma
 
 ## Beyond the landing page
 
+`src/start.ts` shows visitors the landing page at `/`. People who are signed in get the start screen there instead.
+
 Tokens, headings, buttons and bots live in `brand.css`. Put `class="tandem"` on a page's root to use them.
 
 Sign-in, sign-up, password reset and connection problems (`components/AuthPage.tsx`, `RecoveryPage.tsx`) keep the

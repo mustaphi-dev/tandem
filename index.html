@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#070708" />
     <meta
       name="description"
-      content="Ask several AI models at once, see where they disagree, and shape one shared answer."
+      content="Ask once. Several AI models answer, challenge each other and write up one result you can use."
     />
-    <title>Tandem — AI workspace</title>
+    <title>Tandem: one chat, multiple AIs</title>
     <link rel="icon" href="./assets/mark.svg?v=4" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="preload" href="/assets/opening.svg" as="image" />
@@ -18,7 +18,7 @@
       .boot-agent {position:fixed; inset:0; display:grid; place-items:center; background:#070708}
       .boot-agent img {width:min(330px, 70vw); aspect-ratio:83/18}
     </style>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/src/start.ts"></script>
   </head>
   <body>
     <section id="welcome" aria-labelledby="greeting" hidden></section>
@@ -30,6 +30,6 @@
         </picture>
       </div>
     </div>
-    <noscript><style>.boot-agent{display:none}</style>Tandem needs JavaScript to run the workspace.</noscript>
+    <noscript><style>.boot-agent{display:none}</style>Tandem needs JavaScript to run.</noscript>
   </body>
 </html>

@@ -1,4 +1,5 @@
 @import './brand.css';
+@import '../components/cookies.css';
 *,
 *::before,
 *::after {

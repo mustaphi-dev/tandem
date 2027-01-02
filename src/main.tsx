@@ -3,6 +3,7 @@
 import './landing/brand.css'
 import './components/auth.css'
 import './components/attachments.css'
+import './components/picture.css'
 import './components/files.css'
 import './components/compare.css'
 import './components/public-page.css'
@@ -20,8 +21,9 @@ import './print.css'
 import './welcome.css'
 import './integrations.css'
 import './team.css'
+import './components/cookies.css'
 import './theme.css'
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { openWorkspace } from './storage.ts'
 import { currentUser } from './account.ts'
@@ -29,27 +31,20 @@ import { onSessionEnded, request } from './openrouter.ts'
 import { AuthPage } from './components/AuthPage'
 import { RecoveryPage } from './components/RecoveryPage'
 import { Cookies } from './components/Cookies'
-import { mountWelcome } from './welcome.js'
+import { isLanding } from './routes.ts'
 
-// The workspace is most of the app's code, so visitors to the landing page do not wait for it.
+// The workspace is most of the app's code, so people signing in do not wait for it.
 const workspaceCode = () => import('./App')
-// Signed-out visitors see the landing page; the workspace route shows sign-in.
+// Signing in. The front page is the landing page, which start.ts loads.
 function SignedOut({ token }: { token: string | null }) {
-  const [active, setActive] = useState(false)
-  const [resetToken, setResetToken] = useState(token)
   useLayoutEffect(() => {
-    return mountWelcome({
-      title: () => 'Sign in · Tandem',
-      home: () => {
-        setResetToken(null)
-        setActive(false)
-      },
-      open: () => setActive(true),
-    })
+    const leave = () => isLanding(location.hash) && location.reload()
+    addEventListener('hashchange', leave)
+    return () => removeEventListener('hashchange', leave)
   }, [])
   return (
     <div id="workspace">
-      {active && <AuthPage token={resetToken} onSignedIn={() => location.reload()} />}
+      <AuthPage token={token} onSignedIn={() => location.reload()} />
     </div>
   )
 }
@@ -106,6 +101,8 @@ async function start() {
     rememberInvite()
     if (token) history.replaceState(null, '', location.pathname + '#workspace')
     if (token || !(await currentUser())) {
+      // The check failed on the front page and has now worked.
+      if (isLanding(location.hash, location.search)) return (location.reload(), true)
       root.render(<SignedOut token={token} />)
       return true
     }
@@ -134,9 +131,7 @@ async function start() {
     return false
   }
 }
-document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches
-  ? 'dark'
-  : 'light'
+document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 void start()
 // Apart from the page, so it is asked on every one of them and stays while they change.
 const asked = document.body.appendChild(document.createElement('div'))
