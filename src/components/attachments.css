@@ -4,7 +4,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--raised);
   color: var(--ink);
   box-shadow: var(--shadow-menu);
@@ -33,7 +33,7 @@
   background: var(--raised);
 }
 .attachment-flyout header b {
-  font-weight: 600;
+  font-weight: 560;
 }
 .attachment-flyout header button:last-child {
   margin-left: auto;
@@ -42,7 +42,7 @@
 .attachment-flyout.panel-actions:popover-open {
   display: flex;
   overflow: hidden;
-  border-radius: 20px;
+  border-radius: var(--radius-xl);
 }
 .attach-options {
   flex: 1;
@@ -82,7 +82,7 @@
   justify-content: flex-start;
   gap: 10px;
   padding: 0 12px;
-  font-weight: 450;
+  font-weight: 400;
   outline: none;
 }
 .attach-options button:is(:hover, :focus-visible) {
@@ -102,7 +102,7 @@
   flex: none;
 }
 .attach-options button {
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
 }
 .attach-options kbd {
   margin-left: auto;
@@ -201,26 +201,26 @@
   grid-template-columns: repeat(var(--across), minmax(0, 84px));
   gap: 4px;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
 }
 .sent-photos .file-chip {
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 .sent-photos .file-chip .file-open {
   width: 100%;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 .sent-photos .file-chip.image .file-open img {
   width: 100%;
   height: auto;
   aspect-ratio: 1;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 .more-photos {
   aspect-ratio: 1;
   height: auto;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--hover);
   color: var(--muted);
   font-size: var(--text-ui);
@@ -281,7 +281,7 @@
   min-width: 0;
   padding: 7px 14px 7px 7px;
   text-align: left;
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   font-size: var(--text-sm);
 }
 .file-chip:has(.remove-file):not(.image) .file-open {
@@ -331,7 +331,7 @@
 .file-chip.image .file-open img {
   width: 64px;
   height: 64px;
-  border-radius: 11px;
+  border-radius: var(--radius-md);
 }
 .file-chip.image .file-info {
   display: none;
@@ -418,14 +418,14 @@
 .chart-track {
   position: relative;
   height: 10px;
-  border-radius: 3px;
+  border-radius: 99px;
   background: var(--hover);
 }
 .chart-track i {
   position: absolute;
   top: 0;
   bottom: 0;
-  border-radius: 3px;
+  border-radius: 99px;
   background: var(--accent);
 }
 .previous-files {
@@ -555,7 +555,7 @@ div.tool-files > label > input:focus {
   border-radius: var(--radius-md);
   color: var(--ink);
   font-size: var(--text-ui);
-  font-weight: 450;
+  font-weight: 400;
   text-align: left;
   text-decoration: none;
 }
@@ -609,7 +609,7 @@ div.tool-files > label > input:focus {
   max-width: 180px;
   height: 20px;
   padding: 0 2px 0 7px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--hover);
   color: var(--muted);
   font-size: var(--text-xs);

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ChevronLeft, FileText, Menu, Plus, Search, Trash2 } from 'lucide-react'
+import { FileText, Plus, Search, Trash2 } from 'lucide-react'
 import { canDelete, lastUsed, savedFiles, savedSyntheses, type Saved } from '../../core/files.ts'
 import { textTypes } from '../../core/attachments.ts'
 import { documentTypes } from '../documents.ts'
@@ -7,6 +7,8 @@ import { fileTypes } from '../images.ts'
 import type { Store } from '../store.ts'
 import { AIBadge } from './AIBadge'
 import { FileInfo, FilePreview } from './Attachments'
+import { Empty } from './Empty'
+import { HubHead } from './HubHead'
 import { Button, IconButton } from './ui/button'
 import { Dialog } from './ui/dialog'
 import './files.css'
@@ -77,6 +79,13 @@ export function Files({ store }: { store: Store }) {
     const [first, ...rest] = chats(copies)
     return first ? first.session.title + (rest.length ? ' and ' + rest.length + ' more' : '') : ''
   }
+  const empty = !all.length && !written.length
+  const addButton = (
+    <Button disabled={adding} onClick={() => input.current?.click()}>
+      <Plus size={16} />
+      {adding ? 'Adding…' : 'Add files'}
+    </Button>
+  )
   return (
     <section
       id="files"
@@ -90,27 +99,25 @@ export function Files({ store }: { store: Store }) {
         void add([...e.dataTransfer.files])
       }}
     >
-      <header className="hub-nav">
-        <IconButton label="Open sidebar" className="reopen" onClick={() => store.toggle('left')}>
-          <Menu />
-        </IconButton>
-        <Button
-          variant="ghost"
-          className="back-session"
-          aria-label="Back to workspace"
-          onClick={store.back}
-        >
-          <ChevronLeft size={17} />
-          <span className="truncate">Workspace</span>
-        </Button>
-      </header>
-      <div className="hub-view">
-        <div className="hub-heading">
-          <h1>Files</h1>
-          <Button disabled={adding} onClick={() => input.current?.click()}>
-            <Plus size={16} />
-            {adding ? 'Adding…' : 'Add files'}
-          </Button>
+      <header className="hub-top">
+        <div className="hub-bar">
+          <HubHead store={store} title="Files">
+            {!empty && addButton}
+          </HubHead>
+          {!empty && (
+            <div className="hub-tools">
+              <label className="model-search">
+                <Search className="icon" size={17} />
+                <input
+                  type="search"
+                  aria-label="Search files and sessions"
+                  placeholder="Search files"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </label>
+            </div>
+          )}
           <input
             ref={input}
             type="file"
@@ -124,126 +131,124 @@ export function Files({ store }: { store: Store }) {
             }}
           />
         </div>
-        {!all.length && !written.length ? (
-          <p className="catalog-empty">
-            Add files here to use them in any chat. Syntheses you save appear here too.
-          </p>
-        ) : (
-          <>
-            <div className="hub-tools">
-              <label className="model-search">
-                <Search className="icon" size={17} />
-                <input
-                  type="search"
-                  aria-label="Search files and sessions"
-                  placeholder="Search files"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </label>
-            </div>
-            <div className="files-bar">
-              {chosen.length ? (
-                <>
-                  <span role="status">{chosen.length} selected</span>
-                  <Button variant="ghost" onClick={() => setPicked([])}>
-                    Clear
-                  </Button>
-                  <Button variant="outline" onClick={() => setRemoving(chosen)}>
-                    <Trash2 size={16} /> Delete
-                  </Button>
-                </>
-              ) : (
-                <div className="hub-filter" role="group" aria-label="Type">
-                  {(Object.keys(kinds) as Kind[]).map((name) => (
-                    <button key={name} aria-pressed={kind === name} onClick={() => setKind(name)}>
-                      {name}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            {!rows.length && <p className="catalog-empty">No matching files</p>}
-            <ul className={'files' + (chosen.length ? ' picking' : '')}>
-              {rows.slice(0, limit).map((row) => {
-                if ('draft' in row) {
-                  const { session, version, name, format, ai } = row.draft
-                  return (
-                    <li key={session.id}>
-                      <span />
-                      <button className="file-row" onClick={() => store.openSynthesis(session)}>
-                        <span className="item-symbol">
-                          <FileText />
-                        </span>
-                        <span className="file-info">
-                          <span className="truncate">{name}</span>
-                          <small>
-                            {format} {ai && <AIBadge />}
-                          </small>
-                        </span>
-                        <span className="truncate from">{session.title !== name && session.title}</span>
-                        <time>{version.time ? day(version.time) : ''}</time>
+      </header>
+      <div className="hub-scroll">
+        <div className="hub-view">
+          {empty ? (
+            <Empty kind="circle" title={['You bring the files.', 'They do the reading.']}>
+              <p>Add files here to use them in any chat. Syntheses you save appear here too.</p>
+              {addButton}
+            </Empty>
+          ) : (
+            <>
+              <div className="files-bar">
+                {chosen.length ? (
+                  <>
+                    <span role="status">{chosen.length} selected</span>
+                    <Button variant="ghost" onClick={() => setPicked([])}>
+                      Clear
+                    </Button>
+                    <Button variant="outline" onClick={() => setRemoving(chosen)}>
+                      <Trash2 size={16} /> Delete
+                    </Button>
+                  </>
+                ) : (
+                  <div className="hub-filter" role="group" aria-label="Type">
+                    {(Object.keys(kinds) as Kind[]).map((name) => (
+                      <button key={name} aria-pressed={kind === name} onClick={() => setKind(name)}>
+                        {name}
                       </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {!rows.length && <p className="catalog-empty">No matching files</p>}
+              <ul className={'files' + (chosen.length ? ' picking' : '')}>
+                {rows.slice(0, limit).map((row) => {
+                  if ('draft' in row) {
+                    const { session, version, name, format, ai } = row.draft
+                    return (
+                      <li key={session.id}>
+                        <span />
+                        <button className="file-row" onClick={() => store.openSynthesis(session)}>
+                          <span className="item-symbol">
+                            <FileText />
+                          </span>
+                          <span className="file-info">
+                            <span className="truncate">{name}</span>
+                            <small>
+                              {format} {ai && <AIBadge />}
+                            </small>
+                          </span>
+                          <span className="truncate from">
+                            {session.title !== name && session.title}
+                          </span>
+                          <time>{version.time ? day(version.time) : ''}</time>
+                        </button>
+                      </li>
+                    )
+                  }
+                  const { copies } = row
+                  const { session, item, time } = copies[0]
+                  const id = key(copies)
+                  return (
+                    <li key={id}>
+                      {mine(copies) ? (
+                        <input
+                          type="checkbox"
+                          aria-label={'Select ' + item.name}
+                          checked={picked.includes(id)}
+                          onChange={() => toggle(id)}
+                        />
+                      ) : (
+                        <span />
+                      )}
+                      <button
+                        className="file-row"
+                        onPointerDown={(e) => {
+                          clearTimeout(hold.current)
+                          held.current = false
+                          touch.current = e.pointerType === 'touch'
+                          if (!touch.current || !mine(copies)) return
+                          hold.current = setTimeout(() => {
+                            held.current = true
+                            toggle(id)
+                          }, 450)
+                        }}
+                        onPointerUp={() => clearTimeout(hold.current)}
+                        onPointerCancel={() => clearTimeout(hold.current)}
+                        onContextMenu={(e) => touch.current && e.preventDefault()}
+                        onClick={() => {
+                          // The tap that ends a hold already selected the file.
+                          if (held.current) held.current = false
+                          else if (touch.current && chosen.length && mine(copies)) toggle(id)
+                          else setOpen(copies)
+                        }}
+                      >
+                        <FileInfo item={item} session={session} />
+                        <span className="truncate from">{from(copies)}</span>
+                        <time>{time ? day(time) : ''}</time>
+                      </button>
+                      {mine(copies) && (
+                        <IconButton
+                          label={'Delete ' + item.name}
+                          onClick={() => setRemoving([copies])}
+                        >
+                          <Trash2 />
+                        </IconButton>
+                      )}
                     </li>
                   )
-                }
-                const { copies } = row
-                const { session, item, time } = copies[0]
-                const id = key(copies)
-                return (
-                  <li key={id}>
-                    {mine(copies) ? (
-                      <input
-                        type="checkbox"
-                        aria-label={'Select ' + item.name}
-                        checked={picked.includes(id)}
-                        onChange={() => toggle(id)}
-                      />
-                    ) : (
-                      <span />
-                    )}
-                    <button
-                      className="file-row"
-                      onPointerDown={(e) => {
-                        clearTimeout(hold.current)
-                        held.current = false
-                        touch.current = e.pointerType === 'touch'
-                        if (!touch.current || !mine(copies)) return
-                        hold.current = setTimeout(() => {
-                          held.current = true
-                          toggle(id)
-                        }, 450)
-                      }}
-                      onPointerUp={() => clearTimeout(hold.current)}
-                      onPointerCancel={() => clearTimeout(hold.current)}
-                      onContextMenu={(e) => touch.current && e.preventDefault()}
-                      onClick={() => {
-                        // The tap that ends a hold already selected the file.
-                        if (held.current) held.current = false
-                        else if (touch.current && chosen.length && mine(copies)) toggle(id)
-                        else setOpen(copies)
-                      }}
-                    >
-                      <FileInfo item={item} session={session} />
-                      <span className="truncate from">{from(copies)}</span>
-                      <time>{time ? day(time) : ''}</time>
-                    </button>
-                    {mine(copies) && (
-                      <IconButton label={'Delete ' + item.name} onClick={() => setRemoving([copies])}>
-                        <Trash2 />
-                      </IconButton>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-            {rows.length > limit && (
-              <Button variant="outline" onClick={() => setLimit(limit + 100)}>
-                Show more
-              </Button>
-            )}
-          </>
-        )}
+                })}
+              </ul>
+              {rows.length > limit && (
+                <Button variant="outline" onClick={() => setLimit(limit + 100)}>
+                  Show more
+                </Button>
+              )}
+            </>
+          )}
+        </div>
       </div>
       {open && (
         <Dialog title={open[0].item.name} close={() => setOpen(undefined)} wide>
@@ -273,8 +278,8 @@ export function Files({ store }: { store: Store }) {
         >
           <div className="modal-body">
             <p>
-              {removing.length > 1 ? 'They’re' : 'It’s'} removed from every message and draft too. This
-              can’t be undone.
+              {removing.length > 1 ? 'They’re' : 'It’s'} removed from every message and draft too.
+              This can’t be undone.
               {removing.flat().some((f) => f.session.guest) &&
                 ' In a session shared with you, only the messages you sent change.'}
             </p>

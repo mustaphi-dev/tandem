@@ -125,7 +125,7 @@
   overflow: hidden;
   margin-top: 12px;
   border: 1px solid var(--stroke);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 .notion-card > header,
 .notion-card > footer {

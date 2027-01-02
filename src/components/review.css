@@ -6,7 +6,7 @@
 }
 .review-head strong {
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 560;
 }
 .change {
   margin: 16px 0;
@@ -65,7 +65,7 @@
   align-items: center;
   gap: 8px;
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 560;
 }
 .disagreements ul {
   padding: 0;

@@ -133,7 +133,7 @@ button.picture {
 .text-wait i {
   width: min(100%, 520px);
   height: 10px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
 }
 .text-wait i:nth-child(2) {
   width: min(88%, 460px);

@@ -1,11 +1,4 @@
-#settings {
-  flex: 1;
-  min-width: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  container-type: inline-size;
-}
-#settings .hub-view {
+#settings :is(.hub-bar, .hub-view) {
   max-width: calc(44rem + var(--pad) * 2);
 }
 #settings section {
@@ -14,7 +7,7 @@
 #settings h2 {
   margin-bottom: 4px;
   font-size: var(--text-read);
-  font-weight: 600;
+  font-weight: 560;
   letter-spacing: -0.015em;
 }
 .preference {
@@ -97,7 +90,7 @@
   height: 22px;
   padding: 3px;
   justify-content: flex-start;
-  border-radius: 20px;
+  border-radius: 99px;
   background: color-mix(in srgb, var(--muted) 70%, var(--paper));
 }
 .pref-switch::before {

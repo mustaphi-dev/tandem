@@ -3,6 +3,7 @@ import { ChevronDown, Copy, Maximize2, Minimize2, Pencil, X } from 'lucide-react
 import { coverSource, savedCover, withoutLayout } from '../../core/images.ts'
 import { tidyMarkdown } from '../draft-markdown.ts'
 import { commitDraft, beginEdit, discardDraft, synthesisState } from '../editor.ts'
+import { Empty } from './Empty'
 import { FormatPicker, SynthesisAction } from './SynthesisAction'
 import { Disagreements, Review, useReview } from './Review'
 import type { Store } from '../store.ts'
@@ -214,12 +215,20 @@ export function DraftPanel({ store }: { store: Store }) {
             {s.guest?.role === 'view' ? (
               <p>You can view this session.</p>
             ) : (
-              <>
-                {state === 'create' && s.guest && <p>{s.guest.name} hasn’t saved a draft yet.</p>}
+              <Empty
+                kind="hexagon"
+                track={false}
+                title={['You talk it through.', 'They write it up.']}
+              >
+                <p>
+                  {state === 'create' && s.guest
+                    ? s.guest.name + ' hasn’t saved a draft yet.'
+                    : 'A synthesis turns this conversation into one document you can edit.'}
+                </p>
                 <Button variant="outline" onClick={edit}>
                   Write your own
                 </Button>
-              </>
+              </Empty>
             )}
           </div>
         )}

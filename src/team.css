@@ -156,7 +156,7 @@
   width: 16px;
   height: 16px;
   border: 1.5px solid var(--field-line);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   color: transparent;
 }
 :is(#workspace, #welcome) .pick-box svg.lucide {

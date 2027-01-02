@@ -2,7 +2,7 @@ import { corrected, current, latestRound } from '../../core/turns.ts'
 import { safeSources } from '../../core/search.ts'
 import { feedNudge, feedPin } from '../feed.ts'
 import { inlineRuns, shapeReply, streamingParts } from '../prose.ts'
-import { accessOf, greeting } from '../session.ts'
+import { accessOf, festival, greeting } from '../session.ts'
 import {
   Fragment,
   memo,
@@ -444,7 +444,7 @@ export function Transcript({ store }: { store: Store }) {
         {!s.messages.length ? (
           <div className="intro">
             <h1>
-              {greeting(store.db.name, new Date().getHours(), store.hello)}
+              {greeting(store.db.name, new Date().getHours(), store.hello, festival(new Date()))}
             </h1>
             {s === store.temporary && <p>This session won’t be saved</p>}
             <div className="intro-crew tandem">
