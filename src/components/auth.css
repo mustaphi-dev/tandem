@@ -23,7 +23,7 @@
   min-height: 44px;
   color: inherit;
   font-size: clamp(1.3rem, 2.3vw, 2.3rem);
-  font-weight: 600;
+  font-weight: 560;
   letter-spacing: -0.03em;
   text-decoration: none;
 }
@@ -131,7 +131,7 @@
   margin-top: 8px;
   padding: 0 18px;
   border: 1.5px solid #6f6f78;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   box-shadow: none;
   color: var(--ink);
@@ -167,7 +167,7 @@
   inset: auto 5px 5px auto;
   width: 44px;
   height: 44px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--soft);
 }
 .auth-password button:hover:not(:disabled) {
@@ -213,7 +213,7 @@
   background: none;
   color: var(--ink);
   font-size: var(--note);
-  font-weight: 520;
+  font-weight: 500;
   text-decoration: underline;
   text-decoration-color: #77777f;
   text-underline-offset: 0.25em;
@@ -223,7 +223,7 @@
   text-decoration-color: currentColor;
 }
 .auth-page :focus-visible {
-  outline: 3px solid var(--circle);
+  outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
 .auth-page :is(h1, input):focus-visible {

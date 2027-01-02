@@ -3,6 +3,7 @@ import { ChevronDown, Copy, Maximize2, Minimize2, Pencil, X } from 'lucide-react
 import { coverSource, savedCover, withoutLayout } from '../../core/images.ts'
 import { tidyMarkdown } from '../draft-markdown.ts'
 import { commitDraft, beginEdit, discardDraft, synthesisState } from '../editor.ts'
+import { Empty } from './Empty'
 import { FormatPicker, SynthesisAction } from './SynthesisAction'
 import { Disagreements, Review, useReview } from './Review'
 import type { Store } from '../store.ts'
@@ -83,7 +84,11 @@ export function DraftPanel({ store }: { store: Store }) {
       >
         {store.expanded ? <Minimize2 /> : <Maximize2 />}
       </IconButton>
-      <IconButton label="Close synthesis" className="close-doc" onClick={() => store.toggle('right')}>
+      <IconButton
+        label="Close synthesis"
+        className="close-doc"
+        onClick={() => store.toggle('right')}
+      >
         <X />
       </IconButton>
     </>
@@ -154,7 +159,9 @@ export function DraftPanel({ store }: { store: Store }) {
               <IconButton
                 label="Copy synthesis"
                 onClick={() =>
-                  void navigator.clipboard.writeText(withoutLayout(v.text)).then(() => store.toast('Copied'))
+                  void navigator.clipboard
+                    .writeText(withoutLayout(v.text))
+                    .then(() => store.toast('Copied'))
                 }
               >
                 <Copy />
@@ -214,12 +221,20 @@ export function DraftPanel({ store }: { store: Store }) {
             {s.guest?.role === 'view' ? (
               <p>You can view this session.</p>
             ) : (
-              <>
-                {state === 'create' && s.guest && <p>{s.guest.name} hasn’t saved a draft yet.</p>}
+              <Empty
+                kind="hexagon"
+                track={false}
+                title={['You talk it through.', 'They write it up.']}
+              >
+                <p>
+                  {state === 'create' && s.guest
+                    ? s.guest.name + ' hasn’t saved a draft yet.'
+                    : 'A synthesis turns this conversation into one document you can edit.'}
+                </p>
                 <Button variant="outline" onClick={edit}>
                   Write your own
                 </Button>
-              </>
+              </Empty>
             )}
           </div>
         )}

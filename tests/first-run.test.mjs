@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sentBody } from './sent-body.mjs'
 import { openWorkspace } from '../src/storage.ts'
-import { greeting, isStarting, isUntouched, openingSession } from '../src/session.ts'
+import { festival, greeting, isStarting, isUntouched, openingSession } from '../src/session.ts'
 import { freshSession, add, role } from '../src/workspace.js'
 import { addMember, candidates, memberNames } from '../src/models.ts'
 import { modelList } from '../server/bedrock.ts'
@@ -87,6 +87,16 @@ test('welcome uses a first name when available and skips placeholders', () => {
   assert.equal(greeting('Ada Okafor', 2), 'Good evening, Ada')
   for (const label of ['My workspace', 'Local workspace', '', 'a@b.test'])
     assert.equal(greeting(label, 13), 'Good afternoon')
+})
+test('festivals have a greeting of their own, on their days only', () => {
+  const on = (day) => festival(new Date(day + 'T12:00'))
+  assert.equal(on('2031-01-02'), 'Happy New Year')
+  assert.equal(on('2027-01-08'), '')
+  assert.equal(on('2027-03-28'), 'Happy Easter')
+  // Two at once: the first listed, then the other for the rest of its days.
+  assert.deepEqual(['2027-12-25', '2027-12-28', '2028-01-01'].map(on), ['Merry Christmas', 'Happy Hanukkah', 'Happy New Year'])
+  assert.equal(greeting('Ada Okafor', 8, 0, 'Happy New Year'), 'Happy New Year, Ada')
+  assert.equal(greeting('Ada Okafor', 8, 1, 'Happy New Year'), greeting('Ada Okafor', 8, 1))
 })
 test('the greeting changes from one session to the next, with or without a name', () => {
   for (const name of ['Mustapha Okafor', ''])

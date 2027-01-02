@@ -37,7 +37,7 @@
   --code-string: #9bd3a0;
   --code-number: #f0b27a;
   --code-title: #8fbcf7;
-  --focus: #3b7bf8;
+  --focus: #ffffff;
   --shadow-raised: 0 1px 3px rgb(0 0 0 / 0.25);
   --shadow-menu: 0 0 0 1px rgb(255 255 255 / 0.09), 0 10px 32px rgb(0 0 0 / 0.45);
   --shadow-dialog: 0 0 0 1px rgb(255 255 255 / 0.09), 0 24px 70px rgb(0 0 0 / 0.55);
@@ -55,7 +55,7 @@
   --ghost: #f2d9b6;
 }
 [data-theme='dark'] ::selection {
-  background: #27406f;
+  background: #4a4a53;
   color: #ffffff;
 }
 /* Black logos need inverting on a dark surface. */

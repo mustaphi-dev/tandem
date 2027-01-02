@@ -115,8 +115,45 @@ export function isUntouched(s: Session) {
   )
 }
 
+// Days with a greeting of their own, first match first. Those that move with the moon or Easter are listed
+// with their year, to the end of 2029: add more then. Eid can fall a day later where it waits for the moon.
+const festivals: [from: string, to: string, line: string][] = [
+  ['01-01', '01-07', 'Happy New Year'],
+  ['10-31', '10-31', 'Happy Halloween'],
+  ['12-24', '12-26', 'Merry Christmas'],
+  ['12-31', '12-31', 'Happy New Year’s Eve'],
+  ['2027-02-06', '2027-02-08', 'Happy Lunar New Year'],
+  ['2027-03-09', '2027-03-11', 'Eid Mubarak'],
+  ['2027-03-28', '2027-03-29', 'Happy Easter'],
+  ['2027-05-16', '2027-05-18', 'Eid Mubarak'],
+  ['2027-10-29', '2027-10-29', 'Happy Diwali'],
+  ['2027-12-25', '2028-01-01', 'Happy Hanukkah'],
+  ['2028-01-26', '2028-01-28', 'Happy Lunar New Year'],
+  ['2028-02-26', '2028-02-28', 'Eid Mubarak'],
+  ['2028-04-16', '2028-04-17', 'Happy Easter'],
+  ['2028-05-05', '2028-05-07', 'Eid Mubarak'],
+  ['2028-10-17', '2028-10-17', 'Happy Diwali'],
+  ['2028-12-13', '2028-12-20', 'Happy Hanukkah'],
+  ['2029-02-13', '2029-02-13', 'Happy Lunar New Year'],
+  ['2029-02-14', '2029-02-16', 'Eid Mubarak'],
+  ['2029-04-01', '2029-04-02', 'Happy Easter'],
+  ['2029-04-24', '2029-04-26', 'Eid Mubarak'],
+  ['2029-11-05', '2029-11-05', 'Happy Diwali'],
+  ['2029-12-02', '2029-12-09', 'Happy Hanukkah'],
+]
+export function festival(now: Date) {
+  const two = (n: number) => String(n).padStart(2, '0')
+  const today = now.getFullYear() + '-' + two(now.getMonth() + 1) + '-' + two(now.getDate())
+  const on = festivals.find(([from, to]) => {
+    const day = today.slice(-from.length)
+    return day >= from && day <= to
+  })
+  return on ? on[2] : ''
+}
+
 // Short lines that fit the time of day. `turn` moves through them, so each new session opens differently.
-export function greeting(display: string, hour: number, turn = 0) {
+// On a festival, every other one opens with that.
+export function greeting(display: string, hour: number, turn = 0, festive = '') {
   const name = display.trim()
   const first = name.split(/\s+/)[0]
   const known =
@@ -124,6 +161,7 @@ export function greeting(display: string, hour: number, turn = 0) {
     !/^(local workspace|my workspace|you|guest|user)$/i.test(name) &&
     /^[\p{L}][\p{L}\p{M}'’-]{0,23}$/u.test(first)
   const who = known ? ', ' + first : ''
+  if (festive && turn % 2 === 0) return festive + who
   const late = hour < 5 || hour >= 22
   const lines = [
     'Good ' + (late || hour >= 18 ? 'evening' : hour < 12 ? 'morning' : 'afternoon') + who,

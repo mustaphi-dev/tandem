@@ -21,7 +21,7 @@
 }
 .doc-head h2 {
   font-size: var(--text-ui);
-  font-weight: 600;
+  font-weight: 560;
   letter-spacing: -0.012em;
 }
 .doc-head .iconbtn {
@@ -92,7 +92,7 @@
   display: block;
   max-width: 100%;
   height: auto;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   margin: 12px 0;
   object-fit: contain;
 }
@@ -109,21 +109,16 @@
 }
 .blank-doc {
   margin: auto;
-  max-width: 300px;
+  max-width: 340px;
   padding: 24px;
   text-align: center;
 }
 #doc-body:has(.blank-doc) {
   display: flex;
 }
-.blank-doc p {
-  margin-top: 6px;
+#doc-body .blank-doc > p {
   color: var(--muted);
   line-height: 1.5;
-}
-/* On the button, so the gap is there with or without the line of text above. */
-.blank-doc button {
-  margin-top: 16px;
 }
 .doc-foot {
   display: flex;
@@ -250,7 +245,7 @@
 }
 .bn-editor [data-content-type='heading'] {
   --level: 1em;
-  font-weight: 600;
+  font-weight: 560;
   line-height: 1.35;
   letter-spacing: -0.015em;
 }

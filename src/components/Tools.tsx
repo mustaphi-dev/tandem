@@ -64,39 +64,31 @@ function Connected({ id, name, done }: { id: ToolId; name: string; done: () => v
   )
 }
 
-// A tool has a button only when this site is set up for it.
-export function Tools({ search }: { search: string }) {
+const built = toolGroups.flatMap((group) => group.tools).filter((tool) => tool.id)
+/** Only tools that work: built, and set up on this site. The rest of the catalogue waits until it is. */
+export function Tools() {
   const { tools: status, reload } = useTools()
-  const words = search.toLowerCase().trim()
-  const found = toolGroups
-    .map(({ title, tools }) => ({
-      title,
-      tools: tools.filter((t) => [t.name, t.use, title].some((x) => x.toLowerCase().includes(words))),
-    }))
-    .filter(({ tools }) => tools.length)
-  if (!found.length) return <p className="catalog-empty">No matching tools</p>
-  return found.map(({ title, tools }) => (
-    <section className="tool-group" key={title}>
-      <h2>{title}</h2>
-      <div className="tool-grid">
-        {tools.map((tool) => {
-          const state = tool.id && status?.[tool.id]
-          return (
-            <Card
-              tool={state && state.name ? { ...tool, use: state.name } : tool}
-              on={state?.connected}
-              key={tool.name}
-            >
-              {state &&
-                (state.connected ? (
-                  <Connected id={tool.id!} name={state.name} done={reload} />
-                ) : (
-                  <ConnectButton tool={tool.id!} done={reload} />
-                ))}
-            </Card>
-          )
-        })}
-      </div>
-    </section>
-  ))
+  const shown = built.filter((tool) => !status || status[tool.id!])
+  if (!shown.length) return <p className="catalog-empty">No tools to connect right now</p>
+  return (
+    <div className="tool-grid">
+      {shown.map((tool) => {
+        const state = status?.[tool.id!]
+        return (
+          <Card
+            tool={state?.name ? { ...tool, use: state.name } : tool}
+            on={state?.connected}
+            key={tool.name}
+          >
+            {state &&
+              (state.connected ? (
+                <Connected id={tool.id!} name={state.name} done={reload} />
+              ) : (
+                <ConnectButton tool={tool.id!} done={reload} />
+              ))}
+          </Card>
+        )
+      })}
+    </div>
+  )
 }

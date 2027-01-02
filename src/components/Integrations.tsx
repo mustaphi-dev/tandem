@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { ChevronDown, ChevronLeft, KeyRound, Search, Plug, X, Layers, Menu, Shapes } from 'lucide-react'
+import { ChevronDown, ChevronLeft, KeyRound, Search, Plug, X, Layers, Shapes } from 'lucide-react'
 import {
   addMember,
   exactName,
@@ -26,6 +26,7 @@ import { builtin, type Agent, type Account } from '../../core/types.ts'
 import { providerOf, providers, type Provider } from '../../core/providers.ts'
 import { rate } from '../../core/prompt.ts'
 import { Avatar } from './Avatar'
+import { HubHead } from './HubHead'
 import { Tools } from './Tools'
 import { Button, IconButton } from './ui/button'
 type Model = Variant & { accountId: string }
@@ -105,7 +106,6 @@ export function Integrations({ store }: { store: Store }) {
       (!active || a.accountId === active) &&
       has(a.handle, a.name, a.family),
   )
-  const placeholder = models ? 'Search models' : 'Search tools'
   const page = useRef<HTMLDivElement>(null)
   function change(t: string) {
     setTab(t)
@@ -277,17 +277,7 @@ export function Integrations({ store }: { store: Store }) {
     <section id="integrations" aria-label="Integrations">
       <header className="hub-top">
         <div className="hub-bar">
-          <div className="hub-title">
-            <IconButton label="Open sidebar" className="reopen" onClick={() => store.toggle('left')}>
-              <Menu />
-            </IconButton>
-            <IconButton
-              label={fromSettings ? 'Back to settings' : 'Back to workspace'}
-              onClick={store.back}
-            >
-              <ChevronLeft />
-            </IconButton>
-            <h1>Integrations</h1>
+          <HubHead store={store} title="Integrations">
             <div className="hub-tabs" role="group" aria-label="Integrations">
               {(['Tools', 'Models'] as const).map((part) => (
                 <button
@@ -304,14 +294,15 @@ export function Integrations({ store }: { store: Store }) {
                 </button>
               ))}
             </div>
-          </div>
+          </HubHead>
+          {models && (
           <div className="hub-tools">
             <label className="model-search">
               <Search className="icon" size={17} />
               <input
                 type="search"
-                aria-label={placeholder}
-                placeholder={placeholder}
+                aria-label="Search models"
+                placeholder="Search models"
                 disabled={!!pending}
                 value={search}
                 onChange={(e) => {
@@ -364,6 +355,7 @@ export function Integrations({ store }: { store: Store }) {
               </label>
             )}
           </div>
+          )}
           {models && (
             <div className="hub-pages" role="group" aria-label="Models">
               {['Explore', 'Accounts'].map((t) => (
@@ -381,7 +373,7 @@ export function Integrations({ store }: { store: Store }) {
         </div>
       </header>
       <div ref={page} className="hub-scroll" key={store.hub}>
-        <div className="hub-view">{models ? modelPages() : <Tools search={search} />}</div>
+        <div className="hub-view">{models ? modelPages() : <Tools />}</div>
       </div>
     </section>
   )

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronLeft, Menu } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { modes } from '../workspace.js'
 import { connected } from '../openrouter.ts'
 import { currentUser, signOut } from '../account.ts'
@@ -8,7 +8,8 @@ import type { Store } from '../store.ts'
 import { builtin } from '../../core/types.ts'
 import { Avatar } from './Avatar'
 import { UsageBar, useUsage } from './Usage'
-import { Button, IconButton } from './ui/button'
+import { HubHead } from './HubHead'
+import { Button } from './ui/button'
 import { DeleteAccount } from './DeleteAccount'
 import './settings.css'
 
@@ -127,146 +128,138 @@ export function SettingsPage({ store }: { store: Store }) {
   }, [])
   return (
     <section id="settings" aria-label="Settings">
-      <header className="hub-nav">
-        <IconButton label="Open sidebar" className="reopen" onClick={() => store.toggle('left')}>
-          <Menu />
-        </IconButton>
-        <Button
-          variant="ghost"
-          className="back-session"
-          aria-label="Back to session"
-          onClick={store.back}
-        >
-          <ChevronLeft size={17} />
-          <span className="truncate">{store.session.title}</span>
-        </Button>
-      </header>
-      <div className="hub-view">
-        <div className="hub-heading">
-          <h1>Settings</h1>
+      <header className="hub-top">
+        <div className="hub-bar">
+          <HubHead store={store} title="Settings" />
         </div>
-        <Profile store={store} email={email} />
-        <section>
-          <h2>Reading</h2>
-          <Row label="Appearance">
-            <div className="text-sizes" role="group" aria-label="Appearance">
-              {themes.map((theme) => (
-                <button
-                  key={theme}
-                  aria-pressed={db.theme === theme}
-                  onClick={() => void preferences({ theme })}
-                >
-                  {theme}
-                </button>
-              ))}
-            </div>
-          </Row>
-          <Row label="Text size" hint="Conversation and synthesis">
-            <div className="text-sizes" role="group" aria-label="Text size">
-              {textSizes.map((size) => (
-                <button
-                  key={size}
-                  aria-pressed={db.textSize === size}
-                  onClick={() => void preferences({ textSize: size })}
-                >
-                  {size}
-                </button>
-              ))}
-            </div>
-          </Row>
-          <Row label="Show timestamps">
-            <Toggle
-              label="Show timestamps"
-              checked={db.timestamps}
-              change={(timestamps) => void preferences({ timestamps })}
-            />
-          </Row>
-        </section>
-        <section>
-          <h2>New sessions</h2>
-          <Row label="Collaboration mode" hint="Used when a message does not start with /.">
-            <span className="select">
-              <select
-                aria-label="Collaboration mode"
-                value={db.defaults.mode}
-                onChange={(e) =>
-                  void preferences({ defaults: { ...db.defaults, mode: e.target.value } })
-                }
-              >
-                {Object.keys(modes).map((mode) => (
-                  <option key={mode}>{mode}</option>
+      </header>
+      <div className="hub-scroll">
+        <div className="hub-view">
+          <Profile store={store} email={email} />
+          <section>
+            <h2>Reading</h2>
+            <Row label="Appearance">
+              <div className="text-sizes" role="group" aria-label="Appearance">
+                {themes.map((theme) => (
+                  <button
+                    key={theme}
+                    aria-pressed={db.theme === theme}
+                    onClick={() => void preferences({ theme })}
+                  >
+                    {theme}
+                  </button>
                 ))}
-              </select>
-              <ChevronDown size={16} />
-            </span>
-          </Row>
-        </section>
-        <section>
-          <h2>Usage</h2>
-          {usage && (
-            <>
-              <UsageBar parts={usage.parts} />
-              <ul className="usage-list">
-                {usage.parts.map((part) => (
-                  <li key={part.id}>
-                    <i aria-hidden="true" />
-                    <span className="truncate">{part.name}</span>
-                    <b>{part.exact}</b>
-                    <small>{part.note}</small>
-                  </li>
+              </div>
+            </Row>
+            <Row label="Text size" hint="Conversation and synthesis">
+              <div className="text-sizes" role="group" aria-label="Text size">
+                {textSizes.map((size) => (
+                  <button
+                    key={size}
+                    aria-pressed={db.textSize === size}
+                    onClick={() => void preferences({ textSize: size })}
+                  >
+                    {size}
+                  </button>
                 ))}
-              </ul>
-              <Suspense fallback={<div className="usage-chart usage-wait" />}>
-                <UsageChart {...usage} />
-              </Suspense>
-            </>
-          )}
-        </section>
-        <section>
-          <h2>Account &amp; data</h2>
-          <Row label="Model accounts">
-            <div className="account-action">
-              {!!count && <span>{count} connected</span>}
+              </div>
+            </Row>
+            <Row label="Show timestamps">
+              <Toggle
+                label="Show timestamps"
+                checked={db.timestamps}
+                change={(timestamps) => void preferences({ timestamps })}
+              />
+            </Row>
+          </section>
+          <section>
+            <h2>New sessions</h2>
+            <Row label="Collaboration mode" hint="Used when a message does not start with /.">
+              <span className="select">
+                <select
+                  aria-label="Collaboration mode"
+                  value={db.defaults.mode}
+                  onChange={(e) =>
+                    void preferences({ defaults: { ...db.defaults, mode: e.target.value } })
+                  }
+                >
+                  {Object.keys(modes).map((mode) => (
+                    <option key={mode}>{mode}</option>
+                  ))}
+                </select>
+                <ChevronDown size={16} />
+              </span>
+            </Row>
+          </section>
+          <section>
+            <h2>Usage</h2>
+            {usage && (
+              <>
+                <UsageBar parts={usage.parts} />
+                <ul className="usage-list">
+                  {usage.parts.map((part) => (
+                    <li key={part.id}>
+                      <i aria-hidden="true" />
+                      <span className="truncate">{part.name}</span>
+                      <b>{part.exact}</b>
+                      <small>{part.note}</small>
+                    </li>
+                  ))}
+                </ul>
+                {[...usage.days, ...usage.accounts].some((day) => day.tokens) && (
+                  <Suspense fallback={<div className="usage-chart usage-wait" />}>
+                    <UsageChart {...usage} />
+                  </Suspense>
+                )}
+              </>
+            )}
+          </section>
+          <section>
+            <h2>Account &amp; data</h2>
+            <Row label="Model accounts">
+              <div className="account-action">
+                {!!count && <span>{count} connected</span>}
+                <Button
+                  variant="outline"
+                  aria-label={count ? 'Manage accounts' : 'Connect account'}
+                  onClick={() => store.navigate('accounts')}
+                >
+                  {count ? 'Manage' : 'Connect'}
+                </Button>
+              </div>
+            </Row>
+            <Row label="Download workspace">
+              <Button variant="outline" aria-label="Download workspace" onClick={store.backup}>
+                Export JSON
+              </Button>
+            </Row>
+            <Row label="This device">
               <Button
                 variant="outline"
-                aria-label={count ? 'Manage accounts' : 'Connect account'}
-                onClick={() => store.navigate('accounts')}
+                onClick={async () => {
+                  await store.writer.flush()
+                  if (store.error) return
+                  try {
+                    await signOut()
+                    location.replace('/')
+                  } catch {
+                    store.toast('Couldn’t sign out. Try again.')
+                  }
+                }}
               >
-                {count ? 'Manage' : 'Connect'}
+                Sign out
               </Button>
-            </div>
-          </Row>
-          <Row label="Download workspace">
-            <Button variant="outline" aria-label="Download workspace" onClick={store.backup}>
-              Export JSON
-            </Button>
-          </Row>
-          <Row label="This device">
-            <Button
-              variant="outline"
-              onClick={async () => {
-                await store.writer.flush()
-                if (store.error) return
-                try {
-                  await signOut()
-                  location.replace('/')
-                } catch {
-                  store.toast('Couldn’t sign out. Try again.')
-                }
-              }}
-            >
-              Sign out
-            </Button>
-          </Row>
-          <Row label="Privacy">
-            <a className="pref-link" href="/privacy.html" target="_blank" rel="noopener">
-              Privacy notice
-            </a>
-          </Row>
-          <Row label="Delete account">
-            <DeleteAccount store={store} />
-          </Row>
-        </section>
+            </Row>
+            <Row label="Privacy">
+              <a className="pref-link" href="/privacy.html" target="_blank" rel="noopener">
+                Privacy notice
+              </a>
+            </Row>
+            <Row label="Delete account">
+              <DeleteAccount store={store} />
+            </Row>
+          </section>
+        </div>
       </div>
     </section>
   )
