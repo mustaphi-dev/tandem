@@ -3,7 +3,7 @@
 - Status: accepted
 - Date: 2027-01-02
 - Deciders: owner (asked for accept and reject), builder (Claude Code)
-- Issue: to be opened before the pull request
+- Issue: #348
 
 ## Context
 

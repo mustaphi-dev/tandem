@@ -3,7 +3,7 @@
 - Status: accepted
 - Date: 2027-01-02
 - Deciders: owner (asked for more ways to connect than OpenRouter), builder (Claude Code)
-- Issue: to be opened before the pull request
+- Issue: #348
 
 ## Context
 
@@ -35,7 +35,7 @@ Option 1, below OpenRouter on the Accounts page, and say there that a subscripti
 - Bad, and accepted: these models don't search the web or make pictures in Tandem, and we cannot show what a key has left.
 - xAI calls this format deprecated, and Anthropic says its version is meant for testing. Move one to its own API when it stops working or a feature needs it.
 - OpenAI's list doesn't say what a model can do, so that is read from its name. A new kind of name needs a change in `server/providers.ts`.
-- Not tried with a real key. The refusals of a wrong key are the companies' real ones.
+- Not tried with a real key. All four companies' real services refuse a wrong one the way `server/providers.ts` expects. Google's list of models takes the key only in `x-goog-api-key`, and its chat only as a bearer.
 
 ## Security and compliance impact
 
