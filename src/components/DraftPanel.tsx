@@ -84,11 +84,7 @@ export function DraftPanel({ store }: { store: Store }) {
       >
         {store.expanded ? <Minimize2 /> : <Maximize2 />}
       </IconButton>
-      <IconButton
-        label="Close synthesis"
-        className="close-doc"
-        onClick={() => store.toggle('right')}
-      >
+      <IconButton label="Close synthesis" className="close-doc" onClick={() => store.toggle('right')}>
         <X />
       </IconButton>
     </>
@@ -159,9 +155,7 @@ export function DraftPanel({ store }: { store: Store }) {
               <IconButton
                 label="Copy synthesis"
                 onClick={() =>
-                  void navigator.clipboard
-                    .writeText(withoutLayout(v.text))
-                    .then(() => store.toast('Copied'))
+                  void navigator.clipboard.writeText(withoutLayout(v.text)).then(() => store.toast('Copied'))
                 }
               >
                 <Copy />

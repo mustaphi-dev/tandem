@@ -44,3 +44,11 @@ One more kind of encrypted credential, under the same `TANDEM_KEY` and with the 
 ## How we will know it was right
 
 People connect a key without help. Revisit when OpenAI or xAI accepts Tandem for subscription sign-in.
+
+## Update, 2027-01-02: start from the AI (#350)
+
+People come for Claude, not for an account. So Explore lists AIs, and each one's page shows the ways to connect it that are left: OpenRouter first, then the company's API key where there is one. That replaces "below OpenRouter on the Accounts page" above. Accounts is for managing and disconnecting.
+
+- One OpenRouter account counts for every AI it offers, so nobody is asked to connect it twice. An account that is signed out is used again instead of adding another.
+- Only ways that work today are shown. A subscription or a local model would be one more choice on the same page.
+- Nothing changes in how keys are checked, sent or stored.
