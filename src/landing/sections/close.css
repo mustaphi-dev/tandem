@@ -200,6 +200,13 @@
   font-size: var(--note);
   transition: color 0.2s;
 }
+.close-owners {
+  flex-basis: 100%;
+  max-width: 44em;
+  padding-right: 24px;
+  color: var(--soft);
+  font-size: var(--note);
+}
 .close-foot nav > :hover {
   color: var(--ink);
 }

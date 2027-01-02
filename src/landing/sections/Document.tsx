@@ -4,11 +4,10 @@ import { flushSync } from 'react-dom'
 import { Bot, names, type Kind } from '../Bot'
 import { useScroll, useSeen } from '../motion.ts'
 
-type Change = { by: Kind; role: string; why: string; old: string; now: string; cost?: [number, number] }
+type Change = { by: Kind; why: string; old: string; now: string; cost?: [number, number] }
 // Each total below comes from these prices, so it is right for every mix of accepted and rejected.
 const main: Change = {
   by: 'hexagon',
-  role: 'editor',
   why: 'as you settled in the chat',
   old: 'Three roast chickens',
   now: 'Two roast chickens and a mushroom pie',
@@ -16,7 +15,6 @@ const main: Change = {
 }
 const wine: Change = {
   by: 'ghost',
-  role: 'devil’s advocate',
   why: 'three are driving',
   old: 'Ten bottles of wine',
   now: 'Eight bottles of wine and some elderflower',
@@ -24,7 +22,6 @@ const wine: Change = {
 }
 const serving: Change = {
   by: 'cloud',
-  role: 'storyteller',
   why: 'so you sit down too',
   old: 'Plate up in the kitchen and carry it through, two at a time.',
   now: 'Put the big dishes in the middle and let everyone help themselves.',
@@ -176,7 +173,7 @@ export default function Document() {
     next(e, save ? '.document-again' : '[data-accept=hexagon]')
   }
 
-  const controls = ({ by, role, why, old, now, cost }: Change) => {
+  const controls = ({ by, why, old, now, cost }: Change) => {
     const name = `${names[by]}’s change: “${now}”${cost ? ` for £${cost[1]}` : ''} instead of “${old}”${cost ? ` for £${cost[0]}` : ''}`
     return (
       <div className="document-fold" data-shut={choices[by] && ''}>
@@ -188,7 +185,7 @@ export default function Document() {
             Reject
           </button>
           <p>
-            {names[by]}, {role}: {why}
+            {names[by]}: {why}
           </p>
         </div>
       </div>

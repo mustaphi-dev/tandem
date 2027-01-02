@@ -6,7 +6,6 @@ import { useMotion, useSeen } from '../motion.ts'
 
 const crew = ['circle', 'hexagon', 'triangle'] as const
 type Crew = (typeof crew)[number]
-const roles: Record<Crew, string> = { circle: 'planner', hexagon: 'editor', triangle: 'critic' }
 type Answer = [lead: string, why: string]
 type Round = {
   pick: string
@@ -260,12 +259,10 @@ export default function Ask() {
                 />
               </div>
               <button type="button" className="ask-tab" aria-pressed={kind === open} onClick={() => setOpen(kind)}>
-                {names[kind]} <span>{roles[kind]}</span>
+                {names[kind]}
               </button>
               <div className="ask-card ask-paper">
-                <p className="ask-name">
-                  {names[kind]}, {roles[kind]}
-                </p>
+                <p className="ask-name">{names[kind]}</p>
                 <div className="ask-stack">
                   {rounds.map(({ answers }, i) => {
                     const [lead, why] = answers[kind]

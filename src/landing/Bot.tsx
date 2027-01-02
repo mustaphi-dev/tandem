@@ -4,13 +4,13 @@ import grain from './grain.png'
 
 export const kinds = ['circle', 'cloud', 'ghost', 'triangle', 'hexagon'] as const
 export type Kind = (typeof kinds)[number]
-/** Who each bot plays everywhere on the page. */
+/** The job each bot has everywhere on the page. Never name a bot after an AI company or its model. */
 export const names: Record<Kind, string> = {
-  circle: 'GPT',
-  cloud: 'Mistral',
-  ghost: 'Grok',
-  triangle: 'DeepSeek',
-  hexagon: 'Claude',
+  circle: 'Planner',
+  cloud: 'Storyteller',
+  ghost: 'Devil’s advocate',
+  triangle: 'Critic',
+  hexagon: 'Editor',
 }
 
 type Point = [number, number]

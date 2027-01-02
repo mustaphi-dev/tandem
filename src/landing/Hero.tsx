@@ -9,8 +9,8 @@ type Point = { x: number; y: number }
 // Positions and thread lines follow the owner's artwork (1586 by 992). The last two numbers place the name.
 const bots: [Kind, number, number, number, number][] = [
   ['circle', 908.5, 457.5, -26, 116],
-  ['cloud', 1148.5, 269, 128, -52],
-  ['ghost', 1365.5, 480, 6, 138],
+  ['cloud', 1148.5, 269, 176, -56],
+  ['ghost', 1365.5, 480, -18, 138],
   ['triangle', 1210.5, 718.5, -42, 134],
   ['hexagon', 911, 690, -62, 122],
 ]

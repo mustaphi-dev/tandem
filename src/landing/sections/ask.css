@@ -190,7 +190,7 @@
   from { transform: translateX(-16px); }
   to { transform: translateX(16px); }
 }
-/* GPT rolls in the first time. */
+/* The planner rolls in the first time. */
 .is-circle .bot-svg {
   transform-origin: 50%;
 }
@@ -200,7 +200,7 @@
 [data-motion='on'] [data-step='2'] .is-circle .bot-svg {
   transition: transform 0.85s var(--out);
 }
-/* DeepSeek squints at the others' answers, then pokes. */
+/* The critic squints at the others' answers, then pokes. */
 [data-squint] .bot-eyes circle {
   animation: none;
   transform: scaleY(0.42);
@@ -405,11 +405,6 @@
     padding-top: 12px;
     line-height: 1.25;
     color: var(--soft);
-  }
-  .ask-tab span {
-    display: block;
-    font-size: var(--note);
-    font-weight: 400;
   }
   .ask-tab::before {
     content: '';

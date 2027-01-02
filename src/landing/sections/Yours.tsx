@@ -1,12 +1,6 @@
 import './yours.css'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import claude from '@lobehub/icons-static-svg/icons/claude.svg'
-import gpt from '@lobehub/icons-static-svg/icons/openai.svg'
-import gemini from '@lobehub/icons-static-svg/icons/gemini.svg'
-import grok from '@lobehub/icons-static-svg/icons/grok.svg'
-import deepseek from '@lobehub/icons-static-svg/icons/deepseek.svg'
-import mistral from '@lobehub/icons-static-svg/icons/mistral.svg'
-import { Bot } from '../Bot'
+import { Bot, names, type Kind } from '../Bot'
 import { motionOn, useScroll, useSeen } from '../motion.ts'
 
 const vars = (v: Record<string, string | number>) => v as CSSProperties
@@ -43,14 +37,13 @@ function Panel({ name, title, text, children }: { name: string; title: string; t
 const Rim = ({ layers }: { layers: number }) =>
   Array.from({ length: layers }, (_, i) => <i key={i} className="yours-rim" style={vars({ '--z': (i + 1) / layers })} />)
 
-// Each card's edge is the colour of the bot that plays it.
-const cards = [
-  ['Claude', claude, 'With OpenRouter', 'var(--hexagon)'],
-  ['GPT', gpt, 'With OpenRouter', 'var(--circle)'],
-  ['Gemini', gemini, 'With OpenRouter', '#85858c'],
-  ['DeepSeek', deepseek, 'Included', 'var(--triangle)'],
-  ['Grok', grok, 'With OpenRouter', 'var(--ghost)'],
-  ['Mistral', mistral, 'Included', 'var(--cloud)'],
+// The jobs exist in the workspace under the same names.
+const cards: [Kind, string][] = [
+  ['hexagon', 'Tightens the draft'],
+  ['circle', 'Puts the steps in order'],
+  ['triangle', 'Finds the weak points'],
+  ['ghost', 'Argues the other side'],
+  ['cloud', 'Brings it to life'],
 ]
 function Deck() {
   const ref = useRef<HTMLUListElement>(null)
@@ -62,15 +55,15 @@ function Deck() {
   const turn = picked + passed
   return (
     <ul className="yours-deck" ref={ref} style={vars({ '--yours-turn': turn })}>
-      {cards.map(([name, logo, how, edge], i) => {
+      {cards.map(([kind, job], i) => {
         const behind = mod(i - turn, cards.length)
         return (
-          <li key={name} className="yours-slab" style={vars({ '--i': i, '--edge': edge })}>
+          <li key={kind} className="yours-slab" style={vars({ '--i': i, '--edge': `var(--${kind})` })}>
             <Rim layers={6} />
             <button className="yours-face" aria-pressed={!behind} onClick={() => setPicked(picked + behind)}>
-              <span className="yours-logo" style={vars({ '--logo': `url("${logo}")` })} />
-              <span className="yours-name">{name}</span>
-              <span className="yours-how">{how}</span>
+              <Bot className="yours-who" kind={kind} track={false} />
+              <span className="yours-name">{names[kind]}</span>
+              <span className="yours-how">{job}</span>
             </button>
           </li>
         )
@@ -231,7 +224,7 @@ export default function Yours() {
         <Panel
           name="models"
           title="Bring in the AIs"
-          text="Start with the free models that are included. Connect OpenRouter once to add Claude, GPT, Gemini and more, with no keys to copy."
+          text="Give each one a job. Free models are included, and connecting OpenRouter once adds Claude, GPT, Gemini and more."
         >
           <Deck />
         </Panel>

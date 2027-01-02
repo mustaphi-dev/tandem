@@ -10,15 +10,17 @@
 4. **Headings are a conversation.** First line, white: what you do. Second line, grey: what they do. "You" and "They" start them.
 5. **One cast, one job each.** They keep name, colour and temperament everywhere.
 
-| Bot | Model | Role in this session | How it behaves |
-|---|---|---|---|
-| circle, blue | GPT | Planner | Goes first, rolls in, eager |
-| hexagon, orange | Claude | Editor | Steady, holds things up, tidies |
-| triangle, green | DeepSeek | Critic | Pokes with its point, squints |
-| ghost, cream | Grok | Devil's advocate | Pops up from behind things |
-| cloud, purple | Mistral | Storyteller | Floats, arrives late with an idea |
+| Bot | Name and job | How it behaves |
+|---|---|---|
+| circle, blue | Planner | Goes first, rolls in, eager |
+| hexagon, orange | Editor | Steady, holds things up, tidies |
+| triangle, green | Critic | Pokes with its point, squints |
+| ghost, cream | Devil's advocate | Pops up from behind things |
+| cloud, purple | Storyteller | Floats, arrives late with an idea |
 
-(In the product any model can take any role. These are the roles in this example.)
+The bots are named by their jobs, never after an AI company or its model, and we never draw those companies' logos:
+their brand rules need permission for that. Say which AIs Tandem works with in plain text. In the product any model can
+take any of these jobs.
 
 ## The story: dinner for twelve
 

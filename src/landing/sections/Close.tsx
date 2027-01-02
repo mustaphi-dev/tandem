@@ -206,6 +206,9 @@ export default function Close() {
             </button>
           )}
         </nav>
+        <p className="close-owners">
+          Claude, GPT, Gemini and OpenRouter belong to their owners. Tandem isn’t affiliated with or endorsed by them.
+        </p>
       </footer>
       <Crew />
     </>
