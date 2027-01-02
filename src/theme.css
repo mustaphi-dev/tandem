@@ -61,8 +61,8 @@
   --active: #404046;
   --segment: #55555d;
 }
-/* Both public pages share the white studio floor. Keep dark mode scoped to the workspace. */
-[data-theme='dark'] :is(#welcome, .auth-page) {
+/* The start screen keeps its white studio floor. Keep dark mode scoped to the workspace. */
+[data-theme='dark'] #welcome {
   color-scheme: light;
   --ink: #202028;
   --muted: #656570;

@@ -40,3 +40,11 @@ Session name everywhere: **Dinner for twelve**. Facts everywhere: Saturday 13 Ma
 - Two corners: `--radius` for panels, `--paper-radius` for paper. Pills are only for buttons.
 - Three surfaces: `--bg`, `--card` (black card), `--paper` (the document and every sheet).
 - Motion has two speeds: paper slides (`--out`), bots bounce (`--spring`).
+
+## Beyond the landing page
+
+Tokens, headings, buttons and bots live in `brand.css`. Put `class="tandem"` on a page's root to use them.
+
+Sign-in, sign-up, password reset and connection problems (`components/AuthPage.tsx`, `RecoveryPage.tsx`) keep the
+same rules: you are the white dot, the thread is your message on its way, and the cast looks over the card. They
+shut their eyes while a password is typed or shown. When Tandem can't connect, the thread is cut.

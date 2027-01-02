@@ -2,7 +2,7 @@ import './close.css'
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { ArrowRight, Pause, Play } from 'lucide-react'
 import { Bot, BotShape, type Kind } from '../Bot'
-import { Mark } from '../Hero'
+import { Mark } from '../Mark'
 import { reducedMotion, toggleMotion, useMotion, useScroll } from '../motion.ts'
 
 // Label, where its tab sits (left, middle or right) and who hides behind it. Neighbours never share a

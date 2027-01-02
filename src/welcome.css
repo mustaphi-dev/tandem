@@ -32,8 +32,7 @@
   width: 26px;
   height: 26px;
 }
-#welcome,
-.auth-page {
+#welcome {
   --night: #19191f;
   --violet: #6542dc;
   --margin: clamp(22px, 4vw, 72px);
@@ -70,8 +69,7 @@
   display: flex;
   align-items: center;
 }
-.welcome-nav,
-.auth-nav {
+.welcome-nav {
   position: relative;
   padding: max(clamp(20px, 3.6dvh, 44px), env(safe-area-inset-top)) var(--margin) 0;
 }
@@ -120,8 +118,7 @@
   gap: clamp(24px, 4.1cqh, 42px);
   z-index: 2;
 }
-.welcome-copy h1,
-.auth-heading h1 {
+.welcome-copy h1 {
   margin: 0;
   color: var(--night);
   font-weight: 555;
@@ -134,8 +131,7 @@
   white-space: nowrap;
   text-align: center;
 }
-.welcome-copy h1 em,
-.auth-heading h1 em {
+.welcome-copy h1 em {
   font-family: Fraunces, Georgia, serif;
   font-weight: 400;
   font-size: 1.04em;
@@ -187,8 +183,7 @@
   }
 }
 @media (max-width: 720px) {
-  #welcome,
-  .auth-page {
+  #welcome {
     --margin: 19px;
   }
   .welcome-nav button {
@@ -216,8 +211,7 @@
   }
 }
 @media (max-width: 365px) {
-  #welcome,
-  .auth-page {
+  #welcome {
     --margin: 15px;
   }
   .welcome-nav button {

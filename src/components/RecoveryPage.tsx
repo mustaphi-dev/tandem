@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, LoaderCircle, RotateCw } from 'lucide-react'
 import { signOut } from '../account.ts'
-import { Greeting } from '../space/Workshop'
-import { BrandMark } from './BrandMark'
+import { Mark } from '../landing/Mark'
+import { Onlookers, Thread } from './Onlookers'
 import './auth.css'
 
 type Props = { signedIn: boolean; expired: boolean; retry: () => Promise<boolean> }
@@ -13,23 +13,34 @@ export function RecoveryPage({ signedIn, expired, retry }: Props) {
   const [pending, setPending] = useState<'retry' | 'leave' | null>(null)
   const [notice, setNotice] = useState('')
   const [signOutFailed, setSignOutFailed] = useState(false)
-  const [title, emphasis, detail] = offline
-    ? ['You’re', 'offline.', 'Check your internet connection and try again.']
+  const [name, you, they, detail] = offline
+    ? [
+        'Offline',
+        'You’re offline.',
+        'They’ll wait.',
+        'Check your internet connection and try again.',
+      ]
     : expired
-      ? ['Session', 'expired.', 'Sign in again to open your workspace.']
+      ? [
+          'Session expired',
+          'You were signed out.',
+          'They kept your place.',
+          'Your session expired. Sign in again to open your workspace.',
+        ]
       : [
-          'Can’t',
-          'connect.',
+          'Can’t connect',
+          signedIn ? 'You’re signed in.' : 'You’re here.',
+          'They can’t hear you.',
           signedIn
-            ? 'You’re signed in, but your workspace didn’t load.'
+            ? 'Your workspace didn’t load. Try again in a moment.'
             : 'Tandem didn’t respond. Try again in a moment.',
         ]
   const login = expired && !offline
 
   useEffect(() => {
-    document.title = title + ' ' + emphasis.slice(0, -1) + ' · Tandem'
+    document.title = name + ' · Tandem'
     heading.current?.focus({ preventScroll: true })
-  }, [title, emphasis])
+  }, [name])
 
   useEffect(() => {
     function update() {
@@ -66,52 +77,57 @@ export function RecoveryPage({ signedIn, expired, retry }: Props) {
 
   const busy = pending === 'retry' || (login && pending === 'leave')
   return (
-    <section className="auth-page recovery" aria-labelledby="recovery-title">
-      <header className="auth-nav welcome-nav">
-        <div className="wordmark">
-          <BrandMark />
+    <section className="auth-page tandem" aria-labelledby="recovery-title">
+      <header className="auth-nav">
+        <div>
+          <Mark />
           Tandem
         </div>
         {signedIn && !login && (
-          <button className="recovery-exit" disabled={!!pending} onClick={() => void run('leave')}>
+          <button className="auth-link" disabled={!!pending} onClick={() => void run('leave')}>
             {pending === 'leave' ? 'Signing out…' : 'Sign out'}
           </button>
         )}
       </header>
-      <div className="auth-form recovery-content">
-        <Greeting disconnected />
-        <div className="auth-heading">
-          <h1 id="recovery-title" tabIndex={-1} ref={heading}>
-            {title} <em>{emphasis}</em>
+      <div className="auth-layout">
+        <div className="auth-words">
+          <h1 id="recovery-title" className="title" tabIndex={-1} ref={heading}>
+            {you} <span>{they}</span>
           </h1>
-          <p role="status">{login || offline ? detail : notice || detail}</p>
+          <Thread sent={login ? 0 : 0.5} cut />
         </div>
-        <button
-          className="auth-submit"
-          disabled={!!pending}
-          aria-busy={busy}
-          onClick={() => void run(login ? 'leave' : 'retry')}
-        >
-          {busy ? (
-            <>
-              <LoaderCircle className="auth-spin" size={18} aria-hidden />
-              {login ? 'Opening…' : 'Connecting…'}
-            </>
-          ) : login ? (
-            <>
-              Sign in <ArrowRight size={18} aria-hidden />
-            </>
-          ) : (
-            <>
-              <RotateCw size={17} aria-hidden /> Try again
-            </>
-          )}
-        </button>
-        {signOutFailed && (
-          <p className="auth-notice" role="alert">
-            Couldn’t sign out. Try again.
-          </p>
-        )}
+        <div className="auth-side">
+          <Onlookers eyes={offline ? 'shut' : 'open'} />
+          <div className="auth-form">
+            <p role="status">{login || offline ? detail : notice || detail}</p>
+            <button
+              className="button auth-submit"
+              disabled={!!pending}
+              aria-busy={busy}
+              onClick={() => void run(login ? 'leave' : 'retry')}
+            >
+              {busy ? (
+                <>
+                  <LoaderCircle className="auth-spin" size={18} aria-hidden />
+                  {login ? 'Opening…' : 'Connecting…'}
+                </>
+              ) : login ? (
+                <>
+                  Sign in <ArrowRight size={18} aria-hidden />
+                </>
+              ) : (
+                <>
+                  <RotateCw size={17} aria-hidden /> Try again
+                </>
+              )}
+            </button>
+            {signOutFailed && (
+              <p className="auth-notice" role="alert">
+                Couldn’t sign out. Try again.
+              </p>
+            )}
+          </div>
+        </div>
       </div>
     </section>
   )

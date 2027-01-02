@@ -22,7 +22,8 @@ export function toggleMotion() {
   apply()
 }
 reduced.addEventListener('change', apply)
-apply()
+// Tests render the sign-in page without a document.
+if (typeof document !== 'undefined') apply()
 const subscribe = (tell: () => void) => {
   listeners.add(tell)
   return () => void listeners.delete(tell)

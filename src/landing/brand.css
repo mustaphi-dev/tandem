@@ -1,0 +1,113 @@
+/* Tandem's identity, shared by the landing page and the sign-in pages. Put class="tandem" on the root. */
+@font-face {
+  font-family: 'Google Sans Flex';
+  src: url('@fontsource-variable/google-sans-flex/files/google-sans-flex-latin-wght-normal.woff2') format('woff2');
+  font-weight: 1 1000;
+  font-display: swap;
+}
+.tandem {
+  --bg: #070708;
+  --card: #101012;
+  --card-2: #18181b;
+  --card-3: #232327;
+  --ink: #fff;
+  --soft: #9c9ca3;
+  --circle: #3b7bf8;
+  --cloud: #a35ff3;
+  --ghost: #fff0dc;
+  --triangle: #45c16b;
+  --hexagon: #fb7631;
+  /* The same inset left and right on every section. */
+  --margin: clamp(20px, 6.2vw, 120px);
+  --radius: clamp(20px, 2.2vw, 32px);
+  --paper-radius: 6px;
+  --paper: #fff8ee;
+  --thread: #85858c;
+  --lead: clamp(1.5rem, 3vw, 3rem);
+  --sub: clamp(1.5rem, 2.1vw, 2.1rem);
+  --body: clamp(1.0625rem, 1rem + 0.25vw, 1.25rem);
+  --note: clamp(0.9375rem, 0.9rem + 0.12vw, 1rem);
+  --out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* Overshoots slightly. For bots, never for text. */
+  --spring: linear(0, 0.36 9%, 0.87 21%, 1.06 30%, 1.09 36%, 1.04 47%, 0.99 60%, 1);
+  color-scheme: dark;
+}
+:where(.tandem) .title {
+  font-size: clamp(2.1rem, 4.3vw, 4.25rem);
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  font-weight: 560;
+}
+@media (max-width: 480px) {
+  :where(.tandem) .title {
+    font-size: 7.3vw;
+  }
+}
+:where(.tandem) .title span {
+  display: block;
+  color: var(--soft);
+}
+:where(.tandem) .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9em;
+  min-height: 48px;
+  padding: 0 1.5em;
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 560;
+  white-space: nowrap;
+  transition: transform 0.35s var(--out), background-color 0.2s;
+}
+:where(.tandem) .button svg {
+  transition: transform 0.35s var(--out);
+}
+:where(.tandem) .button:hover {
+  background: #e8e8ea;
+}
+:where(.tandem) .button:hover svg {
+  transform: translateX(5px);
+}
+:where(.tandem) .button:active {
+  transform: scale(0.97);
+}
+
+/* Bots */
+.bot-svg {
+  overflow: visible;
+}
+.bot-circle { --bot: var(--circle); }
+.bot-cloud { --bot: var(--cloud); }
+.bot-ghost { --bot: var(--ghost); }
+.bot-triangle { --bot: var(--triangle); }
+.bot-hexagon { --bot: var(--hexagon); }
+.bot-body {
+  fill: var(--bot);
+}
+.bot-face {
+  transition: transform 0.45s var(--out);
+}
+.bot-eyes {
+  fill: #070708;
+  transition: transform 0.45s var(--out);
+}
+.bot-eyes path {
+  fill: none;
+  stroke: #070708;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.bot-eyes circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 5.2s infinite;
+}
+.bot-cloud circle { animation-delay: -1.3s; }
+.bot-ghost circle { animation-delay: -3.9s; }
+.bot-triangle circle { animation-delay: -2.6s; }
+.bot-hexagon circle { animation-delay: -0.6s; }
+@keyframes blink {
+  0%, 95%, 100% { transform: none; }
+  97.5% { transform: scaleY(0.08); }
+}

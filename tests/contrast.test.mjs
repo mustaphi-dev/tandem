@@ -26,7 +26,7 @@ const DARK = "[data-theme='dark']"
 const light = block(rules(src('style.css')), ':root')
 const dark = { ...light, ...block(theme, DARK) }
 const raised = theme.find((r) => r.selector.includes('.action-menu'))
-const startScreen = { ...dark, ...block(theme, DARK + ' :is(#welcome, .auth-page)') }
+const startScreen = { ...dark, ...block(theme, DARK + ' #welcome') }
 
 function luminance(hex) {
   const [r, g, b] = [1, 3, 5].map((i) => {
