@@ -69,6 +69,9 @@ export function fitShape(asked: string, { shapes }: Shapes) {
 
 const numbered = (names: string[]) => names.map((name, i) => i + 1 + '. ' + name.slice(0, 150)).join('\n')
 
+const naming =
+  'NAME: what the finished picture shows, in 2 to 6 words, as a title for a list of files, such as: NAME: Sleepy purple puppy. Say what sets it apart, not its number. Use the language of the chat.'
+
 /** `before` names the pictures that can be altered. `count` is 0 when the chat has to say how many are wanted. */
 export const describePrompt = (
   turns: { name: string; text: string; ai?: boolean }[],
@@ -82,9 +85,9 @@ export const describePrompt = (
     ...(count === 1
       ? [
           before.length
-            ? 'It also gets the picture that the message is about, and has to alter it. That picture shows: “' +
+            ? 'It also gets the picture that the message is about, and has to alter it. Its file name, which is not written in the picture, is: ' +
               before[0].slice(0, 150) +
-              '” Write what to change, and that everything else stays as it is. Say nothing about other pictures.'
+              '\nWrite what to change, and that everything else stays as it is. Say nothing about other pictures.'
             : 'Write one description of the picture: what is in it, and the style, colours, light and mood where the chat settles them. Take in what the others in the chat worked out for it.',
         ]
       : [
@@ -114,26 +117,40 @@ export const describePrompt = (
       : []),
     ...(count === 1
       ? [
-          'Reply with the description only, with no heading. Use at most 150 words, not counting words that must appear in the picture.',
+          'First write one line:',
+          naming,
+          'Then reply with the description only, with no heading. Use at most 150 words, not counting words that must appear in the picture.',
         ]
       : [
           'Write this for each picture, and nothing else:',
           'PICTURE and its number, on a line of its own: PICTURE 1, then PICTURE 2 and so on',
+          naming,
           ...(before.length ? ['START: the number of the earlier picture it starts from, or none'] : []),
           'The description, in at most 150 words, not counting words that must appear in the picture.',
         ]),
   ].join('\n')
 
-/** What to make, and which earlier picture to start from, counted from 0. Model output is untrusted. */
-export type Plan = { prompt: string; from?: number }
+/** What to make, what to call it, and which earlier picture to start from, counted from 0. Model output is untrusted. */
+export type Plan = { prompt: string; name?: string; from?: number }
+/** Takes the name out, or the image model could draw it. Only in capitals: a badge can have a line “Name: Ada”. */
+export function named(text: string): Plan {
+  const line = /^[\s*_#-]*NAME[*_\s]*[:：](.*)$/m.exec(text)
+  const name = line?.[1].replace(/[*_]+/g, '').trim()
+  const prompt = text
+    .replace(line?.[0] || '', '')
+    .replace(/^[\s*_#]*Description[*_\s]*:[*_\s]*/i, '')
+    .trim()
+    .slice(0, 4000)
+  return { prompt, ...(name && { name }) }
+}
 export function parsePlans(text: string, before: number): Plan[] {
   const heads = [...text.matchAll(/^[\s*_#]*PICTURE\s+\d+[ \t*_:.)]*/gm)]
   return heads.flatMap((head, i) => {
     const part = text.slice(head.index + head[0].length, heads[i + 1]?.index)
     const start = /^[\s*_]*START[*_\s]*[:：][*_\s]*(?:earlier picture\s*)?(\d+|none)?.*$/im.exec(part)
-    const prompt = part.replace(start?.[0] || '', '').trim().slice(0, 4000)
+    const plan = named(part.replace(start?.[0] || '', ''))
     const from = Number(start?.[1]) - 1
-    return prompt ? { prompt, ...(from >= 0 && from < before && { from }) } : []
+    return plan.prompt ? { ...plan, ...(from >= 0 && from < before && { from }) } : []
   })
 }
 
@@ -232,10 +249,11 @@ export async function describePictures(
   const text = (await askQuietly(describePrompt(chat, before, count), 'openai/gpt-oss-120b', agent, wait))
     .replace(/<think(?:ing)?>[\s\S]*?(?:<\/think(?:ing)?>|$)/gi, '')
     .trim()
+  const one = named(text)
   let plans =
     count === 1
-      ? text
-        ? [{ prompt: text.slice(0, 4000), ...(before.length && { from: 0 }) }]
+      ? one.prompt
+        ? [{ ...one, ...(before.length && { from: 0 }) }]
         : []
       : parsePlans(text, before.length)
   // Sometimes all earlier pictures are described, also those that stay as they are.
@@ -256,11 +274,11 @@ export async function describePictures(
     )
   })
 }
-/** A short name for the Files page, a download and screen readers. */
-export const pictureName = (prompt: string) => {
-  const name = prompt
+/** A short name for the Files page, a download and screen readers: the one the model gave, or how the prompt starts. */
+export const pictureName = ({ name: given, prompt }: Plan) => {
+  const name = (given || prompt)
     .replace(/[\p{Cc}\\/:*?"<>|[\]]+/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  return name.length > 100 ? name.slice(0, 100).replace(/\s+\S*$/, '') + '…' : name || 'Picture'
+  return name.length > 60 ? name.slice(0, 60).replace(/\s+\S*$/, '') + '…' : name || 'Picture'
 }

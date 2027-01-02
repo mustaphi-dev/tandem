@@ -1467,7 +1467,8 @@ export class Store {
       const wanted = Math.max(wish?.count || 0, plans.length)
       plans.splice(mostPictures)
       if (plans.length !== count) show(plans.length)
-      const make = async ({ prompt, from }: Plan) => {
+      const make = async (plan: Plan) => {
+        const { prompt, from } = plan
         const start = from === undefined ? undefined : imageSource(view, earlier[from].id)
         const sources = [start, ...(imageInputs(view, asked) || [])].filter((src) => !!src).slice(0, can.references)
         const file = await makePicture(
@@ -1480,7 +1481,7 @@ export class Store {
           signal,
         )
         const data = await keepPicture(file)
-        return { item: { kind: 'image' as const, id: newKey(), name: pictureName(prompt), ai: true as const }, data }
+        return { item: { kind: 'image' as const, id: newKey(), name: pictureName(plan), ai: true as const }, data }
       }
       const made: PromiseSettledResult<Awaited<ReturnType<typeof make>>>[] = []
       // Four at a time. Each asks the server every two seconds whether it is ready.
